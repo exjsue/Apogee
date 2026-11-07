@@ -364,6 +364,27 @@ button.pick {
 .picker--sheetlike .pick-more .muted { font-size: 0.8125rem; color: var(--text-secondary); }
 .picker--sheetlike .pick-more button.small { width: 100%; min-height: 44px; padding: 8px 16px; }
 
+/* While the picker sheet is open the page behind it does not scroll (src/ui/workout-view.js sets the class). */
+body.sheet-open { overflow: hidden; }
+
+/* The picker as a modal bottom sheet:a backdrop over the whole screen (no handler, taps on it do nothing) and the
+   panel anchored to the bottom, as wide as the page column. */
+.sheet { position: fixed; inset: 0; z-index: 4; display: flex; flex-direction: column; justify-content: flex-end; }
+.sheet-backdrop { position: absolute; inset: 0; background: var(--bg); opacity: 0.8; }
+.sheet > .sheet-panel {
+  position: relative;
+  width: 100%;
+  max-width: 40rem;
+  margin: 0 auto;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom: 0;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  max-height: calc(100dvh - 24px); /* the edit form is taller than a phone screen: the panel scrolls inside itself */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 /* The History tab's list only (the Templates list on the New tab shares .history-list, .pick-name and .pick-meta and is
    left as it was): each workout is a card row with its date as the title, its counts under it and a chevron at the
    right edge. The chevron is drawn by the border of a pseudo-element, so it adds no text to the row. */

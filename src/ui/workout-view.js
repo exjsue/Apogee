@@ -64,6 +64,59 @@ const reusePicker = (log) => {
 // so a picker from the current render or an older one (a read still in flight) can never take it.
 const askPickerFocus = (ctx, selector) => ctx.askPickerFocus(selector);
 
+// The page behind the open sheet: a class on body locks its scrolling (app.css), and everything in the app outside the
+// sheet is inert (marked data-sheet-inert, so only what the sheet made inert is given back). It is set after every New
+// tab drawing from what that drawing shows, and released on a tab change (app.js), so no close path can leave it behind.
+// An element that stays outside across a redraw (the header, the tabs) is not touched again, so it never flickers.
+const SHEET_OPEN = "sheet-open";
+let heldRoot = null; // the app root whose page the sheet holds now, or null
+function holdPage(sheet) {
+  const root = sheet?.isConnected ? sheet.closest("#view")?.parentElement ?? null : null;
+  const outside = new Set();
+  for (let node = sheet; root !== null && node !== root; node = node.parentElement) {
+    for (const sibling of node.parentElement.children) if (sibling !== node) outside.add(sibling);
+  }
+  if (heldRoot !== null) {
+    for (const element of heldRoot.querySelectorAll("[data-sheet-inert]")) {
+      if (outside.has(element)) continue;
+      element.inert = false;
+      delete element.dataset.sheetInert;
+    }
+    if (heldRoot !== root) heldRoot.ownerDocument.body.classList.remove(SHEET_OPEN);
+  }
+  for (const element of outside) {
+    if (element.dataset.sheetInert !== undefined) continue;
+    element.inert = true;
+    element.dataset.sheetInert = "";
+  }
+  if (root !== null && !root.ownerDocument.body.classList.contains(SHEET_OPEN)) root.ownerDocument.body.classList.add(SHEET_OPEN);
+  heldRoot = root;
+}
+export const releasePage = () => holdPage(null);
+
+// The control that has focus inside the sheet now (before a redraw replaces it), as a selector for its copy in the next
+// drawing; "" if focus is in the sheet on something without one; null if focus is not in the sheet.
+function sheetFocusKey() {
+  const active = heldRoot?.ownerDocument.activeElement;
+  if (!active?.closest('[data-region="picker-sheet"]')) return null;
+  return ["data-action", "data-field", "data-exercise-id"]
+    .filter((name) => active.hasAttribute(name))
+    .map((name) => `[${name}="${CSS.escape(active.getAttribute(name))}"]`)
+    .join("");
+}
+
+// Tab and Shift+Tab wrap inside the sheet's panel (everything outside it is inert as well).
+const FOCUSABLE = "button, input, select, textarea, a[href], [tabindex]";
+function trapTab(panel, event) {
+  const items = [...panel.querySelectorAll(FOCUSABLE)].filter((el) => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length > 0);
+  if (items.length === 0) return;
+  const active = panel.ownerDocument.activeElement;
+  const edge = event.shiftKey ? items[0] : items[items.length - 1];
+  if (active !== edge && panel.contains(active)) return;
+  event.preventDefault();
+  (event.shiftKey ? items[items.length - 1] : items[0]).focus();
+}
+
 // An exercise was added, edited, removed, hidden or restored: the cached rows are out of date.
 const dropPickerCache = (log) => Object.assign(log, { pickerCache: null, pickerReuse: false, pickerEpoch: log.pickerEpoch + 1 });
 
@@ -635,14 +688,18 @@ function removeConfirm(ctx, exercise, usage) {
   );
 }
 
+// Closes the picker's three-dot menu, with focus back on its button (Escape inside the menu, or anywhere in the sheet).
+function closePickerMenu(ctx, exerciseId) {
+  const log = ctx.state.log;
+  Object.assign(log, { pickerMenuId: null, pickerReuse: reusePicker(log) });
+  askPickerFocus(ctx, menuButtonFor(exerciseId));
+  return ctx.rerender();
+}
+
 // The three-dot menu of a custom row: Edit exercise and Remove exercise. Escape closes it.
 function customMenu(ctx, exercise) {
   const log = ctx.state.log;
-  const closeMenu = () => {
-    Object.assign(log, { pickerMenuId: null, pickerReuse: reusePicker(log) });
-    askPickerFocus(ctx, menuButtonFor(exercise.id));
-    return ctx.rerender();
-  };
+  const closeMenu = () => closePickerMenu(ctx, exercise.id);
   return h(
     "div",
     {
@@ -682,6 +739,16 @@ function customMenu(ctx, exercise) {
   );
 }
 
+// Escape in the sheet closes the innermost open thing only: the three-dot menu, then the edit (or add) form or the
+// remove question, then the sheet. The form, the question and the sheet close through their own Cancel or Keep button,
+// so Escape takes exactly the path a tap would.
+function closeInnermost(ctx, panel) {
+  const log = ctx.state.log;
+  if (log.pickerMenuId !== null) return closePickerMenu(ctx, log.pickerMenuId);
+  const inner = panel.querySelector('[data-action="cancel-edit-custom"], [data-action="cancel-custom"], [data-action="cancel-remove-custom"]');
+  return (inner ?? panel.querySelector('[data-action="cancel-picker"]'))?.click();
+}
+
 // A drop-down filter for the picker: "Any" or one of the ids, shown with formatLabel. value() is the chosen id or null.
 function filterSelect(label, field, ids, selected, onChange) {
   const select = h(
@@ -693,7 +760,7 @@ function filterSelect(label, field, ids, selected, onChange) {
   return { element: h("label", { class: "field" }, h("span", {}, label), select), value: () => select.value || null };
 }
 
-function picker(ctx) {
+function picker(ctx, lines) {
   const log = ctx.state.log;
   const { logger } = ctx.services;
   const search = h("input", {
@@ -872,8 +939,9 @@ function picker(ctx) {
 
   const panel = h(
     "section",
-    { class: "card picker--sheetlike", "aria-label": "Choose exercise" },
+    { class: "card picker--sheetlike sheet-panel", role: "dialog", "aria-modal": "true", "aria-label": "Choose exercise" },
     h("h2", {}, "Choose exercise"),
+    lines,
     search,
     h("div", { class: "pick-filters" }, muscle.element, equipment.element),
     libraryNote,
@@ -899,6 +967,7 @@ function picker(ctx) {
         onClick: () => {
           Object.assign(log, closedPicker());
           ctx.askPickerFocus(null);
+          ctx.state.focus = '[data-action="choose-exercise"]'; // back to the button that opened the sheet
           return ctx.rerender();
         },
       }),
@@ -907,14 +976,35 @@ function picker(ctx) {
   return panel;
 }
 
-function addExerciseArea(ctx, session) {
+function addExerciseArea(ctx, session, lines) {
   const log = ctx.state.log;
-  if (log.pickerOpen) return picker(ctx);
+  // The picker is a modal bottom sheet. The backdrop has no handler: only Cancel and Escape close the sheet. The sheet
+  // and its key handler are built again with every drawing, so the trap is always on the sheet that is on screen.
+  if (log.pickerOpen) {
+    const panel = picker(ctx, lines);
+    return h(
+      "div",
+      {
+        class: "sheet",
+        "data-region": "picker-sheet",
+        "data-no-pull": "",
+        onKeydown: (event) => {
+          if (event.key === "Tab") trapTab(panel, event);
+          if (event.key !== "Escape" || event.target.closest('[role="menu"]')) return; // the menu's own Escape closes it
+          event.preventDefault();
+          closeInnermost(ctx, panel);
+        },
+      },
+      h("div", { class: "sheet-backdrop", "aria-hidden": "true" }),
+      panel,
+    );
+  }
   return button(session.blocks.length === 0 ? "Choose exercise" : "Add exercise", {
     class: session.status.kind === "none" && session.blocks.length === 0 ? "primary wide choose-empty" : "primary wide",
     "data-action": "choose-exercise",
     onClick: () => {
       log.pickerOpen = true;
+      askPickerFocus(ctx, '[data-field="search"]'); // not in the list, so refreshList falls back to the search field
       return ctx.rerender();
     },
   });
@@ -922,15 +1012,29 @@ function addExerciseArea(ctx, session) {
 
 export async function renderLogView(ctx) {
   const log = ctx.state.log;
+  let sheet = null;
+  const kept = sheetFocusKey(); // read now, while the sheet being replaced is still on the page
+  // First, so a drawing that fails or shows no sheet still lets go of the page. Focus that was inside the old sheet
+  // goes to the same control in the new one (or the search field), never to the page behind.
+  ctx.afterAttach(() => {
+    holdPage(sheet);
+    if (kept === null || sheet === null || !sheet.isConnected || sheet.contains(sheet.ownerDocument.activeElement)) return;
+    const search = '[data-field="search"]';
+    (sheet.querySelector(kept || search) ?? sheet.querySelector(search))?.focus({ preventScroll: true });
+  });
   stopTicker(ctx);
   stopElapsed(ctx);
   const session = await ctx.services.logger.getSession();
   const templates = await ctx.services.logger.listTemplates();
   const view = h("section", { class: "view", "aria-label": "New" });
+  // The notice and the error line: drawn inside the picker sheet while it is open (the page behind it is inert, and
+  // "Show it again" must stay reachable), otherwise at the top of the view.
+  const inSheet = log.pickerOpen && session.status.kind !== "stale";
+  const lines = [];
 
   if (log.notice) {
     const offer = log.restoreOffer; // after a hide: the exercise can come straight back
-    view.append(h(
+    lines.push(h(
       "p",
       { class: "notice", role: "status", "data-region": "notice", "data-enter": `notice:${log.notice}` },
       log.notice,
@@ -949,9 +1053,10 @@ export async function renderLogView(ctx) {
   }
   log.restoreOffer = null;
   if (log.error) {
-    view.append(h("p", { class: "error", role: "alert", "data-region": "view-error", "data-enter": `view-error:${log.error}` }, log.error));
+    lines.push(h("p", { class: "error", role: "alert", "data-region": "view-error", "data-enter": `view-error:${log.error}` }, log.error));
     log.error = null;
   }
+  if (!inSheet) view.append(...lines);
 
   if (templates.length > 0) view.append(templatesSection(ctx, templates));
   if (session.status.kind === "stale") {
@@ -960,7 +1065,9 @@ export async function renderLogView(ctx) {
   }
   const card = currentCard(ctx, session);
   view.append(card);
-  view.append(addExerciseArea(ctx, session));
+  const area = addExerciseArea(ctx, session, inSheet ? lines : []);
+  if (log.pickerOpen) sheet = area;
+  view.append(area);
   if (card.elapsed) startElapsed(ctx, card.elapsed, session.workout.startedAt);
   // Only a timer that is still running gets a ticker; an expired one is already done.
   if (session.timer !== null && isRunning(session.timer, session.nowMs)) startTicker(ctx, view, session.timer);

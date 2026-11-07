@@ -3826,7 +3826,13 @@ async function scrollAfter(frame, act) {
 
 for (const what of ["opening the three-dot menu", "opening the remove question"]) {
   rule(`picker menu, 390px, page scrolled: ${what} leaves the page scroll where it was (0, 100 and 500 ms)`, async (ctx) => {
-    await withApp(ctx, async ({ root, frame }) => {
+    await withApp(ctx, async ({ root, frame, services, app }) => {
+      // The picker is a sheet fixed to the screen, so the page is made taller and scrolled before the sheet opens.
+      for (let n = 0; n < 12; n += 1) await services.logger.addSet(CURL.id);
+      await app.render();
+      frame.contentWindow.scrollTo(0, 300);
+      await nap(50);
+      ctx.assert.equal(pageY(frame) > 0 ? "scrolled before the sheet opened" : "not scrolled", "scrolled before the sheet opened");
       await openPicker(root);
       const button = await waitFor(() => menuButton(root, CURL.id), "the three-dot button");
       button.scrollIntoView({ block: "center" });
@@ -4090,6 +4096,206 @@ rule("picker menu: a focus request not taken before a tab switch does not move f
     await new Promise((resolve) => setTimeout(resolve, 40));
     ctx.assert.equal(document.activeElement === (action(root, "edit-custom") ?? edit), false, "focus moved to Edit exercise");
   }, { prepare: addMine });
+});
+
+// ---- the picker as a modal bottom sheet ----
+
+const sheet = (root) => region(root, "picker-sheet");
+const dialogOf = (root) => $(root, '[data-region="picker-sheet"] [role="dialog"]');
+const sheetReady = (root) => waitFor(() => $(root, '[data-region="exercise-list"][data-state="ready"]'), "the picker's read to finish");
+const locked = (root) => root.ownerDocument.body.classList.contains("sheet-open");
+const openSheet = async (root) => {
+  await openPicker(root);
+  await sheetReady(root);
+  return sheet(root);
+};
+const keyOn = (element, key, shiftKey = false) => element.dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true }));
+// What Tab can reach inside the dialog: the same rule as the trap (enabled, not tabindex -1, drawn).
+const tabStops = (root) => [...dialogOf(root).querySelectorAll("button, input, select, textarea, a[href], [tabindex]")]
+  .filter((el) => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length > 0);
+
+rule("picker sheet: a modal dialog named Choose exercise, over a backdrop hidden from assistive tech, and no pull-to-refresh on it", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    const shown = await openSheet(root);
+    const dialog = dialogOf(root);
+    ctx.assert.deepEqual([dialog.getAttribute("role"), dialog.getAttribute("aria-modal"), dialog.getAttribute("aria-label")], ["dialog", "true", "Choose exercise"]);
+    ctx.assert.equal(shown.querySelector(".sheet-backdrop").getAttribute("aria-hidden"), "true");
+    ctx.assert.equal(shown.hasAttribute("data-no-pull"), true);
+    ctx.assert.equal(region(root, "exercise-list").hasAttribute("data-no-pull"), true);
+  });
+});
+
+rule("picker sheet: the body class is on while the sheet is open and off after Cancel, after picking and after Escape", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    ctx.assert.equal(locked(root), false);
+    await openSheet(root);
+    ctx.assert.equal(locked(root), true, "open");
+    click(action(root, "cancel-picker"));
+    await waitFor(() => sheet(root) === null, "the sheet closed by Cancel");
+    ctx.assert.equal(locked(root), false, "after Cancel");
+    await openSheet(root);
+    ctx.assert.equal(locked(root), true, "open again");
+    click($(root, `[data-action="pick-exercise"][data-exercise-id="${BENCH}"]`));
+    await waitFor(() => sheet(root) === null && lastPlanned(root), "the sheet closed by picking");
+    ctx.assert.equal(locked(root), false, "after picking");
+    await openSheet(root);
+    ctx.assert.equal(locked(root), true, "open a third time");
+    keyOn(field(root, "search"), "Escape");
+    await waitFor(() => sheet(root) === null, "the sheet closed by Escape");
+    ctx.assert.equal(locked(root), false, "after Escape");
+  });
+});
+
+rule("picker sheet: everything outside the sheet is inert while it is open, and nothing is inert after it closes", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    await openSheet(root);
+    for (const css of ["header.top", "nav.tabs", "section.view > section.card"]) {
+      ctx.assert.equal($(root, css).inert, true, `${css} is inert`);
+    }
+    ctx.assert.equal(sheet(root).closest("[inert]"), null, "the sheet itself is not inert");
+    click(action(root, "cancel-picker"));
+    await waitFor(() => sheet(root) === null, "the sheet closed");
+    ctx.assert.equal(root.querySelectorAll("[inert]").length, 0);
+  });
+});
+
+rule("picker sheet: Tab on the last control goes to the first, and Shift+Tab on the first goes to the last", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    await openSheet(root);
+    const stops = tabStops(root);
+    ctx.assert.ok(stops.length > 2, `${stops.length} tab stops`);
+    const [first, last] = [stops[0], stops[stops.length - 1]];
+    last.focus();
+    keyOn(last, "Tab");
+    ctx.assert.equal(document.activeElement === first, true, "wrapped forward to the first");
+    keyOn(first, "Tab", true);
+    ctx.assert.equal(document.activeElement === last, true, "wrapped backward to the last");
+  });
+});
+
+rule("picker sheet: Escape with the three-dot menu open closes only the menu, focus back on its button", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    await openSheet(root);
+    click(menuButton(root, FLY.id));
+    await waitFor(() => action(root, "edit-custom"), "the open menu");
+    await sheetReady(root);
+    keyOn(field(root, "search"), "Escape"); // from outside the menu: the sheet's handler, not the menu's
+    await waitFor(() => action(root, "edit-custom") === null, "the menu closed");
+    await waitFor(() => document.activeElement === menuButton(root, FLY.id), "focus on the three-dot button");
+    ctx.assert.equal(sheet(root) !== null, true, "the sheet is still open");
+    await sheetReady(root);
+  }, { prepare: addMine });
+});
+
+rule("picker sheet: Escape with the edit form open closes only the form, focus back on the row's button", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    await openSheet(root);
+    click(menuButton(root, FLY.id));
+    click(await waitFor(() => action(root, "edit-custom"), "the open menu"));
+    const name = await waitFor(() => field(root, "custom-name"), "the edit form");
+    await sheetReady(root);
+    keyOn(name, "Escape");
+    await waitFor(() => $(root, ".custom-form") === null, "the form closed");
+    await waitFor(() => document.activeElement === menuButton(root, FLY.id), "focus on the three-dot button");
+    ctx.assert.equal(sheet(root) !== null, true, "the sheet is still open");
+    await sheetReady(root);
+  }, { prepare: addMine });
+});
+
+rule("picker sheet: Escape with the remove question open closes only the question; nothing is removed", async (ctx) => {
+  await withApp(ctx, async ({ root, adapter }) => {
+    await askRemove(root, FLY.id);
+    await sheetReady(root);
+    // looked up after the fresh read: the question first drawn with the cached rows is replaced with the rows
+    keyOn(region(root, "confirm-remove-custom").querySelector("button"), "Escape");
+    await waitFor(() => region(root, "confirm-remove-custom") === null, "the question closed");
+    ctx.assert.equal(sheet(root) !== null, true, "the sheet is still open");
+    await sheetReady(root);
+    ctx.assert.equal(menuButton(root, FLY.id) !== null, true, "the row is still there");
+    const stored = await adapter.transaction(["exercises"], "readonly", (tx) => tx.get("exercises", FLY.id));
+    ctx.assert.equal(stored?.id, FLY.id);
+  }, { prepare: addMine });
+});
+
+rule("picker sheet: Escape with nothing else open closes the sheet and puts focus back on the button that opened it", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    await openSheet(root);
+    await waitFor(() => document.activeElement === field(root, "search"), "focus in the search field on opening");
+    keyOn(field(root, "search"), "Escape");
+    await waitFor(() => sheet(root) === null, "the sheet closed");
+    await waitFor(() => document.activeElement === action(root, "choose-exercise"), "focus on the opener");
+    ctx.assert.equal(locked(root), false);
+  });
+});
+
+rule("picker sheet: a click or tap on the backdrop leaves the sheet open", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    const shown = await openSheet(root);
+    const backdrop = shown.querySelector(".sheet-backdrop");
+    backdrop.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    backdrop.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+    click(backdrop);
+    await nap(200);
+    ctx.assert.equal(sheet(root), shown, "the same sheet, not redrawn or closed");
+    ctx.assert.equal(locked(root), true);
+    await sheetReady(root);
+  });
+});
+
+rule("picker sheet: a redraw while the sheet is open and a rest timer runs keeps the trap, the body class, the inert page and focus in the sheet", async (ctx) => {
+  await withApp(ctx, async ({ root, app }) => {
+    await pickExercise(root, "bench", BENCH);
+    click(root.querySelector("li.set-row").querySelector('[data-action="edit-rest"]'));
+    setValue(await waitFor(() => field(root, "rest"), "the rest editor"), "5"); // 0:05
+    click(action(root, "save-rest"));
+    await waitFor(() => root.querySelector("li.set-row button.rest-time")?.textContent === "0:05", "the new rest");
+    await logOneSet(root, "8", "100", "kg");
+    const first = () => loggedRows(root)[0];
+    await waitFor(() => first().dataset.phase === "resting", "the timer to start");
+    const old = await openSheet(root);
+    action(root, "cancel-picker").focus(); // a button, not a field: a redraw nobody asked for does not wait for it
+    const body = root.ownerDocument.body;
+    const records = [];
+    const observer = new MutationObserver((list) => records.push(...list));
+    observer.observe(body, { attributes: true, attributeFilter: ["class"] });
+    for (const css of ["header.top", "nav.tabs"]) observer.observe($(root, css), { attributes: true, attributeFilter: ["inert"] });
+    ctx.assert.equal(first().dataset.phase, "resting", "the timer is still running at the redraw");
+    await app.renderInBackground();
+    await waitFor(() => sheet(root) !== null && sheet(root) !== old, "the redrawn sheet");
+    await sheetReady(root);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    observer.disconnect();
+    ctx.assert.deepEqual(records.map((r) => `${r.target.nodeName} ${r.attributeName}`), [], "the body class and the inert state never changed");
+    ctx.assert.equal(locked(root), true);
+    for (const css of ["header.top", "nav.tabs", "section.view > section.card"]) ctx.assert.equal($(root, css).inert, true, `${css} is inert`);
+    ctx.assert.equal(document.activeElement === action(root, "cancel-picker"), true, "focus on the same control in the new sheet");
+    const stops = tabStops(root);
+    keyOn(stops[stops.length - 1], "Tab");
+    ctx.assert.equal(document.activeElement === stops[0], true, "the trap works on the new sheet");
+    await waitFor(() => first().dataset.phase === "done", "the timer to run out", 8000);
+    ctx.assert.equal(locked(root), true, "still locked after the timer ran out");
+    ctx.assert.equal(sheet(root).contains(document.activeElement), true, "focus still in the sheet");
+    await sheetReady(root);
+  });
+});
+
+rule("picker sheet: after a hide, the notice and its Show it again button are inside the sheet, reachable, and bring the exercise back", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    await askRemove(root, CURL.id);
+    await sheetReady(root);
+    click(region(root, "confirm-remove-custom").querySelector('[data-action="confirm-remove-custom"]'));
+    await waitFor(() => noticeText(root).startsWith('Hid "Rope Curl".'), "the hide notice");
+    const notice = region(root, "notice");
+    ctx.assert.equal(dialogOf(root).contains(notice), true, "the notice is inside the sheet");
+    const again = notice.querySelector('[data-action="restore-hidden"]');
+    ctx.assert.equal(again.closest("[inert]"), null, "Show it again is not inert");
+    ctx.assert.equal(tabStops(root).includes(again), true, "Show it again is a tab stop in the sheet");
+    await sheetReady(root);
+    click(again);
+    await waitFor(() => noticeText(root) === '"Rope Curl" is back in the exercise list.', "the restored notice");
+    await waitFor(() => menuButton(root, CURL.id), "the row back in the list");
+    await sheetReady(root);
+  }, { prepare: useCurl });
 });
 
 // A custom press with the triceps as its one secondary muscle and 16 sets done yesterday: on the Body tab the triceps

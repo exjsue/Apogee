@@ -7,7 +7,7 @@
 // banner and no Offline section.
 
 import { h, button } from "./dom.js";
-import { renderLogView, freshLogState } from "./workout-view.js";
+import { renderLogView, freshLogState, releasePage } from "./workout-view.js";
 import { renderHistoryView, freshHistoryState } from "./history-view.js";
 import { freshBackupState } from "./backup-view.js";
 import { renderBodyView, freshBodyState } from "./body-view.js";
@@ -39,6 +39,7 @@ export async function mountApp(root, services) {
       state.body.selected = null; // an open muscle panel is not kept when the Body tab is left
       state.enter = true; // the new tab fades in, once
       askPickerFocus(null); // a picker focus request not used yet would otherwise fire on the way back (the picker stays open)
+      releasePage(); // the picker sheet's lock on the page; the New tab sets it again when it draws the sheet
     }
     state.tab = id;
     tabBar.dataset.active = id; // the bar slides now, not when the render finishes
