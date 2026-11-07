@@ -200,9 +200,8 @@
 - [ ] `button.small` is 36px high, under the 44px touch target; review it screen by screen (added 2026-10-31).
 - [ ] Logo SVG for the header: traced from the icon master, as its own prompt (added 2026-10-31).
 - [ ] Equipment icons and an `svgIcon` helper (`h()` cannot create SVG elements) (added 2026-10-31).
-- [ ] **Verify on iPhone (picker bottom sheet, 2026-11-01):** in Safari and Firefox Focus, the page behind the open sheet does not scroll (iOS Safari can ignore `overflow: hidden` on body for touch scrolling), the list scrolls inside the sheet, VoiceOver cannot reach the page behind (inert) and announces the dialog, and the safe area at the bottom is respected (added 2026-11-01).
+- [x] **Verify on iPhone (picker bottom sheet, 2026-11-01; verified 2026-11-07, all five checks passed, John's report):** in Safari and Firefox Focus, the page behind the open sheet does not scroll (iOS Safari can ignore `overflow: hidden` on body for touch scrolling), the list scrolls inside the sheet, VoiceOver cannot reach the page behind (inert) and announces the dialog, and the safe area at the bottom is respected (added 2026-11-01).
 - [ ] Picker sheet: backdrop taps and swipe-to-dismiss are deliberately absent (only Cancel and Escape close it); do not add them without a decision (added 2026-11-01).
-- [ ] Picker sheet: when the fresh list read replaces rows that hold focus, focus drops to the page body until a focus request runs; Escape pressed in that moment does not reach the sheet (Tab still lands in the sheet, the rest is inert) (added 2026-11-01).
 - [x] Bottom sheet exercise picker, with focus trap, scroll lock and Escape, and tests for each (added 2026-10-31; done 2026-11-01, not committed yet). Swipe-to-dismiss is not required (2026-11-01).
 - [ ] Finish workout always confirms (added 2026-10-31).
 - [ ] The elapsed timer computed from `startedAt` (added 2026-10-31).

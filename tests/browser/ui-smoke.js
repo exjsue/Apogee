@@ -4279,6 +4279,52 @@ rule("picker sheet: a redraw while the sheet is open and a rest timer runs keeps
   });
 });
 
+rule("picker sheet: a fresh list read that replaces the row holding focus keeps focus in the sheet (0, 50 and 200 ms), and Escape right then closes the sheet", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    await openSheet(root);
+    const doc = root.ownerDocument;
+    const pick = () => $(root, `[data-action="pick-exercise"][data-exercise-id="${BENCH}"]`);
+    const old = pick();
+    old.focus();
+    ctx.assert.equal(doc.activeElement === old, true, "the row has focus before the read");
+    const list = region(root, "exercise-list");
+    let first = null; // sampled in the microtask right after the rows are replaced
+    const observer = new MutationObserver(() => { first ??= doc.activeElement; });
+    observer.observe(list, { childList: true });
+    setValue(field(root, "search"), field(root, "search").value); // the same query: a fresh read that redraws the rows
+    await waitFor(() => !old.isConnected && list.dataset.state === "ready", "the rows replaced by the fresh read");
+    observer.disconnect();
+    const inSheet = (element) => element !== null && sheet(root).contains(element);
+    const at0 = first;
+    await nap(50);
+    const at50 = doc.activeElement;
+    await nap(150);
+    const at200 = doc.activeElement;
+    ctx.assert.deepEqual([at0, at50, at200].map(inSheet), [true, true, true], `focus in the sheet at 0, 50 and 200 ms (got ${[at0, at50, at200].map((el) => el?.nodeName).join(", ")})`);
+    ctx.assert.equal(doc.activeElement === pick(), true, "focus on the same row in the new list");
+    keyOn(doc.activeElement, "Escape"); // a real key goes to whatever has focus
+    await waitFor(() => sheet(root) === null, "the sheet closed by Escape", 1000);
+  });
+});
+
+rule("picker sheet: a fresh list read that filters out the row holding focus puts focus on the search field, and Escape then closes the sheet", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    await openSheet(root);
+    const doc = root.ownerDocument;
+    const old = $(root, `[data-action="pick-exercise"][data-exercise-id="${BENCH}"]`);
+    old.focus();
+    ctx.assert.equal(doc.activeElement === old, true, "the row has focus before the read");
+    setValue(field(root, "search"), "zzzz no such exercise"); // focus stays on the row; the new query matches nothing
+    const list = region(root, "exercise-list");
+    await waitFor(() => !old.isConnected && list.dataset.state === "ready", "the rows replaced by the fresh read");
+    ctx.assert.equal($(root, '[data-action="pick-exercise"]'), null, "no rows match the new query");
+    ctx.assert.equal(doc.activeElement === field(root, "search"), true, `focus on the search field (got ${doc.activeElement?.nodeName})`);
+    ctx.assert.equal(sheet(root).contains(doc.activeElement), true, "focus inside the sheet");
+    keyOn(doc.activeElement, "Escape");
+    await waitFor(() => sheet(root) === null, "the sheet closed by Escape", 1000);
+  });
+});
+
 rule("picker sheet: after a hide, the notice and its Show it again button are inside the sheet, reachable, and bring the exercise back", async (ctx) => {
   await withApp(ctx, async ({ root }) => {
     await askRemove(root, CURL.id);

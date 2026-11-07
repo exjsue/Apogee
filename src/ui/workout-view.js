@@ -98,12 +98,13 @@ export const releasePage = () => holdPage(null);
 // drawing; "" if focus is in the sheet on something without one; null if focus is not in the sheet.
 function sheetFocusKey() {
   const active = heldRoot?.ownerDocument.activeElement;
-  if (!active?.closest('[data-region="picker-sheet"]')) return null;
-  return ["data-action", "data-field", "data-exercise-id"]
+  return active?.closest('[data-region="picker-sheet"]') ? controlKey(active) : null;
+}
+const controlKey = (active) =>
+  ["data-action", "data-field", "data-exercise-id"]
     .filter((name) => active.hasAttribute(name))
     .map((name) => `[${name}="${CSS.escape(active.getAttribute(name))}"]`)
     .join("");
-}
 
 // Tab and Shift+Tab wrap inside the sheet's panel (everything outside it is inert as well).
 const FOCUSABLE = "button, input, select, textarea, a[href], [tabindex]";
@@ -905,6 +906,9 @@ function picker(ctx, lines) {
     // not draw, cache, or take the focus request that the newer render now owns (ctx.takePickerFocus).
     if (!ctx.isCurrent()) return;
     Object.assign(log, { query: search.value, muscle: filters.muscle ?? "", equipment: filters.equipment ?? "" });
+    // Focus on a control in the rows being replaced would drop to the page (where Escape misses the sheet).
+    const active = list.ownerDocument.activeElement;
+    const held = list.contains(active) ? controlKey(active) : null;
     drawRows(results, recent);
     restoreScroll();
     list.dataset.state = "ready";
@@ -920,6 +924,8 @@ function picker(ctx, lines) {
       const target = list.querySelector(focusSelector) ?? search;
       if (list.isConnected) target.focus();
       else requestAnimationFrame(() => target.focus());
+    } else if (held !== null && !list.contains(list.ownerDocument.activeElement)) {
+      ((held && list.querySelector(held)) || search).focus({ preventScroll: true }); // gone from the new rows: the search field
     }
   }
   search.addEventListener("input", narrow);
