@@ -63,15 +63,19 @@ function deepEqual(a, b) {
   return keysA.every((key) => Object.prototype.hasOwnProperty.call(b, key) && deepEqual(a[key], b[key]));
 }
 
+// A failure names the assertion's message (the optional last argument, as in node:assert) in front of the detail.
+// What passes is unchanged: the message is only read once an assertion has already failed.
+const failure = (message, detail) => new Error(message === undefined ? detail : `${typeof message === "string" ? message : show(message)}: ${detail}`);
+
 const assert = {
-  equal(actual, expected) {
-    if (!Object.is(actual, expected)) throw new Error(`expected ${show(expected)}, got ${show(actual)}`);
+  equal(actual, expected, message) {
+    if (!Object.is(actual, expected)) throw failure(message, `expected ${show(expected)}, got ${show(actual)}`);
   },
-  deepEqual(actual, expected) {
-    if (!deepEqual(actual, expected)) throw new Error(`expected ${show(expected)}, got ${show(actual)}`);
+  deepEqual(actual, expected, message) {
+    if (!deepEqual(actual, expected)) throw failure(message, `expected ${show(expected)}, got ${show(actual)}`);
   },
-  ok(value) {
-    if (!value) throw new Error(`expected a truthy value, got ${show(value)}`);
+  ok(value, message) {
+    if (!value) throw failure(message, `expected a truthy value, got ${show(value)}`);
   },
   async rejects(promise, pattern) {
     let rejected = false;
@@ -92,6 +96,29 @@ const assert = {
 // ---- tests that only make sense against real IndexedDB ----
 
 const browserOnlyRules = [
+  {
+    name: "runner: a failed assertion's error starts with the message it was given; without one the text is as before, and a passing assertion never throws",
+    async run(ctx) {
+      const thrown = (check) => {
+        try {
+          check();
+        } catch (error) {
+          return error.message;
+        }
+        return null;
+      };
+      assert.equal(thrown(() => ctx.assert.ok(false, "the workout is still open")), "the workout is still open: expected a truthy value, got false");
+      assert.equal(thrown(() => ctx.assert.equal(1, 2, "the set count")), "the set count: expected 2, got 1");
+      assert.equal(thrown(() => ctx.assert.deepEqual({ a: 1 }, { a: 2 }, "nothing stored changed")), 'nothing stored changed: expected {"a":2}, got {"a":1}');
+      assert.equal(thrown(() => ctx.assert.ok(false, 12)), "12: expected a truthy value, got false"); // a message that is not text is shown, not dropped
+      assert.equal(thrown(() => ctx.assert.ok(0)), "expected a truthy value, got 0");
+      assert.equal(thrown(() => ctx.assert.equal("a", "b")), 'expected "b", got "a"');
+      assert.equal(thrown(() => ctx.assert.deepEqual([1], [2])), "expected [2], got [1]");
+      assert.equal(thrown(() => ctx.assert.ok(1, "unused")), null);
+      assert.equal(thrown(() => ctx.assert.equal(3, 3, "unused")), null);
+      assert.equal(thrown(() => ctx.assert.deepEqual({ a: [1] }, { a: [1] }, "unused")), null);
+    },
+  },
   {
     name: "a failed save is gone for good: a brand-new connection sees zero records",
     async run(ctx) {
