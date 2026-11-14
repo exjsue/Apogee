@@ -5057,3 +5057,37 @@ rule("history detail: a tap on the name, the Records line or the Best set line t
     }
   }, { prepare: finishedWorkouts([[["5", "100"], ["3", "110"], ["8", "80"]]]), width: 390 });
 });
+
+// ---- button.small: the 44 px touch target, on the screens that draw one ----
+
+rule("styles: every small button drawn is at least 44 px high (the backup reminder, a template's row and its rename form, a workout's detail, Settings with a hidden exercise)", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    const seen = [];
+    const measure = (screen) => {
+      const buttons = [...root.querySelectorAll("button.small")].filter((b) => b.getClientRects().length > 0);
+      for (const b of buttons) seen.push({ screen, button: b.dataset.action ?? b.textContent, height: Math.round(b.getBoundingClientRect().height * 10) / 10 });
+      return buttons.length;
+    };
+    await waitFor(() => region(root, "backup-reminder") && !region(root, "backup-reminder").hidden && action(root, "start-template"), "the reminder and the template");
+    ctx.assert.ok(measure("New") >= 5, "the reminder's two buttons and the template's three");
+    click(action(root, "rename-template"));
+    await waitFor(() => action(root, "save-rename-template"), "the rename form");
+    measure("New, rename form");
+    click(action(root, "cancel-rename-template"));
+    await waitFor(() => action(root, "rename-template"), "the rename form to close");
+    await openWorkout(root, 0);
+    measure("History detail");
+    await goToTab(root, "settings");
+    await waitFor(() => $(root, '[data-region="hidden-exercises"] li[data-exercise-id]'), "the hidden exercise");
+    ctx.assert.ok(measure("Settings") >= 3, "the reminder's two buttons and the hidden exercise's");
+    layoutMeasures.push(`small buttons: ${seen.length} measured on 4 screens at 390 px, heights ${[...new Set(seen.map((s) => s.height))].sort((a, b) => a - b).join(", ")} px`);
+    ctx.assert.deepEqual(seen.filter((s) => s.height < 44), [], "small buttons under 44 px");
+  }, {
+    prepare: async (store) => {
+      await finishedWorkouts([[["5", "100"]]])(store);
+      await store.saveTemplate({ id: "t-a", name: "Push", exercises: [{ exerciseId: BENCH, setCount: 1 }] });
+      await store.saveExercise({ ...CURL, retired: true });
+    },
+    width: 390,
+  });
+});
