@@ -36,6 +36,7 @@ export const freshLogState = () => ({
   restoreOffer: null, // { id, name }: the notice after a hide offers "Show it again"
   confirmDiscard: false,
   confirmFinish: false,
+  confirmFinishLogged: false, // the Finish question when nothing is planned; dropped by renderLogView once it no longer applies
   confirmDeleteSetId: null,
   renamingTemplateId: null,
   confirmDeleteTemplateId: null,
@@ -201,6 +202,48 @@ function finishConfirm(ctx, plannedCount) {
   );
 }
 
+// Finish with nothing planned: a summary of what will be saved (the sets as the History row counts them, warm-ups
+// excluded). Not modal: Escape on it or Keep logging closes it, with focus back on Finish.
+function finishLoggedConfirm(ctx, session) {
+  const log = ctx.state.log;
+  const exercises = session.workout.entries.filter((entry) => entry.sets.length > 0).length;
+  const keep = () => {
+    log.confirmFinishLogged = false;
+    ctx.state.focus = '[data-action="finish"]';
+    return ctx.rerender();
+  };
+  return h(
+    "div",
+    {
+      class: "confirm",
+      role: "alertdialog",
+      "aria-label": "Confirm finish",
+      "data-region": "confirm-finish-logged",
+      "data-enter": "confirm-finish-logged",
+      onKeydown: (event) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        keep();
+      },
+    },
+    h("p", {}, `Finish workout? ${formatCount(exercises, "exercise")}, ${formatCount(session.workingCount, "set")}`),
+    button("Finish workout", {
+      class: "primary",
+      "data-action": "confirm-finish-logged",
+      onClick: () => perform(ctx, async () => {
+        try {
+          await ctx.services.logger.finishWorkout();
+        } catch (error) {
+          ctx.state.focus = '[data-action="keep-logging"]'; // the question is drawn again with the error: focus stays in it, so Escape still closes it
+          throw error;
+        }
+        Object.assign(log, { confirmFinishLogged: false, notice: "Workout finished. It is in History." });
+      }),
+    }),
+    button("Keep logging", { "data-action": "keep-logging", onClick: keep }),
+  );
+}
+
 function staleCard(ctx, session) {
   const log = ctx.state.log;
   const { logger } = ctx.services;
@@ -251,7 +294,6 @@ function staleCard(ctx, session) {
 
 function currentCard(ctx, session) {
   const log = ctx.state.log;
-  const { logger } = ctx.services;
   const started = session.status.kind !== "none";
   const empty = !started && session.blocks.length === 0; // nothing open and nothing planned: the centred empty state
   const card = h("section", { class: empty ? "card empty-state" : "card", "aria-label": "Current workout" });
@@ -291,6 +333,10 @@ function currentCard(ctx, session) {
     card.append(finishConfirm(ctx, session.plannedCount));
     return card;
   }
+  if (log.confirmFinishLogged) {
+    card.append(finishLoggedConfirm(ctx, session));
+    return card;
+  }
   card.append(h(
     "div",
     { class: "actions" },
@@ -303,10 +349,9 @@ function currentCard(ctx, session) {
           log.confirmFinish = true;
           return ctx.rerender();
         }
-        return perform(ctx, async () => {
-          await logger.finishWorkout();
-          log.notice = "Workout finished. It is in History.";
-        });
+        log.confirmFinishLogged = true;
+        ctx.state.focus = '[data-action="keep-logging"]';
+        return ctx.rerender();
       },
     }),
     button("Discard workout", {
@@ -1031,6 +1076,11 @@ export async function renderLogView(ctx) {
   stopTicker(ctx);
   stopElapsed(ctx);
   const session = await ctx.services.logger.getSession();
+  // The nothing-planned Finish question is shown only while it still applies, worked out from this drawing's session:
+  // an open (not stale) workout, at least one logged set, nothing planned, and no tab change since it opened. Once it
+  // stops applying it is dropped, so it never comes back by itself.
+  const open = session.status.kind !== "none" && session.status.kind !== "stale";
+  if (ctx.state.enter || !open || session.plannedCount > 0 || session.loggedCount === 0) log.confirmFinishLogged = false;
   const templates = await ctx.services.logger.listTemplates();
   const view = h("section", { class: "view", "aria-label": "New" });
   // The notice and the error line: drawn inside the picker sheet while it is open (the page behind it is inert, and

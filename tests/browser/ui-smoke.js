@@ -16,7 +16,7 @@ import { mountApp } from "../../src/ui/app.js";
 import { createOffline, CACHE_PREFIX } from "../../src/app/offline.js";
 import { createCatalogService, startAfterFirstPaint } from "../../src/app/catalog.js";
 import { createCatalogStore } from "../../src/storage/catalog-store.js";
-import { EXERCISE, makeDetails, rawCounts } from "../store-rules.js";
+import { EXERCISE, makeDetails, rawCounts, failAfter } from "../store-rules.js";
 import { incomingFile } from "../backup-rules.js";
 import { readImportContext, applyStrongPlan } from "../../src/importers/strong-apply.js";
 import { strongWorkoutId, strongExerciseId } from "../../src/importers/strong.js";
@@ -330,6 +330,7 @@ rule("ui: finishing the workout puts it in History, where its sets can be opened
     await pickExercise(root, "bench", BENCH);
     await logOneSet(root, "8", "100", "kg");
     click(await waitFor(() => action(root, "finish") && !action(root, "finish").disabled && action(root, "finish"), "the Finish button"));
+    click(await waitFor(() => action(root, "confirm-finish-logged"), "the Finish question"));
     await waitForText(root, "Workout finished");
     await waitForText(root, "No workout in progress");
     await goToTab(root, "history");
@@ -916,6 +917,228 @@ rule("ui: Add set shows no timer; finishing with unchecked sets asks first, then
     await waitForText(root, "Workout finished.");
     ctx.assert.equal(plannedRows(root).length, 0);
     ctx.assert.deepEqual(await rawCounts(adapter), { workouts: 1, entries: 1, sets: 1 });
+  });
+});
+
+// ---- Finish with nothing planned: a summary question first ----
+
+const finishQuestion = (root) => region(root, "confirm-finish-logged");
+const finishButton = (root) => waitFor(() => action(root, "finish") && !action(root, "finish").disabled && action(root, "finish"), "the Finish button");
+const openFinishQuestion = async (root) => {
+  click(await finishButton(root));
+  return waitFor(() => finishQuestion(root), "the Finish question");
+};
+// Everything a workout is stored as, to show that a step wrote nothing.
+const storedWorkout = (adapter) => adapter.transaction(["workouts", "entries", "sets", "meta"], "readonly", async (tx) => ({
+  workouts: await tx.getAll("workouts"), entries: await tx.getAll("entries"), sets: await tx.getAll("sets"), meta: await tx.getAll("meta"),
+}));
+// Picks an exercise once the picker's own read has finished, so no read of it is still under way afterwards.
+async function pickWhenReady(root, query, id) {
+  click(await waitFor(() => action(root, "choose-exercise"), "the Choose exercise button"));
+  await sheetReady(root);
+  setValue(field(root, "search"), query);
+  await sheetReady(root);
+  click(await waitFor(() => $(root, `[data-action="pick-exercise"][data-exercise-id="${id}"]`), "the exercise in the list"));
+  await waitFor(() => lastPlanned(root), "the first unchecked row");
+}
+const benchOneSet = async (root) => {
+  await pickWhenReady(root, "bench", BENCH);
+  await logOneSet(root, "8", "100", "kg");
+};
+
+rule("finish question: with nothing planned, Finish asks first: \"Finish workout? 1 exercise, 1 set\", an alertdialog, and nothing is stored before confirming", async (ctx) => {
+  await withApp(ctx, async ({ root, adapter }) => {
+    await benchOneSet(root);
+    const before = await storedWorkout(adapter);
+    const question = await openFinishQuestion(root);
+    ctx.assert.equal(question.getAttribute("role"), "alertdialog");
+    ctx.assert.equal(question.querySelector("p").textContent, "Finish workout? 1 exercise, 1 set");
+    ctx.assert.deepEqual([...question.querySelectorAll("button")].map((b) => [b.dataset.action, b.textContent]), [["confirm-finish-logged", "Finish workout"], ["keep-logging", "Keep logging"]]);
+    ctx.assert.equal(region(root, "confirm-finish"), null, "not the unchecked-sets question");
+    await nap(200);
+    ctx.assert.deepEqual(await storedWorkout(adapter), before, "nothing stored while the question is open");
+    ctx.assert.ok(!before.workouts[0].endedAt, "the workout is still open");
+  });
+});
+
+rule("finish question: two exercises with three working sets read \"2 exercises, 3 sets\"", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    await benchOneSet(root);
+    await logOneSet(root, "6", "100", "kg");
+    await pickWhenReady(root, "squat", SQUAT_BLOCK);
+    await logOneSet(root, "5", "120", "kg");
+    const question = await openFinishQuestion(root);
+    ctx.assert.equal(question.querySelector("p").textContent, "Finish workout? 2 exercises, 3 sets");
+  });
+});
+
+rule("finish question: a warm-up is not counted as a set (the History row's count)", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    await benchOneSet(root);
+    await logOneSet(root, "6", "100", "kg");
+    click(numberButtons(root)[0]);
+    await waitFor(() => numberButtons(root)[0].textContent === "W", "the first set marked as a warm-up");
+    const question = await openFinishQuestion(root);
+    ctx.assert.equal(question.querySelector("p").textContent, "Finish workout? 1 exercise, 1 set");
+  });
+});
+
+rule("finish question: Keep logging has focus when the question opens", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    await benchOneSet(root);
+    await openFinishQuestion(root);
+    await waitFor(() => document.activeElement === action(root, "keep-logging"), "focus on Keep logging");
+  });
+});
+
+for (const [how, close] of [
+  ["Keep logging", (root) => click(action(root, "keep-logging"))],
+  ["Escape", (root) => action(root, "keep-logging").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))],
+]) {
+  rule(`finish question: ${how} closes it, the workout stays open and unchanged, and focus is back on Finish`, async (ctx) => {
+    await withApp(ctx, async ({ root, adapter }) => {
+      await benchOneSet(root);
+      const before = await storedWorkout(adapter);
+      await openFinishQuestion(root);
+      await waitFor(() => document.activeElement === action(root, "keep-logging"), "focus on Keep logging");
+      close(root);
+      await waitFor(() => finishQuestion(root) === null && action(root, "finish"), "the question closed and Finish back");
+      await waitFor(() => document.activeElement === action(root, "finish"), "focus on Finish");
+      ctx.assert.ok(root.textContent.includes("Current workout") && !root.textContent.includes("No workout in progress"));
+      ctx.assert.deepEqual(await storedWorkout(adapter), before, "the stored workout is the same");
+    });
+  });
+}
+
+rule("finish question: Finish workout finishes it as before (the notice, History, its sets kept)", async (ctx) => {
+  await withApp(ctx, async ({ root, adapter }) => {
+    await benchOneSet(root);
+    await openFinishQuestion(root);
+    click(action(root, "confirm-finish-logged"));
+    await waitForText(root, "Workout finished. It is in History.");
+    await waitForText(root, "No workout in progress");
+    ctx.assert.equal(finishQuestion(root), null);
+    ctx.assert.deepEqual(await rawCounts(adapter), { workouts: 1, entries: 1, sets: 1 });
+    const [workout] = (await storedWorkout(adapter)).workouts;
+    ctx.assert.equal(typeof workout.endedAt, "string", "the workout has ended");
+    await goToTab(root, "history");
+    const row = await waitFor(() => $(root, '[data-action="open-workout"]'), "a workout in History");
+    ctx.assert.ok(row.textContent.includes("1 exercise · 1 set"));
+  });
+});
+
+rule("finish question: with an unchecked set planned, Finish shows the unchecked-sets question and not the summary", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    await benchOneSet(root);
+    click(action(root, "add-set"));
+    await waitFor(() => lastPlanned(root), "the new row");
+    click(await finishButton(root));
+    await waitFor(() => region(root, "confirm-finish"), "the unchecked-sets question");
+    await nap(200);
+    ctx.assert.equal(finishQuestion(root), null, "no summary question");
+  });
+});
+
+rule("finish question: once something is planned it is dropped, and it does not come back when the plan is empty again", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    await benchOneSet(root);
+    await openFinishQuestion(root);
+    click(action(root, "add-set")); // the exercise's own Add set, still drawn above the question
+    await waitFor(() => lastPlanned(root) && finishQuestion(root) === null, "a planned row, and the question gone");
+    click(lastPlanned(root).querySelector('[data-action="delete-set"]'));
+    click(await waitFor(() => action(root, "confirm-delete-set"), "the delete question"));
+    await waitFor(() => plannedRows(root).length === 0 && action(root, "finish"), "the planned row deleted");
+    await nap(300);
+    ctx.assert.equal(finishQuestion(root), null, "the summary question did not come back by itself");
+    ctx.assert.equal(region(root, "confirm-finish"), null, "nor the unchecked-sets one");
+  });
+});
+
+// The real finish through a store whose first write fails (failAfter), so the store's own rollback is what is checked.
+rule("finish question: a finish that fails stores nothing, leaves the workout open and the question up with the error shown, Escape still closes it, and nothing is rejected unhandled", async (ctx) => {
+  const rejections = [];
+  const onRejection = (event) => rejections.push(String(event.reason));
+  window.addEventListener("unhandledrejection", onRejection);
+  try {
+    await withApp(ctx, async ({ root, adapter, services }) => {
+      await benchOneSet(root);
+      const before = await storedWorkout(adapter);
+      const real = services.logger.finishWorkout;
+      services.logger.finishWorkout = createLogger(createStore(failAfter(adapter, { puts: 0 }))).finishWorkout;
+      await openFinishQuestion(root);
+      click(action(root, "confirm-finish-logged"));
+      await waitFor(() => errorText(root) !== "", "the error notice");
+      ctx.assert.ok(errorText(root).includes("injected failure"), errorText(root));
+      ctx.assert.equal(region(root, "view-error").getAttribute("role"), "alert");
+      ctx.assert.ok(finishQuestion(root) !== null, "the question is still shown");
+      ctx.assert.ok(root.textContent.includes("Current workout") && !root.textContent.includes("No workout in progress") && !root.textContent.includes("Workout finished"), "the workout is still open");
+      ctx.assert.deepEqual(await storedWorkout(adapter), before, "nothing stored changed");
+      await waitFor(() => document.activeElement === action(root, "keep-logging"), "focus on Keep logging after the failure");
+      keyOn(action(root, "keep-logging"), "Escape");
+      await waitFor(() => finishQuestion(root) === null && action(root, "finish"), "the question closed and Finish back");
+      await waitFor(() => document.activeElement === action(root, "finish"), "focus on Finish");
+      ctx.assert.deepEqual(await storedWorkout(adapter), before, "still nothing stored");
+      // the same workout finishes once the store works again
+      services.logger.finishWorkout = real;
+      await openFinishQuestion(root);
+      click(action(root, "confirm-finish-logged"));
+      await waitForText(root, "Workout finished. It is in History.");
+      ctx.assert.deepEqual(await rawCounts(adapter), { workouts: 1, entries: 1, sets: 1 });
+      await nap(50);
+    });
+  } finally {
+    window.removeEventListener("unhandledrejection", onRejection);
+  }
+  ctx.assert.deepEqual(rejections, [], "no unhandled rejection");
+});
+
+rule("finish question: deleting the logged set drops it and disables Finish, and logging a new set does not bring it back", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    await benchOneSet(root);
+    await openFinishQuestion(root);
+    click(loggedRows(root)[0].querySelector('[data-action="delete-set"]')); // the set's own delete, still drawn above the question
+    click(await waitFor(() => action(root, "confirm-delete-set"), "the delete question"));
+    await waitFor(() => loggedRows(root).length === 0 && finishQuestion(root) === null, "the set deleted and the question gone");
+    if (action(root, "finish")) ctx.assert.equal(action(root, "finish").disabled, true, "Finish is disabled with no logged set");
+    if (!action(root, "add-set") && !lastPlanned(root)) await pickWhenReady(root, "bench", BENCH);
+    await logOneSet(root, "8", "100", "kg");
+    await finishButton(root);
+    await nap(300);
+    ctx.assert.equal(finishQuestion(root), null, "the question did not come back by itself");
+  });
+});
+
+rule("finish question: a workout that turns stale drops it, and Continue does not bring it back", async (ctx) => {
+  await withApp(ctx, async ({ root, adapter, app }) => {
+    await benchOneSet(root);
+    await openFinishQuestion(root);
+    // the clock passing 12 hours, written as an older start (as staleSetup does)
+    await adapter.transaction(["workouts"], "readwrite", async (tx) => {
+      const [workout] = await tx.getAll("workouts");
+      await tx.put("workouts", { ...workout, startedAt: new Date(Date.now() - 14 * HOUR).toISOString() });
+    });
+    await app.render();
+    await waitFor(() => region(root, "stale-workout") && finishQuestion(root) === null, "the unfinished-workout card, without the question");
+    click(action(root, "continue-stale"));
+    await finishButton(root);
+    await nap(300);
+    ctx.assert.equal(finishQuestion(root), null, "the question did not come back after Continue");
+    ctx.assert.equal(region(root, "confirm-finish"), null, "nor the unchecked-sets one");
+  });
+});
+
+rule("finish question: a tab change drops it; back on the New tab the workout is open and unchanged and Finish is offered again", async (ctx) => {
+  await withApp(ctx, async ({ root, adapter }) => {
+    await benchOneSet(root);
+    const before = await storedWorkout(adapter);
+    await openFinishQuestion(root);
+    await goToTab(root, "history");
+    await goToTab(root, "log");
+    await finishButton(root);
+    await nap(300);
+    ctx.assert.equal(finishQuestion(root), null, "the question is gone after the tab change");
+    ctx.assert.ok(root.textContent.includes("Current workout") && !root.textContent.includes("No workout in progress"), "the workout is still open");
+    ctx.assert.deepEqual(await storedWorkout(adapter), before, "the stored workout is the same");
   });
 });
 
@@ -1841,7 +2064,8 @@ rule("elapsed: the interval is cleared on finish, discard and leaving the Log ta
       ctx.assert.equal(app.state.log.stopElapsed, null);
       await goToTab(root, "log");
       await waitFor(() => elapsedOf(root) && live.size === 1, "the interval to start again");
-      click(action(root, "finish")); // all sets are checked: finishes without a question
+      click(action(root, "finish")); // all sets are checked: only the summary question, no unchecked sets to remove
+      click(await waitFor(() => action(root, "confirm-finish-logged"), "the Finish question"));
       await waitFor(() => !elapsedOf(root) && live.size === 0, "the interval to be cleared after finishing");
       ctx.assert.equal(app.state.log.stopElapsed, null);
       await pickExercise(root, "bench", BENCH);

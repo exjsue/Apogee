@@ -203,7 +203,7 @@
 - [x] **Verify on iPhone (picker bottom sheet, 2026-11-01; verified 2026-11-07, all five checks passed, John's report):** in Safari and Firefox Focus, the page behind the open sheet does not scroll (iOS Safari can ignore `overflow: hidden` on body for touch scrolling), the list scrolls inside the sheet, VoiceOver cannot reach the page behind (inert) and announces the dialog, and the safe area at the bottom is respected (added 2026-11-01).
 - [ ] Picker sheet: backdrop taps and swipe-to-dismiss are deliberately absent (only Cancel and Escape close it); do not add them without a decision (added 2026-11-01).
 - [x] Bottom sheet exercise picker, with focus trap, scroll lock and Escape, and tests for each (added 2026-10-31; done 2026-11-01, not committed yet). Swipe-to-dismiss is not required (2026-11-01).
-- [ ] Finish workout always confirms (added 2026-10-31).
+- [x] Finish workout always confirms (added 2026-10-31). Done 2026-11-14 for the open workout (DECISIONS.md); the stale workout's Finish is its own item below.
 - [ ] The elapsed timer computed from `startedAt` (added 2026-10-31).
 - [ ] Browser tests for the History detail collapse toggle: cards start collapsed, a click expands and flips `aria-expanded` (and the Best set line hides), and a redraw keeps open cards open (added 2026-10-31).
 - [ ] Browser tests for the "Finished" line rules: shown for a valid `endedAt` at or after `startedAt`, omitted otherwise (added 2026-10-31).
@@ -229,3 +229,9 @@
 - [ ] Custom exercises have no equipment, so they show the fallback icon; decide if that is right (added 2026-10-31).
 - [ ] Tests for the planned-but-unlogged variant of the empty state (exercises planned, no set logged: plain card, plain Add button) (added 2026-10-31).
 - [ ] The picker-menu "focus back after Cancel" flake: now 3 failures in about 15 full runs on 2026-10-31 (both motion modes); investigate before the bottom sheet (added 2026-10-31).
+- [ ] Finish: merge the two Finish confirms (the unchecked-sets question and the nothing-planned summary) and re-check both when active logging is reworked (added 2026-11-14).
+- [ ] Finish: the stale workout's Finish (`finish-stale`) still finishes without a question (added 2026-11-14).
+- [ ] Finish: the old unchecked-sets flag (`log.confirmFinish`) is still a stored flag; it is only hidden while nothing is planned, so it can come back by itself once a set is planned again (inference from the code, untested) (added 2026-11-14).
+- [x] Tests: the headless-Chrome driver script for the browser suite is not in the repo (it lives in a session scratchpad folder) (added 2026-11-14). Done 2026-11-14: `tools/drive.mjs` and `tools/loop.ps1` (the loop's log goes to the temp folder, not the repo). CLAUDE.md's "Browser test method" still says the driver is not in the repo; John to update.
+- [ ] Finish, behavior difference between the two questions when the finish fails (added 2026-11-14): both keep the workout open, store nothing, keep the question and show the error line. Only the nothing-planned question puts focus back on Keep logging and closes on Escape; after a failure in the unchecked-sets question (`confirm-finish`) focus falls to the page, and that question has no Escape handling at all. The unchecked-sets failure path has no browser rule.
+- [ ] Finish: if `finishWorkout` saves the workout but its second write (`setContinuedWorkoutId(null)`, a separate transaction in `src/app/logger.js`) fails, the workout is finished and the screen shows an error (inference from the code, untested; both questions and `finish-stale`) (added 2026-11-14).
