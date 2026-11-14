@@ -2083,6 +2083,24 @@ rule("elapsed: the interval is cleared on finish, discard and leaving the Log ta
   }
 });
 
+rule("elapsed: the time is worked out from the stored start, never counted: an older start reads its real age at once and after a tick, and a tick stores nothing", async (ctx) => {
+  await withApp(ctx, async ({ root, adapter, app }) => {
+    await benchOneSet(root);
+    await adapter.transaction(["workouts"], "readwrite", async (tx) => {
+      const [workout] = await tx.getAll("workouts");
+      await tx.put("workouts", { ...workout, startedAt: new Date(Date.now() - (HOUR + 5 * 60 * 1000)).toISOString() });
+    });
+    await app.render();
+    const timer = await waitFor(() => (/^1:05:\d\d$/.test(elapsedOf(root)?.textContent ?? "") ? elapsedOf(root) : null), "the timer reading 1:05:xx straight after the redraw");
+    const stored = await storedWorkout(adapter);
+    const before = timer.textContent;
+    await waitFor(() => timer.textContent !== before, "the timer to tick", 3500);
+    ctx.assert.ok(/^1:05:\d\d$/.test(timer.textContent), `after a tick: ${timer.textContent}`);
+    ctx.assert.equal(elapsedOf(root), timer, "the same element");
+    ctx.assert.deepEqual(await storedWorkout(adapter), stored, "a tick stored something");
+  });
+});
+
 // ---- layout, measured in an iframe of the given width with the real stylesheet ----
 
 export const layoutMeasures = [];

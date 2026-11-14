@@ -205,7 +205,9 @@
 - [ ] Picker sheet: backdrop taps and swipe-to-dismiss are deliberately absent (only Cancel and Escape close it); do not add them without a decision (added 2026-11-01).
 - [x] Bottom sheet exercise picker, with focus trap, scroll lock and Escape, and tests for each (added 2026-10-31; done 2026-11-01, not committed yet). Swipe-to-dismiss is not required (2026-11-01).
 - [x] Finish workout always confirms (added 2026-10-31). Done 2026-11-14 for the open workout (DECISIONS.md); the stale workout's Finish is its own item below.
-- [ ] The elapsed timer computed from `startedAt` (added 2026-10-31).
+- [x] The elapsed timer computed from `startedAt` (added 2026-10-31). Already built 2026-10-24 (`src/ui/elapsed.js`, DECISIONS.md); verified 2026-11-14 against the active-logging requirements, and one browser rule added (the time follows the stored start, and a tick stores nothing).
+- [ ] Active logging: nothing beyond the elapsed timer is written down as decided. Any new screen or layout for it needs John's decision first (added 2026-11-14).
+- [ ] Elapsed timer, untested: a real keyboard typing through a tick (the rule sets the field's value by script, then checks value, cursor and focus after the tick), the timer stopping after a backup import, and the iPhone (added 2026-11-14).
 - [ ] Browser tests for the History detail collapse toggle: cards start collapsed, a click expands and flips `aria-expanded` (and the Best set line hides), and a redraw keeps open cards open (added 2026-10-31).
 - [ ] Browser tests for the "Finished" line rules: shown for a valid `endedAt` at or after `startedAt`, omitted otherwise (added 2026-10-31).
 - [ ] History detail: check the Back button chevron and how the top bar wraps on narrow screens (added 2026-10-31).
