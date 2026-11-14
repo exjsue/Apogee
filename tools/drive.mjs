@@ -27,11 +27,26 @@ try {
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
   let id = 0;
   const pending = new Map();
-  ws.onmessage = (m) => { const msg = JSON.parse(m.data); if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); } };
+  ws.onmessage = (m) => {
+    const msg = JSON.parse(m.data);
+    if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); }
+    else if (msg.method === "Runtime.bindingCalled" && msg.params.name === "apogeeKey") pressKey(msg.params.payload, msg.sessionId);
+  };
   const send = (method, params = {}, sessionId) => new Promise((res) => { const n = ++id; pending.set(n, res); ws.send(JSON.stringify({ id: n, method, params, sessionId })); });
+  // A rule that needs a real key press (a scripted key event never activates a button) calls window.apogeeKey("Enter")
+  // or ("Space"); the press goes to whatever has focus in the page. Without this driver the function does not exist.
+  const KEYS = { Enter: { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" }, Space: { key: " ", code: "Space", windowsVirtualKeyCode: 32, text: " " } };
+  const pressKey = async (name, sid) => {
+    const key = KEYS[name];
+    if (!key) return;
+    await send("Input.dispatchKeyEvent", { type: "keyDown", ...key }, sid);
+    await send("Input.dispatchKeyEvent", { type: "keyUp", key: key.key, code: key.code, windowsVirtualKeyCode: key.windowsVirtualKeyCode }, sid);
+  };
   const { result: { targetId } } = await send("Target.createTarget", { url: "about:blank" });
   const { result: { sessionId } } = await send("Target.attachToTarget", { targetId, flatten: true });
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: mode }] }, sessionId);
+  await send("Runtime.enable", {}, sessionId);
+  await send("Runtime.addBinding", { name: "apogeeKey" }, sessionId);
   await send("Page.navigate", { url: `http://127.0.0.1:${port}/tests/browser/index.html` }, sessionId);
   const evalJs = async (expr) => (await send("Runtime.evaluate", { expression: expr, returnByValue: true }, sessionId)).result?.result?.value;
   let done = false;

@@ -5058,6 +5058,39 @@ rule("history detail: a tap on the name, the Records line or the Best set line t
   }, { prepare: finishedWorkouts([[["5", "100"], ["3", "110"], ["8", "80"]]]), width: 390 });
 });
 
+// A scripted key event never activates a button, so the page alone can only check what the browser's own Enter and
+// Space handling depends on: a real enabled button in the tab order that takes focus, and no handler cancelling the
+// keys. Run by tools/drive.mjs, the rule also asks it for real key presses (window.apogeeKey) and checks the card.
+rule("history detail: the card toggle is an enabled, focusable button and nothing cancels Enter or Space on it; real Enter and Space presses (sent by tools/drive.mjs) open and close the card", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    await openWorkout(root, 0);
+    const toggle = () => root.querySelector(".entry .entry-toggle");
+    const open = () => toggle().getAttribute("aria-expanded") === "true";
+    ctx.assert.ok(toggle() instanceof HTMLButtonElement && !toggle().disabled && toggle().tabIndex === 0, "a real, enabled button in the tab order");
+    toggle().focus();
+    ctx.assert.equal(document.activeElement, toggle(), "the toggle takes focus");
+    for (const key of ["Enter", " "]) {
+      for (const type of ["keydown", "keyup"]) {
+        const event = new KeyboardEvent(type, { key, bubbles: true, cancelable: true });
+        toggle().dispatchEvent(event);
+        ctx.assert.equal(event.defaultPrevented, false, `${type} of ${JSON.stringify(key)} is cancelled by a handler`);
+      }
+    }
+    ctx.assert.equal(open(), false, "still collapsed: a scripted key event is not a press");
+    if (typeof window.apogeeKey !== "function") {
+      layoutMeasures.push("card toggle: real Enter and Space presses were NOT sent (the page was not run by tools/drive.mjs)");
+      return;
+    }
+    for (const [key, want] of [["Enter", true], ["Space", false], ["Space", true], ["Enter", false]]) {
+      toggle().focus();
+      window.apogeeKey(key);
+      await waitFor(() => open() === want, `a real ${key} press to ${want ? "open" : "close"} the card`);
+      ctx.assert.equal(root.querySelector(".entry .entry-sets").hidden, !want, "the set list follows the toggle");
+      ctx.assert.equal(document.activeElement, toggle(), "focus stays on the toggle");
+    }
+  }, { prepare: finishedWorkouts([[["5", "100"], ["3", "110"]]]) });
+});
+
 // ---- button.small: the 44 px touch target, on the screens that draw one ----
 
 rule("styles: every small button drawn is at least 44 px high (the backup reminder, a template's row and its rename form, a workout's detail, Settings with a hidden exercise)", async (ctx) => {

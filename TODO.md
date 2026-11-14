@@ -223,7 +223,7 @@
 - [ ] Tests: the two 10 ms loop rules (Edit then Cancel, menu then Escape) are weak guards; they passed on code without the focus fix. Only the 0 ms loops catch it (added 2026-11-01).
 - [ ] Tests: consider a bounded retry on `deleteDatabase` in the browser runner if other rules end while a picker read is still running (blocked-delete failures at positions 369 and 440 had that cause; two rules now wait for the list's `data-state="ready"`) (added 2026-11-01).
 - [ ] The picker-menu "focus back after Cancel" flake: now 2 failures in about 10 full runs on 2026-10-31, both in no-preference mode. Investigate before the bottom sheet: run that single rule 30 times and report the rate, the full error text and what it waits on; read-only first (added 2026-10-31).
-- [ ] History detail toggle: tests for Enter and Space on the button and its focus outline (added 2026-10-31).
+- [x] History detail toggle: tests for Enter and Space on the button and its focus outline (added 2026-10-31). Done 2026-11-14 for Enter and Space: one browser rule; real key presses are sent by `tools/drive.mjs` (`window.apogeeKey`), and a page opened by hand runs only the in-page checks and says so in a NOTE line of its report. The focus outline is still untested (the earlier toggle item above stays open for it and for a real pointer; the test page's own document does not load app.css).
 - [ ] The picker-menu "focus back after Cancel" flake happened again on 2026-10-31 (first no-preference run of the card-header change; the next three runs passed); see the earlier flake entry (added 2026-10-31).
 - [ ] Use `equipmentIcon` in the picker rows (added 2026-10-31).
 - [ ] Header logo SVG: traced, with its own prompt (added 2026-10-31).
