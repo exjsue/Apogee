@@ -1086,6 +1086,9 @@ export async function renderLogView(ctx) {
   // The notice and the error line: drawn inside the picker sheet while it is open (the page behind it is inert, and
   // "Show it again" must stay reachable), otherwise at the top of the view.
   const inSheet = log.pickerOpen && session.status.kind !== "stale";
+  // A drawing with no picker uses up its picker focus request: carried on, it would fire on a later picker nobody asked
+  // focus for (the picker coming back after Continue on a stale workout). A newer render already has its own copy.
+  if (!inSheet) ctx.takePickerFocus();
   const lines = [];
 
   if (log.notice) {

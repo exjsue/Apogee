@@ -4322,6 +4322,32 @@ rule("picker menu: a focus request not taken before a tab switch does not move f
   }, { prepare: addMine });
 });
 
+// The same request, left unused by a drawing that has no picker and is not a tab change: the menu tap asks for focus on
+// Edit exercise, its picker's read is held, and the next redraw finds the workout stale (the card, no picker).
+// Continue brings the picker back without anyone asking again; the old request must not fire then.
+rule("picker menu: a focus request not taken before a redraw without the picker (the workout turned stale) does not move focus when the picker comes back", async (ctx) => {
+  await withApp(ctx, async ({ root, adapter, app, services }) => {
+    await benchOneSet(root); // an open workout
+    await openPicker(root);
+    await sheetReady(root);
+    const reading = holdFirstCall(services.logger, "findExercises");
+    click(menuButton(root, FLY.id));
+    await waitFor(() => reading.held, "the menu render's list read, held");
+    await adapter.transaction(["workouts"], "readwrite", async (tx) => {
+      const [workout] = await tx.getAll("workouts");
+      await tx.put("workouts", { ...workout, startedAt: new Date(Date.now() - 14 * HOUR).toISOString() });
+    });
+    await app.render(); // (renderInBackground would wait here: the search field has focus)
+    await waitFor(() => region(root, "stale-workout") && sheet(root) === null, "the unfinished-workout card, without the picker");
+    reading.release();
+    click(action(root, "continue-stale"));
+    const edit = await waitFor(() => action(root, "edit-custom"), "the picker back, its menu still open");
+    await sheetReady(root);
+    await nap(40);
+    ctx.assert.equal(document.activeElement === (action(root, "edit-custom") ?? edit), false, "focus moved to Edit exercise");
+  }, { prepare: addMine });
+});
+
 // ---- the picker as a modal bottom sheet ----
 
 const sheet = (root) => region(root, "picker-sheet");
