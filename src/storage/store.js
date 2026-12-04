@@ -32,7 +32,7 @@ import {
   createWorkSet,
   createTemplate,
 } from "../domain/model.js";
-import { WORKOUT_META_KEYS, SESSION_CONFLICT, WORKOUT_CHANGED, CATALOG_VERSION_META_KEY } from "./schema.js";
+import { WORKOUT_META_KEYS, SESSION_CONFLICT, WORKOUT_CHANGED, CATALOG_VERSION_META_KEY, CONTINUED_WORKOUT_KEY } from "./schema.js";
 import { normalizePlan, emptyPlan } from "../domain/workout-plan.js";
 import { requireFreeName } from "../domain/exercise-names.js";
 
@@ -40,7 +40,6 @@ const SCHEMA_KEY = "schemaVersion";
 // Settings kept in meta. Meta is not part of exports or imports.
 const PREFERRED_UNIT_KEY = "preferredUnit";
 const DEFAULT_PREFERRED_UNIT = "lb";
-const CONTINUED_WORKOUT_KEY = "continuedWorkoutId";
 const SEED_VERSION_KEY = "seedVersion";
 const PERSIST_STATUS_KEY = "persistStatus";
 // The unchecked sets of the session and the one running rest timer live in meta

@@ -19,6 +19,8 @@ import {
 } from "../src/backup/backup.js";
 import { EXERCISE, makeDetails, rawCounts, failAfter } from "./store-rules.js";
 import { SEED_EXERCISES, SEED_VERSION } from "../src/domain/seed.js";
+import { createLogger } from "../src/app/logger.js";
+import { CONTINUED_WORKOUT_KEY } from "../src/storage/schema.js";
 
 export const NOW = "2026-10-22T12:00:00.000Z";
 const DATA_STORES = ["exercises", "workouts", "entries", "sets"];
@@ -770,6 +772,38 @@ rule("a failing import leaves the previous data fully intact, including after re
   assert.equal(await snapshot(backup), before);
   await backup.importFromText(incoming, { confirmReplace: true }); // works once the fault is gone
   assert.deepEqual(parse(await snapshot(backup)).data, parse(incoming).data);
+});
+
+rule("import: a workout continued before the restore is unfinished and stale in the backup, so it asks again", async (ctx) => {
+  const { assert } = ctx;
+  const { store, backup } = await openBackup(ctx);
+  await store.seedExercises(SEED_EXERCISES, SEED_VERSION);
+  const clock = { time: Date.parse(NOW) };
+  const logger = createLogger(store, { now: () => new Date(clock.time) });
+  await logger.logSet({ exerciseId: "seed-barbell-bench-press", reps: "8", weight: "100", weightUnit: "kg" });
+  const saved = await backup.exportToText({ now: NOW }); // the workout is unfinished in the backup
+  clock.time += 20 * 60 * 60 * 1000;
+  assert.equal((await logger.getStatus()).kind, "stale");
+  assert.equal((await logger.continueWorkout()).kind, "active");
+  await backup.importFromText(saved, { confirmReplace: true });
+  const status = await logger.getStatus();
+  assert.equal(status.kind, "stale", "the restored workout must not stay continued");
+  assert.equal(await store.getContinuedWorkoutId(), null);
+});
+
+rule("import: a failing restore keeps the data and the continued workout", async (ctx) => {
+  const { assert } = ctx;
+  const { adapter, store, backup } = await openBackup(ctx);
+  await seedFull(store);
+  await store.setContinuedWorkoutId("w1");
+  const before = await snapshot(backup);
+  // meta deletes in order: plan, timer, continued workout, catalog version
+  for (const fault of [{ deletes: 2 }, { deletes: 3 }]) {
+    const failing = createBackup(failAfter(adapter, fault));
+    await assert.rejects(failing.importFromText(incomingFile(), { confirmReplace: true }), /injected failure/);
+    assert.equal(await snapshot(backup), before);
+    assert.equal(await metaValue(adapter, CONTINUED_WORKOUT_KEY), "w1");
+  }
 });
 
 // ---- schema version 2: defaultRestSeconds on exercises ----

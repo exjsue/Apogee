@@ -615,7 +615,11 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
         expectRev: plan.rev,
       });
     });
-    await store.setContinuedWorkoutId(null);
+    try {
+      await store.setContinuedWorkoutId(null);
+    } catch {
+      // Safe to ignore: the workout is already saved as finished, and a leftover id only matches an unfinished workout.
+    }
     return saved.workout;
   }
 

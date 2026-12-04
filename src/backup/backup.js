@@ -16,7 +16,7 @@ import {
 } from "../domain/model.js";
 import { withSeedGrouping } from "../domain/seed.js";
 import { snoozeUntil } from "../domain/backup-reminder.js";
-import { WORKOUT_META_KEYS, CATALOG_VERSION_META_KEY } from "../storage/schema.js";
+import { WORKOUT_META_KEYS, CATALOG_VERSION_META_KEY, CONTINUED_WORKOUT_KEY } from "../storage/schema.js";
 
 // Keys in meta. Meta is not part of exports, so none of these travel in a backup.
 const LAST_EXPORT_KEY = "lastExportAt";
@@ -418,7 +418,7 @@ export function createBackup(adapter) {
   // Replaces ALL existing data with the file's contents, templates included. Nothing is merged: a file from
   // before schema version 4 (no templates section) leaves no templates.
   // The schema version and lastExportAt in meta are left alone; neither is
-  // read from the file. The session's planned sets and running timer are removed.
+  // read from the file. The session's planned sets, running timer and continued workout are removed.
   // Resolves with the counts of imported records.
   async function importFromText(text, { confirmReplace, maxBytes } = {}) {
     if (confirmReplace !== true) {
@@ -439,6 +439,8 @@ export function createBackup(adapter) {
       // replaced (exercise ids, set ids), so they go in the same transaction.
       await tx.delete("meta", WORKOUT_META_KEYS.plan);
       await tx.delete("meta", WORKOUT_META_KEYS.timer);
+      // A Continue chosen before belongs to the replaced data: a restored unfinished workout is judged afresh.
+      await tx.delete("meta", CONTINUED_WORKOUT_KEY);
       // Whatever catalog state there was belongs to the replaced data, so a later sync must run again.
       await tx.delete("meta", CATALOG_VERSION_META_KEY);
     });

@@ -6,6 +6,7 @@ import { createStore } from "../src/storage/store.js";
 import { createLogger } from "../src/app/logger.js";
 import { SEED_EXERCISES, SEED_VERSION } from "../src/domain/seed.js";
 import { rawCounts, failAfter } from "./store-rules.js";
+import { CONTINUED_WORKOUT_KEY } from "../src/storage/schema.js";
 
 export const loggerRules = [];
 const rule = (name, run) => loggerRules.push({ name, run });
@@ -293,6 +294,45 @@ rule("logger stale: Finish ends it at its last activity, not now", async (ctx) =
   assert.equal(await store.getContinuedWorkoutId(), null);
   const set = await logger.logSet(bench("5", "100")); // now a new workout starts
   assert.equal((await logger.getCurrent()).workout.startedAt, set.completedAt);
+});
+
+rule("logger finish: if clearing the continued workout fails after the save, Finish still succeeds", async (ctx) => {
+  const { assert } = ctx;
+  const adapter = ctx.createAdapter();
+  // Fails only the delete of the continued workout id, which finishWorkout writes after the finished workout.
+  const failing = {
+    open: () => adapter.open(),
+    close: () => adapter.close(),
+    transaction: (storeNames, mode, fn) => adapter.transaction(storeNames, mode, (tx) => fn({
+      get: (...args) => tx.get(...args),
+      getAll: (...args) => tx.getAll(...args),
+      getAllByIndex: (...args) => tx.getAllByIndex(...args),
+      put: (...args) => tx.put(...args),
+      clear: (...args) => tx.clear(...args),
+      delete: (name, key) => (name === "meta" && key === CONTINUED_WORKOUT_KEY ? Promise.reject(new Error("injected failure")) : tx.delete(name, key)),
+    })),
+  };
+  const store = createStore(failing);
+  await store.open();
+  await store.seedExercises(SEED_EXERCISES, SEED_VERSION);
+  const clock = { time: Date.parse(START) };
+  const logger = createLogger(store, { now: () => new Date(clock.time) });
+  const first = await logger.addSet(BENCH);
+  await logger.checkSet(first.id, { reps: "8", weight: "100" });
+  await logger.addSet(BENCH); // left unchecked
+  assert.ok((await store.getRunningTimer()) !== null);
+  clock.time += 20 * HOUR;
+  await logger.continueWorkout();
+  const finished = await logger.finishWorkout({ removeUnchecked: true });
+  assert.ok(finished.endedAt !== null);
+  assert.equal(await store.getContinuedWorkoutId(), finished.id, "the injected failure must have happened");
+  adapter.close();
+  const reloaded = createStore(adapter);
+  await reloaded.open();
+  assert.equal((await reloaded.getWorkout(finished.id)).endedAt, finished.endedAt);
+  assert.equal(await reloaded.getWorkoutPlan(), null);
+  assert.equal(await reloaded.getRunningTimer(), null);
+  assert.deepEqual(await createLogger(reloaded, { now: () => new Date(clock.time) }).getStatus(), { kind: "none" });
 });
 
 rule("logger stale: Discard removes it and everything in it", async (ctx) => {
