@@ -57,6 +57,40 @@ test("warm-up sets are excluded", () => {
   assert.equal(r.skipped.badTimestamps, 0);
 });
 
+// Owner's decision 2026-12-04 (DECISIONS.md): a timed set counts as one full working set; its duration is ignored.
+test("a timed set (durationSeconds, no reps) counts as one full set, primary and secondary, whatever its duration", () => {
+  const plankLike = exercise("hold", ["abs"], ["obliques"]);
+  const short = set(IN, { durationSeconds: 10, weightValue: 0, weightUnit: "kg" });
+  const long = set(IN, { durationSeconds: 600, weightValue: 0, weightUnit: "kg" });
+  const r = load([workout(entry("hold", short, long))], [plankLike]);
+  assert.deepEqual(row(r, "abs"), { weighted: 2, primarySets: 2, secondarySets: 0 });
+  assert.deepEqual(row(r, "obliques"), { weighted: 1, primarySets: 0, secondarySets: 2 });
+});
+
+test("a timed warm-up is excluded like any warm-up", () => {
+  const hold = exercise("hold", ["abs"]);
+  const r = load([workout(entry("hold", set(IN, { durationSeconds: 60, isWarmup: true }), set(IN, { durationSeconds: 60 })))], [hold]);
+  assert.deepEqual(row(r, "abs"), { weighted: 1, primarySets: 1, secondarySets: 0 });
+});
+
+test("the Body tab's weekly window is 7 days: a set exactly 7 days before now counts, 1 ms older does not", async () => {
+  const { createMemoryAdapter } = await import("../src/storage/memory-adapter.js");
+  const { createStore } = await import("../src/storage/store.js");
+  const { createLogger } = await import("../src/app/logger.js");
+  const { SEED_EXERCISES, SEED_VERSION } = await import("../src/domain/seed.js");
+  const DAY = 24 * 60 * 60 * 1000;
+  const NOW = Date.parse("2026-10-25T12:00:00.000Z");
+  const store = createStore(createMemoryAdapter());
+  await store.open();
+  await store.seedExercises(SEED_EXERCISES, SEED_VERSION);
+  const at = (ms) => new Date(NOW - ms).toISOString();
+  const entryRecord = { id: "w-e", workoutId: "w", exerciseId: "seed-dumbbell-curl", order: 0 };
+  const sets = [7 * DAY, 7 * DAY + 1].map((ms, order) => ({ id: `w-s${order}`, entryId: "w-e", order, reps: 5, weightValue: 10, weightUnit: "kg", isWarmup: false, completedAt: at(ms) }));
+  await store.saveWorkoutWithDetails({ id: "w", startedAt: at(8 * DAY), endedAt: at(7 * DAY - 1000) }, [entryRecord], sets);
+  const status = await createLogger(store, { now: () => new Date(NOW) }).getMuscleStatus();
+  assert.equal(status.values.biceps, 1, "only the set at exactly 7 days counts");
+});
+
 test("a set with no completedAt, or one that is not a date, is skipped and counted in badTimestamps", () => {
   const r = load([workout(entry("curl", set(null), set("not a date"), set(undefined, { completedAt: undefined }), set()))], [CURL]);
   assert.deepEqual(row(r, "biceps"), { weighted: 1, primarySets: 1, secondarySets: 0 });
