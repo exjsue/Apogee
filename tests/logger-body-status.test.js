@@ -73,6 +73,38 @@ test("getMuscleStatus: warm-up sets do not count, and an empty database has no h
   assert.equal(warmupOnly.values.biceps, 0);
 });
 
+// Owner's decision 2026-12-04 (DECISIONS.md): the stored catalog cardio exercises are left out of every Body figure,
+// and their sets stay stored and in History exactly as logged.
+test("getMuscleStatus: a stored catalog cardio exercise adds nothing to any Body figure, and its sets stay in the workout", async () => {
+  const { createCatalogStore } = await import("../src/storage/catalog-store.js");
+  const { CATALOG } = await import("../src/catalog/catalog.js");
+  const { CATALOG_VERSION, CATALOG_COUNT } = await import("../src/catalog/catalog-info.js");
+  const adapter = createMemoryAdapter();
+  const store = createStore(adapter);
+  await store.open();
+  await store.seedExercises(SEED_EXERCISES, SEED_VERSION);
+  await createCatalogStore(adapter).syncCatalog(CATALOG, { version: CATALOG_VERSION, count: CATALOG_COUNT });
+  const logger = createLogger(store, { now: () => new Date(NOW) });
+  const entries = [
+    { id: "c-e0", workoutId: "c", exerciseId: "Running_Treadmill", order: 0 },
+    { id: "c-e1", workoutId: "c", exerciseId: "seed-dumbbell-curl", order: 1 },
+  ];
+  const base = { weightValue: 0, weightUnit: "kg", isWarmup: false, completedAt: ago(DAY) };
+  const sets = [
+    { ...base, id: "c-s0", entryId: "c-e0", order: 0, durationSeconds: 1800 },
+    { ...base, id: "c-s1", entryId: "c-e0", order: 1, reps: 20 },
+    { ...base, id: "c-s2", entryId: "c-e1", order: 0, durationSeconds: 30 },
+  ];
+  await store.saveWorkoutWithDetails({ id: "c", startedAt: ago(DAY + 3600000), endedAt: ago(DAY - 60000) }, entries, sets);
+  const status = await logger.getMuscleStatus();
+  for (const muscle of ["quads", "calves", "hamstrings", "glutes"]) assert.equal(status.values[muscle], 0, muscle);
+  assert.ok(status.neglected.includes("quads"), "cardio does not keep quads off the neglected list");
+  assert.equal(status.details.quads.topSet.exerciseId, null, "nor make cardio the Top set");
+  assert.equal(status.values.biceps, 1, "a strength timed set still counts");
+  const stored = await store.getWorkoutWithDetails("c");
+  assert.equal(stored.entries.find((e) => e.exerciseId === "Running_Treadmill").sets.length, 2, "History keeps the cardio sets");
+});
+
 test("getMuscleStatus: it reads the clock it was given, so a later clock moves the window", async () => {
   const { store } = await setup();
   await save(store, { startedAgo: 5 * DAY, endedAgo: 5 * DAY - 1000, exerciseId: "seed-dumbbell-curl", setTimes: [5 * DAY - 60000] });

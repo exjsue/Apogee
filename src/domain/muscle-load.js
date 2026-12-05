@@ -12,6 +12,10 @@
 // only, once. An exercise is found by its id (exerciseId on the entry), never by name. weighted is the exact sum;
 // a view rounds a muscle's total once, at the end (roundToHalf), never per set.
 //
+// Cardio is left out (owner's decision 2026-12-04): an exercise whose baseMovementId is "cardio" (the default catalog
+// cardio exercises) gives no credit and is not in the breakdown, whether its sets are timed or have reps. A custom
+// exercise has no such marker, so a custom cardio exercise still counts.
+//
 // History is joined to muscles here, at read time, from the exercise as it is stored now. Nothing about
 // muscles is copied onto entries or sets.
 
@@ -20,6 +24,9 @@ import { ALL_MUSCLES, SECONDARY_WEIGHT_STEPS } from "./model.js";
 // The default credit. Contested numbers, so they are a parameter of computeMuscleLoad, changed in one place.
 // secondary is the weight of a secondary muscle that has no weight of its own.
 export const DEFAULT_CREDIT = Object.freeze({ primary: 1.0, secondary: 0.5 });
+
+// Whether an exercise is cardio and so earns no muscle credit. The marker is the catalog's baseMovementId.
+export const isCardio = (exercise) => exercise?.baseMovementId === "cardio";
 
 // A per-muscle total rounded to the nearest 0.5. Applied once to a total, never to a single set.
 export const roundToHalf = (value) => Math.round(value * 2) / 2;
@@ -114,6 +121,7 @@ export function computeMuscleLoad({ workouts, exercises, window: range, credit =
         unknownExerciseIds.add(entry.exerciseId);
         continue;
       }
+      if (isCardio(exercise)) continue;
       const primary = new Set();
       const secondary = new Set();
       for (const [list, into] of [[exercise.primaryMuscles, primary], [exercise.secondaryMuscles, secondary]]) {

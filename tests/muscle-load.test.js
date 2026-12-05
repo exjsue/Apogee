@@ -91,6 +91,26 @@ test("the Body tab's weekly window is 7 days: a set exactly 7 days before now co
   assert.equal(status.values.biceps, 1, "only the set at exactly 7 days counts");
 });
 
+// Owner's decision 2026-12-04 (DECISIONS.md): cardio (baseMovementId "cardio") earns no muscle credit.
+test("a cardio exercise gives no credit and no breakdown row, timed or with reps; a strength timed set beside it still counts", () => {
+  const treadmill = exercise("Running_Treadmill", ["quads"], ["calves", "hamstrings"], { baseMovementId: "cardio", isCustom: false });
+  const wallSit = exercise("wall-sit", ["quads"], [], { baseMovementId: "squat" });
+  const r = load([workout(
+    entry("Running_Treadmill", set(IN, { durationSeconds: 1800 }), set(IN, { reps: 10, weightValue: 0, weightUnit: "kg" })),
+    entry("wall-sit", set(IN, { durationSeconds: 60 })),
+  )], [treadmill, wallSit], { detail: true });
+  assert.deepEqual(row(r, "quads"), { weighted: 1, primarySets: 1, secondarySets: 0 }, "only the wall sit");
+  assert.deepEqual(row(r, "calves"), { weighted: 0, primarySets: 0, secondarySets: 0 });
+  assert.deepEqual(r.breakdown.quads.map((b) => b.exerciseId), ["wall-sit"]);
+  assert.equal(r.skipped.unknownExercises.count, 0, "cardio is known, only left out");
+});
+
+test("a custom exercise with no cardio marker still counts, whatever its name", () => {
+  const custom = exercise("my-run", ["quads"], [], { name: "Running", isCustom: true, baseMovementId: null });
+  const r = load([workout(entry("my-run", set(IN, { durationSeconds: 1200 })))], [custom]);
+  assert.deepEqual(row(r, "quads"), { weighted: 1, primarySets: 1, secondarySets: 0 });
+});
+
 test("a set with no completedAt, or one that is not a date, is skipped and counted in badTimestamps", () => {
   const r = load([workout(entry("curl", set(null), set("not a date"), set(undefined, { completedAt: undefined }), set()))], [CURL]);
   assert.deepEqual(row(r, "biceps"), { weighted: 1, primarySets: 1, secondarySets: 0 });
