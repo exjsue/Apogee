@@ -152,6 +152,76 @@
 - [ ] Body, unplaced shoulders (added 2026-10-25): the catalog leaves a shoulder with no head when the exercise name does not say which (shoulderHead in tools/exercise-catalog/lib/rules-muscles.js; DECISIONS.md 2026-10-23), so those exercises credit no deltoid in the load. Definition used for counting them: a distinct upstream exercise (free-exercise-db dist/exercises.json, the file pinned in tools/exercise-catalog/input-pin.json) whose primaryMuscles or secondaryMuscles list contains "shoulders" and for which shoulderHead(name) returns null, before any override in overrides.json. Exact count NOT COUNTED YET (needs the pinned upstream file, owner decision).
   - Approximate count, 2026-10-25, NOT the rules-muscles.js definition: 44 distinct exercises of the 830 in src/catalog/catalog.js whose name matches /shoulder|press|raise|fly|face.?pull|delt|upright|arnold/i and which have none of front_delts, side_delts, rear_delts in primaryMuscles or secondaryMuscles. It is noisy in both directions: it includes exercises that never involved a shoulder (calf raises, calf presses, hip raises, butterfly, bodyweight flyes), and it misses unplaced shoulders on exercises whose name matches none of those words. Use it only as a rough order of magnitude.
 
+## Evidence-based features (added 2026-12-09)
+Ideas from the Hypertrophy Evidence Reference doc (as of 2026-12-08). Confidence labels are the doc's. All are ideas, not decisions: each needs John's go-ahead, and the ones marked stored-data follow the stored-data process (plan with diffs, approved commit N). Every hint must be optional, dismissible and computed on-device, with no network use.
+
+Architecture first
+- [ ] One evidence constants module (for example src/domain/evidence.js, no DOM): every research-derived number in one place (weekly target 10 to 20 fractional sets, session cap about 10, secondary weight 0.5, rest 60 to 90 s floor, RIR 0 to 2, rep range 5 to 30, gain rate 0.25 to 0.5 %/week, protein 1.6 to 2.2 g/kg), each with its source, confidence and as-of date in a comment. Updating the research then means editing one file. The Body tab's 10 to 20 target and the neglected-after-3-weeks rule would move there.
+- [ ] In-app "Why?" notes: each hint links to a short explanation written in our own words (not copied from papers or articles), bundled as static text, with a confidence label (established, contested, inference) and the as-of date.
+
+Volume (weekly sets per muscle; high confidence)
+- [ ] Check that the Body tab's counting matches the doc's rule: direct set = 1, secondary = 0.5, warm-ups excluded. Show the exact fractional number in the muscle detail panel (for example "10.5 sets this week") if it is not shown already.
+- [ ] Weekly volume trend per muscle over 4 to 12 weeks, not only the rolling 7 days, so a muscle that is always lean is visible.
+- [ ] Diminishing-returns wording: above about 20 weekly sets, say "little extra growth expected for the time" rather than "too much"; no evidence of more gain beyond about 31 (contested, thin data).
+- [ ] Per-session cap hint (medium): when one muscle passes about 10 hard fractional sets in the current workout, a quiet note that returns flatten around 11 and the sets could move to another day.
+- [ ] Frequency hint (high): if a muscle gets over about 12 weekly sets but is trained only once a week, suggest splitting it across two sessions. Never say frequency itself grows muscle.
+- [ ] Template volume preview ("program audit"): pick templates and how often each runs per week, and see weekly fractional sets per muscle, per-session sets per muscle, lowest and highest muscles, and which muscles exceed the session cap. This is the table built by hand in the doc's "Full program audit". Needs templates UI (Task 2).
+- [ ] Per-exercise secondary weights from the catalog where the 0.5 default is known to be wrong: machine and cable flies give 0 triceps (elbow held still); presses may deserve more than 0.5 for front delts (contested). Audit the catalog for flies that list triceps.
+- [ ] Effort filter for counting: tie to the existing RPE item (sets below the cutoff do not count). Nothing new to decide here; listed so the two stay together.
+
+Effort and RIR (medium-high)
+- [ ] Offer RIR as the input wording (0, 1, 2, 3, 4+) as an alternative to RPE, stored as the same RPE value (RPE 10 = 0 RIR). Display choice only, once schema 5 RPE has a UI.
+- [ ] RIR calibration (medium): every few weeks per exercise, suggest taking the last set of a machine or isolation exercise to failure, and compare the reps the user predicted with the reps they got. Lifters underpredict by about 1 rep on average, worse above 12 reps and in beginners. Stored-data (needs a predicted-RIR field).
+- [ ] When RPE or RIR is entered on a set over 15 reps, a small note that RIR guesses are least reliable there.
+- [ ] When setType "failure" is used on a free-weight compound (barbell squat, deadlift, bench), an optional note that 1 to 2 RIR is the better trade there; failure is fine on machines and isolation. Uses catalog equipment and mechanic, never blocks the set.
+
+Load, reps and progression
+- [ ] Per-exercise rep range for suggestNextSet (double progression: add reps at the same weight to the top of the range, then add weight). Defaults: 6 to 15 for most exercises, 8 to 15 for one-arm dumbbell isolation. No muscle gets a higher default range because of the muscle (the "calves need high reps" idea is not supported).
+- [ ] Load-jump awareness: per-exercise weight increment (dumbbell 5 lb, stack plate, barbell 2.5 lb plates). When the next step is a large percentage of the load (5 lb on a 30 lb dumbbell is about 17 %), suggest adding reps first and say to expect landing around the bottom of the range after the jump. Stored-data if the increment is saved per exercise.
+- [ ] e1RM confidence: mark e1RM from sets over about 12 reps as less reliable (ties to the Epley item), and leave sets over about 20 reps out of e1RM.
+- [ ] Strength is specific to the tool: keep PRs and e1RM per exercise id (already the case); a future strength ranking should use only defined standard lifts, never mix machine and free-weight numbers.
+
+Rest timer (medium)
+- [ ] Smart default rest by exercise type from the catalog: about 2 to 3 minutes for heavy compounds, 1 to 2 minutes for isolation; never default below 60 seconds.
+- [ ] Treat the timer as a minimum: after it ends, keep counting up (for example "+1:45") so rest drift is visible, without a nagging sound.
+- [ ] Rest drift summary in the finished workout: average rest per set and how many rests ran past twice the target. Rests are already derivable from completedAt times, so this may need no stored data.
+- [ ] Unilateral exercises (needs a unilateral flag in the catalog): start the rest timer after both sides, not between them. Going straight from one side to the other is fine (medium-high).
+- [ ] Optional left and right reps on unilateral sets, to track side imbalance and support "start with the weaker side, match its reps". Stored-data; low priority.
+- [ ] Supersets (a product goal): the rest timer runs after the pair, and the antagonist pairing (curls with triceps, rows with presses) is the suggested default. Stored-data (grouping field).
+
+Recovery and stalls (medium)
+- [ ] "Recovered?" indicator per exercise: compare today's sets with last session at the same weight; same or better reps means recovered. This is the doc's practical recovery test.
+- [ ] Stall detection: no rep or load progress on an exercise for about 3 sessions, then a suggestion (more volume, swap the exercise, or a deload if several lifts stall together). Deloads are optional, not on a calendar (Coleman 2024: no growth benefit, slight strength cost).
+- [ ] No "CNS fatigue" meter or wording anywhere in the app; lasting fatigue is local to the trained muscles, which the Body tab and Resting flag already model.
+
+Exercise library and selection
+- [ ] Catalog tag for where an exercise loads the muscle hardest: lengthened, mid or shortened (examples of lengthened: overhead triceps extension, seated leg curl, incline curl, standing calf raise, deep presses, cable lateral raise from behind). Needs a curation pass and tests, like the other catalog rules. Medium-high.
+- [ ] Body detail panel: say whether the muscle had at least one lengthened-loading exercise this week (the doc's selection rule). Depends on the tag above.
+- [ ] Variation tags for partials: "lengthened partials" and "shortened partials" (or a setType for lengthened partials past failure). Shortened partials as the main stimulus underperform.
+- [ ] Optional sub-region notes in the detail panel (contested to medium): leg extension biases rectus femoris, squats the vastus lateralis; overhead extensions the triceps long head; standing calf raises the gastrocnemius; a 30 degree incline the upper chest (steeper shifts to front delts); tucked rows the lats, flared rows the upper back and rear delts. Text only, no new muscle ids.
+- [ ] Catalog checks from the doc: seated vs lying leg curl, standing vs seated calf raise muscles, incline bench angle as a variation, reclined leg extension as a variation.
+- [ ] Natural-language search synonyms from the doc: "stretch", "long head", "upper chest", "lower back friendly", "lats" vs "upper back", "no barbell". Ties to the search product goal.
+- [ ] Do not rank exercises as better or worse by machine vs free weight, unilateral vs bilateral, or compound vs isolation: growth is equal (medium-high). Search and suggestions stay neutral on those.
+- [ ] Optional short form cues per exercise (elbow angle on rows, 30 degree incline, leg extension recline and seatbelt, overhead rope position), labelled as mechanics reasoning where no study exists.
+
+Set techniques (medium)
+- [ ] More setTypes: rest-pause or myo-reps, and lengthened partials, next to "failure" and "drop". Stored-data (schema).
+- [ ] Decide how a drop set counts for weekly volume (as 1 set, or 1 per drop). The studies found drop sets match traditional sets in growth while saving time, so counting each drop as a full set would overstate. Owner decision.
+- [ ] Template duration estimate from sets, rest and about 40 s per set, and an optional "save time" note pointing to antagonist supersets or drop sets on isolation work.
+
+Body weight, nutrition and cardio (scope questions first: the app is a workout tracker)
+- [ ] Body-weight log (optional, local, never transmitted; part of the Profile model item): weekly gain rate from a 2 to 4 week rolling average, compared with 0.25 to 0.5 % of body weight per week (practitioner guidance, not tested head to head). Shows the trend, not daily readings.
+- [ ] Optional protein target from the stored body weight: 1.6 g/kg as the average break point, 1.6 to 2.2 g/kg as the range (high). A number only, no food logging, unless John wants food tracking later (a separate scope decision).
+- [ ] Optional calorie-deficit note: if the body-weight trend shows loss, a note that a deficit slows muscle gain more than strength gain (medium, mostly untrained subjects).
+- [ ] Cardio log view: weekly cardio minutes by type, still excluded from muscle loads (already the rule for catalog cardio; the custom-cardio item stays open). Optional note that cycling and rowing interfere less with leg growth than running (medium).
+- [ ] Optional daily habits (sleep hours, creatine taken), with no reminders sent off-device. Low priority; scope decision first. Caffeine timing vs bedtime belongs in a "Why?" note, not a tracker.
+
+Progress, ranking and streaks
+- [ ] Progress views compare the user with their own past rate over months (e1RM and weekly volume trends, smoothed), not week to week; gains slow with training age.
+- [ ] Strength ranking wording: never call a user a non-responder; responses vary a lot between people (high) and slow plateaus usually need more volume, a different exercise or better recovery (inference).
+- [ ] Optional training-age bracket in the profile (under 1 year, 1 to 3, 3+) to set expectations and default rep ranges for RIR accuracy. Stored-data, same rules as the age bracket.
+- [ ] Smart streak based on weeks, not days: a week counts when weekly sets per muscle (or planned sessions) are met. Rest days and a deload week never break it, since frequency barely matters at equal volume.
+
 ## Deferred
 - [ ] Optional app fix, aria-current (added 2026-10-24): in renderNow (src/ui/app.js) only set aria-current for the tab whose content was drawn, by capturing state.tab at the start of renderNow. Today an older render in flight can mark the new tab current while the previous tab's content is on screen (briefly; it corrects itself on the next draw). The tests now wait for the content instead (DECISIONS.md, 2026-10-24). Revisit at the VoiceOver pass.
 - [ ] Focus hand-back (src/ui/app.js renderNow), added 2026-10-24: untested case where the newer render has already finished when the older one hands the request back; the request is left in state.focus for a later render. Possible fix: track whether a newer render is still in flight and drop the request if not; needs a test.
