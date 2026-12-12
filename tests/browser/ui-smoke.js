@@ -2430,6 +2430,24 @@ rule("ui: a focus request is passed on from a render that a newer render replace
   });
 });
 
+rule("ui: a focus request is dropped, not left for later, when the newer render has already finished", async (ctx) => {
+  await withApp(ctx, async ({ root, services, app }) => {
+    await twoExercises(root, app);
+    const readingSession = holdFirstCall(services.logger, "getSession"); // render A waits here
+    try {
+      app.state.focus = '[data-action="exercise-menu"]';
+      const renderA = app.render();
+      await waitFor(() => readingSession.held, "render A to wait");
+      await app.render(); // render B starts and finishes
+      readingSession.release();
+      await renderA;
+      ctx.assert.equal(app.state.focus, null);
+    } finally {
+      readingSession.release(); // a failed wait must not leave a render hanging
+    }
+  });
+});
+
 // ---- motion: a panel fades in when it opens, and a redraw with it still open does not replay the fade ----
 
 rule("motion: opening a confirm starts its fade, and a redraw with the confirm still open starts none", async (ctx) => {

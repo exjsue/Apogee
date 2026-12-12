@@ -183,6 +183,7 @@ export async function mountApp(root, services) {
   }
 
   let latest = 0;
+  let done = 0; // the newest render that has finished, focus and all
   let carriedFrom = 0; // the superseded render that handed its focus request back to state.focus, for a newer render still in flight
   // The picker's focus request: a selector inside its list, focused once its rows are drawn (state.focus cannot, the
   // rows do not exist yet). Each render gets its own request object, holding what was asked for before it started or
@@ -239,7 +240,8 @@ export async function mountApp(root, services) {
       content = h("p", { class: "error", role: "alert" }, `Something went wrong: ${error.message}`);
     }
     if (mine !== latest) { // a newer render has taken over
-      if (focus !== null && state.focus === null) { // pass the request on unless a newer one was made meanwhile
+      // Pass the request on to the newer render, unless that has already finished or a newer request was made.
+      if (focus !== null && state.focus === null && done < latest) {
         state.focus = focus;
         carriedFrom = mine;
       }
@@ -266,6 +268,7 @@ export async function mountApp(root, services) {
       const current = element.dataset.tab === state.tab;
       element.setAttribute("aria-current", current ? "page" : "false");
     });
+    done = Math.max(done, mine);
     const wanted = focus ?? (carriedFrom !== 0 && carriedFrom < mine ? state.focus : null);
     if (wanted !== null) {
       state.focus = null;
