@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { computeMuscleLoad } from "../src/domain/muscle-load.js";
-import { sessionsOf, isStalled, buildTopSets } from "../src/domain/top-set.js";
+import { sessionsOf, isStalled, buildTopSets, e1rmSeries } from "../src/domain/top-set.js";
 import { createMemoryAdapter } from "../src/storage/memory-adapter.js";
 import { createStore } from "../src/storage/store.js";
 import { createLogger } from "../src/app/logger.js";
@@ -108,6 +108,41 @@ test("top set: empty states, one session hides the sparkline, the stall sentence
   assert.equal(traps.traps.name, "Neck curl", "2 neck sets beat 1 trap set, as on the diagram");
   assert.ok(!("neck" in traps));
   assert.throws(() => buildTopSets({ month: { muscles: {} }, sets: [], exercises: [] }), TypeError);
+});
+
+const series = (sets, exercise = BENCH, unit = "kg") => e1rmSeries({ sets, exercise, unit, now: NOW });
+
+test("e1RM series: oldest first whatever the input order, the latest 6 only, dated by the session's latest set", () => {
+  const sets = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => set(`w${i}`, 100 + i, 1, { daysAgo: 9 - i }));
+  const result = series([...sets].reverse());
+  assert.deepEqual(result.map((p) => p.e1RM), [103, 104, 105, 106, 107, 108]);
+  assert.deepEqual([result[0].date, result.at(-1).date], [at(6), at(1)]);
+  assert.equal(series([set("a", 100, 1, { daysAgo: 3 }), set("a", 100, 1, { daysAgo: 2 })])[0].date, at(2));
+});
+
+test("e1RM series: 28 days inclusive; older, warm-up, timed and over-12-rep sessions are left out", () => {
+  const sets = [
+    set("old", 90, 5, { daysAgo: 28.001 }),
+    set("edge", 100, 5, { daysAgo: 28 }),
+    set("warm", 200, 5, { isWarmup: true }),
+    { ...set("timed", 200, 5), reps: undefined, durationSeconds: 60 },
+    set("high", 60, 15),
+  ];
+  assert.deepEqual(series(sets), [{ date: at(28), e1RM: 116.7 }]);
+});
+
+test("e1RM series: cardio, no exercise and no sessions are empty; one session is one point", () => {
+  assert.deepEqual(series([set("a", 100, 5)], { ...BENCH, baseMovementId: "cardio" }), []);
+  assert.deepEqual(e1rmSeries({ sets: [set("a", 100, 5)], exercise: undefined, unit: "kg", now: NOW }), []);
+  assert.deepEqual(series([]), []);
+  assert.deepEqual(series([set("a", 100, 5)]), [{ date: at(1), e1RM: 116.7 }]);
+});
+
+test("e1RM series: the same values as the top-set sparkline, mixed units, in kg and lb", () => {
+  const sets = [...history([[100, 5], [102, 5], [104, 4]]), set("w9", 235, 3, { unit: "lb" })];
+  for (const unit of ["kg", "lb"]) {
+    assert.deepEqual(series(sets, BENCH, unit).map((p) => p.e1RM), topSets(sets, unit).chest.spark);
+  }
 });
 
 test("logger: each detail's topSet comes from the 28-day window (a workout 25 days ago is loaded) and the finished sets of any age", async () => {

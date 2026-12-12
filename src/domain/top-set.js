@@ -14,6 +14,7 @@
 // before them. A tie is not progress.
 
 import { mergeByExercise } from "./muscle-detail.js";
+import { isCardio } from "./muscle-load.js";
 import { formatCount, formatSetWeight } from "./format.js";
 import { estimatedOneRepMax, isCountableSet, weightIn } from "./strength.js";
 
@@ -42,6 +43,17 @@ export function sessionsOf(sets, exerciseId, unit) {
   return [...byWorkout.values()]
     .sort((a, b) => a.at - b.at || (a.workoutId < b.workoutId ? -1 : 1))
     .map(({ workoutId, at, best, top }) => ({ workoutId, at, best, top }));
+}
+
+// The Body graph's points: the exercise's last SPARK_SESSIONS sessions with an e1RM inside the last TOP_SET_DAYS days,
+// oldest first, as [{ date: ISO time of the session's latest set, e1RM: in unit }]. Cardio gives none.
+export function e1rmSeries({ sets, exercise, unit, now }) {
+  if (exercise === undefined || isCardio(exercise)) return [];
+  const start = now - TOP_SET_DAYS * 24 * 60 * 60 * 1000;
+  return sessionsOf(sets, exercise.id, unit)
+    .filter(({ at, best }) => best !== null && at >= start && at <= now)
+    .slice(-SPARK_SESSIONS)
+    .map(({ at, best }) => ({ date: new Date(at).toISOString(), e1RM: best }));
 }
 
 // bests: best e1RM per session, oldest first, sessions without one already left out.
