@@ -9,7 +9,7 @@
 // aborted and everything it wrote is rolled back.
 
 import { SCHEMA_VERSION } from "../domain/model.js";
-import { STORES, INDEXES } from "./schema.js";
+import { STORES, INDEXES, UPDATE_STEPS } from "./schema.js";
 import { upgradeData } from "./migrations.js";
 
 function createSchema(database) {
@@ -125,7 +125,7 @@ export function createIdbAdapter({
         fail(error && error.name === "VersionError"
           ? new Error(
             `Database "${name}" was saved by a newer version of Apogee than this code (schema ${version}). `
-            + "The data was not changed. Update the app.",
+            + `The data was not changed. ${UPDATE_STEPS}`,
           )
           : error);
       };

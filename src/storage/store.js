@@ -32,7 +32,7 @@ import {
   createWorkSet,
   createTemplate,
 } from "../domain/model.js";
-import { WORKOUT_META_KEYS, SESSION_CONFLICT, WORKOUT_CHANGED, CATALOG_VERSION_META_KEY, CONTINUED_WORKOUT_KEY } from "./schema.js";
+import { WORKOUT_META_KEYS, SESSION_CONFLICT, WORKOUT_CHANGED, CATALOG_VERSION_META_KEY, CONTINUED_WORKOUT_KEY, UPDATE_STEPS } from "./schema.js";
 import { normalizePlan, emptyPlan } from "../domain/workout-plan.js";
 import { requireFreeName } from "../domain/exercise-names.js";
 
@@ -196,7 +196,7 @@ export function createStore(adapter) {
         } else if (stored.value > SCHEMA_VERSION) {
           throw new Error(
             `This data was saved by a newer version of Apogee (schema ${stored.value}); `
-            + `this version understands schema ${SCHEMA_VERSION}. The data was not changed. Update the app.`,
+            + `this version understands schema ${SCHEMA_VERSION}. The data was not changed. ${UPDATE_STEPS}`,
           );
         }
       });

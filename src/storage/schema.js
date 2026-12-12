@@ -6,6 +6,11 @@
 // the app open an empty database and look as if all data were lost.
 export const APP_DB_NAME = "apogee";
 
+// Ends the "saved by a newer version" messages shown when the database cannot be opened.
+export const UPDATE_STEPS = "Update the app: close it fully (on an iPhone, swipe the Home Screen app away in the app switcher) "
+  + "and open it again while online. It can take two launches, because the first may only download the new version "
+  + "and the next one runs it.";
+
 export const STORES = {
   exercises: { keyPath: "id" },
   workouts: { keyPath: "id" },
