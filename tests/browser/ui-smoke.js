@@ -778,6 +778,19 @@ rule("ui: Discard on an old unfinished workout asks first and removes it; Finish
   }, { prepare: staleSetup });
 });
 
+rule("ui: deleting the last template while a workout is unfinished moves focus to that card's heading", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    click(await waitFor(() => action(root, "delete-template"), "the template's Delete button"));
+    click(await waitFor(() => action(root, "confirm-delete-template"), "the confirm button"));
+    await waitFor(() => region(root, "templates") === null && document.activeElement === region(root, "stale-heading"), "the section gone, focus on the unfinished workout");
+  }, {
+    prepare: async (store) => {
+      await staleSetup(store);
+      await store.saveTemplate({ name: "Push", exercises: [{ exerciseId: BENCH, setCount: 1 }] });
+    },
+  });
+});
+
 rule("ui: export warns that the file is unencrypted, downloads, and shows copyable text", async (ctx) => {
   await withApp(ctx, async ({ root, calls }) => {
     await goToTab(root, "settings");

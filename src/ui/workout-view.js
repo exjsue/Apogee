@@ -253,7 +253,7 @@ function staleCard(ctx, session) {
   const card = h(
     "section",
     { class: "card warning", "data-region": "stale-workout", "aria-label": "Unfinished workout" },
-    h("h2", {}, `Unfinished workout from ${formatDateTime(workout.startedAt)}`),
+    h("h2", { tabindex: "-1", "data-region": "stale-heading" }, `Unfinished workout from ${formatDateTime(workout.startedAt)}`),
     h(
       "p",
       {},
@@ -429,7 +429,8 @@ function deleteTemplateConfirm(ctx, template, isLast) {
         await ctx.services.logger.deleteTemplate(template.id);
         Object.assign(log, { confirmDeleteTemplateId: null, notice: `Deleted the template "${template.name}".` });
         // the section is gone with the last template, so the focus goes to the Current workout heading instead
-        ctx.state.focus = isLast ? '[data-region="current-heading"]' : '[data-region="templates-heading"]';
+        // (a stale workout has no Current workout heading; its own card's heading stands in)
+        ctx.state.focus = isLast ? '[data-region="current-heading"], [data-region="stale-heading"]' : '[data-region="templates-heading"]';
       }),
     }),
     button("Keep template", {
