@@ -2448,6 +2448,31 @@ rule("ui: a focus request is dropped, not left for later, when the newer render 
   });
 });
 
+rule("ui: a render does not take a focus request made after one was handed back to it", async (ctx) => {
+  await withApp(ctx, async ({ root, services, app }) => {
+    await twoExercises(root, app);
+    const readingSession = holdFirstCall(services.logger, "getSession"); // render A waits here
+    const readingReminder = holdFirstCall(services.backup, "getReminderInputs"); // render B waits here, after drawing
+    try {
+      app.state.focus = '[data-action="exercise-menu"]';
+      const renderA = app.render();
+      await waitFor(() => readingSession.held, "render A to wait");
+      const renderB = app.render();
+      await waitFor(() => readingReminder.held, "render B to draw and wait for the reminder");
+      readingSession.release();
+      await renderA; // hands its request back
+      app.state.focus = '[data-action="add-set"]'; // a later request, for a render not started yet
+      readingReminder.release();
+      await renderB;
+      ctx.assert.equal(app.state.focus, '[data-action="add-set"]');
+      ctx.assert.ok(focusedAction() !== "add-set", "the render in flight must not have used it");
+    } finally {
+      readingSession.release(); // a failed wait must not leave a render hanging
+      readingReminder.release();
+    }
+  });
+});
+
 // ---- motion: a panel fades in when it opens, and a redraw with it still open does not replay the fade ----
 
 rule("motion: opening a confirm starts its fade, and a redraw with the confirm still open starts none", async (ctx) => {

@@ -22,10 +22,14 @@ const TABS = [
 ];
 
 export async function mountApp(root, services) {
+  // state.focus counts its writes, so a render can tell a request handed back to it from one made after that.
+  let focusRequest = null;
+  let focusWrites = 0;
   const state = {
     tab: "log",
     unit: await services.logger.getPreferredUnit(),
-    focus: null,
+    get focus() { return focusRequest; },
+    set focus(selector) { focusRequest = selector; focusWrites += 1; },
     log: freshLogState(),
     history: freshHistoryState(),
     backup: freshBackupState(),
@@ -184,7 +188,9 @@ export async function mountApp(root, services) {
 
   let latest = 0;
   let done = 0; // the newest render that has finished, focus and all
-  let carriedFrom = 0; // the superseded render that handed its focus request back to state.focus, for a newer render still in flight
+  // The request a superseded render handed back to state.focus, for a newer render still in flight: who handed it
+  // back, and focusWrites just after.
+  let carried = null;
   // The picker's focus request: a selector inside its list, focused once its rows are drawn (state.focus cannot, the
   // rows do not exist yet). Each render gets its own request object, holding what was asked for before it started or
   // what the render it replaces had not used. Starting a render, or asking again, empties the older object, so a stale
@@ -205,7 +211,7 @@ export async function mountApp(root, services) {
     // reminder must not take a request made after that (its view is about to be replaced).
     const focus = state.focus;
     state.focus = null;
-    carriedFrom = 0;
+    carried = null;
     const attached = []; // run right after this render's content is in the page; never run if a newer render takes over
     const context = {
       afterAttach: (callback) => attached.push(callback),
@@ -243,7 +249,7 @@ export async function mountApp(root, services) {
       // Pass the request on to the newer render, unless that has already finished or a newer request was made.
       if (focus !== null && state.focus === null && done < latest) {
         state.focus = focus;
-        carriedFrom = mine;
+        carried = { from: mine, writes: focusWrites };
       }
       return;
     }
@@ -269,10 +275,15 @@ export async function mountApp(root, services) {
       element.setAttribute("aria-current", current ? "page" : "false");
     });
     done = Math.max(done, mine);
-    const wanted = focus ?? (carriedFrom !== 0 && carriedFrom < mine ? state.focus : null);
+    let wanted = focus; // this render's own request was cleared at the start; a newer one is left alone
+    if (carried !== null && carried.from < mine) {
+      if (carried.writes === focusWrites) { // nothing asked since the hand-back
+        wanted ??= state.focus;
+        state.focus = null;
+      }
+      carried = null;
+    }
     if (wanted !== null) {
-      state.focus = null;
-      carriedFrom = 0;
       const target = view.querySelector(wanted);
       if (target) target.focus();
     }
