@@ -5146,6 +5146,27 @@ rule("history detail: the Finished line shows for an end at or after the start, 
   }, { prepare: finishedWorkouts([[["5", "100"]]]) });
 });
 
+rule("history detail: the Finished line shows for an end equal to the start, and not for an end that is no time", async (ctx) => {
+  await withApp(ctx, async ({ root, adapter }) => {
+    await openWorkout(root, 0);
+    const line = () => [...root.querySelectorAll("section.view > p.muted")].find((p) => p.textContent.startsWith("Finished"));
+    const reopenWith = async (endedAt) => {
+      await adapter.transaction(["workouts"], "readwrite", async (tx) => {
+        const [workout] = await tx.getAll("workouts");
+        await tx.put("workouts", { ...workout, endedAt: endedAt(workout) });
+      });
+      click(action(root, "back-to-history"));
+      await waitFor(() => region(root, "history-list"), "the list");
+      click(action(root, "open-workout"));
+      await waitFor(() => action(root, "back-to-history"), "the detail");
+    };
+    await reopenWith((workout) => workout.startedAt);
+    ctx.assert.ok(line() !== undefined, "shown for an end equal to the start");
+    await reopenWith(() => "not a time");
+    ctx.assert.equal(line(), undefined, "no line for an end that is no time");
+  }, { prepare: finishedWorkouts([[["5", "100"]]]) });
+});
+
 for (const width of [390, 320]) {
   rule(`styles: at ${width} px the History detail's top bar buttons are 44 px high, Delete workout is at the right end, and nothing scrolls sideways`, async (ctx) => {
     await withApp(ctx, async ({ root, frame }) => {
