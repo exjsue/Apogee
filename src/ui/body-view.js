@@ -16,8 +16,9 @@ import { renderBodyDiagram, intensityLines, markSelected } from "./body-diagram.
 import { BODY_REGIONS } from "./body-regions.js";
 import { resolveTap } from "./body-hit.js";
 import { TARGET_RANGE, WINDOW_DAYS, NEGLECTED_WEEKS } from "../domain/body-status.js";
+import { localDate } from "../domain/workout-edit.js";
 
-export const freshBodyState = () => ({ view: "front", status: null, reuse: false, selected: null, dropOutside: null });
+export const freshBodyState = () => ({ view: "front", status: null, reuse: false, selected: null, exercise: null, dropOutside: null });
 
 const VIEW_LABELS = { front: "Front", back: "Back" };
 
@@ -33,11 +34,6 @@ function revealPanel(panel) {
   panel.scrollIntoView({ block: "nearest", behavior: reduced ? "auto" : "smooth" });
 }
 
-function contributorGroup(title, rows) {
-  if (rows.length === 0) return null;
-  return h("div", { class: "contributors" }, h("h4", {}, title), h("ul", {}, rows.map((row) => h("li", {}, row.text))));
-}
-
 // An SVG element with its attributes. The namespace is read from the diagram's template (as body-diagram.js does), so
 // no URL is written in src/; null when the template is missing.
 function svgElement(tag, attributes) {
@@ -48,73 +44,147 @@ function svgElement(tag, attributes) {
   return element;
 }
 
-// Best e1RM per session as a small line, scaled to its own lowest and highest value. The numbers are in its label.
-function sparkline(values, label) {
-  const svg = svgElement("svg", { class: "sparkline", viewBox: "0 0 60 20", preserveAspectRatio: "none", role: "img", "aria-label": label, "data-region": "muscle-spark" });
-  if (svg === null) return null;
-  const [low, high] = [Math.min(...values), Math.max(...values)];
-  const y = (v) => (high === low ? 10 : 18 - ((v - low) / (high - low)) * 16);
-  svg.append(svgElement("polyline", { points: values.map((v, i) => `${(i * 58) / (values.length - 1) + 1},${y(v)}`).join(" ") }));
-  return svg;
+const tile = (label, value, attributes = {}) =>
+  h("div", { class: "tile", ...attributes }, h("span", { class: "tile-label" }, label), " ", h("span", { class: "tile-value" }, value));
+
+// "+3 vs last wk": the number large, the rest small; the text stays the same.
+function deltaValue(text) {
+  if (text === null) return "–";
+  const space = text.indexOf(" ");
+  return h("span", { "data-region": "muscle-weekly-delta" }, text.slice(0, space), h("small", {}, text.slice(space)));
 }
 
-// The weekly bar: the value against TARGET_RANGE.max, the target range marked behind it. Widths are SVG attributes, as
-// inline styles are refused. Hidden from screen readers: the sentences below it say the same.
-function weeklyBar(value) {
-  const svg = svgElement("svg", { class: "weekly-bar", viewBox: `0 0 ${TARGET_RANGE.max} 4`, preserveAspectRatio: "none", "aria-hidden": "true", "data-region": "muscle-weekly-bar" });
-  if (svg === null) return null;
-  svg.append(
-    svgElement("rect", { class: "track", x: 0, y: 0, width: TARGET_RANGE.max, height: 4 }),
-    svgElement("rect", { class: "band", x: TARGET_RANGE.min, y: 0, width: TARGET_RANGE.max - TARGET_RANGE.min, height: 4 }),
-    svgElement("rect", { class: "fill", x: 0, y: 1, width: Math.min(value, TARGET_RANGE.max), height: 2, "data-region": "muscle-weekly-fill" }),
-  );
-  return svg;
+function ratioTile(balance) {
+  if (balance === null) return null;
+  const { first, second, ratio } = balance;
+  return tile(`${first.name} : ${second.name}`, ratio === null ? "–" : `${ratio} : 1`, { "data-region": "muscle-ratio" });
 }
 
-// The short weekly line is for the eye; the three full sentences (the total, where it is against the default target,
-// and the target itself) stay in the row, visually hidden, so a screen reader loses nothing. The line is one line
-// high and wraps into its hidden second line (app.css), so a suffix that does not fit is hidden, never wrapped.
+// The tiles. The weekly sets tile is for the eye: the three full sentences (the total, where it is against the default
+// target, and the target itself) stay below it, visually hidden, so a screen reader loses nothing.
 function weeklyRow(detail) {
   return h(
     "div",
     { class: "weekly", "data-region": "muscle-weekly" },
     h(
-      "p",
-      { class: "weekly-line", "aria-hidden": "true" },
-      h("span", { class: "weekly-label" }, "Weekly sets"),
-      " ",
-      h("span", { class: "weekly-value", "data-region": "muscle-weekly-value" }, detail.weeklyValueText),
-      detail.weekDeltaText === null ? null : [" ", h("span", { class: "muted weekly-delta", "data-region": "muscle-weekly-delta" }, detail.weekDeltaText)],
+      "div",
+      { class: "tiles" },
+      tile("Weekly sets", h("span", { "data-region": "muscle-weekly-value" }, detail.weeklyValueText), { "aria-hidden": "true" }),
+      tile("Change", deltaValue(detail.weekDeltaText)),
+      ratioTile(detail.balance),
     ),
-    weeklyBar(detail.weighted),
     h("p", { class: "visually-hidden", "data-region": "muscle-weighted" }, detail.weightedText),
     detail.positionText === null ? null : h("p", { class: "visually-hidden", "data-region": "muscle-position" }, detail.positionText),
     h("p", { class: "visually-hidden", "data-region": "muscle-target" }, detail.targetText),
   );
 }
 
-// Below this many sessions the line says too little, so the slot stays empty (it keeps its width either way).
-const SPARK_MIN_SESSIONS = 3;
+// The plot of one exercise's e1RM over its sessions, scaled to its own lowest and highest value. A single point is a
+// dot. The axis text is HTML around the SVG, so it keeps its size at any width.
+function e1rmPlot(name, points, unit) {
+  const values = points.map((point) => point.e1RM);
+  const svg = svgElement("svg", { class: "e1rm-plot", viewBox: "0 0 300 100", role: "img", "aria-label": `Estimated 1RM, ${name}: ${values.join(", ")} ${unit}`, "data-region": "muscle-e1rm" });
+  if (svg === null) return null;
+  const [low, high] = [Math.min(...values), Math.max(...values)];
+  const at = points.map(({ e1RM }, i) => [
+    points.length === 1 ? 150 : 6 + (i * 288) / (points.length - 1),
+    high === low ? 50 : 94 - ((e1RM - low) / (high - low)) * 88,
+  ]);
+  if (points.length > 1) svg.append(svgElement("polyline", { points: at.map((point) => point.join(",")).join(" ") }));
+  svg.append(...at.map(([cx, cy]) => svgElement("circle", { cx, cy, r: 4 })));
+  return svg;
+}
+
+// name is null when the muscle has no exercise to show.
+function graphContent(name, points, unit) {
+  if (name === null) return [h("p", { class: "muted" }, "Not enough sessions")];
+  const title = h("p", { class: "graph-title" }, `Estimated 1RM (${unit}): ${name}`);
+  const plot = points.length === 0 ? null : e1rmPlot(name, points, unit);
+  if (points.length < 2) return [title, plot, h("p", { class: "muted" }, "Not enough sessions")];
+  const values = points.map((point) => point.e1RM);
+  return [
+    title,
+    h(
+      "div",
+      { class: "graph-frame" },
+      h("div", { class: "graph-y muted" }, h("span", { "data-region": "graph-max" }, `${Math.max(...values)} ${unit}`), h("span", { "data-region": "graph-min" }, `${Math.min(...values)} ${unit}`)),
+      plot,
+      h("div", { class: "graph-x muted" }, h("span", { "data-region": "graph-first" }, localDate(points[0].date)), h("span", { "data-region": "graph-last" }, localDate(points.at(-1).date))),
+    ),
+  ];
+}
+
+// The bar of one exercise's share of the muscle's weighted weekly sets. An SVG attribute, as inline styles are refused.
+function shareBar(percent) {
+  const svg = svgElement("svg", { class: "share-bar", viewBox: "0 0 100 4", preserveAspectRatio: "none", "aria-hidden": "true" });
+  if (svg === null) return null;
+  svg.append(svgElement("rect", { class: "track", x: 0, y: 0, width: 100, height: 4 }), svgElement("rect", { class: "fill", x: 0, y: 0, width: percent, height: 4 }));
+  return svg;
+}
+
+// The graph and, under it, one button per exercise with a weighted set this week. A tap redraws only the graph and
+// moves aria-pressed, so the tapped button keeps focus. The percentages are of all the rows, primary and secondary, so
+// they are shares of the weekly sets figure (each is rounded on its own). The default is the row with the most
+// weighted sets, or with no rows the muscle's Top set exercise.
+function graphAndRows(detail, body) {
+  const { primary, secondary } = detail.contributors;
+  const all = [...primary, ...secondary];
+  const total = all.reduce((sum, row) => sum + row.weighted, 0);
+  const top = all.reduce((best, row) => (best === null || row.weighted > best.weighted ? row : best), null);
+  const fallback = top?.exerciseId ?? detail.topSet?.exerciseId ?? null;
+  const graph = h("div", { class: "e1rm-graph", "data-region": "muscle-graph" });
+  const buttons = [];
+  const show = (id) => {
+    const name = id === null ? null : all.find((row) => row.exerciseId === id)?.name ?? detail.topSet.name;
+    if (id === null) delete graph.dataset.exercise;
+    else graph.dataset.exercise = id;
+    graph.replaceChildren(...graphContent(name, detail.series?.[id] ?? [], detail.unit).filter((part) => part !== null));
+    for (const item of buttons) item.setAttribute("aria-pressed", String(item.dataset.exerciseId === id));
+  };
+  const group = (title, rows) => {
+    if (rows.length === 0) return null;
+    return h("div", { class: "contributors" }, h("h4", {}, title), h("ul", {}, rows.map((row) => {
+      const percent = Math.round((row.weighted / total) * 100);
+      const item = button("", {
+        class: "contribution-row",
+        "data-action": "muscle-exercise",
+        "data-exercise-id": row.exerciseId,
+        onClick: () => {
+          body.exercise = row.exerciseId;
+          show(row.exerciseId);
+        },
+      });
+      item.replaceChildren(
+        h("span", { class: "row-name" }, row.name), " ",
+        h("span", { class: "row-figures muted" }, row.text.slice(row.name.length + 2)), " ",
+        h("span", { class: "row-share" }, `${percent}%`),
+        shareBar(percent) ?? "",
+      );
+      buttons.push(item);
+      return h("li", {}, item);
+    })));
+  };
+  const rows = h("div", { "data-region": "muscle-rows" }, group("Primary credit", primary), group("Secondary credit", secondary));
+  show(all.some((row) => row.exerciseId === body.exercise) ? body.exercise : fallback);
+  return [graph, rows];
+}
 
 function topSetRows(topSet) {
   if (topSet === undefined) return null;
-  const spark = topSet.spark !== null && topSet.spark.length >= SPARK_MIN_SESSIONS ? sparkline(topSet.spark, topSet.sparkText) : null;
   return [
-    h("div", { class: "top-set", "data-region": "muscle-top-set" }, h("p", {}, topSet.text), h("span", { class: "spark-slot" }, spark)),
+    h("div", { class: "top-set", "data-region": "muscle-top-set" }, h("p", {}, topSet.text)),
     topSet.stallText === null ? null : h("p", { class: "stall", "data-region": "muscle-stall" }, topSet.stallText),
   ];
 }
 
-// The guide, then Trend, the credit lists and Balance, unchanged and in this order, behind one Details button, closed
-// when the panel opens. They come after every visible row, so opening them moves nothing above.
+// The guide, then Trend and Balance, behind one Details button, closed when the panel opens. They come after every
+// visible row, so opening them moves nothing above.
 function detailsRows(detail) {
   const inner = h(
     "div",
     { class: "panel-details", id: "muscle-details", "data-region": "muscle-details", hidden: true },
     h("p", { class: "muted", "data-region": "muscle-guide" }, detail.guideText),
     detail.trend === null ? null : h("p", { "data-region": "muscle-trend" }, `Trend: ${detail.trend.text}`),
-    contributorGroup("Primary credit", detail.contributors.primary),
-    contributorGroup("Secondary credit", detail.contributors.secondary),
     detail.balance === null ? null : h("p", { "data-region": "muscle-balance" }, `Balance: ${detail.balance.text}`),
   );
   const toggle = button("Details", {
@@ -130,10 +200,11 @@ function detailsRows(detail) {
   return [toggle, inner];
 }
 
-function panelFor(detail, onClose) {
+// data-state is "ready" once the panel is built: everything in it comes from the one read already done.
+function panelFor(detail, body, onClose) {
   return h(
     "section",
-    { class: "muscle-panel", id: "muscle-panel", "data-region": "muscle-panel", "data-muscle": detail.muscle, "aria-labelledby": "muscle-panel-heading" },
+    { class: "muscle-panel", id: "muscle-panel", "data-region": "muscle-panel", "data-muscle": detail.muscle, "data-state": "ready", "aria-labelledby": "muscle-panel-heading" },
     h(
       "div",
       { class: "panel-head" },
@@ -141,6 +212,7 @@ function panelFor(detail, onClose) {
       button("Close", { class: "small", "data-action": "muscle-close", onClick: onClose }),
     ),
     weeklyRow(detail),
+    graphAndRows(detail, body),
     h("p", { "data-region": "muscle-last" }, `Last trained: ${detail.lastTrainedText}`),
     topSetRows(detail.topSet),
     detailsRows(detail),
@@ -231,6 +303,7 @@ export async function renderBodyView(ctx) {
   function select(muscle) {
     const id = muscle !== null && details[muscle] !== undefined ? muscle : null;
     body.selected = id;
+    body.exercise = null; // another muscle, or closed: back to that muscle's default exercise
     if (svg !== null) markSelected(svg, current, id);
     for (const item of list.querySelectorAll("button[data-muscle]")) item.setAttribute("aria-expanded", String(item.dataset.muscle === id));
     if (id === null) {
@@ -238,7 +311,7 @@ export async function renderBodyView(ctx) {
       stopOutside();
       return;
     }
-    const panel = panelFor(details[id], close);
+    const panel = panelFor(details[id], body, close);
     slot.replaceChildren(panel);
     watchOutside();
     if (viaList) panel.querySelector("h3").focus({ preventScroll: true });
@@ -292,7 +365,7 @@ export async function renderBodyView(ctx) {
     list,
   );
   if (body.selected !== null) {
-    slot.append(panelFor(details[body.selected], close));
+    slot.append(panelFor(details[body.selected], body, close));
     watchOutside();
   } else {
     stopOutside();

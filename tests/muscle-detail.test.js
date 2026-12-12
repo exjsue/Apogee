@@ -137,7 +137,7 @@ test("window edges: a set exactly 7 days ago is in the last 7 days, 1 ms older i
   assert.equal(of("biceps", entry("curl", 14 * DAY + 1)).lastTrainedText, "14 days ago", "but still inside the 3 weeks");
 });
 
-test("contributors: at most 5 per group, biggest weighted credit first, ties by name, primary and secondary apart", () => {
+test("contributors: every exercise per group, biggest weighted credit first, ties by name, primary and secondary apart", () => {
   const names = ["Alpha", "Zed", "Fly", "Dip", "Press", "Row"];
   const chest = names.map((name, i) => ex(`p${i}`, name, ["chest"]));
   // sets: Alpha 6, Zed 3, Fly 3, Dip 4, Press 2, Row 1
@@ -145,8 +145,8 @@ test("contributors: at most 5 per group, biggest weighted credit first, ties by 
   const helpers = [ex("s0", "Helper two", ["biceps"], ["chest"]), ex("s1", "Helper one", ["biceps"], ["chest"])];
   const entries = [...chest.map((e, i) => entry(e.id, ...day(2, counts[i]))), entry("s0", ...day(2, 4)), entry("s1", ...day(2, 4))];
   const d = detailsOf([workout(...entries)], [...chest, ...helpers]).chest;
-  assert.deepEqual(d.contributors.primary.map((row) => row.name), ["Alpha", "Dip", "Fly", "Zed", "Press"], "Row, the smallest, is cut");
-  assert.deepEqual(d.contributors.primary.map((row) => row.sets), [6, 4, 3, 3, 2]);
+  assert.deepEqual(d.contributors.primary.map((row) => row.name), ["Alpha", "Dip", "Fly", "Zed", "Press", "Row"], "no cap: the smallest is listed too");
+  assert.deepEqual(d.contributors.primary.map((row) => row.sets), [6, 4, 3, 3, 2, 1]);
   assert.deepEqual(d.contributors.secondary.map((row) => [row.name, row.sets, row.weighted]), [["Helper one", 4, 2], ["Helper two", 4, 2]]);
   assert.equal(d.weighted, 6 + 3 + 3 + 4 + 2 + 1 + 2 + 2);
 });

@@ -14,7 +14,6 @@ import { TARGET_RANGE, WINDOW_DAYS, NEGLECTED_WEEKS } from "./body-status.js";
 import { roundToHalf } from "./muscle-load.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const TOP_CONTRIBUTORS = 5;
 
 // Pairs for the balance row. No validated ideal ratio exists, so the panel shows totals and a ratio and no verdict.
 export const BALANCE_PAIRS = Object.freeze([
@@ -64,8 +63,7 @@ function topOf(rows, role, names) {
       const name = names.get(exerciseId) ?? exerciseId;
       return { exerciseId, name, sets, weighted, text: `${name}: ${formatCount(sets, "set")}, ${fmt(weighted)} weighted` };
     })
-    .sort((a, b) => b.weighted - a.weighted || a.name.localeCompare(b.name) || (a.exerciseId < b.exerciseId ? -1 : 1))
-    .slice(0, TOP_CONTRIBUTORS);
+    .sort((a, b) => b.weighted - a.weighted || a.name.localeCompare(b.name) || (a.exerciseId < b.exerciseId ? -1 : 1));
 }
 
 function balanceFor(muscle, values) {
@@ -97,7 +95,7 @@ function balanceFor(muscle, values) {
 //   guideText              "Guide: 10-20 weighted sets per 7 days", the first line inside Details
 //   daysSince, lastTrainedText   whole elapsed days since the latest counted set in the longer window (null when none)
 //   trend                  null when both windows are empty, else { current, previous, delta, text }
-//   contributors           { primary, secondary }, each up to 5 of { exerciseId, name, sets, weighted, text }, biggest first
+//   contributors           { primary, secondary }, every { exerciseId, name, sets, weighted, text }, biggest first
 //   balance                null for muscles in no pair, else { first, second, ratio, text }
 export function buildMuscleDetails({ recent, previous, longer, exercises, now }) {
   if (recent?.breakdown === undefined || longer?.lastAt === undefined) throw new TypeError("recent and longer must be loads made with detail: true");

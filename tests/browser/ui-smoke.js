@@ -3497,6 +3497,11 @@ const panelName = (root) => panelOf(root)?.querySelector("h3").textContent ?? nu
 const selectedIds = (root) => [...diagram(root).querySelectorAll("g.selected")].map((g) => g.dataset.muscle);
 const pressEscape = (root) => root.ownerDocument.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 const QUADS = [78, 252];
+// The contribution rows of the open panel: [name, "N sets, M weighted", "P%"].
+const rowButtons = (root) => [...panelOf(root).querySelectorAll('[data-action="muscle-exercise"]')];
+const rowsOf = (root) => rowButtons(root).map((row) => ["row-name", "row-figures", "row-share"].map((name) => row.querySelector(`.${name}`).textContent));
+const graphOf = (root) => region(panelOf(root), "muscle-graph");
+const dots = (root) => graphOf(root).querySelectorAll("circle").length;
 
 rule("body panel: tapping a muscle opens its panel below the diagram and marks it; the same muscle again, a tap elsewhere and Escape close it", async (ctx) => {
   await withApp(ctx, async ({ root }) => {
@@ -3561,11 +3566,13 @@ rule("body panel: it says what the data says: the sentences, the contributors, t
     ctx.assert.ok(text().includes("Default target: 10 to 20 weighted sets in 7 days"), "labelled as a default target");
     ctx.assert.ok(text().includes("Last trained: 2 days ago"), text());
     ctx.assert.ok(text().includes("Trend: 22 vs 0 (+22) sets, last 7 days vs the 7 days before"), text());
-    ctx.assert.ok(text().includes("Leg press: 22 sets, 22 weighted") && text().includes("Primary credit"), text());
+    ctx.assert.deepEqual(rowsOf(root), [["Leg press", "22 sets, 22 weighted", "100%"]]);
+    ctx.assert.ok(text().includes("Primary credit"), text());
     ctx.assert.ok(!text().includes("Secondary credit"), "quads have no secondary credit in this data");
     ctx.assert.ok(text().includes("Balance: Quads 22 vs Hamstrings 5.5 weighted sets, ratio 4 : 1"), text());
     tapDiagram(root, 87.7, 237); // adductors: secondary only (replaces the quads panel)
-    ctx.assert.ok(text().includes("Secondary credit") && text().includes("Leg press: 22 sets, 11 weighted") && !text().includes("Primary credit"), text());
+    ctx.assert.deepEqual(rowsOf(root), [["Leg press", "22 sets, 11 weighted", "100%"]]);
+    ctx.assert.ok(text().includes("Secondary credit") && !text().includes("Primary credit"), text());
     ctx.assert.equal(panelOf(root).querySelector('[data-region="muscle-balance"]'), null, "adductors are in no pair: no balance row");
     // never trained in the 3 weeks loaded: no zeros as data, and no trend
     tapDiagram(root, 84, 99);
@@ -3581,7 +3588,8 @@ rule("body panel: it says what the data says: the sentences, the contributors, t
     await showView(root, "back");
     tapDiagram(root, 71.3, 80.5);
     ctx.assert.equal(panelName(root), "Traps and neck");
-    ctx.assert.ok(text().includes("9 weighted sets in the last 7 days") && text().includes("Neck test: 9 sets, 9 weighted"), text());
+    ctx.assert.ok(text().includes("9 weighted sets in the last 7 days"), text());
+    ctx.assert.deepEqual(rowsOf(root), [["Neck test", "9 sets, 9 weighted", "100%"]]);
     ctx.assert.equal(panelOf(root).querySelector('[data-region="muscle-balance"]'), null, "traps are in no pair");
   }, { prepare: seedBodyWorkouts, width: 390 });
 });
@@ -3819,7 +3827,7 @@ rule("body panel: at 320 px an open panel fits the width, with a long exercise n
 });
 const LONG_NAME = "Supercalifragilisticexpialidocious_with_no_spaces_to_break_the_line_at_all";
 
-rule("body panel: the Top set row, its sparkline beside the text and not over it, the stall line in the accent, and the rows' staggered fade (none when reduced)", async (ctx) => {
+rule("body panel: the Top set row, the e1RM graph inside the panel, a single session as a dot, the stall line in the accent, and the rows' staggered fade (none when reduced)", async (ctx) => {
   await withApp(ctx, async ({ root, frame }) => {
     const win = frame.contentWindow;
     await goToTab(root, "body");
@@ -3827,10 +3835,9 @@ rule("body panel: the Top set row, its sparkline beside the text and not over it
     click($(root, '[data-action="muscle-open"][data-muscle="biceps"]'));
     const top = region(panelOf(root), "muscle-top-set");
     ctx.assert.equal(top.querySelector("p").textContent, "Top set: Dumbbell curl, 5 reps · 50 kg");
-    const [text, spark] = [top.querySelector("p").getBoundingClientRect(), region(top, "muscle-spark").getBoundingClientRect()];
-    ctx.assert.ok(spark.width > 0 && spark.left >= text.right, "the sparkline is beside the text, not over it");
-    const panelBox = panelOf(root).getBoundingClientRect();
-    ctx.assert.ok(spark.right <= panelBox.right, "the sparkline is inside the panel");
+    const [plot, panelBox] = [region(panelOf(root), "muscle-e1rm").getBoundingClientRect(), panelOf(root).getBoundingClientRect()];
+    ctx.assert.ok(plot.width > 0 && plot.left >= panelBox.left && plot.right <= panelBox.right, "the graph is inside the panel");
+    ctx.assert.equal(dots(root), 4, "one dot per session");
     const stall = region(panelOf(root), "muscle-stall");
     ctx.assert.equal(stall.textContent, "Stalled: Dumbbell curl has not progressed in 4 sessions.");
     const rows = [...panelOf(root).children];
@@ -3843,12 +3850,16 @@ rule("body panel: the Top set row, its sparkline beside the text and not over it
     click(action(root, "muscle-close"));
     click($(root, '[data-action="muscle-open"][data-muscle="chest"]'));
     ctx.assert.equal(region(panelOf(root), "muscle-top-set").textContent, "Top set: Barbell bench press, 5 reps · 50 kg", "one session: text only");
-    ctx.assert.equal(region(panelOf(root), "muscle-spark"), null, "one session: no sparkline");
+    ctx.assert.equal(dots(root), 1, "one session: a dot");
+    ctx.assert.equal(graphOf(root).querySelector("polyline"), null, "one session: no line");
+    ctx.assert.ok(graphOf(root).textContent.includes("Not enough sessions"));
     ctx.assert.equal(region(panelOf(root), "muscle-stall"), null);
     click(action(root, "muscle-close"));
     await showView(root, "back");
     click($(root, '[data-action="muscle-open"][data-muscle="lats"]'));
     ctx.assert.equal(region(panelOf(root), "muscle-top-set").textContent, "Top set: no sets in the last 28 days");
+    ctx.assert.equal(graphOf(root).textContent, "Not enough sessions", "no exercise at all: the text only");
+    ctx.assert.equal(graphOf(root).querySelector("svg"), null);
   }, {
     width: 320,
     prepare: async (store) => {
@@ -3863,15 +3874,14 @@ rule("body panel: the Top set row, its sparkline beside the text and not over it
   });
 });
 
-rule("body panel: the Weekly row's text and bar, Details closed by default and opening below without moving the rows above, and the sparkline only from 3 sessions", async (ctx) => {
+rule("body panel: the weekly and change tiles, Details closed by default and opening below without moving the rows above, and the graph's line from 2 sessions", async (ctx) => {
   await withApp(ctx, async ({ root }) => {
     await goToTab(root, "body");
     await waitFor(() => diagram(root), "the diagram");
     const inPanel = (name) => region(panelOf(root), name);
     tapDiagram(root, ...QUADS);
-    ctx.assert.equal(inPanel("muscle-weekly").querySelector(".weekly-line").textContent, "Weekly sets 22", "no guide, and no suffix: the 7 days before had no sets");
-    ctx.assert.equal(inPanel("muscle-weekly-delta"), null);
-    ctx.assert.equal(inPanel("muscle-weekly-fill").getAttribute("width"), "20", "the bar is full at 20 and above");
+    ctx.assert.equal(inPanel("muscle-weekly-value").textContent, "22", "no guide in the tile");
+    ctx.assert.equal(inPanel("muscle-weekly-delta"), null, "no change figure: the 7 days before had no sets");
     ctx.assert.ok(inPanel("muscle-weighted").classList.contains("visually-hidden") && inPanel("muscle-position").textContent === "Above the default target", "the range state is kept for screen readers");
     // Details: closed by default, the guide first (muted), then the rows inside in their order
     const toggle = action(panelOf(root), "muscle-details");
@@ -3879,7 +3889,7 @@ rule("body panel: the Weekly row's text and bar, Details closed by default and o
     ctx.assert.equal(toggle.getAttribute("aria-expanded"), "false");
     ctx.assert.equal(toggle.getAttribute("aria-controls"), box.id);
     ctx.assert.ok(box.hidden && box.getBoundingClientRect().height === 0, "closed by default");
-    ctx.assert.deepEqual([...box.children].map((el) => el.dataset.region ?? el.querySelector("h4").textContent), ["muscle-guide", "muscle-trend", "Primary credit", "muscle-balance"]);
+    ctx.assert.deepEqual([...box.children].map((el) => el.dataset.region ?? el.querySelector("h4").textContent), ["muscle-guide", "muscle-trend", "muscle-balance"]);
     const guide = inPanel("muscle-guide");
     ctx.assert.equal(guide.textContent, "Guide: 10-20 weighted sets per 7 days");
     ctx.assert.ok(guide.classList.contains("muted"), "greyed with the existing muted colour");
@@ -3897,33 +3907,21 @@ rule("body panel: the Weekly row's text and bar, Details closed by default and o
     ctx.assert.ok(box.hidden, "closed again");
     // no sets this week and no trend: the value is 0, there is no delta
     tapDiagram(root, 84, 99);
-    ctx.assert.equal(inPanel("muscle-weekly").querySelector(".weekly-line").textContent, "Weekly sets 0");
-    ctx.assert.equal(inPanel("muscle-weekly-fill").getAttribute("width"), "0");
+    ctx.assert.equal(inPanel("muscle-weekly-value").textContent, "0");
     tapDiagram(root, 78, 336);
     ctx.assert.equal(inPanel("muscle-weekly-delta").textContent, "-5 vs last wk", "calves: 0 now, 5 the week before");
-    // biceps: 2 curl sessions, no sparkline; triceps: 3 pushdown sessions, a sparkline; the slot keeps its width
+    // biceps: 2 curl sessions, a line; triceps: 3 pushdown sessions
     click($(root, '[data-action="muscle-open"][data-muscle="biceps"]'));
-    ctx.assert.equal(inPanel("muscle-spark"), null, "2 sessions: hidden");
-    const emptySlot = inPanel("muscle-top-set").querySelector(".spark-slot").getBoundingClientRect().width;
+    ctx.assert.ok(dots(root) === 2 && graphOf(root).querySelector("polyline") !== null, "2 sessions: a line");
     click(action(root, "muscle-close"));
     await showView(root, "back");
     click($(root, '[data-action="muscle-open"][data-muscle="triceps"]'));
-    ctx.assert.ok(inPanel("muscle-spark") !== null, "3 sessions: shown");
-    ctx.assert.equal(inPanel("muscle-top-set").querySelector(".spark-slot").getBoundingClientRect().width, emptySlot, "the slot is the same width either way");
-    // triceps: 2 sets now, 1 the week before: the suffix with its sign, on the number's line at 390 px
-    ctx.assert.equal(inPanel("muscle-weekly").querySelector(".weekly-line").textContent, "Weekly sets 2 +1 vs last wk");
-    panelOf(root).getAnimations({ subtree: true }).forEach((a) => a.finish());
-    const [value, delta] = [inPanel("muscle-weekly-value").getBoundingClientRect(), inPanel("muscle-weekly-delta").getBoundingClientRect()];
-    ctx.assert.ok(delta.width > 0 && delta.top === value.top, `the suffix is on the same line (${delta.top} vs ${value.top})`);
-    const line = inPanel("muscle-weekly").querySelector(".weekly-line");
-    ctx.assert.ok(delta.right <= line.getBoundingClientRect().right, "and inside the line");
-    // too narrow for the suffix (forced here, in the test only): it is clipped, not wrapped, and the line stays one line
-    const oneLine = line.getBoundingClientRect().height;
-    line.style.width = "9em";
-    const narrow = line.getBoundingClientRect();
-    ctx.assert.equal(narrow.height, oneLine, "still one line high");
-    ctx.assert.ok(inPanel("muscle-weekly-delta").getBoundingClientRect().top >= narrow.bottom, "the suffix is on the clipped line, out of sight");
-    line.style.removeProperty("width");
+    ctx.assert.equal(dots(root), 3, "3 sessions");
+    ctx.assert.deepEqual(["graph-max", "graph-min"].map((name) => inPanel(name).textContent), ["128.6 lb", "128.6 lb"], "labelled with the unit");
+    ctx.assert.ok([inPanel("graph-first"), inPanel("graph-last")].every((el) => /^\d{4}-\d\d-\d\d$/.test(el.textContent)) && inPanel("graph-first").textContent < inPanel("graph-last").textContent, "first and last dates");
+    // triceps: 2 sets now, 1 the week before: the change with its sign
+    ctx.assert.equal(inPanel("muscle-weekly-value").textContent, "2");
+    ctx.assert.equal(inPanel("muscle-weekly-delta").textContent, "+1 vs last wk");
   }, {
     width: 390,
     prepare: async (store) => {
@@ -3935,6 +3933,106 @@ rule("body panel: the Weekly row's text and bar, Details closed by default and o
       for (const days of [9, 5, 3]) await session(`bw-push-${days}`, days, "pushdown-test");
     },
   });
+});
+
+// Chest this week: Press A 3 sets, Press B 1 set, one session each before that, and a fly as secondary credit.
+const seedChestRows = async (store) => {
+  await store.setPreferredUnit("kg");
+  const add = (id, name, primaryMuscles, secondaryMuscles = [], extra = {}) => store.saveExercise(createExercise({ id, name, primaryMuscles, secondaryMuscles, equipmentTags: ["cable"], isCustom: true, ...extra }));
+  await add("press-a", "Press A", ["chest"]);
+  await add("press-b", "Press B", ["chest"]);
+  await add("dips", "Dips", ["triceps"], ["chest"]);
+  const at = (d) => new Date(Date.now() - d * DAY_MS).toISOString();
+  const save = (id, days, exerciseId, count, weightValue) => store.saveWorkoutWithDetails(
+    { id, startedAt: at(days + 0.02), endedAt: at(days) },
+    [{ id: `${id}-e`, workoutId: id, exerciseId, order: 0 }],
+    Array.from({ length: count }, (_, order) => ({ id: `${id}-s${order}`, entryId: `${id}-e`, order, reps: 5, weightValue, weightUnit: "kg", isWarmup: false, completedAt: at(days + 0.01) })),
+  );
+  await save("a-old", 12, "press-a", 1, 60);
+  await save("a-new", 1, "press-a", 3, 66);
+  await save("b-new", 2, "press-b", 1, 30);
+  await save("dips-new", 3, "dips", 2, 20);
+};
+const rowFor = (root, id) => panelOf(root).querySelector(`[data-action="muscle-exercise"][data-exercise-id="${id}"]`);
+const pressedRows = (root) => rowButtons(root).filter((row) => row.getAttribute("aria-pressed") === "true").map((row) => row.dataset.exerciseId);
+const openChest = async (root) => {
+  await goToTab(root, "body");
+  await waitFor(() => diagram(root), "the diagram");
+  click($(root, '[data-action="muscle-open"][data-muscle="chest"]'));
+  await waitFor(() => panelOf(root)?.dataset.state === "ready", "the panel");
+};
+
+rule("body panel: the contribution rows add up to the weekly sets; the top exercise is selected; a tap or a real key press on a row redraws the graph and keeps focus", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    await openChest(root);
+    // 3 + 1 + 2 x 0.5 = 5 weighted sets: 60 %, 20 %, 20 %
+    ctx.assert.equal(region(panelOf(root), "muscle-weekly-value").textContent, "5");
+    ctx.assert.deepEqual(rowsOf(root), [["Press A", "3 sets, 3 weighted", "60%"], ["Press B", "1 set, 1 weighted", "20%"], ["Dips", "2 sets, 1 weighted", "20%"]]);
+    ctx.assert.deepEqual(rowButtons(root).map((row) => row.querySelector(".share-bar .fill").getAttribute("width")), ["60", "20", "20"]);
+    // the elements were made by the page's document, so the check is by tag name, not instanceof the frame's class
+    ctx.assert.deepEqual(rowButtons(root).map((row) => [row.tagName, row.type]), [["BUTTON", "button"], ["BUTTON", "button"], ["BUTTON", "button"]], "real buttons");
+    ctx.assert.ok(rowButtons(root).every((row) => row.getBoundingClientRect().height >= 44), "at least 44 px high");
+    ctx.assert.deepEqual(pressedRows(root), ["press-a"], "the default is the top exercise");
+    ctx.assert.equal(graphOf(root).dataset.exercise, "press-a");
+    ctx.assert.equal(dots(root), 2);
+    const line = () => graphOf(root).innerHTML;
+    const before = line();
+    const press = rowFor(root, "press-b");
+    press.focus();
+    click(press);
+    ctx.assert.ok(line() !== before && graphOf(root).textContent.includes("Press B"), "the graph is redrawn");
+    ctx.assert.equal(dots(root), 1);
+    ctx.assert.deepEqual(pressedRows(root), ["press-b"]);
+    ctx.assert.equal(root.ownerDocument.activeElement, press, "focus stays on the tapped row");
+    ctx.assert.ok(press.isConnected && press.tabIndex === 0, "the same row, in the tab order");
+    if (typeof window.apogeeKey !== "function") {
+      layoutMeasures.push("contribution rows: real Enter and Space presses were NOT sent (the page was not run by tools/drive.mjs)");
+      return;
+    }
+    for (const [key, id] of [["Enter", "press-a"], ["Space", "press-b"]]) {
+      // the app is in a frame here: the frame has to hold the page's focus for the key to reach the row
+      rowFor(root, id).focus();
+      window.apogeeKey(key);
+      await waitFor(() => graphOf(root).dataset.exercise === id, `a real ${key} press to select ${id}`);
+      ctx.assert.deepEqual(pressedRows(root), [id]);
+      ctx.assert.equal(root.ownerDocument.activeElement, rowFor(root, id));
+    }
+  }, { prepare: seedChestRows, width: 390 });
+});
+
+rule("body panel: a cardio custom exercise adds no row; a custom timed exercise gets a row and no graph points", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    await openChest(root);
+    ctx.assert.deepEqual(rowsOf(root), [["Sled hold", "1 set, 1 weighted", "100%"]]);
+    ctx.assert.equal(dots(root), 0);
+    ctx.assert.ok(graphOf(root).textContent.includes("Sled hold") && graphOf(root).textContent.includes("Not enough sessions"));
+  }, {
+    width: 390,
+    prepare: async (store) => {
+      const at = (d) => new Date(Date.now() - d * DAY_MS).toISOString();
+      for (const [id, name, extra] of [["run", "Uphill run", { baseMovementId: "cardio" }], ["sled", "Sled hold", {}]]) {
+        await store.saveExercise(createExercise({ id, name, primaryMuscles: ["chest"], secondaryMuscles: [], equipmentTags: ["other"], isCustom: true, ...extra }));
+        await store.saveWorkoutWithDetails({ id: `w-${id}`, startedAt: at(1.02), endedAt: at(1) }, [{ id: `${id}-e`, workoutId: `w-${id}`, exerciseId: id, order: 0 }], [{ id: `${id}-s`, entryId: `${id}-e`, order: 0, durationSeconds: 60, weightValue: 50, weightUnit: "kg", isWarmup: false, completedAt: at(1.01) }]);
+      }
+    },
+  });
+});
+
+rule("body panel: at 320 px the three tiles, the graph and the rows stay inside the panel and nothing scrolls sideways", async (ctx) => {
+  await withApp(ctx, async ({ root, frame }) => {
+    await openChest(root);
+    panelOf(root).getAnimations({ subtree: true }).forEach((a) => a.finish());
+    const box = panelOf(root).getBoundingClientRect();
+    const tiles = [...panelOf(root).querySelectorAll(".tile")];
+    ctx.assert.equal(tiles.length, 3, "chest is in a pair");
+    for (const el of [...tiles, region(panelOf(root), "muscle-e1rm"), graphOf(root), ...rowButtons(root)]) {
+      const own = el.getBoundingClientRect();
+      ctx.assert.ok(own.width > 0 && own.left >= box.left && own.right <= box.right, `${el.getAttribute("class")}: ${own.left} to ${own.right} in ${box.left} to ${box.right}`);
+    }
+    for (const el of [...tiles, graphOf(root)]) ctx.assert.ok(el.scrollWidth <= el.clientWidth, `${el.getAttribute("class")}: ${el.scrollWidth} in ${el.clientWidth}`);
+    const page = frame.contentDocument.documentElement;
+    ctx.assert.ok(page.scrollWidth <= page.clientWidth, "no sideways scroll");
+  }, { prepare: seedChestRows, width: 320 });
 });
 
 // ---- the picker's menu for the user's own exercises: edit, remove (delete or hide), show again ----

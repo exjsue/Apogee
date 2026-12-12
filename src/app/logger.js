@@ -19,7 +19,7 @@ import { templateFromWorkout, planFromTemplate } from "../domain/template.js";
 import { applyWorkoutEdit } from "../domain/workout-edit.js";
 import { computeMuscleLoad } from "../domain/muscle-load.js";
 import { buildMuscleDetails } from "../domain/muscle-detail.js";
-import { buildTopSets, TOP_SET_DAYS } from "../domain/top-set.js";
+import { buildTopSets, e1rmSeries, TOP_SET_DAYS } from "../domain/top-set.js";
 import { computeBodyStatus, WINDOW_DAYS, NEGLECTED_WEEKS } from "../domain/body-status.js";
 import { prHistory, personalRecords } from "../domain/strength.js";
 import { SESSION_CONFLICT } from "../storage/schema.js";
@@ -838,8 +838,22 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     // The detail panel's numbers come from the same reads: no read per tap.
     const muscleDetails = buildMuscleDetails({ recent, previous, longer, exercises, now: nowAt });
     // Each detail's topSet (the Top set row): the month load picks the exercise, the finished sets give its sessions (any age).
-    const topSets = buildTopSets({ month: load(monthStart, end, true), sets: await store.listFinishedSetRecords(), exercises, unit: await store.getPreferredUnit() });
-    for (const [id, detail] of Object.entries(muscleDetails)) detail.topSet = topSets[id];
+    const sets = await store.listFinishedSetRecords();
+    const unit = await store.getPreferredUnit();
+    const topSets = buildTopSets({ month: load(monthStart, end, true), sets, exercises, unit });
+    // The graph's points for every exercise a muscle's panel can select, worked out once per exercise.
+    const byId = new Map(exercises.map((exercise) => [exercise.id, exercise]));
+    const series = new Map();
+    const seriesOf = (id) => {
+      if (!series.has(id)) series.set(id, e1rmSeries({ sets, exercise: byId.get(id), unit, now: nowAt }));
+      return series.get(id);
+    };
+    for (const [id, detail] of Object.entries(muscleDetails)) {
+      detail.topSet = topSets[id];
+      detail.unit = unit;
+      const rows = [...detail.contributors.primary, ...detail.contributors.secondary, detail.topSet];
+      detail.series = Object.fromEntries(rows.filter((row) => row.exerciseId !== null).map((row) => [row.exerciseId, seriesOf(row.exerciseId)]));
+    }
     return { ...computeBodyStatus({ recent, longer }), details: muscleDetails };
   }
 
