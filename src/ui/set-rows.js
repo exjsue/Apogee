@@ -471,22 +471,37 @@ function defaultRestEditor(ctx, block) {
 function blockHeader(ctx, block, blocks, position) {
   const log = ctx.state.log;
   const open = log.menuExerciseId === block.exerciseId;
+  const toggle = button("⋮", {
+    class: "menu-button",
+    "data-action": "exercise-menu",
+    "data-exercise-id": block.exerciseId,
+    "aria-label": `Options for ${block.exerciseName}`,
+    "aria-haspopup": "menu",
+    "aria-expanded": String(open),
+    onClick: () => {
+      log.menuExerciseId = open ? null : block.exerciseId;
+      log.menuFocusId = block.exerciseId;
+      return ctx.rerender();
+    },
+  });
+  // Not state.focus: this render would then clear a Move request made while it is still running.
+  if (log.menuFocusId === block.exerciseId) {
+    log.menuFocusId = null;
+    ctx.afterAttach(() => toggle.focus());
+  }
   const header = h(
     "div",
-    { class: "entry-head" },
-    exerciseHeading(block.exerciseName, block.markCustom),
-    button("⋮", {
-      class: "menu-button",
-      "data-action": "exercise-menu",
-      "data-exercise-id": block.exerciseId,
-      "aria-label": `Options for ${block.exerciseName}`,
-      "aria-haspopup": "menu",
-      "aria-expanded": String(open),
-      onClick: () => {
-        log.menuExerciseId = open ? null : block.exerciseId;
-        return ctx.rerender();
+    {
+      class: "entry-head",
+      onKeydown: (event) => {
+        if (event.key !== "Escape" || log.menuExerciseId !== block.exerciseId) return;
+        event.preventDefault();
+        Object.assign(log, { menuExerciseId: null, menuFocusId: block.exerciseId });
+        ctx.rerender();
       },
-    }),
+    },
+    exerciseHeading(block.exerciseName, block.markCustom),
+    toggle,
   );
   if (open) {
     const moveExercise = (name, to) => button(`Move ${name}`, {

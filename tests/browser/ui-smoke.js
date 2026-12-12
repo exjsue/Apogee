@@ -2353,6 +2353,22 @@ async function twoExercises(root, app) {
 
 const focusedAction = () => document.activeElement && document.activeElement.dataset.action;
 
+rule("ui: Escape closes the Log tab's exercise menu, from its button or from an item, with focus back on the button", async (ctx) => {
+  await withApp(ctx, async ({ root, app }) => {
+    await twoExercises(root, app);
+    const toggle = () => squatControl(root, "exercise-menu");
+    const escapeFrom = async (target) => {
+      target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      await waitFor(() => toggle().getAttribute("aria-expanded") === "false" && document.activeElement === toggle(), "the menu closed, focus on its button");
+    };
+    for (const from of [toggle, () => squatControl(root, "reorder-sets")]) {
+      click(toggle());
+      await waitFor(() => toggle().getAttribute("aria-expanded") === "true" && document.activeElement === toggle(), "the menu open, focus on its button");
+      await escapeFrom(from());
+    }
+  });
+});
+
 rule("ui: a Move click made while the menu's render is still reading the reminder keeps its focus request (focus goes to Move down)", async (ctx) => {
   await withApp(ctx, async ({ root, services, app }) => {
     await twoExercises(root, app);
