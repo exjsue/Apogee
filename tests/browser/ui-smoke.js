@@ -4481,7 +4481,7 @@ rule("picker menu: Edit opens a prefilled form with the notice and the catalog-o
     click(await waitFor(() => menuButton(root, FLY.id), "the button"));
     click(await waitFor(() => action(root, "edit-custom"), "Edit exercise"));
     click(await waitFor(() => action(root, "cancel-edit-custom"), "Cancel"));
-    await waitFor(() => document.activeElement === menuButton(root, FLY.id), "focus back after Cancel");
+    await waitFor(() => action(root, "cancel-edit-custom") === null && document.activeElement === menuButton(root, FLY.id), "focus back after Cancel");
   }, { prepare: addMine });
 });
 
