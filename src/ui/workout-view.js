@@ -363,6 +363,7 @@ function currentCard(ctx, session) {
       onClick: () => {
         if (session.plannedCount > 0) {
           log.confirmFinish = true;
+          ctx.state.focus = '[data-action="cancel-finish"]';
           return ctx.rerender();
         }
         log.confirmFinishLogged = true;

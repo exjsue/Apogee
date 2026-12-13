@@ -964,7 +964,7 @@ async function pickWhenReady(root, query, id) {
   await waitFor(() => oldRows.every((row) => !row.isConnected), "the old rows to be replaced");
   await sheetReady(root);
   click(await waitFor(() => $(root, `[data-action="pick-exercise"][data-exercise-id="${id}"]`), "the exercise in the list"));
-  await waitFor(() => lastPlanned(root), "the first unchecked row");
+  await waitFor(() => $(root, `.entry[data-exercise-id="${id}"] li.set-row[data-kind="planned"]`), "the first unchecked row");
 }
 const benchOneSet = async (root) => {
   await pickWhenReady(root, "bench", BENCH);
@@ -1150,6 +1150,20 @@ rule("finish question: a failed finish in the unchecked-sets question stores not
     await waitFor(() => document.activeElement === action(root, "finish"), "focus on Finish");
     ctx.assert.deepEqual(await storedWorkout(adapter), before, "nothing stored changed");
     ctx.assert.equal(plannedRows(root).length, 1);
+  });
+});
+
+rule("unchecked-sets question: Escape closes it without clicking inside first", async (ctx) => {
+  await withApp(ctx, async ({ root, adapter }) => {
+    await benchOneSet(root);
+    click(action(root, "add-set"));
+    await waitFor(() => lastPlanned(root), "the new row");
+    const before = await storedWorkout(adapter);
+    click(await finishButton(root));
+    await waitFor(() => region(root, "confirm-finish")?.contains(document.activeElement), "focus in the unchecked-sets question");
+    keyOn(document.activeElement, "Escape");
+    await waitFor(() => region(root, "confirm-finish") === null && action(root, "finish"), "the question closed and Finish back");
+    ctx.assert.deepEqual(await storedWorkout(adapter), before, "the workout is not finished");
   });
 });
 
