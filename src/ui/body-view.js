@@ -69,7 +69,7 @@ function weeklyRow(detail) {
     h(
       "div",
       { class: "tiles" },
-      tile("Weekly sets", h("span", { "data-region": "muscle-weekly-value" }, detail.weeklyValueText), { "aria-hidden": "true" }),
+      tile("Weekly sets", [h("span", { "data-region": "muscle-weekly-value" }, detail.weeklyValueText), h("small", { class: "tile-note", "data-region": "muscle-guide" }, detail.guideText)], { "aria-hidden": "true" }),
       tile("Change", deltaValue(detail.weekDeltaText)),
       ratioTile(detail.balance),
     ),
@@ -177,29 +177,6 @@ function topSetRows(topSet) {
   ];
 }
 
-// The guide, then Trend and Balance, behind one Details button, closed when the panel opens. They come after every
-// visible row, so opening them moves nothing above.
-function detailsRows(detail) {
-  const inner = h(
-    "div",
-    { class: "panel-details", id: "muscle-details", "data-region": "muscle-details", hidden: true },
-    h("p", { class: "muted", "data-region": "muscle-guide" }, detail.guideText),
-    detail.trend === null ? null : h("p", { "data-region": "muscle-trend" }, `Trend: ${detail.trend.text}`),
-    detail.balance === null ? null : h("p", { "data-region": "muscle-balance" }, `Balance: ${detail.balance.text}`),
-  );
-  const toggle = button("Details", {
-    class: "small details-toggle",
-    "data-action": "muscle-details",
-    "aria-expanded": "false",
-    "aria-controls": "muscle-details",
-    onClick: () => {
-      inner.hidden = !inner.hidden;
-      toggle.setAttribute("aria-expanded", String(!inner.hidden));
-    },
-  });
-  return [toggle, inner];
-}
-
 // data-state is "ready" once the panel is built: everything in it comes from the one read already done.
 function panelFor(detail, body, onClose) {
   return h(
@@ -215,7 +192,6 @@ function panelFor(detail, body, onClose) {
     graphAndRows(detail, body),
     h("p", { "data-region": "muscle-last" }, `Last trained: ${detail.lastTrainedText}`),
     topSetRows(detail.topSet),
-    detailsRows(detail),
   );
 }
 

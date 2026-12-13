@@ -764,7 +764,7 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 .muscle-panel .share-bar .fill { fill: var(--text); }
 .muscle-panel .top-set p { margin: 0; }
 .muscle-panel .top-set { margin-bottom: 8px; }
-.muscle-panel .details-toggle { margin-bottom: 8px; }
+.muscle-panel .tile-note { display: block; }
 /* the stall line is the panel's only use of the accent */
 .muscle-panel .stall { color: var(--accent); font-weight: 600; }
 /* each row's place, for the staggered fade-in (the animation itself is in the no-preference block) */

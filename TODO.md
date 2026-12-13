@@ -247,3 +247,4 @@
 - [x] Finish: if `finishWorkout` saves the workout but its second write (`setContinuedWorkoutId(null)`, a separate transaction in `src/app/logger.js`) fails, the workout is finished and the screen shows an error (inference from the code, untested; both questions and `finish-stale`) (added 2026-11-14). Done 2026-12-03: that write's failure is ignored, with a shared logger rule (see DECISIONS.md); import also deletes the id now.
 - [ ] Discard: `discardWorkout` in `src/app/logger.js` has the same separate `setContinuedWorkoutId(null)` write after the discard; if it fails, the workout is gone but the screen shows an error (inference from the code, untested; not changed) (added 2026-12-03).
 - [x] deltaText is built but no longer shown; remove it and move its tests to the shown value.
+- [x] Body panel: remove the Details button and the Trend and Balance lines; show the guide under Weekly sets. Done 2026-12-13.

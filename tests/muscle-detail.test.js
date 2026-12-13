@@ -100,13 +100,12 @@ test("elapsed time does not depend on the calendar: exactly 48 hours is 2 days a
 });
 
 test("the trend shows both values and the signed difference: 6 vs 0 (+6), 1.5 vs 6 (-4.5), 2 vs 2 (0)", () => {
-  assert.equal(of("biceps", entry("curl", ...day(1, 6))).trend.text, "6 vs 0 (+6) sets, last 7 days vs the 7 days before");
-  assert.deepEqual(of("biceps", entry("curl", ...day(1, 6))).trend, { current: 6, previous: 0, delta: 6, text: "6 vs 0 (+6) sets, last 7 days vs the 7 days before" });
+  assert.deepEqual(of("biceps", entry("curl", ...day(1, 6))).trend, { current: 6, previous: 0, delta: 6 });
   // front delts: bench x 3 now (1.5), log lift x 6 in the week before (6.0)
   const down = of("front_delts", entry("bench", ...day(1, 3)), entry("log", ...day(9, 6)));
   assert.deepEqual([down.trend.current, down.trend.previous, down.trend.delta], [1.5, 6, -4.5]);
-  assert.equal(down.trend.text, "1.5 vs 6 (-4.5) sets, last 7 days vs the 7 days before");
-  assert.equal(of("biceps", entry("curl", ...day(1, 2), ...day(9, 2))).trend.text, "2 vs 2 (0) sets, last 7 days vs the 7 days before");
+  assert.equal(down.weekDeltaText, "-4.5 vs last wk");
+  assert.deepEqual(of("biceps", entry("curl", ...day(1, 2), ...day(9, 2))).trend, { current: 2, previous: 2, delta: 0 });
 });
 
 test("nothing in the last 7 days: no zeros as data, but the last-trained time and the trend are still there when they exist", () => {
@@ -117,11 +116,11 @@ test("nothing in the last 7 days: no zeros as data, but the last-trained time an
   assert.equal(d.weightedText, "No sets in the last 7 days");
   assert.deepEqual(d.contributors, { primary: [], secondary: [] });
   assert.equal(d.lastTrainedText, "10 days ago");
-  assert.equal(d.trend.text, "0 vs 4 (-4) sets, last 7 days vs the 7 days before");
+  assert.equal(d.weekDeltaText, "-4 vs last wk");
 });
 
 test("an empty previous window still gives a trend, and both windows empty gives none", () => {
-  assert.equal(of("biceps", entry("curl", ...day(1, 1))).trend.text, "1 vs 0 (+1) sets, last 7 days vs the 7 days before");
+  assert.deepEqual(of("biceps", entry("curl", ...day(1, 1))).trend, { current: 1, previous: 0, delta: 1 });
   const empty = detailsOf([]).biceps;
   assert.equal(empty.trend, null);
   assert.equal(empty.hasSets, false);
@@ -196,7 +195,7 @@ test("balance: push against pull for each of its 8 muscles, the same totals and 
   // bench x 4: chest 4, front delts 2, triceps 2. log lift x 2: front delts 2, side delts 2. curl x 3: biceps 3.
   // push = 4 + (2 + 2) + 2 + 2 = 12; pull = 3; ratio 4
   const all = detailsOf([workout(entry("bench", ...day(1, 4)), entry("log", ...day(1, 2)), entry("curl", ...day(1, 3)))]);
-  const expected = { first: { name: "Push", total: 12 }, second: { name: "Pull", total: 3 }, ratio: 4, text: "Push 12 vs Pull 3 weighted sets, ratio 4 : 1" };
+  const expected = { first: { name: "Push", total: 12 }, second: { name: "Pull", total: 3 }, ratio: 4 };
   for (const id of ["chest", "front_delts", "side_delts", "triceps", "upper_back", "lats", "rear_delts", "biceps"]) assert.deepEqual(all[id].balance, expected, id);
 });
 
@@ -204,12 +203,12 @@ test("balance: quads against hamstrings, abs against lower back; one side 0 show
   const legs = ex("legs", "Legs", ["quads"]);
   const only = detailsOf([workout(entry("legs", ...day(1, 2)))], [legs]);
   for (const id of ["quads", "hamstrings"]) {
-    assert.deepEqual(only[id].balance, { first: { name: "Quads", total: 2 }, second: { name: "Hamstrings", total: 0 }, ratio: null, text: "Quads 2 vs Hamstrings 0 weighted sets" }, id);
+    assert.deepEqual(only[id].balance, { first: { name: "Quads", total: 2 }, second: { name: "Hamstrings", total: 0 }, ratio: null }, id);
   }
-  assert.deepEqual(only.abs.balance, { first: { name: "Abs", total: 0 }, second: { name: "Lower back", total: 0 }, ratio: null, text: "Abs 0 vs Lower back 0 weighted sets" });
+  assert.deepEqual(only.abs.balance, { first: { name: "Abs", total: 0 }, second: { name: "Lower back", total: 0 }, ratio: null });
   const core = [ex("a", "Crunch", ["abs"]), ex("b", "Extension", ["lower_back"])];
   const both = detailsOf([workout(entry("a", ...day(1, 7)), entry("b", ...day(1, 3)))], core);
-  for (const id of ["abs", "lower_back"]) assert.deepEqual([both[id].balance.ratio, both[id].balance.text], [2.33, "Abs 7 vs Lower back 3 weighted sets, ratio 2.33 : 1"], id);
+  for (const id of ["abs", "lower_back"]) assert.deepEqual([both[id].balance.ratio, both[id].balance.first.total, both[id].balance.second.total], [2.33, 7, 3], id);
 });
 
 test("balance is not shown for muscles in no pair: traps, forearms, calves, glutes, obliques, adductors, abductors", () => {
@@ -234,12 +233,12 @@ test("the inputs are only read: frozen loads and exercises do not throw, and bad
 test("the panel's weekly value and delta: the rounded total with the guide, the trend's own signed delta, none without a trend", () => {
   const up = of("biceps", entry("curl", ...day(1, 6)));
   assert.equal(up.weeklyValueText, "6");
-  assert.equal(up.trend.text, "6 vs 0 (+6) sets, last 7 days vs the 7 days before");
+  assert.equal(up.trend.delta, 6);
   const down = of("front_delts", entry("bench", ...day(1, 3)), entry("log", ...day(9, 6)));
-  assert.deepEqual([down.weeklyValueText, down.trend.text], ["1.5", "1.5 vs 6 (-4.5) sets, last 7 days vs the 7 days before"]);
-  assert.equal(down.weekDeltaText, `${down.trend.delta} vs last wk`, "the same delta as the trend line");
+  assert.deepEqual([down.weeklyValueText, down.trend.delta], ["1.5", -4.5]);
+  assert.equal(down.weekDeltaText, `${down.trend.delta} vs last wk`, "the same delta as the trend's");
   const flat = of("biceps", entry("curl", ...day(1, 2), ...day(9, 2)));
-  assert.equal(flat.trend.text, "2 vs 2 (0) sets, last 7 days vs the 7 days before");
+  assert.equal(flat.trend.delta, 0);
   const none = of("chest");
   assert.deepEqual([none.weeklyValueText, none.trend], ["0", null]);
 });
@@ -252,5 +251,5 @@ test("the weekly row's number, its short suffix only when the week before had at
   assert.equal(of("biceps", entry("curl", ...day(1, 3), ...day(9, 1))).weekDeltaText, "+2 vs last wk", "exactly 1 the week before");
   assert.equal(of("triceps", entry("bench", ...day(9, 1)), entry("bench", ...day(1, 2))).weekDeltaText, null, "0.5 the week before is below 1");
   assert.equal(of("biceps", entry("curl", ...day(1, 2), ...day(9, 2))).weekDeltaText, null, "a delta of 0");
-  assert.equal(of("chest").guideText, "Guide: 10-20 weighted sets per 7 days");
+  assert.equal(of("chest").guideText, "guide 10–20");
 });

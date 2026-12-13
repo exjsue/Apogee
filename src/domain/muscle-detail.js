@@ -15,7 +15,7 @@ import { roundToHalf } from "./muscle-load.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// Pairs for the balance row. No validated ideal ratio exists, so the panel shows totals and a ratio and no verdict.
+// Pairs for the ratio tile. No validated ideal ratio exists, so the panel shows a ratio and no verdict.
 export const BALANCE_PAIRS = Object.freeze([
   { first: { name: "Push", muscles: ["chest", "front_delts", "side_delts", "triceps"] }, second: { name: "Pull", muscles: ["upper_back", "lats", "rear_delts", "biceps"] } },
   { first: { name: "Quads", muscles: ["quads"] }, second: { name: "Hamstrings", muscles: ["hamstrings"] } },
@@ -76,7 +76,6 @@ function balanceFor(muscle, values) {
     first: { name: pair.first.name, total: a },
     second: { name: pair.second.name, total: b },
     ratio,
-    text: `${pair.first.name} ${fmt(a)} vs ${pair.second.name} ${fmt(b)} weighted sets${ratio === null ? "" : `, ratio ${fmt(ratio)} : 1`}`,
   };
 }
 
@@ -89,11 +88,11 @@ function balanceFor(muscle, values) {
 //   weeklyValueText        the weekly row's number alone, "11"
 //   weekDeltaText          "+3 vs last wk" / "-3 vs last wk", the trend's own delta, only when the 7 days before had at
 //                          least 1 weighted set and the delta is not 0, else null
-//   guideText              "Guide: 10-20 weighted sets per 7 days", the first line inside Details
+//   guideText              "guide 10–20", the small line under the weekly number
 //   daysSince, lastTrainedText   whole elapsed days since the latest counted set in the longer window (null when none)
-//   trend                  null when both windows are empty, else { current, previous, delta, text }
+//   trend                  null when both windows are empty, else { current, previous, delta }
 //   contributors           { primary, secondary }, every { exerciseId, name, sets, weighted, text }, biggest first
-//   balance                null for muscles in no pair, else { first, second, ratio, text }
+//   balance                null for muscles in no pair, else { first, second, ratio }
 export function buildMuscleDetails({ recent, previous, longer, exercises, now }) {
   if (recent?.breakdown === undefined || longer?.lastAt === undefined) throw new TypeError("recent and longer must be loads made with detail: true");
   const names = new Map((exercises instanceof Map ? [...exercises.values()] : exercises ?? []).map((exercise) => [exercise.id, exercise.name]));
@@ -117,18 +116,13 @@ export function buildMuscleDetails({ recent, previous, longer, exercises, now })
       position,
       weeklyValueText: fmt(weighted),
       weekDeltaText: before[muscle] >= 1 && delta !== 0 ? `${signed(delta)} vs last wk` : null,
-      guideText: `Guide: ${TARGET_RANGE.min}-${TARGET_RANGE.max} weighted sets per ${WINDOW_DAYS} days`,
+      guideText: `guide ${TARGET_RANGE.min}–${TARGET_RANGE.max}`,
       weightedText: hasSets ? `${fmt(weighted)} weighted sets in the last ${WINDOW_DAYS} days` : `No sets in the last ${WINDOW_DAYS} days`,
       targetText: `Default target: ${TARGET_RANGE.min} to ${TARGET_RANGE.max} weighted sets in ${WINDOW_DAYS} days`,
       positionText: position === null ? null : `${position === "below" ? "Below" : position === "above" ? "Above" : "Within"} the default target`,
       daysSince: lastAt === null ? null : Math.max(0, Math.floor((now - lastAt) / DAY_MS)),
       lastTrainedText: lastTrainedText(lastAt, now),
-      trend: weighted === 0 && before[muscle] === 0 ? null : {
-        current: weighted,
-        previous: before[muscle],
-        delta,
-        text: `${fmt(weighted)} vs ${fmt(before[muscle])} (${signed(delta)}) sets, last ${WINDOW_DAYS} days vs the ${WINDOW_DAYS} days before`,
-      },
+      trend: weighted === 0 && before[muscle] === 0 ? null : { current: weighted, previous: before[muscle], delta },
       contributors: { primary: topOf(rows, "primary", names), secondary: topOf(rows, "secondary", names) },
       balance: balanceFor(muscle, values),
     };

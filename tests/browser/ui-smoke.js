@@ -3693,41 +3693,44 @@ rule("body panel: the muscle comes from geometry: overlapping hit areas go to th
   }, { width: 390 });
 });
 
-rule("body panel: it says what the data says: the sentences, the contributors, the trend, the balance, and no zeros as data", async (ctx) => {
+rule("body panel: it says what the data says: the sentences, the contributors, the change, the ratio, and no zeros as data", async (ctx) => {
   await withApp(ctx, async ({ root }) => {
     await goToTab(root, "body");
     await waitFor(() => diagram(root), "the diagram");
     const text = () => panelOf(root).textContent;
+    const delta = () => panelOf(root).querySelector('[data-region="muscle-weekly-delta"]');
+    const ratio = () => panelOf(root).querySelector('[data-region="muscle-ratio"]');
+    const ratioTile = () => [".tile-label", ".tile-value"].map((part) => ratio().querySelector(part).textContent);
     tapDiagram(root, ...QUADS);
     ctx.assert.ok(text().includes("22 weighted sets in the last 7 days") && text().includes("Above the default target"), text());
     ctx.assert.ok(text().includes("Default target: 10 to 20 weighted sets in 7 days"), "labelled as a default target");
     ctx.assert.ok(text().includes("Last trained: 2 days ago"), text());
-    ctx.assert.ok(text().includes("Trend: 22 vs 0 (+22) sets, last 7 days vs the 7 days before"), text());
+    ctx.assert.equal(delta(), null, "nothing the week before: no change figure");
     ctx.assert.deepEqual(rowsOf(root), [["Leg press", "22 sets, 22 weighted", "100%"]]);
     ctx.assert.ok(text().includes("Primary credit"), text());
     ctx.assert.ok(!text().includes("Secondary credit"), "quads have no secondary credit in this data");
-    ctx.assert.ok(text().includes("Balance: Quads 22 vs Hamstrings 5.5 weighted sets, ratio 4 : 1"), text());
+    ctx.assert.deepEqual(ratioTile(), ["Quads : Hamstrings", "4 : 1"]);
     tapDiagram(root, 87.7, 237); // adductors: secondary only (replaces the quads panel)
     ctx.assert.deepEqual(rowsOf(root), [["Leg press", "22 sets, 11 weighted", "100%"]]);
     ctx.assert.ok(text().includes("Secondary credit") && !text().includes("Primary credit"), text());
-    ctx.assert.equal(panelOf(root).querySelector('[data-region="muscle-balance"]'), null, "adductors are in no pair: no balance row");
-    // never trained in the 3 weeks loaded: no zeros as data, and no trend
+    ctx.assert.equal(ratio(), null, "adductors are in no pair: no ratio tile");
+    // never trained in the 3 weeks loaded: no zeros as data, and no change
     tapDiagram(root, 84, 99);
     ctx.assert.equal(panelName(root), "Chest");
     ctx.assert.ok(text().includes("No sets in the last 7 days") && !text().includes("0 weighted sets in the last 7 days"), text());
     ctx.assert.ok(text().includes("Last trained: more than 3 weeks ago or never"), text());
-    ctx.assert.equal(panelOf(root).querySelector('[data-region="muscle-trend"]'), null);
-    ctx.assert.ok(text().includes("Balance: Push 0 vs Pull 4 weighted sets") && !text().includes("ratio"), "one side 0: totals and no ratio");
-    // calves: nothing in the last 7 days, but 5 sets 10 days ago: the time and the trend still show
+    ctx.assert.equal(delta(), null);
+    ctx.assert.deepEqual(ratioTile(), ["Push : Pull", "–"], "one side 0: no ratio");
+    // calves: nothing in the last 7 days, but 5 sets 10 days ago: the time and the change still show
     tapDiagram(root, 78, 336);
     ctx.assert.ok(text().includes("No sets in the last 7 days") && text().includes("Last trained: 10 days ago"), text());
-    ctx.assert.ok(text().includes("Trend: 0 vs 5 (-5) sets"), text());
+    ctx.assert.equal(delta()?.textContent, "-5 vs last wk");
     await showView(root, "back");
     tapDiagram(root, 71.3, 80.5);
     ctx.assert.equal(panelName(root), "Traps and neck");
     ctx.assert.ok(text().includes("9 weighted sets in the last 7 days"), text());
     ctx.assert.deepEqual(rowsOf(root), [["Neck test", "9 sets, 9 weighted", "100%"]]);
-    ctx.assert.equal(panelOf(root).querySelector('[data-region="muscle-balance"]'), null, "traps are in no pair");
+    ctx.assert.equal(ratio(), null, "traps are in no pair");
   }, { prepare: seedBodyWorkouts, width: 390 });
 });
 
@@ -4011,37 +4014,18 @@ rule("body panel: the Top set row, the e1RM graph inside the panel, a single ses
   });
 });
 
-rule("body panel: the weekly and change tiles, Details closed by default and opening below without moving the rows above, and the graph's line from 2 sessions", async (ctx) => {
+rule("body panel: the weekly and change tiles, the guide under the weekly number, and the graph's line from 2 sessions", async (ctx) => {
   await withApp(ctx, async ({ root }) => {
     await goToTab(root, "body");
     await waitFor(() => diagram(root), "the diagram");
     const inPanel = (name) => region(panelOf(root), name);
     tapDiagram(root, ...QUADS);
-    ctx.assert.equal(inPanel("muscle-weekly-value").textContent, "22", "no guide in the tile");
+    ctx.assert.equal(inPanel("muscle-weekly-value").textContent, "22", "the number alone");
     ctx.assert.equal(inPanel("muscle-weekly-delta"), null, "no change figure: the 7 days before had no sets");
     ctx.assert.ok(inPanel("muscle-weighted").classList.contains("visually-hidden") && inPanel("muscle-position").textContent === "Above the default target", "the range state is kept for screen readers");
-    // Details: closed by default, the guide first (muted), then the rows inside in their order
-    const toggle = action(panelOf(root), "muscle-details");
-    const box = inPanel("muscle-details");
-    ctx.assert.equal(toggle.getAttribute("aria-expanded"), "false");
-    ctx.assert.equal(toggle.getAttribute("aria-controls"), box.id);
-    ctx.assert.ok(box.hidden && box.getBoundingClientRect().height === 0, "closed by default");
-    ctx.assert.deepEqual([...box.children].map((el) => el.dataset.region ?? el.querySelector("h4").textContent), ["muscle-guide", "muscle-trend", "muscle-balance"]);
     const guide = inPanel("muscle-guide");
-    ctx.assert.equal(guide.textContent, "Guide: 10-20 weighted sets per 7 days");
-    ctx.assert.ok(guide.classList.contains("muted"), "greyed with the existing muted colour");
-    panelOf(root).getAnimations({ subtree: true }).forEach((a) => a.finish()); // the final state, so positions are settled
-    const tops = () => ["muscle-weekly", "muscle-last", "muscle-top-set"].map((name) => inPanel(name).getBoundingClientRect().top);
-    const before = tops();
-    click(toggle);
-    ctx.assert.equal(toggle.getAttribute("aria-expanded"), "true");
-    ctx.assert.ok(!box.hidden && box.getBoundingClientRect().height > 0, "open");
-    ctx.assert.deepEqual(tops(), before, "opening moves nothing above");
-    ctx.assert.ok(box.getBoundingClientRect().top >= toggle.getBoundingClientRect().bottom, "it opens below the button");
-    ctx.assert.equal(panelName(root), "Quads", "the panel stays open");
-    click(toggle);
-    ctx.assert.equal(toggle.getAttribute("aria-expanded"), "false");
-    ctx.assert.ok(box.hidden, "closed again");
+    ctx.assert.equal(guide.textContent, "guide 10–20");
+    ctx.assert.ok(guide.getBoundingClientRect().top >= inPanel("muscle-weekly-value").getBoundingClientRect().bottom, "under the number");
     // no sets this week and no trend: the value is 0, there is no delta
     tapDiagram(root, 84, 99);
     ctx.assert.equal(inPanel("muscle-weekly-value").textContent, "0");
