@@ -4454,7 +4454,8 @@ for (const gap of [0, 10]) {
         const cancel = await waitFor(() => action(root, "cancel-edit-custom"), `Cancel (run ${run})`);
         if (gap > 0) await new Promise((resolve) => setTimeout(resolve, gap));
         click(cancel);
-        await waitFor(() => document.activeElement === menuButton(root, FLY.id), `focus back after Cancel (run ${run})`);
+        // Both at once: on the Edit form Cancel replaces, the button can already hold focus.
+        await waitFor(() => action(root, "cancel-edit-custom") === null && document.activeElement === menuButton(root, FLY.id), `focus back after Cancel (run ${run})`);
         await new Promise((resolve) => setTimeout(resolve, 40)); // and it is not taken away by a late draw
         ctx.assert.equal(document.activeElement === menuButton(root, FLY.id), true);
       }
