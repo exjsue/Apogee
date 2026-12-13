@@ -44,20 +44,20 @@ function svgElement(tag, attributes) {
   return element;
 }
 
-const tile = (label, value, attributes = {}) =>
-  h("div", { class: "tile", ...attributes }, h("span", { class: "tile-label" }, label), " ", h("span", { class: "tile-value" }, value));
+// The value first, so the three values share one line whatever the label length.
+const tile = (value, label, attributes = {}, caption = null) =>
+  h("div", { class: "tile", ...attributes }, h("span", { class: "tile-value" }, value), " ", h("span", { class: "tile-label" }, label), caption);
 
-// "+3 vs last wk": the number large, the rest small; the text stays the same.
-function deltaValue(text) {
-  if (text === null) return "–";
-  const space = text.indexOf(" ");
-  return h("span", { "data-region": "muscle-weekly-delta" }, text.slice(0, space), h("small", {}, text.slice(space)));
+// "+3 vs last wk": the number is the value, the rest is the label. The region is there only when there is a change.
+function changeTile(text) {
+  if (text === null) return tile("–", "vs last wk");
+  return tile(text.slice(0, text.indexOf(" ")), "vs last wk", { "data-region": "muscle-weekly-delta" });
 }
 
 function ratioTile(balance) {
   if (balance === null) return null;
   const { first, second, ratio } = balance;
-  return tile(`${first.name} : ${second.name}`, ratio === null ? "–" : `${ratio} : 1`, { "data-region": "muscle-ratio" });
+  return tile(ratio === null ? "–" : `${ratio} : 1`, `${first.name} : ${second.name}`, { "data-region": "muscle-ratio" });
 }
 
 // The tiles. The weekly sets tile is for the eye: the three full sentences (the total, where it is against the default
@@ -69,8 +69,8 @@ function weeklyRow(detail) {
     h(
       "div",
       { class: "tiles" },
-      tile("Weekly sets", [h("span", { "data-region": "muscle-weekly-value" }, detail.weeklyValueText), h("small", { class: "tile-note", "data-region": "muscle-guide" }, detail.guideText)], { "aria-hidden": "true" }),
-      tile("Change", deltaValue(detail.weekDeltaText)),
+      tile(h("span", { "data-region": "muscle-weekly-value" }, detail.weeklyValueText), "Weekly sets", { "aria-hidden": "true" }, h("small", { class: "tile-note", "data-region": "muscle-guide" }, detail.guideText)),
+      changeTile(detail.weekDeltaText),
       ratioTile(detail.balance),
     ),
     h("p", { class: "visually-hidden", "data-region": "muscle-weighted" }, detail.weightedText),
