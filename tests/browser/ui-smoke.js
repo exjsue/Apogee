@@ -135,7 +135,7 @@ async function pickExercise(root, query, id) {
   click(await waitFor(() => action(root, "choose-exercise"), "the Choose exercise button"));
   setValue(await waitFor(() => field(root, "search"), "the search box"), query);
   click(await waitFor(() => $(root, `[data-action="pick-exercise"][data-exercise-id="${id}"]`), "the exercise in the list"));
-  await waitFor(() => lastPlanned(root), "the first unchecked row");
+  await waitFor(() => $(root, `.entry[data-exercise-id="${id}"] li.set-row[data-kind="planned"]`), "the first unchecked row");
 }
 
 // The kg/lb toggle lives in the Settings tab. A row has no unit menu of its own: a blank row
@@ -959,7 +959,9 @@ const storedWorkout = (adapter) => adapter.transaction(["workouts", "entries", "
 async function pickWhenReady(root, query, id) {
   click(await waitFor(() => action(root, "choose-exercise"), "the Choose exercise button"));
   await sheetReady(root);
+  const oldRows = pickRows(root);
   setValue(field(root, "search"), query);
+  await waitFor(() => oldRows.every((row) => !row.isConnected), "the old rows to be replaced");
   await sheetReady(root);
   click(await waitFor(() => $(root, `[data-action="pick-exercise"][data-exercise-id="${id}"]`), "the exercise in the list"));
   await waitFor(() => lastPlanned(root), "the first unchecked row");
@@ -1892,9 +1894,10 @@ rule("ui: a search or either filter hides the Recent group, and clearing them br
   await withApp(ctx, async ({ root }) => {
     await openPicker(root);
     ctx.assert.equal(groupTexts(root).length, 2);
+    const oldRows = pickRows(root);
     setValue(field(root, "search"), "   ");
-    await waitFor(() => field(root, "search").value === "   ", "the blank search");
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await waitFor(() => oldRows.every((row) => !row.isConnected), "the old rows to be replaced");
+    await sheetReady(root);
     ctx.assert.equal(groupTexts(root).length, 2);
     setValue(field(root, "search"), "squat");
     await waitFor(() => groupTexts(root).length === 0, "no group while searching");
@@ -4423,7 +4426,9 @@ for (const [label, setup, act, oldName] of [
   ["Hide exercise", (root) => askRemove(root, CURL.id), (root) => click(action(root, "confirm-remove-custom")), CURL.name],
   ["Save changes after a rename", async (root) => {
     click(await openMenu(root, FLY.id));
-    setValue(await waitFor(() => field(root, "custom-name"), "the edit form"), "Low Cable Fly");
+    await waitFor(() => field(root, "custom-name"), "the edit form");
+    await sheetReady(root);
+    setValue(field(root, "custom-name"), "Low Cable Fly");
   }, (root) => click(action(root, "save-edit-custom")), FLY.name],
 ]) {
   rule(`picker menu: after ${label} the redrawn list never shows the old name "${oldName}"`, async (ctx) => {
