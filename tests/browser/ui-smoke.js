@@ -1062,6 +1062,23 @@ rule("finish question: with an unchecked set planned, Finish shows the unchecked
   });
 });
 
+rule("finish question: the unchecked-sets question is dropped once nothing is unchecked, and does not come back with a new row", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    await benchOneSet(root);
+    click(action(root, "add-set"));
+    await waitFor(() => lastPlanned(root), "the new row");
+    click(await finishButton(root));
+    await waitFor(() => region(root, "confirm-finish"), "the unchecked-sets question");
+    click(lastPlanned(root).querySelector('[data-action="delete-set"]'));
+    click(await waitFor(() => action(root, "confirm-delete-set"), "the delete question"));
+    await waitFor(() => plannedRows(root).length === 0 && action(root, "finish"), "the planned row deleted");
+    click(action(root, "add-set"));
+    await waitFor(() => lastPlanned(root), "a new planned row");
+    await nap(300);
+    ctx.assert.equal(region(root, "confirm-finish"), null, "the question did not come back by itself");
+  });
+});
+
 rule("finish question: once something is planned it is dropped, and it does not come back when the plan is empty again", async (ctx) => {
   await withApp(ctx, async ({ root }) => {
     await benchOneSet(root);

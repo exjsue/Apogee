@@ -1083,6 +1083,8 @@ export async function renderLogView(ctx) {
   // stops applying it is dropped, so it never comes back by itself.
   const open = session.status.kind !== "none" && session.status.kind !== "stale";
   if (ctx.state.enter || !open || session.plannedCount > 0 || session.loggedCount === 0) log.confirmFinishLogged = false;
+  // The unchecked-sets question is dropped the same way once nothing is left unchecked.
+  if (!open || session.plannedCount === 0) log.confirmFinish = false;
   const templates = await ctx.services.logger.listTemplates();
   const view = h("section", { class: "view", "aria-label": "New" });
   // The notice and the error line: drawn inside the picker sheet while it is open (the page behind it is inert, and
