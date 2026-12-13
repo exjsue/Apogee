@@ -215,6 +215,16 @@ rule("ui: the empty New tab keeps its pinned text, and the dumbbell icon is deco
   });
 });
 
+rule("ui: with an exercise planned and no set logged, the card and the Choose exercise button are plain, not the empty state", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    await pickExercise(root, "bench", BENCH);
+    ctx.assert.ok(root.textContent.includes("No workout in progress"), "nothing is logged");
+    ctx.assert.equal($(root, ".card.empty-state"), null);
+    ctx.assert.equal($(root, "svg.empty-icon"), null);
+    ctx.assert.equal(action(root, "choose-exercise").classList.contains("choose-empty"), false);
+  });
+});
+
 rule("ui: choosing an exercise adds an unchecked row; checking it logs the set in the current workout", async (ctx) => {
   await withApp(ctx, async ({ root, adapter }) => {
     await pickExercise(root, "bench", BENCH);

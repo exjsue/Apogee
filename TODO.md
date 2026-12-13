@@ -237,7 +237,7 @@
 - [x] History detail toggle: tests for Enter and Space on the button and its focus outline (added 2026-10-31). Done 2026-11-14 for Enter and Space: one browser rule; real key presses are sent by `tools/drive.mjs` (`window.apogeeKey`), and a page opened by hand runs only the in-page checks and says so in a NOTE line of its report. The focus outline is still untested (the earlier toggle item above stays open for it and for a real pointer; the test page's own document does not load app.css).
 - [x] Use `equipmentIcon` in the picker rows (added 2026-10-31).
 - [ ] Custom exercises have no equipment, so they show the fallback icon; decide if that is right (added 2026-10-31).
-- [ ] [A] Tests for the planned-but-unlogged variant of the empty state (exercises planned, no set logged: plain card, plain Add button) (added 2026-10-31).
+- [x] [A] Tests for the planned-but-unlogged variant of the empty state (exercises planned, no set logged: plain card, plain Add button) (added 2026-10-31). Done 2026-12-13: one browser rule.
 - [ ] Finish: merge the two Finish confirms (the unchecked-sets question and the nothing-planned summary) and re-check both when active logging is reworked (added 2026-11-14).
 - [ ] Finish: the stale workout's Finish (`finish-stale`) still finishes without a question (added 2026-11-14).
 - [ ] [A] Finish: the old unchecked-sets flag (`log.confirmFinish`) is still a stored flag; it is only hidden while nothing is planned, so it can come back by itself once a set is planned again (inference from the code, untested) (added 2026-11-14).
