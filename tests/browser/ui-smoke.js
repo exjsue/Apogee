@@ -4468,7 +4468,8 @@ for (const gap of [0, 10]) {
         await waitFor(() => action(root, "edit-custom"), `Edit exercise (run ${run})`);
         if (gap > 0) await new Promise((resolve) => setTimeout(resolve, gap));
         action(root, "edit-custom").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-        await waitFor(() => document.activeElement === menuButton(root, FLY.id), `focus back after Escape (run ${run})`);
+        // Both at once: on the drawing Escape replaces, the button can already hold focus.
+        await waitFor(() => action(root, "edit-custom") === null && document.activeElement === menuButton(root, FLY.id), `focus back after Escape (run ${run})`);
         await new Promise((resolve) => setTimeout(resolve, 40));
         ctx.assert.equal(document.activeElement === menuButton(root, FLY.id), true);
         ctx.assert.equal(action(root, "edit-custom"), null);
