@@ -234,14 +234,14 @@ test("the inputs are only read: frozen loads and exercises do not throw, and bad
 test("the panel's weekly value and delta: the rounded total with the guide, the trend's own signed delta, none without a trend", () => {
   const up = of("biceps", entry("curl", ...day(1, 6)));
   assert.equal(up.weeklyValueText, "6");
-  assert.equal(up.deltaText, "+6 vs prior 7 days");
+  assert.equal(up.trend.text, "6 vs 0 (+6) sets, last 7 days vs the 7 days before");
   const down = of("front_delts", entry("bench", ...day(1, 3)), entry("log", ...day(9, 6)));
-  assert.deepEqual([down.weeklyValueText, down.deltaText], ["1.5", "-4.5 vs prior 7 days"]);
-  assert.equal(down.deltaText, `${down.trend.delta} vs prior 7 days`, "the same delta as the trend line");
+  assert.deepEqual([down.weeklyValueText, down.trend.text], ["1.5", "1.5 vs 6 (-4.5) sets, last 7 days vs the 7 days before"]);
+  assert.equal(down.weekDeltaText, `${down.trend.delta} vs last wk`, "the same delta as the trend line");
   const flat = of("biceps", entry("curl", ...day(1, 2), ...day(9, 2)));
-  assert.equal(flat.deltaText, "0 vs prior 7 days");
+  assert.equal(flat.trend.text, "2 vs 2 (0) sets, last 7 days vs the 7 days before");
   const none = of("chest");
-  assert.deepEqual([none.weeklyValueText, none.deltaText, none.trend], ["0", null, null]);
+  assert.deepEqual([none.weeklyValueText, none.trend], ["0", null]);
 });
 
 test("the weekly row's number, its short suffix only when the week before had at least 1 weighted set and the delta is not 0, and the guide", () => {
