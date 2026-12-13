@@ -1752,6 +1752,7 @@ const pickIds = (root) => pickRows(root).map((row) => row.dataset.exerciseId);
 const openPicker = async (root) => {
   click(await waitFor(() => action(root, "choose-exercise"), "the Choose exercise button"));
   await waitFor(() => field(root, "search") && pickRows(root).length > 0, "the exercise list");
+  await sheetReady(root);
 };
 const chooseOption = (select, value) => {
   select.value = value;
@@ -1973,6 +1974,7 @@ rule("ui: the typed query and the filters survive a redraw nobody asked for, whi
     ctx.assert.equal(drawn.value, "synthetic"); // the query is remembered
     ctx.assert.equal(field(root, "filter-muscle").value, "chest"); // and so is the filter
     await waitFor(() => pickRows(root).length === 50 && moreText(root).startsWith("Showing 50 of 60."), "the same results again");
+    await sheetReady(root);
   }, { prepare: addSynthetic });
 });
 
@@ -4174,12 +4176,16 @@ const menuButton = (root, id) => $(root, `[data-action="pick-menu"][data-exercis
 const openMenu = async (root, id) => {
   await openPicker(root);
   click(await waitFor(() => menuButton(root, id), `the menu button of ${id}`));
-  return waitFor(() => $(root, `[data-action="edit-custom"][data-exercise-id="${id}"]`), "the open menu");
+  await waitFor(() => $(root, `[data-action="edit-custom"][data-exercise-id="${id}"]`), "the open menu");
+  await sheetReady(root);
+  return $(root, `[data-action="edit-custom"][data-exercise-id="${id}"]`);
 };
 const askRemove = async (root, id) => {
   await openMenu(root, id);
   click($(root, `[data-action="remove-custom"][data-exercise-id="${id}"]`));
-  return waitFor(() => region(root, "confirm-remove-custom"), "the remove question");
+  await waitFor(() => region(root, "confirm-remove-custom"), "the remove question");
+  await sheetReady(root);
+  return region(root, "confirm-remove-custom");
 };
 const noticeText = (root) => (region(root, "notice") ? region(root, "notice").textContent : "");
 
@@ -4197,6 +4203,7 @@ rule("picker menu: only the user's own rows have the three-dot button; opening i
     await waitFor(() => $(root, '[data-action="edit-custom"]') === null, "the menu closed");
     await waitFor(() => document.activeElement === menuButton(root, FLY.id), "focus back on the three-dot button");
     ctx.assert.equal(menuButton(root, FLY.id).getAttribute("aria-expanded"), "false");
+    await sheetReady(root);
   }, { prepare: addMine });
 });
 
@@ -4461,8 +4468,10 @@ rule("picker layout, 360px: Add custom exercise and Cancel are stacked, full wid
 rule("picker menu: Edit opens a prefilled form with the notice and the catalog-only ids it already has; Save changes only those fields and focus returns to its button", async (ctx) => {
   await withApp(ctx, async ({ root, adapter }) => {
     click(await openMenu(root, FLY.id));
-    const name = await waitFor(() => field(root, "custom-name"), "the edit form");
-    await waitFor(() => document.activeElement === name, "focus in the name field");
+    await waitFor(() => field(root, "custom-name"), "the edit form");
+    await sheetReady(root);
+    await waitFor(() => document.activeElement === field(root, "custom-name"), "focus in the name field");
+    const name = field(root, "custom-name");
     ctx.assert.equal(name.value, "Cable Fly");
     ctx.assert.equal($(root, ".custom-form h3").textContent, "Edit exercise");
     ctx.assert.equal(region(root, "edit-custom-notice").textContent, "Changes apply everywhere this exercise appears, including past workouts: a new name shows in History, and changed muscles change how past sets count on the Body tab.");
@@ -4482,6 +4491,7 @@ rule("picker menu: Edit opens a prefilled form with the notice and the catalog-o
     click(await waitFor(() => action(root, "edit-custom"), "Edit exercise"));
     click(await waitFor(() => action(root, "cancel-edit-custom"), "Cancel"));
     await waitFor(() => action(root, "cancel-edit-custom") === null && document.activeElement === menuButton(root, FLY.id), "focus back after Cancel");
+    await sheetReady(root);
   }, { prepare: addMine });
 });
 
@@ -4505,6 +4515,7 @@ for (const gap of [0, 10]) {
         await new Promise((resolve) => setTimeout(resolve, 40)); // and it is not taken away by a late draw
         ctx.assert.equal(document.activeElement === menuButton(root, FLY.id), true);
       }
+      await sheetReady(root);
     }, { prepare: addMine });
   });
   rule(`picker menu: opening the menu then Escape ${gap} ms apart, ${RACE_RUNS} times in a row, always ends with focus on the row's three-dot button and keeps it`, async (ctx) => {
@@ -4521,6 +4532,7 @@ for (const gap of [0, 10]) {
         ctx.assert.equal(document.activeElement === menuButton(root, FLY.id), true);
         ctx.assert.equal(action(root, "edit-custom"), null);
       }
+      await sheetReady(root);
     }, { prepare: addMine });
   });
 }
@@ -4539,6 +4551,7 @@ rule(`picker menu: opening the menu then Edit with no delay, ${RACE_RUNS} times 
       click(await waitFor(() => action(root, "cancel-edit-custom"), `Cancel (run ${run})`));
       await waitFor(() => document.activeElement === menuButton(root, FLY.id), `focus back after Cancel (run ${run})`);
     }
+    await sheetReady(root);
   }, { prepare: addMine });
 });
 
@@ -4678,9 +4691,9 @@ rule("picker sheet: Escape with the edit form open closes only the form, focus b
     await openSheet(root);
     click(menuButton(root, FLY.id));
     click(await waitFor(() => action(root, "edit-custom"), "the open menu"));
-    const name = await waitFor(() => field(root, "custom-name"), "the edit form");
+    await waitFor(() => field(root, "custom-name"), "the edit form");
     await sheetReady(root);
-    keyOn(name, "Escape");
+    keyOn(field(root, "custom-name"), "Escape");
     await waitFor(() => $(root, ".custom-form") === null, "the form closed");
     await waitFor(() => document.activeElement === menuButton(root, FLY.id), "focus on the three-dot button");
     ctx.assert.equal(sheet(root) !== null, true, "the sheet is still open");
@@ -4853,6 +4866,7 @@ rule("picker menu: a secondary muscle's weight is four labelled 44 px buttons, a
     await goToTab(root, "log");
     click(await openMenu(root, PRESS.id));
     await waitFor(() => field(root, "custom-name"), "the edit form");
+    await sheetReady(root);
     const buttons = weightButtons(root, "triceps");
     ctx.assert.deepEqual(buttons.map((b) => b.textContent), ["Quarter", "Half", "Three quarters", "Full"]);
     ctx.assert.deepEqual(buttons.map((b) => b.getAttribute("aria-label")), ["Triceps weight, 0.25 of a set", "Triceps weight, 0.5 of a set", "Triceps weight, 0.75 of a set", "Triceps weight, 1 of a set"]);
@@ -4884,7 +4898,9 @@ rule("picker menu: editing another field keeps the stored weights, and the edit 
     ctx.assert.equal(await tricepsLevel(root), "level-1", "0.25: 4 of 20");
     await goToTab(root, "log");
     click(await openMenu(root, PRESS.id));
-    const name = await waitFor(() => field(root, "custom-name"), "the edit form");
+    await waitFor(() => field(root, "custom-name"), "the edit form");
+    await sheetReady(root);
+    const name = field(root, "custom-name");
     ctx.assert.deepEqual(pressedWeight(root, "triceps"), ["0.25"]);
     setValue(name, "Banded Press");
     $(root, 'input[data-group="equipment"][value="bodyweight"]').click();
@@ -4911,6 +4927,7 @@ rule("picker menu: an unused exercise is offered Delete, with Keep focused; dele
     await waitFor(() => pickRows(root).length === 17, "the list without it");
     ctx.assert.ok(!pickIds(root).includes(FLY.id));
     ctx.assert.equal(await adapter.transaction(["exercises"], "readonly", (tx) => tx.get("exercises", FLY.id)), undefined);
+    await sheetReady(root);
   }, { prepare: addMine });
 });
 
@@ -4929,6 +4946,7 @@ rule("picker menu: a used exercise is offered Hide with its uses; hiding keeps h
     await waitFor(() => noticeText(root) === '"Rope Curl" is back in the exercise list.', "the restored notice");
     await waitFor(() => pickIds(root).includes(CURL.id), "the row back");
     await waitFor(() => document.activeElement === field(root, "search"), "focus on the search field again");
+    await sheetReady(root);
   }, { prepare: useCurl });
 });
 
@@ -4989,6 +5007,7 @@ rule("custom form: neck and abductors are offered as primary and secondary when 
     ctx.assert.equal($(root, 'input[data-group="primary"][value="neck"]').checked, true);
     ctx.assert.equal($(root, 'input[data-group="secondary"][value="abductors"]').checked, true);
     ctx.assert.equal(root.querySelectorAll('.custom-form input[data-group="primary"]').length, 20); // nothing listed twice
+    await sheetReady(root);
   });
 });
 
