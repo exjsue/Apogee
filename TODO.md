@@ -50,7 +50,7 @@
 - [ ] Check on a real phone that the Delete workout button in History detail is hard to tap by mistake (it sits at the bottom, away from Back, and asks first; there is no undo)
 - [x] Edit or delete a custom exercise (blocked until we decide what happens to sets that use it)
 - [x] [A] The stale-build message ("Apogee could not open its database: ... Update the app.", src/ui/main.js and src/storage/idb-adapter.js) does not say how to update. It should say: close the app fully (on an iPhone, swipe the Home Screen app away in the app switcher) and open it again while online; it can take two launches, because the first may only download the new version and the next one runs it.
-- [ ] [A] Test for the stale-build update-instructions message (57a9778 has none)
+- [x] [A] Test for the stale-build update-instructions message (57a9778 has none). Done 2026-12-13: the store's refusal (Node and browser) and the IndexedDB adapter's (browser).
 - [ ] Show the app version more widely if it helps support (today the first 8 characters of the cache version are in Settings, Backup, Offline only)
 - [ ] Custom domain for the app: removes the shared-origin risk and allows real response headers (frame-ancestors, nosniff) if the host supports them
 - [ ] Decide whether preferredUnit, seedVersion and the unfinished-workout choice should be part of exports (they live in meta and are not exported; a restored backup starts on lb)

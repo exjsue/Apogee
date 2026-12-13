@@ -54,6 +54,20 @@ const rawVersion = (name) => new Promise((resolve, reject) => {
   request.onerror = () => reject(request.error);
 });
 
+rule("a database made by a newer IndexedDB version is refused with the steps to update the app", async ({ assert }) => {
+  await withDatabase(async ({ name, track }) => {
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.open(name, SCHEMA_VERSION + 1);
+      request.onsuccess = () => {
+        request.result.close();
+        resolve();
+      };
+      request.onerror = () => reject(request.error);
+    });
+    await assert.rejects(track(createIdbAdapter({ name })).open(), /close it fully.*open it again while online.*two launches/);
+  });
+});
+
 // A connection that stays open and, like an old tab without a handler, does not
 // step aside when another connection asks for an upgrade.
 const holdConnection = (name) => new Promise((resolve, reject) => {

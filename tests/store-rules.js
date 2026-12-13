@@ -114,6 +114,14 @@ rule("a database with a newer schema version is rejected and left unchanged", as
   assert.equal(stored.value, SCHEMA_VERSION + 1);
 });
 
+rule("the newer-schema refusal says how to update the app", async ({ assert, createAdapter }) => {
+  const adapter = createAdapter();
+  await adapter.open();
+  await adapter.transaction(["meta"], "readwrite", (tx) =>
+    tx.put("meta", { key: "schemaVersion", value: SCHEMA_VERSION + 1 }));
+  await assert.rejects(createStore(adapter).open(), /close it fully.*open it again while online.*two launches/);
+});
+
 // ---- round trips ----
 
 rule("exercise: round trip", async (ctx) => {
