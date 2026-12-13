@@ -1132,6 +1132,25 @@ rule("finish question: a finish that fails stores nothing, leaves the workout op
   ctx.assert.deepEqual(rejections, [], "no unhandled rejection");
 });
 
+rule("finish question: a failed finish in the unchecked-sets question stores nothing, keeps focus on Keep going, and Escape closes it back to Finish", async (ctx) => {
+  await withApp(ctx, async ({ root, adapter, services }) => {
+    await benchOneSet(root);
+    click(action(root, "add-set"));
+    await waitFor(() => lastPlanned(root), "the new row");
+    const before = await storedWorkout(adapter);
+    services.logger.finishWorkout = createLogger(createStore(failAfter(adapter, { puts: 0 }))).finishWorkout;
+    click(await finishButton(root));
+    click(await waitFor(() => action(root, "confirm-finish"), "the confirm button"));
+    await waitFor(() => errorText(root) !== "", "the error notice");
+    await waitFor(() => document.activeElement === action(root, "cancel-finish"), "focus on Keep going after the failure");
+    keyOn(action(root, "cancel-finish"), "Escape");
+    await waitFor(() => region(root, "confirm-finish") === null && action(root, "finish"), "the question closed and Finish back");
+    await waitFor(() => document.activeElement === action(root, "finish"), "focus on Finish");
+    ctx.assert.deepEqual(await storedWorkout(adapter), before, "nothing stored changed");
+    ctx.assert.equal(plannedRows(root).length, 1);
+  });
+});
+
 rule("finish question: deleting the logged set drops it and disables Finish, and logging a new set does not bring it back", async (ctx) => {
   await withApp(ctx, async ({ root }) => {
     await benchOneSet(root);

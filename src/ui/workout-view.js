@@ -181,25 +181,40 @@ function discardConfirm(ctx, setCount) {
 
 function finishConfirm(ctx, plannedCount) {
   const log = ctx.state.log;
+  const keep = () => {
+    log.confirmFinish = false;
+    ctx.state.focus = '[data-action="finish"]';
+    return ctx.rerender();
+  };
   return h(
     "div",
-    { class: "confirm", role: "alertdialog", "aria-label": "Confirm finish", "data-region": "confirm-finish", "data-enter": "confirm-finish" },
+    {
+      class: "confirm",
+      role: "alertdialog",
+      "aria-label": "Confirm finish",
+      "data-region": "confirm-finish",
+      "data-enter": "confirm-finish",
+      onKeydown: (event) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        keep();
+      },
+    },
     h("p", {}, `Finish this workout? ${formatCount(plannedCount, "unchecked set")} will be removed. Only checked sets are kept.`),
     button("Finish and remove them", {
       class: "primary",
       "data-action": "confirm-finish",
       onClick: () => perform(ctx, async () => {
-        await ctx.services.logger.finishWorkout({ removeUnchecked: true });
+        try {
+          await ctx.services.logger.finishWorkout({ removeUnchecked: true });
+        } catch (error) {
+          ctx.state.focus = '[data-action="cancel-finish"]'; // as in the nothing-planned question: focus stays inside, so Escape closes it
+          throw error;
+        }
         Object.assign(log, { confirmFinish: false, notice: "Workout finished. It is in History." });
       }),
     }),
-    button("Keep going", {
-      "data-action": "cancel-finish",
-      onClick: () => {
-        log.confirmFinish = false;
-        return ctx.rerender();
-      },
-    }),
+    button("Keep going", { "data-action": "cancel-finish", onClick: keep }),
   );
 }
 
