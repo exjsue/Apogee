@@ -86,9 +86,8 @@ function balanceFor(muscle, values) {
 //   weighted, hasSets      weighted sets in the recent window; hasSets is false for 0 (the panel then says there are none)
 //   position               "below" | "within" | "above" the default target, or null when there are no sets
 //   targetText, positionText, weightedText
-//   weeklyText             the panel's short weekly value, "22 (guide 10-20)"
 //   deltaText              the trend's signed delta, "+9 vs prior 7 days", or null when there is no trend
-//                          (weeklyText and deltaText are no longer shown; the panel uses the three below)
+//                          (no longer shown; the panel uses the three below)
 //   weeklyValueText        the weekly row's number alone, "11"
 //   weekDeltaText          "+3 vs last wk" / "-3 vs last wk", the trend's own delta, only when the 7 days before had at
 //                          least 1 weighted set and the delta is not 0, else null
@@ -118,7 +117,6 @@ export function buildMuscleDetails({ recent, previous, longer, exercises, now })
       weighted,
       hasSets,
       position,
-      weeklyText: `${fmt(weighted)} (guide ${TARGET_RANGE.min}-${TARGET_RANGE.max})`,
       deltaText: weighted === 0 && before[muscle] === 0 ? null : `${signed(delta)} vs prior ${WINDOW_DAYS} days`,
       weeklyValueText: fmt(weighted),
       weekDeltaText: before[muscle] >= 1 && delta !== 0 ? `${signed(delta)} vs last wk` : null,
