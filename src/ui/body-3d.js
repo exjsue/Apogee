@@ -29,7 +29,8 @@
 // the first frame; open 340 ms focus, switch 210 ms focus, close 260 ms focus; selection and dimming 180 ms standard in,
 // 260 ms standard out; Front/Back 300 ms focus, shortest way; status change 200 ms, clear 180 ms standard; idle spin
 // 4 degrees a second at half the frame rate, with nothing selected, after 4 s without input, 250 ms smooth ramp;
-// two-finger tilt to +/-30 degrees, direct. Every change starts from the current value. Reduced motion makes all of it
+// a one-finger drag turns (sideways) and tilts (up and down, more gently), two fingers tilt, to +/-30 degrees, direct;
+// Front/Back also level the tilt. Every change starts from the current value. Reduced motion makes all of it
 // immediate and turns the idle spin off.
 
 export const STATUS_OF_POSITION = Object.freeze({ below: "under", within: "in", above: "over" });
@@ -148,6 +149,10 @@ const RESERVE_BELOW = 55; // CSS px under the figure for the Front/Back buttons
 const PICK_REACH = 22; // CSS px: a tap that misses takes the nearest visible muscle this close
 const TAP_SLOP_PX = 6;
 const DRAG_RADIANS_PER_PX = 0.012;
+// One-finger tilt: half the turning rate, and up-and-down movement up to TILT_DEAD times the sideways movement is
+// ignored, so a mostly sideways drag turns without wobbling.
+const DRAG_TILT_PER_PX = DRAG_RADIANS_PER_PX / 2;
+const TILT_DEAD = 0.4;
 const ENTER_MS = 380, ENTER_YAW = -8 * DEG, ENTER_SCALE = 0.97;
 const SPREAD_MS = 620;
 const OPEN_MS = 340, SWITCH_MS = 210, CLOSE_MS = 260, TURN_MS = 300;
@@ -370,7 +375,7 @@ function createViewer(THREE, parts, lookup) {
   const settle = (v, value) => { motion.delete(v); v.value = v.to = value; };
 
   const turn = { value: 0 }; // yaw, radians: drag, Front/Back, idle spin, turning to show a muscle
-  let pitch = 0; // two-finger tilt, radians, set directly
+  const lean = { value: 0 }; // tilt, radians: set directly by a drag, levelled by Front/Back
   const loadIn = { value: 0 }; // 0 to 1: yaw ENTER_YAW to 0 and scale ENTER_SCALE to 1
   const area = { value: 1 }; // the body area's width, CSS px
   // The framing moves from where it was (origin: { t, d }) to the goal of the moment (the selection's fit at the current
@@ -394,7 +399,7 @@ function createViewer(THREE, parts, lookup) {
   // Where every vertex of the given meshes lands, in CSS px of a body area `width` wide, for a camera looking at t
   // from d at the current tilt, with the figure turned by yaw. Returns the bounding rectangle.
   function rectOf(vertices, yaw, view, width) {
-    const [cy, sy, cp, sp] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch)];
+    const [cy, sy, cp, sp] = [Math.cos(yaw), Math.sin(yaw), Math.cos(lean.value), Math.sin(lean.value)];
     const focal = stageH / 2 / tanHalf;
     const [cx0, cy0, cz0] = [view.t[0], view.t[1] + sp * view.d, view.t[2] + cp * view.d];
     const rect = [Infinity, Infinity, -Infinity, -Infinity];
@@ -420,7 +425,7 @@ function createViewer(THREE, parts, lookup) {
     const focal = stageH / 2 / tanHalf;
     const allow = [FIT_MARGIN, FIT_MARGIN, width - FIT_MARGIN, stageH - RESERVE_BELOW - FIT_MARGIN];
     const nearest = closedView(stageW).d / MAX_ZOOM;
-    const [cp, sp] = [Math.cos(pitch), Math.sin(pitch)];
+    const [cp, sp] = [Math.cos(lean.value), Math.sin(lean.value)];
     const box = new THREE.Box3().setFromArray(vertices);
     const centre = box.getCenter(new THREE.Vector3());
     const view = { t: [centre.x * Math.cos(yaw) + centre.z * Math.sin(yaw), centre.y, -centre.x * Math.sin(yaw) + centre.z * Math.cos(yaw)], d: closedView(width).d };
@@ -463,7 +468,7 @@ function createViewer(THREE, parts, lookup) {
       camera.updateProjectionMatrix();
       return;
     }
-    camera.position.set(view.t[0], view.t[1] + Math.sin(pitch) * view.d, view.t[2] + Math.cos(pitch) * view.d);
+    camera.position.set(view.t[0], view.t[1] + Math.sin(lean.value) * view.d, view.t[2] + Math.cos(lean.value) * view.d);
     camera.lookAt(...view.t);
     camera.updateMatrixWorld();
     const radius = Math.hypot(view.t[0], view.t[1] - 1, view.t[2]) + 1.1; // the figure lies within 1.1 of (0, 1, 0)
@@ -539,6 +544,7 @@ function createViewer(THREE, parts, lookup) {
     if (!canIdle()) settle(idle, 0);
     else if (idle.to === 0 && t - lastInteraction >= IDLE_AFTER_MS) animate(idle, 1, IDLE_RAMP_MS, SMOOTH);
     turn.value += IDLE_SPEED * idle.value * dt / 1000; // from elapsed time, so the speed holds at any frame rate
+    reportSide();
     const busy = dirty || [...motion].some((v) => v !== idle) || spreadAt(t) < 1;
     const spinning = idle.to === 1;
     if (busy) { idleFrame = 0; render(); }
@@ -606,8 +612,8 @@ function createViewer(THREE, parts, lookup) {
     const w = 96, h = Math.round(96 * stageH / stageW);
     const target = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     const pixels = new Uint8Array(w * h * 4);
-    const [tilt, yaw, entered, was] = [pitch, turn.value, loadIn.value, shown];
-    [pitch, loadIn.value] = [0, 1];
+    const [tilt, yaw, entered, was] = [lean.value, turn.value, loadIn.value, shown];
+    [lean.value, loadIn.value] = [0, 1];
     const counts = [];
     for (let step = 0; step < 36; step++) {
       applyView(step * 10 * DEG, closedView(stageW), stageW);
@@ -618,12 +624,25 @@ function createViewer(THREE, parts, lookup) {
       counts.push(row);
     }
     target.dispose();
-    [pitch, loadIn.value] = [tilt, entered];
+    [lean.value, loadIn.value] = [tilt, entered];
     applyView(yaw, was);
     return counts;
   }
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)); // -PI to PI
   const turnGoal = () => (motion.has(turn) ? turn.to : turn.value); // where a turn in flight ends (the idle spin moves value only)
+  const sideNow = () => (Math.cos(turnGoal()) < 0 ? "back" : "front");
+
+  // Tells the caller (onSide) when the side facing the viewer, or the side a turn ends on, changes. Quiet while the idle
+  // spin turns it, so the caller can change the look without a screen reader hearing it every half turn; the first
+  // report after the spin stops is not quiet if the side changed during it.
+  let sideShown = null, sideSaid = null, onSide = () => {};
+  function reportSide() {
+    const side = sideNow(), quiet = idle.value > 0;
+    if (side === sideShown && (quiet || side === sideSaid)) return;
+    sideShown = side;
+    if (!quiet) sideSaid = side;
+    onSide(side, quiet);
+  }
 
   // Keep the yaw if the muscle shows there, else turn the shortest way to a yaw where it does.
   function turnToShow(muscle, ms) {
@@ -688,11 +707,12 @@ function createViewer(THREE, parts, lookup) {
     reframe(ms);
   }
 
-  // Front/Back: the shortest turn to 0 or 180 degrees, 300 ms focus. The selection stays.
+  // Front/Back: the shortest turn to 0 or 180 degrees and the tilt back to level, 300 ms focus. The selection stays.
   function turnTo(view) {
     stopIdle();
     const from = turnGoal();
     animate(turn, from + wrap((view === "back" ? Math.PI : 0) - from), TURN_MS, FOCUS);
+    animate(lean, 0, TURN_MS, FOCUS);
   }
 
   // Reads the id target around a point (client coordinates) and returns the code of the nearest muscle pixel within
@@ -726,36 +746,41 @@ function createViewer(THREE, parts, lookup) {
     return code === 0 ? null : muscleOfMesh(parts[code - 1].id);
   };
 
-  // One finger: horizontal drag turns, a press that moves less than TAP_SLOP_PX is a tap, and a vertical swipe is
-  // left to the browser (touch-action: pan-y in app.css), which scrolls the page and cancels the pointer. Two fingers:
+  // One finger: a sideways drag turns and an up-and-down drag tilts (DRAG_TILT_PER_PX, TILT_DEAD); a press that moves
+  // less than TAP_SLOP_PX is a tap. The page does not scroll under it (the Body view stops the touch, except on a screen
+  // too short to scroll past the stage, where the browser takes a vertical swipe and cancels the pointer). Two fingers:
   // vertical movement of their average tilts, TILT_GAIN times (half the screen height to 30 degrees) divided by the
-  // zoom; clamped, no momentum. Any pointer stops the idle spin at once and ends the entrance where it is.
+  // zoom. Tilt is clamped, no momentum. Any pointer stops the idle spin at once and ends the entrance where it is.
   let press = null, tilt = null, onPick = () => {};
   const averageY = () => [...pointers.values()].reduce((sum, y) => sum + y, 0) / pointers.size;
   const zoomNow = () => closedView(stageW).d / shown.d;
+  const clampTilt = (x) => Math.max(-TILT_MAX, Math.min(TILT_MAX, x));
   canvas.addEventListener("pointerdown", (event) => {
     stopIdle();
     if (loadIn.value < 1) { turn.value += ENTER_YAW * (1 - loadIn.value); settle(loadIn, 1); }
-    motion.delete(turn); // a press takes the turn over (Front/Back or turning to show a muscle)
+    motion.delete(turn); // a press takes the turn and the tilt over (Front/Back or turning to show a muscle)
+    motion.delete(lean);
     pointers.set(event.pointerId, event.clientY);
     try { canvas.setPointerCapture(event.pointerId); } catch { /* a synthetic test pointer cannot be captured */ }
-    if (pointers.size === 1) press = { x: event.clientX, y: event.clientY, angle: turn.value, dragged: false, id: event.pointerId };
-    else { press = null; tilt = { y: averageY(), pitch }; }
+    if (pointers.size === 1) press = { x: event.clientX, y: event.clientY, angle: turn.value, pitch: lean.value, dragged: false, id: event.pointerId };
+    else { press = null; tilt = { y: averageY(), pitch: lean.value }; }
   });
   canvas.addEventListener("pointermove", (event) => {
     if (!pointers.has(event.pointerId)) return;
     pointers.set(event.pointerId, event.clientY);
     lastInteraction = now();
     if (tilt !== null) {
-      pitch = Math.max(-TILT_MAX, Math.min(TILT_MAX, tilt.pitch + (averageY() - tilt.y) / (innerHeight / 2) * TILT_MAX * TILT_GAIN / zoomNow()));
+      settle(lean, clampTilt(tilt.pitch + (averageY() - tilt.y) / (innerHeight / 2) * TILT_MAX * TILT_GAIN / zoomNow()));
       requestRender();
       return;
     }
     if (press === null || event.pointerId !== press.id) return;
-    const dx = event.clientX - press.x;
-    if (!press.dragged && Math.hypot(dx, event.clientY - press.y) < TAP_SLOP_PX) return;
+    const [dx, dy] = [event.clientX - press.x, event.clientY - press.y];
+    if (!press.dragged && Math.hypot(dx, dy) < TAP_SLOP_PX) return;
     press.dragged = true;
     settle(turn, press.angle + dx * DRAG_RADIANS_PER_PX);
+    settle(lean, clampTilt(press.pitch + Math.sign(dy) * Math.max(0, Math.abs(dy) - TILT_DEAD * Math.abs(dx)) * DRAG_TILT_PER_PX));
+    reportSide();
     requestRender();
   });
   const release = (event) => {
@@ -773,7 +798,7 @@ function createViewer(THREE, parts, lookup) {
     if (wasTap) onPick(pick(event.clientX, event.clientY));
   });
   canvas.addEventListener("pointercancel", (event) => { if (pointers.has(event.pointerId)) release(event); press = null; });
-  // Two fingers are the tilt, not a page scroll or zoom; one finger is left alone.
+  // Two fingers are the tilt, not a page scroll or zoom (one finger: see above).
   canvas.addEventListener("touchmove", (event) => { if (event.touches.length > 1) event.preventDefault(); }, { passive: false });
   canvas.addEventListener("gesturestart", (event) => event.preventDefault()); // older iOS Safari pinch-zooms the page otherwise
 
@@ -812,10 +837,13 @@ function createViewer(THREE, parts, lookup) {
     get gone() { return gone; },
     // Puts the canvas into `stage` (moving it from any earlier stage) and draws there. onPick(muscle or null) is
     // called for a tap; onLost when the context is gone for good; areaWidth() gives the body area's width (CSS px) with
-    // a muscle selected. All replace the earlier attach's.
-    attach(stageElement, { label, onPick: pickHandler, onLost, areaWidth: width }) {
+    // a muscle selected; onSide(side, quiet) when the side facing the viewer changes (reportSide), and once at the next
+    // frame. All replace the earlier attach's.
+    attach(stageElement, { label, onPick: pickHandler, onLost, areaWidth: width, onSide: sideHandler }) {
       onPick = pickHandler;
       onGone = onLost;
+      onSide = sideHandler ?? (() => {});
+      sideShown = sideSaid = null;
       areaWidth = width ?? (() => stageW);
       canvas.setAttribute("aria-label", label);
       if (container !== stageElement) {
@@ -833,12 +861,12 @@ function createViewer(THREE, parts, lookup) {
     select,
     turnTo,
     // The side the figure faces, or is turning to: "front" or "back".
-    side: () => (Math.cos(turnGoal()) < 0 ? "back" : "front"),
+    side: sideNow,
     // ---- for the browser tests and the preview page ----
     stats: () => ({ renderers, draws, drawing: scheduled, loaded, frameGap, drawMs }),
     // zoom: against the closed view, as of now; framed: the meshes the camera fits; status: [under, in range, over].
     state: () => ({
-      loadIn: loadIn.value, turn: turn.value / DEG, area: area.value, idle: idle.value, selected, dim: shared.dim.value, spread: spreadAt(now()),
+      loadIn: loadIn.value, turn: turn.value / DEG, tilt: lean.value / DEG, area: area.value, idle: idle.value, selected, dim: shared.dim.value, spread: spreadAt(now()),
       zoom: closedView(stageW).d / currentView(turn.value).d, zoomTarget: closedView(stageW).d / goal(turnGoal()).d,
       framed: selected === null ? null : meshesOf(selected).sort(),
       weights: Object.fromEntries(selectable.map((m) => [m.name, m.material.uniforms.selected.value]).filter(([, w]) => w > 0)),

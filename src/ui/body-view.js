@@ -17,7 +17,8 @@
 // position (below, within, above the target, or nothing), Front and Back (inside the stage) turn it and keep the
 // selection, and the text list has every muscle once, with that status in words. A tap on the figure opens the panel
 // as a sidebar inside the stage, at the figure's right (sheetPanelFor: the same data and regions as the 2D panel); the
-// figure moves left, and the page neither scrolls nor moves. Only the sidebar's content scrolls.
+// figure moves left, and the page neither scrolls nor moves. Only the sidebar's content scrolls. Drags on the stage turn
+// and tilt the figure and never scroll the page (the stage's touchmove, below); Front and Back follow every turn.
 
 import { h, button } from "./dom.js";
 import { renderBodyDiagram, intensityLines, markSelected } from "./body-diagram.js";
@@ -26,6 +27,7 @@ import { resolveTap } from "./body-hit.js";
 import { statusFromDetails, STATUS_OF_POSITION } from "./body-3d.js";
 import { TARGET_RANGE, WINDOW_DAYS, NEGLECTED_WEEKS } from "../domain/body-status.js";
 import { localDate } from "../domain/workout-edit.js";
+import { formatCount } from "../domain/format.js";
 
 export const freshBodyState = () => ({ view: "front", status: null, reuse: false, selected: null, exercise: null, dropOutside: null, flat: false });
 
@@ -38,7 +40,18 @@ const INSIDE = ".body-diagram, .body-3d, .muscle-panel, .body-list, .view-toggle
 const LISTED_MUSCLES = [...new Set([...BODY_REGIONS.front.regions, ...BODY_REGIONS.back.regions].map(({ muscle }) => muscle))];
 const STATUS_WORDS = { below: "below target", within: "in target range", above: "above target" };
 const statusWords = (position) => STATUS_WORDS[position] ?? `no sets in the last ${WINDOW_DAYS} days`;
-const CREDIT = "3D model: Apogee Alloy, modified from Z-Anatomy (LluisV and contributors), derived from BodyParts3D (DBCLS). CC BY-SA 4.0.";
+const CREDIT = "3D model: Z-Anatomy, BodyParts3D · CC BY-SA 4.0"; // the full credit is in the licence it links to
+// A drag that starts on the stage never scrolls the page, unless the screen is too short to leave this much of the
+// page outside the stage to scroll by (landscape): then a vertical swipe on the figure scrolls the page.
+const ROOM_OUTSIDE_PX = 80;
+
+// 3D sidebar text: a number never ends a line away from its unit ("66 kg", "5 reps", "12 sets").
+const keepUnits = (text) => text.replace(/(\d) /g, "$1 ");
+// "12 sets" when every set counts fully, else "12 sets, counts as 6", from the row's own numbers.
+function rowFigures({ sets, weighted }) {
+  const counted = Math.round(weighted * 100) / 100;
+  return keepUnits(formatCount(sets, "set") + (counted === sets ? "" : `, counts as ${counted}`));
+}
 
 // Brings the panel into view only if it is not fully visible, smoothly unless the person asked for less motion.
 function revealPanel(panel) {
@@ -115,10 +128,14 @@ function e1rmPlot(name, points, unit, compact) {
 
 // name is null when the muscle has no exercise to show.
 function graphContent(name, points, unit, compact) {
-  if (name === null) return [h("p", { class: "muted" }, "Not enough sessions")];
+  if (name === null) return [h("p", { class: "muted" }, compact ? "Not enough sessions yet" : "Not enough sessions")];
   const title = compact
     ? h("p", { class: "graph-title" }, h("span", { class: "graph-kicker" }, `Estimated 1RM (${unit})`), " ", h("span", { class: "graph-name" }, name))
     : h("p", { class: "graph-title" }, `Estimated 1RM (${unit}): ${name}`);
+  if (compact && points.length < 2) { // the sidebar: no plot, one line with the one value there is
+    const value = points.length === 1 ? ` · ${keepUnits(`${points[0].e1RM} ${unit}`)}` : "";
+    return [title, h("p", { class: "muted", "data-region": "graph-few" }, `Not enough sessions yet${value}`)];
+  }
   const plot = points.length === 0 ? null : e1rmPlot(name, points, unit, compact);
   if (points.length < 2) return [title, plot, h("p", { class: "muted" }, "Not enough sessions")];
   const values = points.map((point) => point.e1RM);
@@ -129,7 +146,9 @@ function graphContent(name, points, unit, compact) {
       "div",
       { class: "graph-frame" },
       compact && high === low
-        ? h("div", { class: "graph-y graph-y--flat muted" }, h("span", { "data-region": "graph-max" }, `${high} ${unit}`))
+        ? h("div", { class: "graph-y graph-y--flat muted" }, h("span", { "data-region": "graph-max" }, keepUnits(`${high} ${unit}`)))
+        : compact
+        ? h("div", { class: "graph-y muted" }, h("span", { "data-region": "graph-max" }, keepUnits(`${high} ${unit}`)), h("span", { "data-region": "graph-min" }, keepUnits(`${low} ${unit}`)))
         : h("div", { class: "graph-y muted" }, h("span", { "data-region": "graph-max" }, `${high} ${unit}`), h("span", { "data-region": "graph-min" }, `${low} ${unit}`)),
       plot,
       h("div", { class: "graph-x muted" }, h("span", { "data-region": "graph-first" }, localDate(points[0].date)), h("span", { "data-region": "graph-last" }, localDate(points.at(-1).date))),
@@ -179,7 +198,7 @@ function graphAndRows(detail, body, compact = false) {
       });
       item.replaceChildren(
         h("span", { class: "row-name" }, row.name), " ",
-        h("span", { class: "row-figures muted" }, row.text.slice(row.name.length + 2)), " ",
+        h("span", { class: "row-figures muted" }, compact ? rowFigures(row) : row.text.slice(row.name.length + 2)), " ",
         h("span", { class: "row-share" }, `${percent}%`),
         shareBar(percent) ?? "",
       );
@@ -192,10 +211,10 @@ function graphAndRows(detail, body, compact = false) {
   return [graph, rows];
 }
 
-function topSetRows(topSet) {
+function topSetRows(topSet, compact = false) {
   if (topSet === undefined) return null;
   return [
-    h("div", { class: "top-set", "data-region": "muscle-top-set" }, h("p", {}, topSet.text)),
+    h("div", { class: "top-set", "data-region": "muscle-top-set" }, h("p", {}, compact ? keepUnits(topSet.text) : topSet.text)),
     topSet.stallText === null ? null : h("p", { class: "stall", "data-region": "muscle-stall" }, topSet.stallText),
   ];
 }
@@ -227,7 +246,7 @@ function sheetPanelFor(detail, body, onClose) {
           { class: "weekly-status" },
           h("span", { class: "status-line" }, h("span", { class: "status-dot", "aria-hidden": "true" }), statusWords(detail.position)),
           h("span", { class: "muted", "data-region": "muscle-guide" }, detail.guideText),
-          change === null ? h("span", { class: "muted" }, "– vs last wk") : h("span", { class: "muted", "data-region": "muscle-weekly-delta" }, change),
+          change === null ? null : h("span", { class: "muted", "data-region": "muscle-weekly-delta" }, change),
         ),
         h("p", { class: "visually-hidden", "data-region": "muscle-weighted" }, detail.weightedText),
         detail.positionText === null ? null : h("p", { class: "visually-hidden", "data-region": "muscle-position" }, detail.positionText),
@@ -245,7 +264,7 @@ function sheetPanelFor(detail, body, onClose) {
         "div",
         { class: "sheet-foot" },
         h("p", { "data-region": "muscle-last" }, `Last trained: ${detail.lastTrainedText}`),
-        topSetRows(detail.topSet),
+        topSetRows(detail.topSet, true),
       ),
     ),
   );
@@ -279,7 +298,7 @@ export async function renderBodyView(ctx) {
 
   const toggle = h(
     "div",
-    { class: "view-toggle", role: "group", "aria-label": "Diagram view" },
+    { class: "view-toggle", role: "group", "aria-label": "Diagram view", "data-side": current },
     Object.entries(VIEW_LABELS).map(([view, label]) => button(label, {
       "aria-pressed": String(view === current),
       "data-action": "body-view",
@@ -299,9 +318,12 @@ export async function renderBodyView(ctx) {
     })),
   );
 
-  // Front and Back show the side the figure turned to (3D).
-  function showSide(view) {
+  // Front and Back show the side facing the viewer (3D), after any turn. quiet (the idle spin): the look changes
+  // (data-side, app.css) but not aria-pressed, so a screen reader is not told every half turn.
+  function showSide(view, quiet = false) {
     body.view = view;
+    toggle.dataset.side = view;
+    if (quiet) return;
     for (const item of toggle.querySelectorAll("button")) item.setAttribute("aria-pressed", String(item.dataset.view === view));
   }
 
@@ -337,8 +359,28 @@ export async function renderBodyView(ctx) {
   const svg = load3d !== null ? null : renderBodyDiagram({ ...args, selected: body.selected, label: `Muscle diagram, ${current} view, last ${WINDOW_DAYS} days.` });
   // 3D: the stage keeps its size while the model loads, so the page does not jump. It holds the canvas, the body area
   // (the part the figure is framed in, with Front and Back at its foot) and, while a muscle is open, the sidebar.
-  const stage = load3d === null ? null : h("div", { class: `body-3d${body.selected !== null ? " is-open" : ""}`, "data-region": "body-3d" }, h("div", { class: "body-area" }, toggle));
+  const stage = load3d === null ? null : h("div", { class: `body-3d${body.selected !== null ? " is-open" : ""}`, "data-region": "body-3d", "data-no-pull": "" }, h("div", { class: "body-area" }, toggle));
   let sheet = null; // the open sidebar (3D)
+
+  // A drag on the stage never scrolls the page and never starts pull-to-refresh (data-no-pull): on the figure it turns
+  // and tilts it (body-3d.js), in the sidebar it scrolls only the sidebar's content, while that has somewhere to go.
+  // Exception: with less than ROOM_OUTSIDE_PX of screen outside the stage, a swipe on the figure scrolls the page.
+  if (stage !== null) {
+    let lastY = 0;
+    stage.addEventListener("touchstart", (event) => { lastY = event.touches[0]?.clientY ?? 0; }, { passive: true });
+    stage.addEventListener("touchmove", (event) => {
+      const y = event.touches[0]?.clientY ?? lastY;
+      const dy = y - lastY;
+      lastY = y;
+      const scroller = event.target.closest?.(".sheet-scroll");
+      if (scroller) {
+        if (dy > 0 ? scroller.scrollTop > 0 : dy < 0 && scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 1) return;
+      } else if (!event.target.closest?.(".muscle-sheet") && stage.ownerDocument.defaultView.innerHeight - stage.offsetHeight < ROOM_OUTSIDE_PX) {
+        return;
+      }
+      if (event.cancelable) event.preventDefault();
+    }, { passive: false });
+  }
   const slot = h("div", { class: "muscle-slot", "data-region": "muscle-slot" });
   let viaList = false; // the panel was opened from the text list (keyboard, VoiceOver): focus goes into it and back
 
@@ -499,6 +541,7 @@ export async function renderBodyView(ctx) {
           },
           onLost: useFlat,
           areaWidth: () => stage.clientWidth - (sheet?.offsetWidth ?? 0),
+          onSide: showSide,
         });
         viewer.setStatus(statusFromDetails(details));
         viewer.select(body.selected);

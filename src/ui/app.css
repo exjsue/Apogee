@@ -730,8 +730,9 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 /* The 3D figure (src/ui/body-3d.js), sized per the Alloy README: the stage is the column's width and as tall as the
    screen leaves under the header, tabs and heading (150 px with the 14 px below it), at most 577 px, so on a 393 x 852
    screen all of it shows. It is there before the model has loaded, so the page does not jump; the CSS gradient only
-   stands in until the canvas draws the real one. A one-finger vertical swipe scrolls the page (pan-y); a horizontal
-   drag turns the figure and two fingers tilt it (the viewer stops the page for those). The sidebar is inside the stage,
+   stands in until the canvas draws the real one. A one-finger drag turns and tilts the figure and two fingers tilt it;
+   the Body view stops the page from scrolling under them (body-view.js), except that on a screen with less than 80 px
+   left outside the stage a vertical swipe scrolls the page, which pan-y allows. The sidebar is inside the stage,
    so opening it never scrolls or moves the page. --sheet-w: 201 px at a 361 px stage, 178 px at 296 px, in proportion
    between, at most 320 px. */
 .body-3d {
@@ -762,11 +763,14 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 .body-area .view-toggle button:last-child {
   width: 68px; min-height: 44px; padding: 0; border: 0; border-radius: 9px; background: transparent; color: #b7c7d5; font-size: 13px; font-weight: 400;
 }
-.body-area .view-toggle button[aria-pressed="true"] { background: #304254; color: #fff; font-weight: 600; }
+/* The side facing the viewer, also while the idle spin turns it (data-side changes then, aria-pressed does not). */
+.body-area .view-toggle[data-side="front"] button[data-view="front"],
+.body-area .view-toggle[data-side="back"] button[data-view="back"] { background: #304254; color: #fff; font-weight: 600; }
 @media (max-width: 359px) { .body-3d.is-open .body-area .view-toggle button { width: 52px; } }
-.body-credit { margin: 8px 0 0; font-size: 0.75rem; text-align: center; }
+/* The credit on one line (it fits at 320 px), and the 3D notes under it in the same small muted style. */
+.body-credit, .body-credit ~ .body-note { margin: 6px 0 0; font-size: 0.6875rem; line-height: 1.35; color: var(--muted); text-align: center; }
+.body-credit { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .body-credit a { color: var(--muted); }
-.body-credit + .body-note { margin-top: 8px; }
 
 /* The panel under the diagram: a block in the normal flow, not a modal, so it never covers or moves the diagram. */
 .muscle-slot { margin-top: 12px; }

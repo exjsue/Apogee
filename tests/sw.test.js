@@ -326,6 +326,20 @@ test("sw navigation: other pages under the app go to the network, and fall back 
   assert.equal(offline.response.body, `apogee-precache-v2:${url("./index.html")}`);
 });
 
+test("sw navigation: offline, a listed file opened as a page (the 3D model's licence) gets that file from the cache, not the app page", async () => {
+  const licence = "./assets/body/body-alloy-LICENSE.txt";
+  const world = createWorld({ files: [...FILES, licence], caches: { "apogee-precache-v2": [...FILES, licence].map(url) } });
+  const online = await world.fetch(world.navigation(url(licence)));
+  assert.equal(online.response.body, `network:${url(licence)}`, "online: the network first, as for any other page");
+  world.setOffline(true);
+  const offline = await world.fetch(world.navigation(url(licence)));
+  assert.equal(offline.response.body, `apogee-precache-v2:${url(licence)}`);
+  const evicted = createWorld({ files: [...FILES, licence], caches: { "apogee-precache-v2": FILES.map(url) } });
+  evicted.setOffline(true);
+  const fallback = await evicted.fetch(evicted.navigation(url(licence)));
+  assert.equal(fallback.response.body, `apogee-precache-v2:${url("./index.html")}`, "not in the cache after all: the app page");
+});
+
 test("sw navigation: test pages and pages outside the app are never touched", async () => {
   const world = createWorld({ caches: { "apogee-precache-v2": FILES.map(url) } });
   for (const address of [`${SCOPE}tests/browser/index.html`, `${SCOPE}tests/`, "https://example.test/other-site/", "https://elsewhere.test/Apogee/"]) {

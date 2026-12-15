@@ -4204,7 +4204,7 @@ rule("body 3d: the figure replaces the diagram; a tap picks the muscle by its id
     ctx.assert.equal(viewer.canvas.getAttribute("role"), "img");
     ctx.assert.ok(viewer.canvas.getAttribute("aria-label").includes("last 7 days"), "the canvas has an accessible label");
     const credit = region(root, "body-credit").querySelector("a");
-    ctx.assert.equal(credit.textContent, "3D model: Apogee Alloy, modified from Z-Anatomy (LluisV and contributors), derived from BodyParts3D (DBCLS). CC BY-SA 4.0.");
+    ctx.assert.equal(credit.textContent, "3D model: Z-Anatomy, BodyParts3D · CC BY-SA 4.0");
     ctx.assert.ok(credit.getAttribute("href") === "./assets/body/body-alloy-LICENSE.txt" && credit.target === "_blank", "the credit opens the local licence in a new tab");
     const point = viewer.pointOn("quads");
     ctx.assert.ok(point !== null, "the quads are on screen");
@@ -4434,6 +4434,116 @@ rule("body 3d: a tap on an exercise in the sidebar changes the graph and the pre
     ctx.assert.equal(region(panel, "muscle-graph").querySelector(".graph-name").textContent, "Press B");
     ctx.assert.deepEqual(pressedRows(root), ["press-b"]);
     ctx.assert.deepEqual([others(), view()], before.slice(0, 2), "everything else is as it was");
+  }, { prepare: seedChestRows });
+});
+
+// A one-finger drag as a browser sends it, in five steps: pointer events on the canvas (when the drag starts there) and
+// cancelable touch events on `target`. Returns whether the touchmoves were cancelled ("all", "some" or "none"): a
+// cancelled touchmove is what keeps the page from scrolling. (Scripted events never scroll a page by themselves.)
+function drag3d(viewer, target, from, dx, dy) {
+  const points = [0, 0.25, 0.5, 0.75, 1].map((k) => ({ x: from.x + dx * k, y: from.y + dy * k }));
+  const touch = (type, p) => {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    event.touches = type === "touchend" ? [] : [{ clientX: p.x, clientY: p.y }];
+    target.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  const pointer = (type, p) => { if (target === viewer.canvas) viewer.canvas.dispatchEvent(new PointerEvent(type, { pointerId: 11, isPrimary: true, clientX: p.x, clientY: p.y, bubbles: true })); };
+  pointer("pointerdown", points[0]);
+  touch("touchstart", points[0]);
+  const stopped = points.slice(1).map((p) => { pointer("pointermove", p); return touch("touchmove", p); });
+  pointer("pointerup", points.at(-1));
+  touch("touchend", points.at(-1));
+  return stopped.every(Boolean) ? "all" : stopped.some(Boolean) ? "some" : "none";
+}
+const middleOf = (element) => { const r = element.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+
+rule("body 3d: a vertical drag on the figure tilts it (gently, at most 30 degrees) and stops the page scroll, never starting pull-to-refresh; nor does a drag in the sidebar; Front levels the tilt; with under 80 px outside the stage the page scroll is left alone", async (ctx) => {
+  await with3d(ctx, async ({ root, frame, services, viewer }) => {
+    const win = frame.contentWindow;
+    let checks = 0;
+    const offline = { checkNow: async () => { checks += 1; return { status: "current" }; }, applyUpdate: async () => {}, reload: () => {} };
+    const pull = installPullToRefresh({ offline, logger: services.logger, document: frame.contentDocument, host: root, getScrollTop: () => 0 });
+    const indicator = root.querySelector(".pull-indicator");
+    try {
+      const centre = middleOf(viewer.canvas);
+      const scroll = [win.scrollX, win.scrollY];
+      const turn = viewer.state().turn;
+      ctx.assert.equal(drag3d(viewer, viewer.canvas, centre, 0, 60), "all", "every touchmove on the figure is cancelled");
+      ctx.assert.ok(Math.abs(viewer.state().tilt - 60 * 0.006 / (Math.PI / 180)) < 0.01, `60 px down tilts by 0.006 rad a px (${viewer.state().tilt})`);
+      ctx.assert.equal(viewer.state().turn, turn, "and does not turn");
+      ctx.assert.equal(indicator.hidden, true, "no pull-to-refresh message");
+      drag3d(viewer, viewer.canvas, centre, 0, 300);
+      ctx.assert.ok(Math.abs(viewer.state().tilt - 30) < 1e-9, `at most 30 degrees (${viewer.state().tilt})`);
+      const tilt = viewer.state().tilt;
+      drag3d(viewer, viewer.canvas, centre, 100, -30); // mostly sideways
+      ctx.assert.ok(viewer.state().tilt === tilt && viewer.state().turn !== turn, "a mostly sideways drag turns without tilting");
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      ctx.assert.deepEqual([checks, indicator.hidden, win.scrollX, win.scrollY], [0, true, ...scroll], "no update check, the page did not move");
+      click($(root, '[data-action="body-view"][data-view="front"]'));
+      viewer.step(400);
+      ctx.assert.equal(viewer.state().tilt, 0, "Front levels the tilt");
+
+      click($(root, '[data-action="muscle-open"][data-muscle="chest"]'));
+      viewer.step(400);
+      for (const part of [panelOf(root).querySelector("h3"), region(panelOf(root), "muscle-scroll")]) {
+        ctx.assert.equal(drag3d(viewer, part, middleOf(part), 0, 200), "all", `a drag down on ${part.tagName} in the sidebar (nothing above to scroll to) does not reach the page`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      ctx.assert.deepEqual([checks, indicator.hidden], [0, true], "no pull-to-refresh from the sidebar");
+      pressEscape(root);
+      viewer.step(400);
+
+      frame.style.height = "420px"; // landscape: the stage is 360 px high, 60 px are left outside it
+      await waitFor(() => win.innerHeight === 420, "the short frame");
+      ctx.assert.equal(stage3d(root).offsetHeight, 360);
+      ctx.assert.equal(drag3d(viewer, viewer.canvas, middleOf(viewer.canvas), 0, 60), "none", "the browser may scroll the page");
+    } finally {
+      pull.uninstall();
+    }
+  });
+});
+
+rule("body 3d: Front and Back show the side facing the viewer after a drag past side-on and back; after the idle spin the look follows but aria-pressed waits until the spin stops", async (ctx) => {
+  await with3d(ctx, async ({ root, viewer }) => {
+    const toggle = $(root, ".view-toggle");
+    const pressed = () => [...toggle.querySelectorAll('[data-action="body-view"]')].map((b) => b.getAttribute("aria-pressed"));
+    const centre = middleOf(viewer.canvas);
+    drag3d(viewer, viewer.canvas, centre, 160, 0); // 110 degrees
+    viewer.step(16);
+    ctx.assert.deepEqual([toggle.dataset.side, pressed()], ["back", ["false", "true"]], `past side-on: Back (${viewer.state().turn})`);
+    drag3d(viewer, viewer.canvas, centre, -160, 0);
+    viewer.step(16);
+    ctx.assert.deepEqual([toggle.dataset.side, pressed()], ["front", ["true", "false"]], "and back to Front");
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return; // no idle spin
+    const start = viewer.state().turn; // facing the front, at some whole number of turns
+    for (let i = 0; i < 400 && viewer.state().turn - start < 100; i++) viewer.step(100); // frames: the spin counts at most 100 ms a frame
+    ctx.assert.ok(viewer.state().idle > 0 && viewer.state().turn - start >= 100, `the idle spin turned it past side-on (${viewer.state().turn - start})`);
+    ctx.assert.deepEqual([toggle.dataset.side, pressed()], ["back", ["true", "false"]], "the look shows Back, aria-pressed is unchanged");
+    for (const type of ["pointerdown", "pointercancel"]) viewer.canvas.dispatchEvent(new PointerEvent(type, { pointerId: 12, isPrimary: true, clientX: centre.x, clientY: centre.y, bubbles: true }));
+    viewer.step(16);
+    ctx.assert.deepEqual([toggle.dataset.side, pressed()], ["back", ["false", "true"]], "a touch stops the spin: aria-pressed catches up");
+  });
+});
+
+rule("body 3d: sidebar text: a row says \"3 sets\" when every set counts and \"2 sets, counts as 1\" when not; numbers keep their units; no \"vs last wk\" without a change; fewer than 2 sessions is one line", async (ctx) => {
+  await with3d(ctx, async ({ root, viewer }) => {
+    click($(root, '[data-action="muscle-open"][data-muscle="chest"]'));
+    viewer.step(400);
+    const figures = () => rowButtons(root).map((row) => row.querySelector(".row-figures").textContent);
+    ctx.assert.deepEqual(figures(), ["3 sets", "1 set", "2 sets, counts as 1"], "Press A, Press B, Dips (secondary, half credit)");
+    ctx.assert.ok(region(panelOf(root), "muscle-top-set").textContent.endsWith("5 reps · 66 kg"), region(panelOf(root), "muscle-top-set").textContent);
+    ctx.assert.ok(/ kg$/.test(region(graphOf(root), "graph-max").textContent), "the graph's value keeps its unit");
+    ctx.assert.equal(region(panelOf(root), "muscle-weekly-delta").textContent, "+4 vs last wk");
+    click(rowFor(root, "press-b")); // one session
+    const few = region(graphOf(root), "graph-few");
+    ctx.assert.ok(few !== null && /^Not enough sessions yet · \d+(\.\d+)? kg$/.test(few.textContent), few?.textContent);
+    ctx.assert.equal(graphOf(root).querySelector("svg"), null, "no empty plot");
+    click($(root, '[data-action="muscle-open"][data-muscle="calves"]'));
+    viewer.step(400);
+    ctx.assert.equal(panelName(root), "Calves");
+    ctx.assert.ok(!panelOf(root).textContent.includes("vs last wk"), "no change: no line");
+    ctx.assert.equal(graphOf(root).textContent, "Not enough sessions yet");
   }, { prepare: seedChestRows });
 });
 

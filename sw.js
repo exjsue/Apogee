@@ -103,8 +103,9 @@ self.addEventListener("fetch", (event) => {
         caches.match(INDEX, lookupOptions).then((cached) => cached || fetch(request)),
       );
     } else if (url.href.startsWith(SCOPE) && !url.pathname.startsWith(TESTS_PATH)) {
-      // some other page of the app: the network first, the cached app page when offline
-      event.respondWith(fetch(request).catch(() => caches.match(INDEX, lookupOptions)));
+      // some other page of the app: the network first; offline, the cached file itself if it is a listed one (the 3D
+      // model's licence, opened from the Body tab), else the cached app page
+      event.respondWith(fetch(request).catch(async () => (PRECACHED.has(url.href) && await caches.match(request, lookupOptions)) || caches.match(INDEX, lookupOptions)));
     }
     return;
   }
