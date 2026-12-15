@@ -1,8 +1,12 @@
 // Tiny static file server for local use. Node built-ins only.
 // Bound to 127.0.0.1, so other machines on the network cannot reach it.
-// Serves index.html (at "/"), src/ and tests/, and nothing else. Dotfiles and
-// anything outside those places are refused.
-// Usage: node tools/serve.js
+// Serves index.html (at "/"), src/, tests/, icons/, and the 3D body's vendor/
+// and assets/, and nothing else. Dotfiles and anything outside those places
+// are refused.
+// Usage: node tools/serve.js [port] [--lan]
+// --lan (opt-in, for viewing on a phone on the same Wi-Fi) binds 0.0.0.0 and
+// also accepts this computer's own LAN addresses as the Host. Data in the
+// browser belongs to the origin, so http://<LAN address>:<port> starts empty.
 //
 // The port is fixed on purpose. Browser storage (IndexedDB) belongs to an
 // origin, and an origin includes the port: http://127.0.0.1:8080 and
@@ -14,16 +18,23 @@
 
 import http from "node:http";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const HOST = "127.0.0.1";
+const args = process.argv.slice(2);
+const LAN = args.includes("--lan");
+const portArg = args.find((arg) => arg !== "--lan");
+const HOST = LAN ? "0.0.0.0" : "127.0.0.1";
+// This computer's IPv4 addresses on its networks, read once at start.
+const LAN_ADDRESSES = LAN ? Object.values(os.networkInterfaces()).flat().filter((a) => a.family === "IPv4" && !a.internal).map((a) => a.address) : [];
 const DEFAULT_PORT = 8080;
-const PORT = process.argv[2] === undefined ? DEFAULT_PORT : Number(process.argv[2]);
+const PORT = portArg === undefined ? DEFAULT_PORT : Number(portArg);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const SERVED_FOLDERS = ["src", "tests", "icons"];
+const SERVED_FOLDERS = ["src", "tests", "icons", "vendor", "assets"];
 const ROOT_FILES = ["index.html", "manifest.webmanifest", "sw.js", "sw-manifest.js"];
 const TESTS_PATH = "/tests/browser/index.html";
+const PREVIEW_PATH = "/tests/browser/body-preview.html";
 
 // Blocks every network request from the page. Kept identical to the policy in
 // the meta tag of index.html (a test checks that they match).
@@ -37,7 +48,7 @@ const WORKER_CONTENT_SECURITY_POLICY = "default-src 'none'; script-src 'self'; c
 const WORKER_SCRIPT = "sw.js";
 
 if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
-  console.error(`Not a valid port: ${process.argv[2]}`);
+  console.error(`Not a valid port: ${portArg}`);
   process.exit(1);
 }
 
@@ -85,7 +96,8 @@ function resolveRequest(rawUrl) {
 
 function hostAllowed(hostHeader) {
   const port = server.address().port;
-  return hostHeader === `127.0.0.1:${port}` || hostHeader === `localhost:${port}`;
+  return hostHeader === `127.0.0.1:${port}` || hostHeader === `localhost:${port}`
+    || LAN_ADDRESSES.some((address) => hostHeader === `${address}:${port}`);
 }
 
 const server = http.createServer((req, res) => {
@@ -151,7 +163,9 @@ server.on("error", (error) => {
 
 server.listen(PORT, HOST, () => {
   const { port } = server.address();
-  console.log(`Apogee server running on port ${port}, 127.0.0.1 only. Press Ctrl+C to stop.`);
+  console.log(`Apogee server running on port ${port}, ${LAN ? "open to this network (--lan)" : "127.0.0.1 only"}. Press Ctrl+C to stop.`);
   console.log(`App:           http://127.0.0.1:${port}/`);
   console.log(`Browser tests: http://127.0.0.1:${port}${TESTS_PATH}`);
+  for (const address of LAN_ADDRESSES) console.log(`On the LAN:    http://${address}:${port}${PREVIEW_PATH}`);
+  if (LAN && LAN_ADDRESSES.length === 0) console.log("No LAN address found: is this computer on a network?");
 });
