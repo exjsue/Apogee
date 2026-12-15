@@ -5,6 +5,8 @@
 // Storage card shows no status and no button.
 // `offline` (src/app/offline.js) is optional: without it there is no update
 // banner and no Offline section.
+// Options: `body3d` loads the Body tab's 3D figure (default: the real one,
+// src/ui/body-3d.js); null draws the 2D diagram instead.
 
 import { h, button } from "./dom.js";
 import { renderLogView, freshLogState, releasePage } from "./workout-view.js";
@@ -12,6 +14,7 @@ import { renderHistoryView, freshHistoryState } from "./history-view.js";
 import { freshBackupState } from "./backup-view.js";
 import { renderBodyView, freshBodyState } from "./body-view.js";
 import { renderSettingsView } from "./settings-view.js";
+import { loadBody3d } from "./body-3d.js";
 import { isReminderDue, REMINDER_SNOOZE_DAYS } from "../domain/backup-reminder.js";
 
 const TABS = [
@@ -21,7 +24,7 @@ const TABS = [
   { id: "settings", label: "Settings", render: renderSettingsView },
 ];
 
-export async function mountApp(root, services) {
+export async function mountApp(root, services, { body3d = loadBody3d } = {}) {
   // state.focus counts its writes, so a render can tell a request handed back to it from one made after that.
   let focusRequest = null;
   let focusWrites = 0;
@@ -217,6 +220,7 @@ export async function mountApp(root, services) {
       afterAttach: (callback) => attached.push(callback),
       services,
       state,
+      body3d,
       unit: state.unit,
       rerender: render,
       isCurrent: () => mine === latest, // false once a newer render has started; a picker's late read checks it

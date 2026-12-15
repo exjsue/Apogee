@@ -23,6 +23,7 @@ import { strongWorkoutId, strongExerciseId } from "../../src/importers/strong.js
 import { prepareStrongUndo, checkStrongUndo, applyStrongUndo } from "../../src/importers/strong-undo.js";
 import { nameKey } from "../../src/domain/exercise-names.js";
 import { iconShape } from "../../src/ui/svg-icon.js";
+import { loadBody3d } from "../../src/ui/body-3d.js";
 
 export const uiRules = [];
 const rule = (name, run) => uiRules.push({ name, run });
@@ -61,8 +62,9 @@ async function waitFor(check, what, timeoutMs = 4000) {
 const waitForText = (root, text) => waitFor(() => root.textContent.includes(text), `the text "${text}"`);
 
 // Mounts the app against a fresh seeded database and cleans up afterwards. `catalog` is a library service,
-// or a function that makes one from the adapter.
-async function withApp(ctx, body, { prepare, offline, catalog, width, fontSize, height } = {}) {
+// or a function that makes one from the adapter. The Body tab draws the 2D diagram unless `body3d` (a 3D loader,
+// such as loadBody3d) is given: the "body" rules below are about the 2D diagram, the "body 3d" rules give the loader.
+async function withApp(ctx, body, { prepare, offline, catalog, width, fontSize, height, body3d = null } = {}) {
   const adapter = ctx.createAdapter();
   const store = createStore(adapter);
   await store.open();
@@ -115,7 +117,7 @@ async function withApp(ctx, body, { prepare, offline, catalog, width, fontSize, 
   }
   let app = null;
   try {
-    app = await mountApp(root, services);
+    app = await mountApp(root, services, { body3d });
     await body({ root, store, adapter, services, calls, app, frame });
   } finally {
     root.remove(); // also stops any ticker, which only runs while its view is on the page
@@ -4156,6 +4158,301 @@ rule("body panel: at 320 px the three tiles, the graph and the rows stay inside 
   }, { prepare: seedChestRows, width: 320 });
 });
 
+// ---- the Body tab's 3D figure (src/ui/body-3d.js) ----
+//
+// These rules mount the app with the real 3D loader. The viewer is one per page, like the app's, so it is shared by
+// every rule here: each one starts on the Body tab with the test clock on (nothing moves until step), the figure turned
+// to the front and nothing selected, and hands the clock back at the end.
+
+const stage3d = (root) => region(root, "body-3d");
+async function open3d(root) {
+  await goToTab(root, "body");
+  const viewer = await loadBody3d();
+  await waitFor(() => stage3d(root)?.querySelector("canvas") === viewer.canvas, "the 3D figure on the stage");
+  await waitFor(() => viewer.stats().loaded, "the first frame", 15000);
+  viewer.useTestClock(true);
+  viewer.turnTo("front");
+  viewer.step(500); // load-in, turn and any unzoom from an earlier rule are over
+  return viewer;
+}
+// A tap as the browser sends it: pointer down and up at one point, then the click.
+function tap3d(viewer, { x, y }) {
+  for (const type of ["pointerdown", "pointerup"]) viewer.canvas.dispatchEvent(new PointerEvent(type, { pointerId: 7, isPrimary: true, clientX: x, clientY: y, bubbles: true }));
+  viewer.canvas.dispatchEvent(new MouseEvent("click", { clientX: x, clientY: y, bubbles: true }));
+}
+const with3d = async (ctx, body, options) => {
+  let viewer = null;
+  try {
+    await withApp(ctx, async (args) => {
+      viewer = await open3d(args.root);
+      try {
+        await body({ ...args, viewer });
+      } finally {
+        // The canvas back to this page before the frame is removed: a WebGL canvas whose document is destroyed loses
+        // its context, which never happens in the app (one page, no frames). The next rule's stage takes it again.
+        document.adoptNode(viewer.canvas);
+      }
+    }, { prepare: seedBodyWorkouts, width: 390, body3d: loadBody3d, ...options });
+  } finally {
+    viewer?.useTestClock(false);
+  }
+};
+
+rule("body 3d: the figure replaces the diagram; a tap picks the muscle by its id and opens its panel; tap again, Escape and Close close it; the list opens it too and focus goes in and back", async (ctx) => {
+  await with3d(ctx, async ({ root, app, frame, viewer }) => {
+    ctx.assert.equal(diagram(root), null, "no 2D diagram");
+    ctx.assert.equal(viewer.canvas.getAttribute("role"), "img");
+    ctx.assert.ok(viewer.canvas.getAttribute("aria-label").includes("last 7 days"), "the canvas has an accessible label");
+    const credit = region(root, "body-credit").querySelector("a");
+    ctx.assert.equal(credit.textContent, "3D model: Apogee Alloy, modified from Z-Anatomy (LluisV and contributors), derived from BodyParts3D (DBCLS). CC BY-SA 4.0.");
+    ctx.assert.ok(credit.getAttribute("href") === "./assets/body/body-alloy-LICENSE.txt" && credit.target === "_blank", "the credit opens the local licence in a new tab");
+    const point = viewer.pointOn("quads");
+    ctx.assert.ok(point !== null, "the quads are on screen");
+    tap3d(viewer, point);
+    ctx.assert.equal(panelName(root), "Quads");
+    ctx.assert.equal(panelOf(root).dataset.muscle, "quads");
+    ctx.assert.equal(app.state.body.selected, "quads");
+    ctx.assert.equal(viewer.state().selected, "quads", "the figure marks it");
+    tap3d(viewer, point); // the clock stands still, so the view has not zoomed yet: the same muscle
+    ctx.assert.equal(panelOf(root), null, "the same muscle again closes it");
+    ctx.assert.equal(viewer.state().selected, null);
+    tap3d(viewer, point);
+    pressEscape(root);
+    ctx.assert.equal(panelOf(root), null, "Escape closes it");
+    tap3d(viewer, point);
+    click(action(root, "muscle-close"));
+    ctx.assert.equal(panelOf(root), null, "Close closes it");
+    tap3d(viewer, point);
+    tap3d(viewer, viewer.emptyPoint()); // with reduced motion the view is already zoomed, so a corner may be near a muscle
+    ctx.assert.equal(panelOf(root), null, "a tap on the empty background closes it");
+    const doc = frame.contentDocument;
+    const quads = $(root, '[data-action="muscle-open"][data-muscle="quads"]');
+    click(quads);
+    ctx.assert.equal(viewer.state().selected, "quads", "the list selects on the figure");
+    ctx.assert.equal(doc.activeElement, panelOf(root).querySelector("h3"), "focus goes into the panel");
+    click(action(root, "muscle-close"));
+    ctx.assert.equal(doc.activeElement, quads, "and back to the list button");
+    ctx.assert.equal(viewer.state().selected, null);
+  });
+});
+
+rule("body 3d: the list has every muscle once with its status in words, and the figure gets the same status: below, in range, above, or none", async (ctx) => {
+  await with3d(ctx, async ({ root, viewer }) => {
+    const items = [...region(root, "body-list").querySelectorAll("button")];
+    ctx.assert.equal(items.length, 19, "20 muscles, the neck inside traps");
+    ctx.assert.equal(new Set(items.map((b) => b.dataset.muscle)).size, 19, "each once");
+    const texts = items.map((b) => b.textContent);
+    for (const line of ["Quads: above target", "Glutes: in target range", "Hamstrings: below target", "Traps and neck: below target",
+      "Calves: no sets in the last 7 days", "Chest: no sets in the last 7 days, not trained in 3 weeks"]) {
+      ctx.assert.ok(texts.includes(line), `the list says "${line}"`);
+    }
+    const { status } = viewer.state();
+    ctx.assert.deepEqual([status.quads, status.glutes, status.hamstrings, status.traps, status.neck, status.calves, status.chest],
+      [[0, 0, 1], [0, 1, 0], [1, 0, 0], [1, 0, 0], [1, 0, 0], [0, 0, 0], [0, 0, 0]], "over, in, under, traps and neck under, and no colour for none");
+  });
+});
+
+rule("body 3d: a tap on the neck selects traps, marks and frames both, and opens Traps and neck; Back turns the figure and keeps it", async (ctx) => {
+  await with3d(ctx, async ({ root, app, viewer }) => {
+    tap3d(viewer, viewer.pointOn("neck"));
+    ctx.assert.equal(panelName(root), "Traps and neck");
+    ctx.assert.equal(panelOf(root).dataset.muscle, "traps");
+    ctx.assert.equal(app.state.body.selected, "traps");
+    ctx.assert.deepEqual(viewer.state().framed, ["neck", "traps"], "framed together");
+    viewer.step(400);
+    ctx.assert.deepEqual(viewer.state().weights, { neck: 1, traps: 1 }, "both marked, nothing else");
+    click($(root, '[data-action="body-view"][data-view="back"]'));
+    viewer.step(400);
+    ctx.assert.ok(Math.abs(Math.abs(viewer.state().turn) - 180) < 1, `turned to the back (${viewer.state().turn})`);
+    ctx.assert.deepEqual([...root.querySelectorAll('[data-action="body-view"]')].map((b) => b.getAttribute("aria-pressed")), ["false", "true"]);
+    ctx.assert.equal(panelName(root), "Traps and neck", "the selection stays over Back");
+    tap3d(viewer, viewer.pointOn("traps"));
+    ctx.assert.equal(panelOf(root), null, "the traps are the same muscle: a tap closes it");
+  });
+});
+
+rule("body 3d: without 3D (no WebGL, a failed import, or a context gone for good) the 2D diagram is drawn and works, for the rest of the session", async (ctx) => {
+  for (const loader of [() => Promise.reject(new Error("no WebGL")), () => Promise.resolve({ gone: true })]) {
+    let calls = 0;
+    await withApp(ctx, async ({ root, app }) => {
+      await goToTab(root, "body");
+      await waitFor(() => diagram(root), "the 2D diagram");
+      ctx.assert.equal(stage3d(root), null, "no 3D stage left");
+      ctx.assert.equal(app.state.body.flat, true);
+      tapDiagram(root, ...QUADS);
+      ctx.assert.equal(panelName(root), "Quads", "a tap on the 2D diagram opens the panel");
+      ctx.assert.equal(region(root, "body-list").querySelectorAll("button").length, FRONT_MUSCLES.length, "the 2D list, per view");
+      await goToTab(root, "settings");
+      await goToTab(root, "body");
+      await waitFor(() => diagram(root), "the 2D diagram again");
+      ctx.assert.equal(calls, 1, "3D is not tried again");
+    }, { prepare: seedBodyWorkouts, width: 390, body3d: () => { calls += 1; return loader(); } });
+  }
+});
+
+rule("body 3d: leaving and coming back to Body many times keeps one canvas and one WebGL context, and nothing is drawn while away", async (ctx) => {
+  await with3d(ctx, async ({ root, viewer }) => {
+    viewer.useTestClock(false);
+    const canvas = viewer.canvas;
+    for (let i = 0; i < 5; i++) {
+      await goToTab(root, i % 2 === 0 ? "settings" : "history");
+      await new Promise((resolve) => setTimeout(resolve, 100)); // a few frames
+      ctx.assert.equal(viewer.stats().drawing, false, "no frame is asked for while the tab is away");
+      const draws = viewer.stats().draws;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      ctx.assert.equal(viewer.stats().draws, draws, "and none is drawn");
+      await goToTab(root, "body");
+      await waitFor(() => stage3d(root)?.querySelector("canvas") === canvas, "the same canvas on the new stage");
+      await waitFor(() => viewer.stats().draws > draws, "drawing again");
+    }
+    ctx.assert.equal(root.querySelectorAll("canvas").length, 1);
+    ctx.assert.equal(viewer.stats().renderers, 1, "one WebGL context for the page's lifetime");
+  });
+});
+
+rule("body 3d: motion: select 180 ms, zoom 360 ms, deselect 260 ms, idle spin after 4 s; with reduced motion all at once and no spin (the suite is run in both)", async (ctx) => {
+  await with3d(ctx, async ({ root, viewer }) => {
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const state = () => viewer.state();
+    click($(root, '[data-action="muscle-open"][data-muscle="quads"]'));
+    const target = state().zoomTarget;
+    ctx.assert.ok(target > 1, `the quads are zoomed to (${target})`);
+    if (reduced) {
+      ctx.assert.deepEqual([state().weights.quads, state().zoom], [1, target], "reduced: selected and zoomed at once");
+      pressEscape(root);
+      ctx.assert.deepEqual([state().weights, state().zoom], [{}, 1], "reduced: deselected and back at once");
+      const turn = state().turn;
+      for (let t = 0; t < 6000; t += 500) viewer.step(500);
+      ctx.assert.deepEqual([state().idle, state().turn], [0, turn], "reduced: no idle spin");
+      return;
+    }
+    viewer.step(90);
+    ctx.assert.ok(state().weights.quads > 0 && state().weights.quads < 1, `halfway through the select fade (${state().weights.quads})`);
+    viewer.step(90);
+    ctx.assert.equal(state().weights.quads, 1, "selected at 180 ms");
+    ctx.assert.ok(state().zoom > 1 && state().zoom < target, `the zoom is still moving at 180 ms (${state().zoom})`);
+    viewer.step(180);
+    ctx.assert.equal(state().zoom, target, "zoomed at 360 ms");
+    pressEscape(root);
+    viewer.step(130);
+    ctx.assert.ok(state().weights.quads > 0 && state().weights.quads < 1, "halfway through the deselect fade");
+    viewer.step(130);
+    ctx.assert.deepEqual([state().weights, state().zoom], [{}, 1], "deselected and unzoomed at 260 ms");
+    for (let i = 0; i < 7; i++) viewer.step(500); // 3760 ms since the deselect
+    ctx.assert.equal(state().idle, 0, "no spin before 4 s");
+    viewer.step(400); // past 4 s: the spin ramps up over 250 ms
+    viewer.step(300);
+    ctx.assert.equal(state().idle, 1, "spinning after 4 s and the ramp");
+    const turn = state().turn;
+    for (let i = 0; i < 10; i++) viewer.step(100);
+    ctx.assert.ok(Math.abs(state().turn - turn - 4) < 0.01, `4 degrees a second (${state().turn - turn})`);
+  });
+});
+
+// The sidebar (3D): measured in a frame the size of the phone the README gives (393 x 852) and at 320 px. A phone's
+// scroll bar takes no width, so the frame's is hidden.
+const sheetOf = (root) => root.querySelector(".muscle-sheet:not(.is-leaving)");
+async function phoneScrollBar(frame) {
+  frame.contentDocument.documentElement.style.scrollbarWidth = "none";
+  await new Promise((resolve) => setTimeout(resolve, 100)); // the stage's new width reaches the viewer
+}
+
+rule("body 3d: at 393 x 852 the whole stage is on screen, and opening the sidebar (a tap or the list) keeps the page's scroll position and the stage's size", async (ctx) => {
+  await with3d(ctx, async ({ root, frame, viewer }) => {
+    await phoneScrollBar(frame);
+    const win = frame.contentWindow;
+    if (action(root, "reminder-dismiss") !== null) { // the backup reminder is not part of this layout
+      click(action(root, "reminder-dismiss"));
+      await waitFor(() => action(root, "reminder-dismiss") === null && stage3d(root)?.querySelector("canvas") === viewer.canvas, "the page without the reminder");
+    }
+    const stage = stage3d(root);
+    const box = () => { const r = stage.getBoundingClientRect(); return [r.top, r.left, r.width, r.height]; };
+    const [top, , width, height] = box();
+    ctx.assert.ok(height <= 577 && top >= 0 && top + height <= 852, `the stage fits the screen (top ${top}, height ${height})`);
+    ctx.assert.equal(width, 361);
+    // (Closing after the list returns focus to the list, which may scroll to it: that is the keyboard path, checked elsewhere.)
+    for (const [open, how] of [[() => tap3d(viewer, viewer.pointOn("quads")), "tap"], [() => click($(root, '[data-action="muscle-open"][data-muscle="chest"]')), "list"]]) {
+      const before = [win.scrollX, win.scrollY, ...box()];
+      open();
+      ctx.assert.ok(sheetOf(root) !== null, "the sidebar is open");
+      viewer.step(170);
+      ctx.assert.deepEqual([win.scrollX, win.scrollY, ...box()], before, "halfway: nothing moved");
+      viewer.step(400);
+      ctx.assert.deepEqual([win.scrollX, win.scrollY, ...box()], before, "open: nothing moved");
+      const sheet = sheetOf(root);
+      ctx.assert.ok(sheet.offsetTop === 0 && sheet.offsetLeft > 0 && sheet.offsetLeft + sheet.offsetWidth <= stage.clientWidth && sheet.offsetHeight <= stage.clientHeight, "the sidebar is inside the stage");
+      pressEscape(root);
+      viewer.step(400);
+      if (how === "tap") ctx.assert.deepEqual([win.scrollX, win.scrollY, ...box()], before, "closed: nothing moved");
+    }
+  }, { width: 393, height: 852 });
+});
+
+rule("body 3d: at 393 and 320 px the selected muscle fits the body area beside the sidebar (chest, lats, neck with traps), after a switch and after a turn", async (ctx) => {
+  for (const width of [393, 320]) {
+    await with3d(ctx, async ({ root, frame, viewer }) => {
+      await phoneScrollBar(frame);
+      const stage = stage3d(root);
+      const check = (muscle, when) => {
+        const area = stage.clientWidth - sheetOf(root).offsetWidth;
+        const b = viewer.boundsOf(muscle === "traps" ? ["traps", "neck"] : [muscle]);
+        ctx.assert.ok(b !== null, `${muscle} shows (${when}, ${width} px)`);
+        const inside = b.left >= 8 && b.top >= 8 && b.right <= area - 8 && b.bottom <= stage.clientHeight - 55 - 8;
+        ctx.assert.ok(inside, `${muscle} inside the ${Math.round(area)} x ${stage.clientHeight} body area with the margins (${when}, ${width} px): ${JSON.stringify(b)}`);
+      };
+      for (const muscle of ["chest", "lats", "traps"]) {
+        click($(root, `[data-action="muscle-open"][data-muscle="${muscle}"]`)); // the first opens, the others switch
+        viewer.step(400);
+        check(muscle, "opened");
+        const from = viewer.pointOn(muscle === "traps" ? "neck" : muscle); // a sideways drag of about 45 degrees
+        for (const [type, dx] of [["pointerdown", 0], ["pointermove", 30], ["pointermove", 65], ["pointerup", 65]]) {
+          viewer.canvas.dispatchEvent(new PointerEvent(type, { pointerId: 9, isPrimary: true, clientX: from.x + dx, clientY: from.y, bubbles: true }));
+        }
+        viewer.step(400);
+        check(muscle, "turned");
+      }
+    }, { width, height: 852 });
+  }
+});
+
+rule("body 3d: a tap on an exercise in the sidebar changes the graph and the pressed row, and nothing else", async (ctx) => {
+  await with3d(ctx, async ({ root, viewer }) => {
+    click($(root, '[data-action="muscle-open"][data-muscle="chest"]'));
+    viewer.step(400);
+    const panel = panelOf(root);
+    const scroll = region(panel, "muscle-scroll");
+    scroll.scrollTop = 0;
+    const graphOf = () => region(panel, "muscle-graph");
+    const others = () => [...panel.querySelectorAll("[data-region]")].filter((el) => !el.contains(graphOf()) && !graphOf().contains(el)).map((el) => el.textContent);
+    const view = () => { const s = viewer.state(); return [s.selected, s.zoomTarget, s.turn, s.area, stage3d(root).getBoundingClientRect().height, scroll.scrollTop]; };
+    const before = [others(), view(), region(panel, "muscle-graph").dataset.exercise];
+    ctx.assert.equal(before[2], "press-a", "the top exercise first");
+    click(rowFor(root, "press-b"));
+    viewer.step(400);
+    ctx.assert.equal(panelOf(root), panel, "the same panel");
+    ctx.assert.equal(region(panel, "muscle-graph").dataset.exercise, "press-b", "the graph shows the tapped exercise");
+    ctx.assert.equal(region(panel, "muscle-graph").querySelector(".graph-name").textContent, "Press B");
+    ctx.assert.deepEqual(pressedRows(root), ["press-b"]);
+    ctx.assert.deepEqual([others(), view()], before.slice(0, 2), "everything else is as it was");
+  }, { prepare: seedChestRows });
+});
+
+rule("body 3d: the status colour spreads in from the first frame and is complete at 620 ms; with reduced motion at once (the suite is run in both)", async (ctx) => {
+  await with3d(ctx, async ({ viewer }) => {
+    viewer.replayEntrance();
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      ctx.assert.equal(viewer.state().spread, 1, "reduced: complete at once");
+      return;
+    }
+    ctx.assert.equal(viewer.state().spread, 0, "silver at 0 ms");
+    viewer.step(310);
+    ctx.assert.ok(viewer.state().spread > 0 && viewer.state().spread < 1, `spreading at 310 ms (${viewer.state().spread})`);
+    viewer.step(300);
+    ctx.assert.ok(viewer.state().spread < 1, "not yet at 610 ms");
+    viewer.step(10);
+    ctx.assert.equal(viewer.state().spread, 1, "complete at 620 ms");
+  });
+});
 // ---- the picker's menu for the user's own exercises: edit, remove (delete or hide), show again ----
 
 const FLY = createExercise({ id: "c-fly", name: "Cable Fly", primaryMuscles: ["chest", "neck"], secondaryMuscles: [], equipmentTags: ["cable", "trap_bar"], isCustom: true });

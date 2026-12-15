@@ -10,20 +10,35 @@
 // only draws the strings in it. The panel is not a modal. The selection (state.body.selected) lives in memory only:
 // app.js clears it when the tab is left, and a change of view keeps it only if that muscle is on the new view.
 // It closes by tapping the same muscle again, tapping elsewhere, the Close button, or Escape.
+//
+// The figure is 3D (src/ui/body-3d.js) unless the app was mounted without a 3D loader (ctx.body3d null, as the
+// browser tests' shared setup does) or 3D failed this session (state.body.flat: no WebGL, a failed import, or a
+// context lost for good); then it is the 2D diagram, exactly as before. In 3D the figure is coloured by the detail's
+// position (below, within, above the target, or nothing), Front and Back (inside the stage) turn it and keep the
+// selection, and the text list has every muscle once, with that status in words. A tap on the figure opens the panel
+// as a sidebar inside the stage, at the figure's right (sheetPanelFor: the same data and regions as the 2D panel); the
+// figure moves left, and the page neither scrolls nor moves. Only the sidebar's content scrolls.
 
 import { h, button } from "./dom.js";
 import { renderBodyDiagram, intensityLines, markSelected } from "./body-diagram.js";
 import { BODY_REGIONS } from "./body-regions.js";
 import { resolveTap } from "./body-hit.js";
+import { statusFromDetails, STATUS_OF_POSITION } from "./body-3d.js";
 import { TARGET_RANGE, WINDOW_DAYS, NEGLECTED_WEEKS } from "../domain/body-status.js";
 import { localDate } from "../domain/workout-edit.js";
 
-export const freshBodyState = () => ({ view: "front", status: null, reuse: false, selected: null, exercise: null, dropOutside: null });
+export const freshBodyState = () => ({ view: "front", status: null, reuse: false, selected: null, exercise: null, dropOutside: null, flat: false });
 
 const VIEW_LABELS = { front: "Front", back: "Back" };
 
 // What a tap or a click counts as "inside": it does not close the panel.
-const INSIDE = ".body-diagram, .muscle-panel, .body-list, .view-toggle";
+const INSIDE = ".body-diagram, .body-3d, .muscle-panel, .body-list, .view-toggle";
+
+// The 3D list: every muscle once (the front's, then the back's not already listed), and the status in words.
+const LISTED_MUSCLES = [...new Set([...BODY_REGIONS.front.regions, ...BODY_REGIONS.back.regions].map(({ muscle }) => muscle))];
+const STATUS_WORDS = { below: "below target", within: "in target range", above: "above target" };
+const statusWords = (position) => STATUS_WORDS[position] ?? `no sets in the last ${WINDOW_DAYS} days`;
+const CREDIT = "3D model: Apogee Alloy, modified from Z-Anatomy (LluisV and contributors), derived from BodyParts3D (DBCLS). CC BY-SA 4.0.";
 
 // Brings the panel into view only if it is not fully visible, smoothly unless the person asked for less motion.
 function revealPanel(panel) {
@@ -80,34 +95,42 @@ function weeklyRow(detail) {
 }
 
 // The plot of one exercise's e1RM over its sessions, scaled to its own lowest and highest value. A single point is a
-// dot. The axis text is HTML around the SVG, so it keeps its size at any width.
-function e1rmPlot(name, points, unit) {
+// dot. The axis text is HTML around the SVG, so it keeps its size at any width. compact (the 3D sidebar): a plot of a
+// fixed height that stretches to the width, so its line and dots are drawn in screen pixels (non-scaling strokes; a
+// dot is a round-capped stroke of no length) and a flat series sits in the middle.
+function e1rmPlot(name, points, unit, compact) {
   const values = points.map((point) => point.e1RM);
-  const svg = svgElement("svg", { class: "e1rm-plot", viewBox: "0 0 300 100", role: "img", "aria-label": `Estimated 1RM, ${name}: ${values.join(", ")} ${unit}`, "data-region": "muscle-e1rm" });
+  const [w, h2, pad] = compact ? [300, 51, 4] : [300, 100, 6];
+  const svg = svgElement("svg", { class: "e1rm-plot", viewBox: `0 0 ${w} ${h2}`, role: "img", "aria-label": `Estimated 1RM, ${name}: ${values.join(", ")} ${unit}`, "data-region": "muscle-e1rm", ...(compact ? { preserveAspectRatio: "none" } : {}) });
   if (svg === null) return null;
   const [low, high] = [Math.min(...values), Math.max(...values)];
   const at = points.map(({ e1RM }, i) => [
-    points.length === 1 ? 150 : 6 + (i * 288) / (points.length - 1),
-    high === low ? 50 : 94 - ((e1RM - low) / (high - low)) * 88,
+    points.length === 1 ? w / 2 : pad + (i * (w - 2 * pad)) / (points.length - 1),
+    high === low ? h2 / 2 : h2 - pad - ((e1RM - low) / (high - low)) * (h2 - 2 * pad),
   ]);
   if (points.length > 1) svg.append(svgElement("polyline", { points: at.map((point) => point.join(",")).join(" ") }));
-  svg.append(...at.map(([cx, cy]) => svgElement("circle", { cx, cy, r: 4 })));
+  svg.append(...at.map(([cx, cy]) => (compact ? svgElement("path", { class: "dot", d: `M${cx} ${cy}h0` }) : svgElement("circle", { cx, cy, r: 4 }))));
   return svg;
 }
 
 // name is null when the muscle has no exercise to show.
-function graphContent(name, points, unit) {
+function graphContent(name, points, unit, compact) {
   if (name === null) return [h("p", { class: "muted" }, "Not enough sessions")];
-  const title = h("p", { class: "graph-title" }, `Estimated 1RM (${unit}): ${name}`);
-  const plot = points.length === 0 ? null : e1rmPlot(name, points, unit);
+  const title = compact
+    ? h("p", { class: "graph-title" }, h("span", { class: "graph-kicker" }, `Estimated 1RM (${unit})`), " ", h("span", { class: "graph-name" }, name))
+    : h("p", { class: "graph-title" }, `Estimated 1RM (${unit}): ${name}`);
+  const plot = points.length === 0 ? null : e1rmPlot(name, points, unit, compact);
   if (points.length < 2) return [title, plot, h("p", { class: "muted" }, "Not enough sessions")];
   const values = points.map((point) => point.e1RM);
+  const [high, low] = [Math.max(...values), Math.min(...values)];
   return [
     title,
     h(
       "div",
       { class: "graph-frame" },
-      h("div", { class: "graph-y muted" }, h("span", { "data-region": "graph-max" }, `${Math.max(...values)} ${unit}`), h("span", { "data-region": "graph-min" }, `${Math.min(...values)} ${unit}`)),
+      compact && high === low
+        ? h("div", { class: "graph-y graph-y--flat muted" }, h("span", { "data-region": "graph-max" }, `${high} ${unit}`))
+        : h("div", { class: "graph-y muted" }, h("span", { "data-region": "graph-max" }, `${high} ${unit}`), h("span", { "data-region": "graph-min" }, `${low} ${unit}`)),
       plot,
       h("div", { class: "graph-x muted" }, h("span", { "data-region": "graph-first" }, localDate(points[0].date)), h("span", { "data-region": "graph-last" }, localDate(points.at(-1).date))),
     ),
@@ -126,7 +149,7 @@ function shareBar(percent) {
 // moves aria-pressed, so the tapped button keeps focus. The percentages are of all the rows, primary and secondary, so
 // they are shares of the weekly sets figure (each is rounded on its own). The default is the row with the most
 // weighted sets, or with no rows the muscle's Top set exercise.
-function graphAndRows(detail, body) {
+function graphAndRows(detail, body, compact = false) {
   const { primary, secondary } = detail.contributors;
   const all = [...primary, ...secondary];
   const total = all.reduce((sum, row) => sum + row.weighted, 0);
@@ -138,7 +161,7 @@ function graphAndRows(detail, body) {
     const name = id === null ? null : all.find((row) => row.exerciseId === id)?.name ?? detail.topSet.name;
     if (id === null) delete graph.dataset.exercise;
     else graph.dataset.exercise = id;
-    graph.replaceChildren(...graphContent(name, detail.series?.[id] ?? [], detail.unit).filter((part) => part !== null));
+    graph.replaceChildren(...graphContent(name, detail.series?.[id] ?? [], detail.unit, compact).filter((part) => part !== null));
     for (const item of buttons) item.setAttribute("aria-pressed", String(item.dataset.exerciseId === id));
   };
   const group = (title, rows) => {
@@ -177,6 +200,57 @@ function topSetRows(topSet) {
   ];
 }
 
+// The 3D sidebar's version of the panel: the same data and regions, laid out for a narrow column beside the figure.
+// The name and Close stay pinned; the rest scrolls, with the graph sticky at the top of the scroll area.
+function sheetPanelFor(detail, body, onClose) {
+  const change = detail.weekDeltaText;
+  const { balance } = detail;
+  const [graph, rows] = graphAndRows(detail, body, true);
+  return h(
+    "section",
+    { class: "muscle-panel muscle-panel--3d", id: "muscle-panel", "data-region": "muscle-panel", "data-muscle": detail.muscle, "data-state": "ready", "aria-labelledby": "muscle-panel-heading" },
+    h(
+      "div",
+      { class: "panel-head" },
+      h("h3", { id: "muscle-panel-heading", tabindex: "-1", "data-region": "muscle-panel-heading", class: detail.label.length > 12 ? "long" : "" }, detail.label),
+      button("Close", { class: "sheet-close", "data-action": "muscle-close", onClick: onClose }),
+    ),
+    h(
+      "div",
+      { class: "sheet-scroll", "data-region": "muscle-scroll" },
+      h(
+        "div",
+        { class: "weekly", "data-region": "muscle-weekly" },
+        h("p", { class: "weekly-total", "aria-hidden": "true" }, h("span", { class: "weekly-value", "data-region": "muscle-weekly-value" }, detail.weeklyValueText), h("span", { class: "weekly-label" }, `sets, last ${WINDOW_DAYS} days`)),
+        h(
+          "p",
+          { class: "weekly-status" },
+          h("span", { class: "status-line" }, h("span", { class: "status-dot", "aria-hidden": "true" }), statusWords(detail.position)),
+          h("span", { class: "muted", "data-region": "muscle-guide" }, detail.guideText),
+          change === null ? h("span", { class: "muted" }, "– vs last wk") : h("span", { class: "muted", "data-region": "muscle-weekly-delta" }, change),
+        ),
+        h("p", { class: "visually-hidden", "data-region": "muscle-weighted" }, detail.weightedText),
+        detail.positionText === null ? null : h("p", { class: "visually-hidden", "data-region": "muscle-position" }, detail.positionText),
+        h("p", { class: "visually-hidden", "data-region": "muscle-target" }, detail.targetText),
+        balance === null ? null : h(
+          "p",
+          { class: "weekly-ratio", "data-region": "muscle-ratio" },
+          h("span", { class: "muted" }, `${balance.first.name} : ${balance.second.name}`), " ",
+          h("span", { class: "ratio-value" }, balance.ratio === null ? "–" : `${balance.ratio} : 1`),
+        ),
+      ),
+      graph,
+      rows,
+      h(
+        "div",
+        { class: "sheet-foot" },
+        h("p", { "data-region": "muscle-last" }, `Last trained: ${detail.lastTrainedText}`),
+        topSetRows(detail.topSet),
+      ),
+    ),
+  );
+}
+
 // data-state is "ready" once the panel is built: everything in it comes from the one read already done.
 function panelFor(detail, body, onClose) {
   return h(
@@ -199,6 +273,9 @@ export async function renderBodyView(ctx) {
   const { state, services } = ctx;
   const body = state.body;
   const current = body.view;
+  const load3d = body.flat ? null : ctx.body3d ?? null;
+  let viewer = null; // the 3D viewer, once loaded and attached to this drawing
+  let turnPending = false; // Front or Back pressed before the viewer was there
 
   const toggle = h(
     "div",
@@ -209,12 +286,24 @@ export async function renderBodyView(ctx) {
       "data-view": view,
       onClick: async () => {
         body.view = view;
+        if (load3d !== null) { // 3D: the figure turns; nothing is drawn again, so the selection stays
+          showSide(view);
+          if (viewer !== null) viewer.turnTo(view);
+          else turnPending = true;
+          return;
+        }
         body.reuse = true; // only the view changes: the numbers are the ones already loaded
         state.focus = `[data-action="body-view"][data-view="${view}"]`; // the view is rebuilt below
         await ctx.rerender();
       },
     })),
   );
+
+  // Front and Back show the side the figure turned to (3D).
+  function showSide(view) {
+    body.view = view;
+    for (const item of toggle.querySelectorAll("button")) item.setAttribute("aria-pressed", String(item.dataset.view === view));
+  }
 
   // A failed read must not take the toggle down with it (as in Settings); and no diagram is better than one of zeros.
   let status = body.reuse ? body.status : null;
@@ -229,24 +318,27 @@ export async function renderBodyView(ctx) {
   body.status = status;
   body.reuse = false;
 
-  const head = [h("h2", {}, "Body"), toggle];
   if (status === null) {
     return h(
       "section",
       { class: "view", "aria-label": "Body" },
-      head,
+      [h("h2", {}, "Body"), toggle],
       h("p", { class: "error", role: "alert", "data-region": "body-error" }, `The muscle diagram could not be shown: ${problem.message}`),
     );
   }
 
   const details = status.details ?? {};
-  if (body.selected !== null && !BODY_REGIONS[current].regions.some(({ muscle }) => muscle === body.selected)) body.selected = null;
+  if (load3d === null && body.selected !== null && !BODY_REGIONS[current].regions.some(({ muscle }) => muscle === body.selected)) body.selected = null;
   if (body.selected !== null && details[body.selected] === undefined) body.selected = null;
 
   const neglected = new Set(status.neglected);
   const above = new Set(status.above);
   const args = { values: status.values, view: current, max: TARGET_RANGE.max, neglected, above };
-  const svg = renderBodyDiagram({ ...args, selected: body.selected, label: `Muscle diagram, ${current} view, last ${WINDOW_DAYS} days.` });
+  const svg = load3d !== null ? null : renderBodyDiagram({ ...args, selected: body.selected, label: `Muscle diagram, ${current} view, last ${WINDOW_DAYS} days.` });
+  // 3D: the stage keeps its size while the model loads, so the page does not jump. It holds the canvas, the body area
+  // (the part the figure is framed in, with Front and Back at its foot) and, while a muscle is open, the sidebar.
+  const stage = load3d === null ? null : h("div", { class: `body-3d${body.selected !== null ? " is-open" : ""}`, "data-region": "body-3d" }, h("div", { class: "body-area" }, toggle));
+  let sheet = null; // the open sidebar (3D)
   const slot = h("div", { class: "muscle-slot", "data-region": "muscle-slot" });
   let viaList = false; // the panel was opened from the text list (keyboard, VoiceOver): focus goes into it and back
 
@@ -283,15 +375,48 @@ export async function renderBodyView(ctx) {
     if (svg !== null) markSelected(svg, current, id);
     for (const item of list.querySelectorAll("button[data-muscle]")) item.setAttribute("aria-expanded", String(item.dataset.muscle === id));
     if (id === null) {
-      slot.replaceChildren();
+      if (stage !== null) hideSheet();
+      else slot.replaceChildren();
+      if (viewer !== null) viewer.select(null);
       stopOutside();
       return;
     }
-    const panel = panelFor(details[id], body, close);
-    slot.replaceChildren(panel);
+    const panel = stage !== null ? sheetPanelFor(details[id], body, close) : panelFor(details[id], body, close);
+    if (stage !== null) showSheet(panel, true);
+    else slot.replaceChildren(panel);
+    if (viewer !== null) {
+      viewer.select(id); // after the sidebar is in place: the viewer measures the space it leaves
+      showSide(viewer.side()); // it may have turned to show the muscle
+    }
     watchOutside();
     if (viaList) panel.querySelector("h3").focus({ preventScroll: true });
-    revealPanel(panel);
+    if (stage === null) revealPanel(panel); // the sidebar is inside the stage: opening it never scrolls the page
+  }
+
+  // The 3D sidebar: slides in from the right (app.css) as the figure moves left; a switch replaces only its content,
+  // so its accent colour can fade and its scroll starts at the top. On close the old one slides out without its id
+  // and regions, and is removed.
+  function showSheet(panel, entering) {
+    if (sheet === null) {
+      sheet = h("div", { class: `muscle-sheet${entering ? " is-entering" : ""}` });
+      stage.append(sheet);
+    }
+    sheet.dataset.status = STATUS_OF_POSITION[details[body.selected].position] ?? "none";
+    sheet.replaceChildren(panel);
+    stage.classList.add("is-open");
+  }
+  function hideSheet() {
+    stage.classList.remove("is-open");
+    if (sheet === null) return;
+    const leaving = sheet;
+    sheet = null;
+    for (const element of leaving.querySelectorAll("[id], [data-region]")) { element.removeAttribute("id"); element.removeAttribute("data-region"); }
+    leaving.inert = true;
+    leaving.setAttribute("aria-hidden", "true");
+    leaving.classList.replace("is-entering", "is-leaving") || leaving.classList.add("is-leaving");
+    const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) leaving.remove();
+    else setTimeout(() => leaving.remove(), 320); // the slide is 260 ms
   }
 
   function close() {
@@ -303,10 +428,20 @@ export async function renderBodyView(ctx) {
   }
 
   // The list is out of sight until a button in it has focus (app.css), so a keyboard user can see where they are.
+  const lines = load3d !== null
+    ? LISTED_MUSCLES.filter((muscle) => details[muscle] !== undefined).map((muscle) => ({
+      muscle,
+      text: `${details[muscle].label}: ${statusWords(details[muscle].position)}${neglected.has(muscle) ? `, not trained in ${NEGLECTED_WEEKS} weeks` : ""}`,
+    }))
+    : intensityLines(args).map(({ muscle, label, word }) => ({ muscle, text: `${label}: ${word}` }));
   const list = h(
     "ul",
-    { class: "visually-hidden body-list", "aria-label": `Muscle intensity, ${current} view, last ${WINDOW_DAYS} days`, "data-region": "body-list" },
-    intensityLines(args).map(({ muscle, label, word }) => h("li", {}, button(`${label}: ${word}`, {
+    {
+      class: "visually-hidden body-list",
+      "aria-label": load3d !== null ? `Muscle status, last ${WINDOW_DAYS} days` : `Muscle intensity, ${current} view, last ${WINDOW_DAYS} days`,
+      "data-region": "body-list",
+    },
+    lines.map(({ muscle, text }) => h("li", {}, button(text, {
       class: "list-open",
       "data-action": "muscle-open",
       "data-muscle": muscle,
@@ -330,18 +465,50 @@ export async function renderBodyView(ctx) {
     select(muscle === null || muscle === body.selected ? null : muscle);
   });
 
+  const notes = [
+    h("p", { class: "body-note", "data-region": "body-note" }, `Last ${WINDOW_DAYS} days. All completed sets count; effort is not tracked yet. Secondary muscles count half.`),
+    status.hasHistory ? null : h("p", { class: "body-note", "data-region": "body-empty" }, `No sets logged in the last ${NEGLECTED_WEEKS} weeks.`),
+  ];
+  // 3D: the stage right under the heading, so it fits the screen; the credit and the notes below it.
   const section = h(
     "section",
     { class: "view", "aria-label": "Body" },
-    head,
-    h("p", { class: "body-note", "data-region": "body-note" }, `Last ${WINDOW_DAYS} days. All completed sets count; effort is not tracked yet. Secondary muscles count half.`),
-    status.hasHistory ? null : h("p", { class: "body-note", "data-region": "body-empty" }, `No sets logged in the last ${NEGLECTED_WEEKS} weeks.`),
-    svg === null ? h("p", { class: "muted" }, "The diagram could not be drawn here. The list below has the same information.") : svg,
-    slot,
+    stage !== null
+      ? [h("h2", {}, "Body"), stage, h("p", { class: "body-credit", "data-region": "body-credit" }, h("a", { href: "./assets/body/body-alloy-LICENSE.txt", target: "_blank", rel: "noopener" }, CREDIT)), notes]
+      : [h("h2", {}, "Body"), toggle, notes, svg === null ? h("p", { class: "muted" }, "The diagram could not be drawn here. The list below has the same information.") : svg, slot],
     list,
   );
+
+  // 3D failed for this session: the 2D diagram from now on, with the data already read.
+  function useFlat() {
+    body.flat = true;
+    body.reuse = true;
+    if (section.isConnected) ctx.rerender();
+  }
+  if (load3d !== null) {
+    ctx.afterAttach(() => {
+      load3d().then((loaded) => {
+        if (!section.isConnected) return; // a newer drawing took over while it loaded
+        if (loaded.gone) { useFlat(); return; }
+        viewer = loaded;
+        viewer.attach(stage, {
+          label: `3D muscle figure, coloured by status against the target, last ${WINDOW_DAYS} days. The muscle list has the same information.`,
+          onPick: (muscle) => {
+            viaList = false;
+            select(muscle === null || muscle === body.selected ? null : muscle);
+          },
+          onLost: useFlat,
+          areaWidth: () => stage.clientWidth - (sheet?.offsetWidth ?? 0),
+        });
+        viewer.setStatus(statusFromDetails(details));
+        viewer.select(body.selected);
+        if (turnPending) viewer.turnTo(body.view);
+      }, useFlat);
+    });
+  }
   if (body.selected !== null) {
-    slot.append(panelFor(details[body.selected], body, close));
+    if (stage !== null) showSheet(sheetPanelFor(details[body.selected], body, close), false);
+    else slot.append(panelFor(details[body.selected], body, close));
     watchOutside();
   } else {
     stopOutside();

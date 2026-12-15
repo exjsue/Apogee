@@ -19,7 +19,7 @@ const read = (...parts) => fs.readFileSync(path.join(ROOT, ...parts), "utf8");
 function withAppCopy(body) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "apogee-sw-test-"));
   try {
-    for (const entry of ["index.html", "manifest.webmanifest", "sw.js", "icons", "src"]) {
+    for (const entry of ["index.html", "manifest.webmanifest", "sw.js", "icons", "src", "vendor", "assets"]) {
       fs.cpSync(path.join(ROOT, entry), path.join(directory, entry), { recursive: true });
     }
     return body(directory);

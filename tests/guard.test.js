@@ -7,6 +7,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -465,4 +466,54 @@ test("guard: the page's policy allows the manifest and the worker from this orig
   assert.match(CONTENT_SECURITY_POLICY, /manifest-src 'self'/);
   assert.match(CONTENT_SECURITY_POLICY, /worker-src 'self'/);
   assert.match(CONTENT_SECURITY_POLICY, /connect-src 'none'/); // the page itself still makes no requests at all
+});
+
+// ---- the 3D body's shipped files outside src/: vendor/ and assets/ ----
+//
+// The app imports these (src/ui/body-3d.js), so they are part of the page and of the precache list, but the src/
+// scan above does not cover them: the bundle is minified third-party code. They are pinned by hash (a rebuild with
+// tools/build-body-3d.mjs and tools/build-body-model.mjs gives the same bytes), and the bundle is scanned for anything
+// that reaches the network or runs strings as code. XML namespace URLs are names, not addresses, and are allowed.
+
+const BODY_FILES = {
+  "vendor/three-bundle.min.js": "9fd44fb128efff4855a7c223a39e3a79b5fae795e1bb18f6d9c9bdb725343ba7",
+  "assets/body/body-alloy-glb.js": "754790ded0215b712cd9b545a6481170c0724a455bce77d734068e571883a12c",
+  "assets/body/body-alloy-lighting.js": "61eb80bfd2c0aec3fc56ca1626261f70c8caa559bb72f09516c4493334b6842f",
+};
+
+// Returns what the bundle must not contain.
+export function scanBundle(text) {
+  const found = [];
+  for (const [pattern, reason] of [
+    [/\bfetch\s*\(/, "fetch("], [/XMLHttpRequest/, "XMLHttpRequest"], [/WebSocket/, "WebSocket"], [/EventSource/, "EventSource"],
+    [/sendBeacon/, "sendBeacon"], [/importScripts/, "importScripts"], [/\bimport\s*\(/, "a dynamic import"], [/\bnew\s+(Shared)?Worker\b/, "a worker"],
+    [/\.src\s*=/, "a src assignment (loads a resource)"], [/\beval\s*\(/, "eval("], [/new\s+Function\b/, "new Function"],
+    [/\bsetTimeout\s*\(\s*["'`]/, "setTimeout with a string"], [/\bsetInterval\s*\(\s*["'`]/, "setInterval with a string"],
+  ]) {
+    if (pattern.test(text)) found.push(reason);
+  }
+  for (const [url] of text.matchAll(/(?:https?:)?\/\/[a-z0-9.-]+\.[a-z]{2,}[^\s"'`)]*/gi)) {
+    if (!/^http:\/\/www\.w3\.org\/\d{4}\/[a-z]+$/.test(url)) found.push(`a URL (${url})`);
+  }
+  return found;
+}
+
+test("guard: the vendored three.js bundle, the 3D body model and its lighting lookup are exactly the pinned files", () => {
+  for (const [file, sha256] of Object.entries(BODY_FILES)) {
+    const text = fs.readFileSync(path.join(ROOT, file), "utf8").replace(/\r\n/g, "\n"); // as git stores it
+    assert.equal(crypto.createHash("sha256").update(text).digest("hex"), sha256, file);
+  }
+  for (const [file, name] of [["body-alloy-glb.js", "BODY_GLB_BASE64"], ["body-alloy-lighting.js", "LIGHTING_PNG_BASE64"]]) {
+    const text = fs.readFileSync(path.join(ROOT, "assets", "body", file), "utf8").replace(/\r\n/g, "\n");
+    assert.match(text, new RegExp(`^(// [^\\n]*\\n){2}export const ${name} = "[A-Za-z0-9+/]+=*";\\n$`), `${file} is two comment lines and one base64 string, nothing else`);
+  }
+});
+
+test("guard: the three.js bundle makes no network call and runs no strings as code (XML namespace URLs only); the scan would catch them", () => {
+  assert.deepEqual(scanBundle(fs.readFileSync(path.join(ROOT, "vendor", "three-bundle.min.js"), "utf8")), []);
+  for (const sample of ["fetch(u)", "new XMLHttpRequest", "new WebSocket(u)", "navigator.sendBeacon(u)", "import(u)", "new Worker(u)", "img.src=u",
+    "eval(s)", "new Function(s)", "setTimeout('x()',1)", 'const u="https://cdn.example/x.js"', "const u='//cdn.example/x.js'", 'const n="http://www.w3.org.evil.test/1999/xhtml"']) {
+    assert.ok(scanBundle(sample).length > 0, `not flagged: ${sample}`);
+  }
+  assert.deepEqual(scanBundle('createElementNS("http://www.w3.org/1999/xhtml",i)'), []);
 });

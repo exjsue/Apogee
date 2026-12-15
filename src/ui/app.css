@@ -727,6 +727,47 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
    dark mode (text and accent are both near white there) and this one is invisible against the palest fill, so one always
    shows. A separate shape below the hit shapes (src/ui/body-diagram.js); it takes no taps. */
 .body-diagram .selected-line { fill: none; stroke: var(--bg); stroke-width: 1.4; pointer-events: none; }
+/* The 3D figure (src/ui/body-3d.js), sized per the Alloy README: the stage is the column's width and as tall as the
+   screen leaves under the header, tabs and heading (150 px with the 14 px below it), at most 577 px, so on a 393 x 852
+   screen all of it shows. It is there before the model has loaded, so the page does not jump; the CSS gradient only
+   stands in until the canvas draws the real one. A one-finger vertical swipe scrolls the page (pan-y); a horizontal
+   drag turns the figure and two fingers tilt it (the viewer stops the page for those). The sidebar is inside the stage,
+   so opening it never scrolls or moves the page. --sheet-w: 201 px at a 361 px stage, 178 px at 296 px, in proportion
+   between, at most 320 px. */
+.body-3d {
+  --sheet-w: clamp(178px, calc(35.4% + 73.2px), 320px);
+  --focus-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  position: relative;
+  height: min(577px, max(360px, calc(100svh - 150px)));
+  border-radius: 14px;
+  overflow: hidden;
+  background: radial-gradient(ellipse 76% 64% at 52% 34%, #355468 0%, #192d3d 63%, #0b1824 100%);
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 359px) { .body-3d { margin-inline: -4px; } } /* 12 px page margins at 320 */
+.body-3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* The body area: where the figure is framed; it takes no taps (they reach the canvas), Front and Back excepted. */
+.body-area { position: absolute; top: 0; left: 0; bottom: 0; width: 100%; pointer-events: none; }
+.body-3d.is-open .body-area { width: calc(100% - var(--sheet-w)); }
+.view-toggle--3d, .body-area .view-toggle {
+  position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); margin: 0; padding: 2px; gap: 0;
+  border-radius: 11px; background: #0a141ee0; box-shadow: inset 0 0 0 1px #ffffff14; pointer-events: auto;
+}
+.body-area .view-toggle button,
+.body-area .view-toggle button:first-child,
+.body-area .view-toggle button:last-child {
+  width: 68px; min-height: 44px; padding: 0; border: 0; border-radius: 9px; background: transparent; color: #b7c7d5; font-size: 13px; font-weight: 400;
+}
+.body-area .view-toggle button[aria-pressed="true"] { background: #304254; color: #fff; font-weight: 600; }
+@media (max-width: 359px) { .body-3d.is-open .body-area .view-toggle button { width: 52px; } }
+.body-credit { margin: 8px 0 0; font-size: 0.75rem; text-align: center; }
+.body-credit a { color: var(--muted); }
+.body-credit + .body-note { margin-top: 8px; }
+
 /* The panel under the diagram: a block in the normal flow, not a modal, so it never covers or moves the diagram. */
 .muscle-slot { margin-top: 12px; }
 .muscle-panel { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 12px; overflow-wrap: anywhere; }
@@ -778,6 +819,83 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 .muscle-panel > :nth-child(9) { --i: 8; }
 .muscle-panel > :nth-child(10) { --i: 9; }
 .muscle-panel > :nth-child(n + 11) { --i: 10; }
+/* The sidebar (3D): the sheet at the stage's right; its status accent is a registered colour, so it fades when a
+   switch changes the status while the content is replaced. */
+@property --status-accent { syntax: "<color>"; inherits: true; initial-value: #e2e7ef; }
+.muscle-sheet {
+  --status-accent: #e2e7ef;
+  position: absolute; top: 0; right: 0; bottom: 0; width: var(--sheet-w);
+  background: #101b26; box-shadow: inset 1px 0 0 #ffffff12; color: #f2f5f8;
+  font-size: 13px; line-height: 17.55px;
+}
+.muscle-sheet[data-status="under"] { --status-accent: #8ab7ff; }
+.muscle-sheet[data-status="in"] { --status-accent: #75dfcc; }
+.muscle-sheet[data-status="over"] { --status-accent: #e6a4c4; }
+.muscle-sheet.is-leaving { transform: translateX(100%); }
+.muscle-panel--3d { display: flex; flex-direction: column; height: 100%; border: 0; border-radius: 0; background: none; padding: 0; overflow-wrap: anywhere; }
+.muscle-panel--3d .muted { color: #aebecd; }
+.muscle-panel--3d p { margin: 0; }
+.muscle-panel--3d .panel-head { flex: none; display: flex; align-items: center; gap: 4px; min-height: 48px; margin: 0; padding: 0 0 0 12px; border-bottom: 1px solid #2a3846; }
+.muscle-panel--3d h3 { flex: 1; margin: 0; font-size: 18px; font-weight: 600; line-height: 1.2; letter-spacing: -0.025em; }
+.muscle-panel--3d h3.long { font-size: 15px; }
+.muscle-panel--3d button.sheet-close { flex: none; width: 52px; min-height: 46px; padding: 0; border: 0; background: none; color: #cddeed; font-size: 13px; }
+.sheet-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 0 12px 12px; scrollbar-width: thin; }
+.muscle-panel--3d .weekly { margin: 0; padding: 8px 0 6px; }
+.muscle-panel--3d .weekly-total { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.muscle-panel--3d .weekly-value { font-size: 30px; font-weight: 550; line-height: 1.1; }
+.muscle-panel--3d .weekly-label { color: #aebecd; }
+.muscle-panel--3d .weekly-status { display: flex; flex-direction: column; margin-top: 4px; }
+.muscle-panel--3d .status-line { display: flex; align-items: center; gap: 6px; color: var(--status-accent); }
+.muscle-panel--3d .status-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--status-accent); }
+.muscle-panel--3d .weekly-ratio { margin-top: 6px; padding-top: 6px; border-top: 1px solid #2a3846; display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.muscle-panel--3d .ratio-value { font-weight: 600; }
+.muscle-panel--3d .e1rm-graph { position: sticky; top: 0; z-index: 1; margin: 0 -12px; padding: 8px 12px 6px; background: #101b26; border-top: 1px solid #2a3846; border-bottom: 1px solid #2a3846; }
+.muscle-panel--3d .graph-title { font-weight: 600; line-height: 17px; margin-bottom: 5px; }
+.muscle-panel--3d .graph-kicker { display: block; color: #aebecd; font-weight: 400; }
+.muscle-panel--3d .graph-name { color: var(--status-accent); }
+/* the plot the full width: the high value above it, the low value under it, then the first and last dates */
+.muscle-panel--3d .graph-frame { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 5px; font-size: 13px; line-height: 17px; }
+.muscle-panel--3d .graph-y { display: contents; color: #c1cfda; white-space: nowrap; text-align: left; }
+.muscle-panel--3d .graph-y span { color: #c1cfda; }
+.muscle-panel--3d [data-region="graph-max"] { grid-row: 1; }
+.muscle-panel--3d .e1rm-plot { grid-row: 2; }
+.muscle-panel--3d [data-region="graph-min"] { grid-row: 3; }
+.muscle-panel--3d .graph-x { grid-row: 4; grid-column: 1; display: flex; justify-content: space-between; gap: 5px; color: #acbdca; white-space: nowrap; overflow-wrap: normal; }
+.muscle-panel--3d .graph-x span { color: #acbdca; }
+.muscle-panel--3d .e1rm-plot { display: block; width: 100%; height: 51px; overflow: visible; }
+.muscle-panel--3d .e1rm-plot polyline { fill: none; stroke: var(--status-accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.muscle-panel--3d .e1rm-plot .dot { fill: none; stroke: var(--status-accent); stroke-width: 5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.muscle-panel--3d .contributors { margin: 0; }
+.muscle-panel--3d h4 { margin: 7px 0 3px; font-size: 13px; font-weight: 600; color: #b8cad9; }
+.muscle-panel--3d li { padding: 0; }
+.muscle-panel--3d button.contribution-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 6px; width: 100%; min-height: 48px; padding: 6px 6px 6px 8px;
+  border: 0; border-radius: 7px; background: none; color: #f2f5f8; font-size: 13px; line-height: 17px; text-align: left;
+}
+.muscle-panel--3d button.contribution-row[aria-pressed="true"] { background: #ffffff0b; box-shadow: inset 3px 0 0 var(--status-accent); border: 0; }
+.muscle-panel--3d button.contribution-row[aria-pressed="true"] .row-name { color: var(--status-accent); }
+.muscle-panel--3d .row-name { grid-column: 1 / -1; line-height: 18px; font-weight: 600; }
+.muscle-panel--3d .row-figures { grid-column: 1; grid-row: 2; font-size: 13px; }
+.muscle-panel--3d .row-share { grid-column: 2; grid-row: 2; font-weight: 400; color: #aebecd; }
+.muscle-panel--3d .share-bar { display: none; }
+.muscle-panel--3d .sheet-foot { margin-top: 5px; padding-top: 5px; border-top: 1px solid #2a3846; line-height: 21px; }
+.muscle-panel--3d .top-set { margin: 0; }
+.muscle-panel--3d .stall { margin-top: 8px; padding: 8px; border-radius: 6px; background: #ffffff08; color: #e6c5d7; font-weight: 400; line-height: 17.55px; }
+@media (max-width: 359px) {
+  .sheet-scroll { padding: 0 10px 12px; }
+  .muscle-panel--3d .panel-head { padding-left: 10px; }
+  .muscle-panel--3d h3 { font-size: 16px; }
+  .muscle-panel--3d h3.long { font-size: 14px; }
+  .muscle-panel--3d .e1rm-graph { margin: 0 -10px; padding: 8px 10px 6px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .body-area { transition: width 260ms var(--focus-ease); }
+  .body-3d.is-open .body-area { transition-duration: 340ms; }
+  .muscle-sheet { transition: transform 260ms var(--focus-ease), --status-accent 180ms cubic-bezier(0.2, 0, 0, 1); }
+  .muscle-sheet.is-entering { animation: sheet-in 340ms var(--focus-ease); }
+  @keyframes sheet-in { from { transform: translateX(100%); } to { transform: none; } }
+}
+.muscle-panel--3d > * { animation: none; } /* the 2D panel's rise-in: the sidebar slides in instead */
 .pr-label { margin-left: 8px; padding: 0 4px; font-size: 0.75rem; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: var(--radius-pill); }
 /* Text for screen readers only: out of sight but still in the accessibility tree (not display: none). */
 .visually-hidden {
