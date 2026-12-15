@@ -1,0 +1,23 @@
+Apogee Alloy C2 | Final
+Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+https://creativecommons.org/licenses/by-sa/4.0/
+https://creativecommons.org/licenses/by-sa/4.0/legalcode
+
+The model is a modified adaptation of Apogee Lumen, based on Z-Anatomy
+(MuscularSystem100.fbx), by LluisV and contributors.
+https://github.com/LluisV/Z-Anatomy
+
+Z-Anatomy derives from BodyParts3D, Database Center for Life Science
+(DBCLS), licensed under Creative Commons Attribution-ShareAlike 2.1 Japan.
+https://creativecommons.org/licenses/by-sa/2.1/jp/
+
+Earlier modifications include shell reconstruction, remeshing, reduction,
+revised muscle group boundaries, replacement context geometry, proportions
+and scale. Alloy reshapes the torso, hips, legs, head and feet, rebuilds the
+hands, smooths shared borders and adds custom normals, occlusion, seam and
+per-piece feather attributes. The included lighting lookup is original
+procedural work. This release includes the modified model, source geometry,
+scripts, lookup, renders and documentation under CC BY-SA 4.0.
+
+Retain these credits and license links, identify further modifications
+and share adaptations under the same license. No endorsement is implied.

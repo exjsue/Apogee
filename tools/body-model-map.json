@@ -1,0 +1,13 @@
+{
+  "alloySource": {
+    "name": "Apogee Alloy C2 final, from Apogee-Alloy-Final.zip (CC BY-SA 4.0, modified from Z-Anatomy, derived from BodyParts3D)",
+    "zip": { "size": 6547821, "sha256": "e2c73b16670d7a141afb83d12ad1b2ecf128c586e2a4f4a5980264618a9205ac" },
+    "glb": { "file": "body.glb", "size": 1956864, "sha256": "84c66a4c6c63666d3a84634b774c3b4d805cf0938689b8bca51886f959967bb7" },
+    "lighting": { "file": "lighting.png", "size": 67560, "sha256": "b43b04ebac4792bec11edd239c1f369d43d673cbedd6d47b048b910ad098e3b6" },
+    "license": { "file": "LICENSE", "size": 1217, "sha256": "350692d1dc00940cfeef903dd95efd3fa57dbfb091e04bae37c28b423071634d" },
+    "midline": ["abs", "lower_back", "neck", "traps"],
+    "attributes": ["_AO", "_FADE", "_SEAM"]
+  },
+  "note": "The app muscle ids the model must have, one node each (plus ctx_* context meshes). neck is drawn but the Body screen folds it into traps.",
+  "muscles": ["abductors", "abs", "adductors", "biceps", "calves", "chest", "forearms", "front_delts", "glutes", "hamstrings", "lats", "lower_back", "neck", "obliques", "quads", "rear_delts", "side_delts", "traps", "triceps", "upper_back"]
+}
