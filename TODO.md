@@ -156,12 +156,14 @@
 - [ ] Body redesign follow-ups (2026-12-11): check on the phone (tiles and graph at its width, VoiceOver on the rows and the graph); a background redraw keeps the selected exercise but not focus on a row (not tested).
 - [ ] Body panel header has no region label: no existing grouping names a region for every muscle (the balance pairs leave out some, for example glutes and calves). Added 2026-12-11.
 - [ ] Body 3D (added 2026-12-14, branch claude/body-3d-alloy): status patterns need a design for Alloy before a patterns setting can exist (the Lumen patterns were removed with the Lumen shading). The setting itself is stored, so a stored-data step: plan with diffs first, owner approves each commit.
-- [ ] Body 3D: muscle borders look slightly jagged up close (model).
-- [ ] Body 3D: little definition in the legs (model).
-- [ ] Body 3D: check the sidebar, the framing and the frame rate on the iPhone (Safari and Firefox Focus); the reference match and the timings were checked only in headless Chrome on a desktop.
-- [ ] Body 3D: the neck zoom-out flash seen on iPhone with Lumen; recheck with Alloy, now that neck and traps are fitted together.
-- [ ] Body 3D: landscape is untested.
-- [ ] Body 3D: verify on the iPhone, in the Home Screen app, portrait and landscape: a drag on the figure turns and tilts it and never scrolls the page or starts pull-to-refresh; a drag in the sidebar scrolls only the sidebar; in landscape a vertical swipe on the figure scrolls the page; Front and Back follow drags and the idle spin; the credit's licence opens offline (added 2026-12-14).
+- [x] Body 3D: muscle borders look slightly jagged up close (model). Done 2026-12-15: new model (Alloy-Torso.zip).
+- [x] Body 3D: little definition in the legs (model). Done 2026-12-15: new model (Alloy-Torso.zip).
+- [x] Body 3D: check the sidebar, the framing and the frame rate on the iPhone; the reference match and the timings were checked only in headless Chrome on a desktop (passed on John's iPhone, Home Screen app, 2026-12-14).
+- [ ] Body 3D: the same checks in Firefox Focus on the iPhone.
+- [ ] Body 3D: check the drawing speed on the iPhone now that the pixel ratio cap is 3 (was 2; 2.25 times the pixels on a 3x screen), added 2026-12-15.
+- [x] Body 3D: the neck zoom-out flash seen on iPhone with Lumen; recheck with Alloy, now that neck and traps are fitted together (passed on John's iPhone, Home Screen app, 2026-12-14).
+- [x] Body 3D: landscape is untested (passed on John's iPhone, Home Screen app, 2026-12-14).
+- [x] Body 3D: verify on the iPhone, in the Home Screen app, portrait and landscape: a drag on the figure turns and tilts it and never scrolls the page or starts pull-to-refresh; a drag in the sidebar scrolls only the sidebar; in landscape a vertical swipe on the figure scrolls the page; Front and Back follow drags and the idle spin; the credit's licence opens offline (added 2026-12-14) (passed on John's iPhone, Home Screen app, 2026-12-14).
 - [ ] Body 3D: check CC BY-SA 4.0 (the model's licence) against the App Store terms before any native app.
 - [ ] Body: the "half" shape type is unused after round 4 (added 2026-10-25); remove it with its helpers (halfPath in body-diagram.js, the half helper and half branches in body-regions.js) and its test helpers (centroid and the half branch of contains in tests/body-regions.test.js).
 - [ ] Body, unplaced shoulders (added 2026-10-25): the catalog leaves a shoulder with no head when the exercise name does not say which (shoulderHead in tools/exercise-catalog/lib/rules-muscles.js; DECISIONS.md 2026-10-23), so those exercises credit no deltoid in the load. Definition used for counting them: a distinct upstream exercise (free-exercise-db dist/exercises.json, the file pinned in tools/exercise-catalog/input-pin.json) whose primaryMuscles or secondaryMuscles list contains "shoulders" and for which shoulderHead(name) returns null, before any override in overrides.json. Exact count NOT COUNTED YET (needs the pinned upstream file, owner decision).

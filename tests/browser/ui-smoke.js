@@ -24,6 +24,7 @@ import { prepareStrongUndo, checkStrongUndo, applyStrongUndo } from "../../src/i
 import { nameKey } from "../../src/domain/exercise-names.js";
 import { iconShape } from "../../src/ui/svg-icon.js";
 import { loadBody3d } from "../../src/ui/body-3d.js";
+import { graphDates } from "../../src/ui/body-view.js";
 
 export const uiRules = [];
 const rule = (name, run) => uiRules.push({ name, run });
@@ -4561,6 +4562,159 @@ rule("body 3d: the status colour spreads in from the first frame and is complete
     ctx.assert.ok(viewer.state().spread < 1, "not yet at 610 ms");
     viewer.step(10);
     ctx.assert.equal(viewer.state().spread, 1, "complete at 620 ms");
+  });
+});
+
+// How coloured the drawn figure is at a point (client coordinates): the spread of its red, green and blue (linear, as
+// drawn into a target of the canvas's size), 0 for grey.
+function colourfulnessAt(viewer, { x, y }) {
+  const { THREE, renderer, scene, camera } = viewer.internals();
+  const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+  const target = new THREE.WebGLRenderTarget(size.x, size.y);
+  renderer.setRenderTarget(target);
+  renderer.render(scene, camera);
+  renderer.setRenderTarget(null);
+  const rect = viewer.canvas.getBoundingClientRect();
+  const k = size.x / rect.width;
+  const pixel = new Uint8Array(4);
+  renderer.readRenderTargetPixels(target, Math.floor((x - rect.left) * k), size.y - 1 - Math.floor((y - rect.top) * k), 1, 1, pixel);
+  target.dispose();
+  return Math.max(pixel[0], pixel[1], pixel[2]) - Math.min(pixel[0], pixel[1], pixel[2]);
+}
+
+rule("body 3d: with a muscle open the other muscles fade to silver, and their colour comes back on close", async (ctx) => {
+  await with3d(ctx, async ({ root, viewer }) => {
+    viewer.step(700); // the status spread is over, even if an earlier rule replayed it
+    const before = colourfulnessAt(viewer, viewer.pointOn("quads")); // above target: the over colour
+    ctx.assert.ok(before > 30, `the quads are coloured (${before})`);
+    click($(root, '[data-action="muscle-open"][data-muscle="chest"]'));
+    viewer.step(400);
+    const point = viewer.pointOn("quads");
+    ctx.assert.ok(point !== null, "the quads still show beside the chest");
+    const faded = colourfulnessAt(viewer, point);
+    ctx.assert.ok(faded < before * 0.5, `faded towards silver (${before} to ${faded})`);
+    pressEscape(root);
+    viewer.step(400);
+    const after = colourfulnessAt(viewer, viewer.pointOn("quads"));
+    ctx.assert.ok(Math.abs(after - before) <= 3, `the colour is back on close (${before}, then ${after})`);
+  });
+});
+
+rule("body 3d: the muscle select: \"Choose a muscle\" at the stage top clear of the head with nothing open, the sidebar's title with one open; a choice opens, switches and turns to show it, never closes or turns by itself, and focus stays on a select; the back arrow closes", async (ctx) => {
+  await with3d(ctx, async ({ root, frame, viewer }) => {
+    const doc = frame.contentDocument;
+    const stagePick = () => $(root, ".muscle-pick-wrap--stage .muscle-pick");
+    const sheetPick = () => sheetOf(root)?.querySelector(".muscle-pick") ?? null;
+    const shows = (element) => element !== null && element.getClientRects().length > 0;
+    const choose = (pick, muscle) => { pick.value = muscle; pick.dispatchEvent(new Event("change", { bubbles: true })); };
+    const sized = (pick, where) => {
+      ctx.assert.ok(parseFloat(getComputedStyle(pick).fontSize) >= 16, `${where}: 16 px or more, so iOS does not zoom`);
+      ctx.assert.ok(pick.getBoundingClientRect().height >= 44, `${where}: 44 px tall`);
+      ctx.assert.equal(pick.getAttribute("aria-label"), "Muscle", `${where}: its accessible name`);
+    };
+    const back = action(root, "muscle-close");
+    ctx.assert.ok(shows(stagePick()) && !shows(back), "nothing open: the select, and no back arrow");
+    const pick = stagePick();
+    const listed = [...region(root, "body-list").querySelectorAll("button")].map((b) => b.dataset.muscle);
+    ctx.assert.deepEqual([pick.value, pick.options[0].textContent, [...pick.options].slice(1).map((o) => o.value)], ["", "Choose a muscle", listed], "every listed muscle");
+    ctx.assert.equal(pick.options[1].textContent, $(root, `[data-action="muscle-open"][data-muscle="${listed[0]}"]`).textContent.split(":")[0], "with the app's labels");
+    sized(pick, "stage");
+    const stageTop = stage3d(root).getBoundingClientRect().top;
+    const head = viewer.boundsOf(["ctx_head"]);
+    ctx.assert.ok(pick.getBoundingClientRect().bottom - stageTop <= head.top, `clear of the head (select bottom ${pick.getBoundingClientRect().bottom - stageTop}, head top ${head.top})`);
+    const turn = viewer.state().turn;
+    pick.focus();
+    click(pick);
+    ctx.assert.deepEqual([viewer.state().selected, viewer.state().turn, doc.activeElement], [null, turn, pick], "using the select changes nothing by itself");
+
+    choose(pick, "lats");
+    viewer.step(400);
+    ctx.assert.deepEqual([panelName(root), viewer.state().selected], ["Lats", "lats"], "a choice opens the muscle");
+    ctx.assert.ok(Math.abs(viewer.state().turn) > 90, `and turns to show it (${viewer.state().turn})`);
+    ctx.assert.ok(shows(sheetPick()) && !shows(stagePick()), "the select is now the sidebar's title");
+    ctx.assert.deepEqual([sheetPick().value, doc.activeElement], ["lats", sheetPick()], "focus is on the sidebar's select");
+    sized(sheetPick(), "sidebar");
+    const opened = [viewer.state().turn, panelOf(root)];
+    click(sheetPick());
+    viewer.step(400);
+    ctx.assert.deepEqual([viewer.state().turn, panelOf(root), viewer.state().selected], [...opened, "lats"], "using it does not close the sidebar or turn the figure");
+    choose(sheetPick(), "chest");
+    viewer.step(400);
+    ctx.assert.deepEqual([panelName(root), viewer.state().selected, sheetPick().value], ["Chest", "chest", "chest"], "a choice in the sidebar switches");
+    ctx.assert.equal(doc.activeElement, sheetPick(), "focus stays on the select after the switch");
+
+    ctx.assert.ok(shows(back), "the back arrow shows with a muscle open");
+    const box = back.getBoundingClientRect();
+    ctx.assert.deepEqual([box.width, box.height, back.getAttribute("aria-label"), back.querySelector("svg") !== null], [44, 44, "Back to full body", true]);
+    ctx.assert.equal(region(root, "muscle-panel").querySelector("button.sheet-close, [data-action='muscle-close']"), null, "the sidebar has no Close button");
+    click(back);
+    viewer.step(400);
+    ctx.assert.deepEqual([panelOf(root), viewer.state().selected, stagePick().value], [null, null, ""], "the arrow closes");
+    ctx.assert.equal(doc.activeElement, stagePick(), "focus goes to the stage's select");
+    ctx.assert.ok(!shows(back), "and the arrow is gone");
+    choose(stagePick(), "quads");
+    pressEscape(root);
+    ctx.assert.deepEqual([panelOf(root), doc.activeElement], [null, stagePick()], "Escape from the select closes too");
+  });
+});
+
+rule("body 3d: with a muscle open, a head that shows is at most 24 px below the stage top, the muscle never cropped or under Front/Back; also after a turn and a tilt (393 and 320 px)", async (ctx) => {
+  for (const width of [393, 320]) {
+    await with3d(ctx, async ({ root, frame, viewer }) => {
+      await phoneScrollBar(frame);
+      const stage = stage3d(root);
+      const check = (muscle, when) => {
+        const meshes = muscle === "traps" ? ["traps", "neck"] : [muscle];
+        const m = viewer.boundsOf(meshes);
+        const area = stage.clientWidth - sheetOf(root).offsetWidth;
+        ctx.assert.ok(m !== null && m.left >= 8 && m.top >= 8 && m.right <= area - 8 && m.bottom <= stage.clientHeight - 55 - 8, `${muscle} whole, clear of Front/Back (${when}, ${width} px): ${JSON.stringify(m)}`);
+        const head = viewer.boundsOf(["ctx_head"]);
+        if (head !== null && head.top > 0.5) ctx.assert.ok(head.top <= 24.5 || m.top <= 9.5, `${muscle}: the head ${head.top} px down (${when}, ${width} px)`);
+        return head;
+      };
+      for (const muscle of ["chest", "traps", "front_delts", "biceps", "lats", "abs"]) {
+        click($(root, `[data-action="muscle-open"][data-muscle="${muscle}"]`));
+        viewer.step(400);
+        const head = check(muscle, "opened");
+        if (muscle === "chest") ctx.assert.ok(head !== null && Math.abs(head.top - 24) <= 1, `the chest leaves 24 px over the head (${head?.top}, ${width} px)`);
+        drag3d(viewer, viewer.canvas, viewer.pointOn(muscle === "traps" ? "neck" : muscle), 40, 25); // turns and tilts
+        viewer.step(400);
+        check(muscle, "turned and tilted");
+      }
+    }, { width, height: 852 });
+  }
+});
+
+rule("body 3d: the sidebar's graph dates are short (\"Nov 20\"), with the year only when the first and last differ", async (ctx) => {
+  ctx.assert.deepEqual(graphDates("2026-11-20T12:00:00.000Z", "2026-12-03T12:00:00.000Z"), ["Nov 20", "Dec 3"]);
+  ctx.assert.deepEqual(graphDates("2025-12-30T12:00:00.000Z", "2026-01-02T12:00:00.000Z"), ["Dec 30, 2025", "Jan 2, 2026"]);
+  await with3d(ctx, async ({ root, viewer }) => {
+    click($(root, '[data-action="muscle-open"][data-muscle="chest"]'));
+    viewer.step(400);
+    const dates = ["graph-first", "graph-last"].map((name) => region(graphOf(root), name).textContent);
+    ctx.assert.ok(dates.every((text) => /^[A-Z][a-z]{2} \d{1,2}(, \d{4})?$/.test(text)), dates.join(" to "));
+  }, { prepare: seedChestRows });
+});
+
+rule("body 3d: every muscle can be opened by a tap on the figure, from the front or the back, at a point nothing covers", async (ctx) => {
+  await with3d(ctx, async ({ root, frame, viewer }) => {
+    const doc = frame.contentDocument;
+    const listed = [...region(root, "body-list").querySelectorAll("button")].map((b) => b.dataset.muscle);
+    for (const muscle of listed) {
+      let opened = null;
+      for (const side of ["front", "back"]) {
+        viewer.turnTo(side);
+        viewer.step(400);
+        const point = viewer.pointOn(muscle);
+        if (point === null || doc.elementFromPoint(point.x, point.y) !== viewer.canvas) continue;
+        tap3d(viewer, point);
+        opened = viewer.state().selected === muscle && panelOf(root)?.dataset.muscle === muscle ? side : null;
+        pressEscape(root);
+        viewer.step(400);
+        if (opened !== null) break;
+      }
+      ctx.assert.ok(opened !== null, `${muscle} opens by a tap`);
+    }
   });
 });
 // ---- the picker's menu for the user's own exercises: edit, remove (delete or hide), show again ----

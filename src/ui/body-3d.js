@@ -15,8 +15,9 @@
 // drawn but belongs to "traps" here, as everywhere in the app: it takes the traps status, a tap on it selects traps, and
 // selecting traps outlines and frames both.
 //
-// The look follows the Alloy README exactly (shader below): camera-fixed lighting from the lookup, status colour
-// feathered by _FADE, a soft highlight shoulder, then _AO and _SEAM; the stage gradient and floor shadows are drawn in
+// The look follows the Alloy README (shader below): camera-fixed lighting from the lookup, status colour from
+// STATUS_EDGE at a muscle's border to full by _FADE, a soft highlight shoulder, then _AO and _SEAM; with a muscle
+// selected the others fade to silver and dim; the stage gradient and floor shadows are drawn in
 // the same pass. Two passes per frame: mesh ids into an offscreen target (also used for taps and the selection
 // outline), then the stage and the shaded surface.
 //
@@ -129,8 +130,9 @@ export async function decodePng(bytes) {
 const STATUS_COLOURS = { under: "467ED0", in: "22B6A0", over: "A55E88" };
 const SILVER = "D2D7DE";
 const LIGHT_CONTEXT = ["ctx_shins", "ctx_joints"]; // #BFC3CA; the other context meshes #8996A5
-const EDGE_MINIMUM = { calves: 0.82, side_delts: 0.54, rear_delts: 0.54, front_delts: 0.54, adductors: 0.54, upper_back: 0.54 }; // else 0.34
+const STATUS_EDGE = 0.75; // the status share at a muscle's border; full from _FADE 1/6 in (the README's softer rim)
 const DIM = 0.855;
+const SILVER_FADE = 0.8; // with a muscle selected, the others fade this far to silver (and back on close)
 // The stage: a radial gradient in linear RGB, and floor shadows (cx, cy, rx, ry, strength) in body-area coordinates
 // (0 to 1 from the top left), for the level (front, back) and the angled (three-quarter) camera.
 const SHADOWS = {
@@ -141,11 +143,12 @@ const ANGLE_YAW = 31; // degrees: the angled shadow set's camera
 
 const DEG = Math.PI / 180;
 const FOV = 28;
-const HOME = [0, 1, 0]; // the closed view looks at the figure's middle from REF_DISTANCE; the figure turns about it
-const REF_DISTANCE = 4.64;
+const REF_DISTANCE = 4.64; // the closed view puts the feet where this distance, looking at the figure's middle, does
+const TOP_CLEAR = 56; // CSS px kept above the closed view's head for "Choose a muscle" (6 + 44 px) and a 6 px gap
 const REACH = 0.4637; // the model's largest horizontal distance from the turning axis
 const FIT_MARGIN = 9; // CSS px around a selected muscle
 const RESERVE_BELOW = 55; // CSS px under the figure for the Front/Back buttons
+const HEAD_GAP = 24; // CSS px: with a muscle selected, the most room left above the head
 const PICK_REACH = 22; // CSS px: a tap that misses takes the nearest visible muscle this close
 const TAP_SLOP_PX = 6;
 const DRAG_RADIANS_PER_PX = 0.012;
@@ -166,7 +169,7 @@ const TILT_GAIN = 3; // 1 is half the screen height to 30 degrees at zoom 1; div
 // Muscle on screen: "already visible" if its id-pass area at this yaw is at least VISIBLE_SHARE of its best yaw's;
 // otherwise turn the shortest way to the nearest yaw with at least SHOW_SHARE.
 const VISIBLE_SHARE = 0.5, SHOW_SHARE = 0.8;
-const DPR_CAP = 2;
+const DPR_CAP = 3;
 const LOST_GIVE_UP_MS = 3000;
 
 // cubic-bezier(x1, y1, x2, y2) as a function of time 0..1, solved by bisection.
@@ -232,9 +235,9 @@ function createViewer(THREE, parts, lookup) {
   setTaps();
 
   // One mesh. kind: 0 muscle, 1 light context (shins, joints), 2 other context. Its code in the id target is its index + 1.
-  const material = (code, kind, edge, group) => new THREE.ShaderMaterial({
+  const material = (code, kind, group) => new THREE.ShaderMaterial({
     uniforms: {
-      ...shared, code: { value: code }, kind: { value: kind }, edge: { value: edge }, group: { value: new THREE.Vector2(...group) },
+      ...shared, code: { value: code }, kind: { value: kind }, group: { value: new THREE.Vector2(...group) },
       selected: { value: 0 }, fromColor: { value: new THREE.Vector3() }, fromOn: { value: 0 }, toColor: { value: new THREE.Vector3() },
       toOn: { value: 0 }, statusMix: { value: 1 },
     },
@@ -246,15 +249,14 @@ function createViewer(THREE, parts, lookup) {
       }`,
     fragmentShader: `uniform float idPass; uniform sampler2D lut; uniform sampler2D ids; uniform vec2 invSize; uniform float dim;
       uniform float spreadU; uniform vec2 tapsWhite[12]; uniform vec2 tapsKey[12];
-      uniform float code; uniform float kind; uniform float edge; uniform vec2 group; uniform float selected;
+      uniform float code; uniform float kind; uniform vec2 group; uniform float selected;
       uniform vec3 fromColor; uniform float fromOn; uniform vec3 toColor; uniform float toOn; uniform float statusMix;
       varying vec3 vNormal; varying float vAo; varying float vFade; varying float vSeam;
       float sat(float x) { return clamp(x, 0.0, 1.0); }
       float H(float t) { t = sat(t); return t * t * (3.0 - 2.0 * t); }
       vec3 statusBase(vec3 colour, float on, float spread) {
         if (on < 0.5) return ${vec(SILVER)};
-        float feather = pow(sat(1.65 * vFade), 0.72);
-        return mix(${vec(SILVER)}, colour, spread * (edge + (1.0 - edge) * feather));
+        return mix(${vec(SILVER)}, colour, spread * mix(${STATUS_EDGE.toFixed(2)}, 1.0, sat(6.0 * vFade)));
       }
       bool inGroup(vec2 frag) { // outside the target counts as background
         vec2 uv = frag * invSize;
@@ -271,6 +273,7 @@ function createViewer(THREE, parts, lookup) {
         else {
           float spread = H((H(spreadU) - 0.74 * (1.0 - vFade)) / 0.26);
           base = mix(statusBase(fromColor, fromOn, spread), statusBase(toColor, toOn, spread), statusMix);
+          base = mix(base, ${vec(SILVER)}, ${SILVER_FADE.toFixed(2)} * dim * (1.0 - selected));
         }
         vec3 light = base * (1.25 * L.r) + ${vec("FFF9F1")} * (0.25 * L.g) + ${vec("C2E3FC")} * L.b;
         vec3 excess = max(light - 0.78, 0.0);
@@ -284,7 +287,7 @@ function createViewer(THREE, parts, lookup) {
               if (!inGroup(gl_FragCoord.xy + tapsKey[k])) key = true;
             }
             if (white) color = mix(color, vec3(1.0), selected);
-            else if (key) color = mix(color, ${vec("243242")}, selected);
+            else if (key) color = mix(color, ${vec("0B0B0C")}, selected);
           }
         }
         gl_FragColor = vec4(color, 1.0);
@@ -306,7 +309,7 @@ function createViewer(THREE, parts, lookup) {
       void main() {
         vec2 p = (vec2(gl_FragCoord.x, bufferHeight - gl_FragCoord.y) - area.xy) / area.zw;
         float r = length(vec2((p.x - 0.52) / 0.76, (p.y - 0.34) / 0.64));
-        vec3 c = r <= 0.63 ? mix(${vec("355468")}, ${vec("192D3D")}, r / 0.63) : mix(${vec("192D3D")}, ${vec("0B1824")}, clamp((r - 0.63) / 0.37, 0.0, 1.0));
+        vec3 c = r <= 0.63 ? mix(${vec("26262A")}, ${vec("161618")}, r / 0.63) : mix(${vec("161618")}, ${vec("0E0E10")}, clamp((r - 0.63) / 0.37, 0.0, 1.0));
         for (int i = 0; i < 3; i++) {
           vec2 d = (p - shadow[i].xy) / shadow[i].zw;
           c *= 1.0 - shadowStrength[i] * exp(-d.x * d.x - d.y * d.y);
@@ -334,7 +337,7 @@ function createViewer(THREE, parts, lookup) {
     geometry.setIndex(new THREE.BufferAttribute(part.index, 1));
     const group = meshesOf(muscleOfMesh(part.id)).map((id) => codeOf.get(id) ?? -1);
     const kind = LIGHT_CONTEXT.includes(part.id) ? 1 : part.id.startsWith("ctx_") ? 2 : 0;
-    const mesh = new THREE.Mesh(geometry, material(index + 1, kind, EDGE_MINIMUM[part.id] ?? 0.34, [group[0], group[1] ?? group[0]]));
+    const mesh = new THREE.Mesh(geometry, material(index + 1, kind, [group[0], group[1] ?? group[0]]));
     mesh.name = part.id;
     mesh.userData.status = null; // the status shown: "under", "in", "over" or null
     mesh.userData.mix = { value: 1 };
@@ -393,8 +396,13 @@ function createViewer(THREE, parts, lookup) {
 
   const spreadAt = (t) => (reducedMotion.matches ? 1 : spreadStart === null ? 0 : clamp01((t - spreadStart) / SPREAD_MS));
 
-  // The closed view: the whole figure, from REF_DISTANCE unless the area is too narrow for its width.
-  const closedView = (width) => ({ t: HOME, d: Math.max(REF_DISTANCE, (REACH * 1.08) / (tanHalf * (width / stageH))) });
+  // The closed view: the whole figure (2 tall, feet at 0), its feet where REF_DISTANCE puts them and its head
+  // TOP_CLEAR below the stage top, unless the area is too narrow for its width (then smaller).
+  const closedView = (width) => {
+    const focal = stageH / 2 / tanHalf, feet = focal / REF_DISTANCE;
+    const perUnit = (feet + stageH / 2 - TOP_CLEAR) / 2; // CSS px per model unit
+    return { t: [0, feet / perUnit, 0], d: Math.max(focal / perUnit, (REACH * 1.08) / (tanHalf * (width / stageH))) };
+  };
 
   // Where every vertex of the given meshes lands, in CSS px of a body area `width` wide, for a camera looking at t
   // from d at the current tilt, with the figure turned by yaw. Returns the bounding rectangle.
@@ -437,6 +445,15 @@ function createViewer(THREE, parts, lookup) {
       view.t = [view.t[0] - dx * scale, view.t[1] + dy * scale * cp, view.t[2] - dy * scale * sp];
       const ratio = Math.max((rect[2] - rect[0]) / (allow[2] - allow[0]), (rect[3] - rect[1]) / (allow[3] - allow[1]));
       view.d = Math.max(nearest, view.d * (i < 10 ? ratio : Math.max(1, ratio * 1.002)));
+    }
+    // A head top more than HEAD_GAP below the stage top leaves dead space: the figure moves up (same zoom) until the
+    // gap is HEAD_GAP, but never so far that the muscle passes FIT_MARGIN. A framing that hides the head is left as is.
+    const head = meshes.get("ctx_head").geometry.attributes.position.array;
+    for (let i = 0; i < 3; i++) { // a few passes: the head and the muscle sit at slightly different depths
+      const lift = Math.min(rectOf(head, yaw, view, width)[1] - HEAD_GAP, rectOf(vertices, yaw, view, width)[1] - FIT_MARGIN);
+      if (!(lift > 0.01)) break;
+      const scale = view.d / focal;
+      view.t = [view.t[0], view.t[1] - lift * scale * cp, view.t[2] + lift * scale * sp];
     }
     return view;
   }
@@ -540,12 +557,14 @@ function createViewer(THREE, parts, lookup) {
     frameGap = lastTick === null ? 0 : t - lastTick;
     const dt = Math.min(100, frameGap);
     lastTick = t;
+    // Before advancing, so the frame where a motion or the spread ends is drawn too, at its final value.
+    const moved = [...motion].some((v) => v !== idle) || shared.spreadU.value < 1;
     for (const v of [...motion]) advance(v, t);
     if (!canIdle()) settle(idle, 0);
     else if (idle.to === 0 && t - lastInteraction >= IDLE_AFTER_MS) animate(idle, 1, IDLE_RAMP_MS, SMOOTH);
     turn.value += IDLE_SPEED * idle.value * dt / 1000; // from elapsed time, so the speed holds at any frame rate
     reportSide();
-    const busy = dirty || [...motion].some((v) => v !== idle) || spreadAt(t) < 1;
+    const busy = dirty || moved || [...motion].some((v) => v !== idle) || spreadAt(t) < 1;
     const spinning = idle.to === 1;
     if (busy) { idleFrame = 0; render(); }
     else if (spinning && idleFrame++ % 2 === 0) render(); // idle alone: every second frame

@@ -742,7 +742,7 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
   height: min(577px, max(360px, calc(100svh - 150px)));
   border-radius: 14px;
   overflow: hidden;
-  background: radial-gradient(ellipse 76% 64% at 52% 34%, #355468 0%, #192d3d 63%, #0b1824 100%);
+  background: radial-gradient(ellipse 76% 64% at 52% 34%, #26262a 0%, #161618 63%, #0e0e10 100%);
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
@@ -756,17 +756,41 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 .body-3d.is-open .body-area { width: calc(100% - var(--sheet-w)); }
 .view-toggle--3d, .body-area .view-toggle {
   position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); margin: 0; padding: 2px; gap: 0;
-  border-radius: 11px; background: #0a141ee0; box-shadow: inset 0 0 0 1px #ffffff14; pointer-events: auto;
+  border-radius: 11px; background: #0b0b0ce0; box-shadow: inset 0 0 0 1px #ffffff14; pointer-events: auto;
 }
 .body-area .view-toggle button,
 .body-area .view-toggle button:first-child,
 .body-area .view-toggle button:last-child {
-  width: 68px; min-height: 44px; padding: 0; border: 0; border-radius: 9px; background: transparent; color: #b7c7d5; font-size: 13px; font-weight: 400;
+  width: 68px; min-height: 44px; padding: 0; border: 0; border-radius: 9px; background: transparent; color: var(--text-secondary); font-size: 13px; font-weight: 400;
 }
 /* The side facing the viewer, also while the idle spin turns it (data-side changes then, aria-pressed does not). */
 .body-area .view-toggle[data-side="front"] button[data-view="front"],
-.body-area .view-toggle[data-side="back"] button[data-view="back"] { background: #304254; color: #fff; font-weight: 600; }
+.body-area .view-toggle[data-side="back"] button[data-view="back"] { background: #2e2e33; color: var(--text); font-weight: 600; }
 @media (max-width: 359px) { .body-3d.is-open .body-area .view-toggle button { width: 52px; } }
+/* The back arrow (top left, only with a muscle open) and "Choose a muscle" (top centre, only with none), on the same
+   dark glass as Front/Back. */
+.body-back {
+  position: absolute; top: 6px; left: 6px; display: grid; place-items: center; width: 44px; height: 44px; min-height: 44px; padding: 0;
+  border: 0; border-radius: 11px; background: #0b0b0ce0; box-shadow: inset 0 0 0 1px #ffffff14; color: var(--text); pointer-events: auto;
+}
+.body-back-icon { width: 22px; height: 22px; }
+.body-3d:not(.is-open) .body-back, .body-3d.is-open .muscle-pick-wrap--stage { display: none; }
+/* The muscle select: a native select (16 px or more, so iOS does not zoom in), drawn as a title with a small chevron. */
+.muscle-pick-wrap { position: relative; display: block; flex: 1; min-width: 0; }
+.muscle-pick-wrap::after {
+  content: ""; position: absolute; top: 50%; right: 10px; width: 6px; height: 6px; pointer-events: none;
+  border: solid var(--text-secondary); border-width: 0 2px 2px 0; transform: translateY(-70%) rotate(45deg);
+}
+.muscle-pick {
+  -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 44px; margin: 0; padding: 0 28px 0 6px;
+  border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 18px; font-weight: 600; letter-spacing: -0.02em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+}
+.muscle-pick:focus-visible { outline-offset: -3px; }
+.muscle-pick option { background: var(--surface); color: var(--text); font-weight: 400; letter-spacing: normal; }
+.muscle-pick-wrap--stage { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); flex: none; pointer-events: auto; }
+.muscle-pick-wrap--stage::after { right: 14px; }
+.muscle-pick-wrap--stage .muscle-pick { width: auto; padding: 0 34px 0 14px; border-radius: 11px; background: #0b0b0ce0; box-shadow: inset 0 0 0 1px #ffffff14; font-size: 16px; letter-spacing: 0; }
 /* The credit on one line (it fits at 320 px), and the 3D notes under it in the same small muted style. */
 .body-credit, .body-credit ~ .body-note { margin: 6px 0 0; font-size: 0.6875rem; line-height: 1.35; color: var(--muted); text-align: center; }
 .body-credit { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -823,13 +847,13 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 .muscle-panel > :nth-child(9) { --i: 8; }
 .muscle-panel > :nth-child(10) { --i: 9; }
 .muscle-panel > :nth-child(n + 11) { --i: 10; }
-/* The sidebar (3D): the sheet at the stage's right; its status accent is a registered colour, so it fades when a
-   switch changes the status while the content is replaced. */
+/* The sidebar (3D): the sheet at the stage's right, black and white like the rest of the app; the status colour is on
+   its dot only. The accent is a registered colour, so it fades when a switch changes the status. */
 @property --status-accent { syntax: "<color>"; inherits: true; initial-value: #e2e7ef; }
 .muscle-sheet {
-  --status-accent: #e2e7ef;
+  --status-accent: var(--muted);
   position: absolute; top: 0; right: 0; bottom: 0; width: var(--sheet-w);
-  background: #101b26; box-shadow: inset 1px 0 0 #ffffff12; color: #f2f5f8;
+  background: var(--surface); border-left: 1px solid var(--line); color: var(--text);
   font-size: 13px; line-height: 17.55px;
 }
 .muscle-sheet[data-status="under"] { --status-accent: #8ab7ff; }
@@ -837,60 +861,55 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 .muscle-sheet[data-status="over"] { --status-accent: #e6a4c4; }
 .muscle-sheet.is-leaving { transform: translateX(100%); }
 .muscle-panel--3d { display: flex; flex-direction: column; height: 100%; border: 0; border-radius: 0; background: none; padding: 0; overflow-wrap: anywhere; }
-.muscle-panel--3d .muted { color: #aebecd; }
+.muscle-panel--3d .muted { color: var(--muted); }
 .muscle-panel--3d p { margin: 0; }
-.muscle-panel--3d .panel-head { flex: none; display: flex; align-items: center; gap: 4px; min-height: 48px; margin: 0; padding: 0 0 0 12px; border-bottom: 1px solid #2a3846; }
-.muscle-panel--3d h3 { flex: 1; margin: 0; font-size: 18px; font-weight: 600; line-height: 1.2; letter-spacing: -0.025em; }
-.muscle-panel--3d h3.long { font-size: 15px; }
-.muscle-panel--3d button.sheet-close { flex: none; width: 52px; min-height: 46px; padding: 0; border: 0; background: none; color: #cddeed; font-size: 13px; }
+.muscle-panel--3d .panel-head { flex: none; display: flex; align-items: center; min-height: 48px; margin: 0; padding: 0 4px 0 6px; border-bottom: 1px solid var(--line); }
 .sheet-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 0 12px 12px; scrollbar-width: thin; }
-.muscle-panel--3d .weekly { margin: 0; padding: 8px 0 6px; }
+.muscle-panel--3d .weekly { margin: 0; padding: 8px 0; }
 .muscle-panel--3d .weekly-total { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
-.muscle-panel--3d .weekly-value { font-size: 30px; font-weight: 550; line-height: 1.1; }
-.muscle-panel--3d .weekly-label { color: #aebecd; }
+.muscle-panel--3d .weekly-value { font-size: 44px; font-weight: 600; line-height: 1; letter-spacing: -0.02em; }
+.muscle-panel--3d .weekly-label { color: var(--text-secondary); }
 .muscle-panel--3d .weekly-status { display: flex; flex-direction: column; margin-top: 4px; }
-.muscle-panel--3d .status-line { display: flex; align-items: center; gap: 6px; color: var(--status-accent); }
+.muscle-panel--3d .status-line { display: flex; align-items: center; gap: 6px; color: var(--text); }
 .muscle-panel--3d .status-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--status-accent); }
-.muscle-panel--3d .weekly-ratio { margin-top: 6px; padding-top: 6px; border-top: 1px solid #2a3846; display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.muscle-panel--3d .weekly-ratio { margin-top: 8px; display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
 .muscle-panel--3d .ratio-value { font-weight: 600; }
-.muscle-panel--3d .e1rm-graph { position: sticky; top: 0; z-index: 1; margin: 0 -12px; padding: 8px 12px 6px; background: #101b26; border-top: 1px solid #2a3846; border-bottom: 1px solid #2a3846; }
+.muscle-panel--3d .e1rm-graph { position: sticky; top: 0; z-index: 1; margin: 0 -12px; padding: 8px 12px; background: var(--surface); }
 .muscle-panel--3d .graph-title { font-weight: 600; line-height: 17px; margin-bottom: 5px; }
-.muscle-panel--3d .graph-kicker { display: block; color: #aebecd; font-weight: 400; }
-.muscle-panel--3d .graph-name { color: var(--status-accent); }
+.muscle-panel--3d .graph-kicker { display: block; color: var(--text-secondary); font-weight: 400; }
+.muscle-panel--3d .graph-name { color: var(--text); }
 /* the plot the full width: the high value above it, the low value under it, then the first and last dates */
 .muscle-panel--3d .graph-frame { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 5px; font-size: 13px; line-height: 17px; }
-.muscle-panel--3d .graph-y { display: contents; color: #c1cfda; white-space: nowrap; text-align: left; }
-.muscle-panel--3d .graph-y span { color: #c1cfda; }
+.muscle-panel--3d .graph-y { display: contents; color: var(--text-secondary); white-space: nowrap; text-align: left; }
+.muscle-panel--3d .graph-y span { color: var(--text-secondary); }
 .muscle-panel--3d [data-region="graph-max"] { grid-row: 1; }
 .muscle-panel--3d .e1rm-plot { grid-row: 2; }
 .muscle-panel--3d [data-region="graph-min"] { grid-row: 3; }
-.muscle-panel--3d .graph-x { grid-row: 4; grid-column: 1; display: flex; justify-content: space-between; gap: 5px; color: #acbdca; white-space: nowrap; overflow-wrap: normal; }
-.muscle-panel--3d .graph-x span { color: #acbdca; }
+.muscle-panel--3d .graph-x { grid-row: 4; grid-column: 1; display: flex; justify-content: space-between; gap: 5px; color: var(--text-secondary); white-space: nowrap; overflow-wrap: normal; }
+.muscle-panel--3d .graph-x span { color: var(--text-secondary); }
 .muscle-panel--3d .e1rm-plot { display: block; width: 100%; height: 51px; overflow: visible; }
-.muscle-panel--3d .e1rm-plot polyline { fill: none; stroke: var(--status-accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
-.muscle-panel--3d .e1rm-plot .dot { fill: none; stroke: var(--status-accent); stroke-width: 5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.muscle-panel--3d .e1rm-plot polyline { fill: none; stroke: var(--text); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.muscle-panel--3d .e1rm-plot .dot { fill: none; stroke: var(--text); stroke-width: 5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .muscle-panel--3d .contributors { margin: 0; }
-.muscle-panel--3d h4 { margin: 7px 0 3px; font-size: 13px; font-weight: 600; color: #b8cad9; }
+.muscle-panel--3d h4 { margin: 8px 0 4px; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
 .muscle-panel--3d li { padding: 0; }
 .muscle-panel--3d button.contribution-row {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 6px; width: 100%; min-height: 48px; padding: 6px 6px 6px 8px;
-  border: 0; border-radius: 7px; background: none; color: #f2f5f8; font-size: 13px; line-height: 17px; text-align: left;
+  border: 0; border-radius: 7px; background: none; color: var(--text); font-size: 13px; line-height: 17px; text-align: left;
 }
-.muscle-panel--3d button.contribution-row[aria-pressed="true"] { background: #ffffff0b; box-shadow: inset 3px 0 0 var(--status-accent); border: 0; }
-.muscle-panel--3d button.contribution-row[aria-pressed="true"] .row-name { color: var(--status-accent); }
+.muscle-panel--3d button.contribution-row[aria-pressed="true"] { background: var(--surface-raised); box-shadow: none; border: 0; }
 .muscle-panel--3d .row-name { grid-column: 1 / -1; line-height: 18px; font-weight: 600; }
 .muscle-panel--3d .row-figures { grid-column: 1; grid-row: 2; font-size: 13px; }
-.muscle-panel--3d .row-share { grid-column: 2; grid-row: 2; font-weight: 400; color: #aebecd; }
+.muscle-panel--3d .row-share { grid-column: 2; grid-row: 2; font-weight: 400; color: var(--muted); }
 .muscle-panel--3d .share-bar { display: none; }
-.muscle-panel--3d .sheet-foot { margin-top: 5px; padding-top: 5px; border-top: 1px solid #2a3846; line-height: 21px; }
+.muscle-panel--3d .sheet-foot { margin-top: 8px; line-height: 21px; }
 .muscle-panel--3d .top-set { margin: 0; }
-.muscle-panel--3d .stall { margin-top: 8px; padding: 8px; border-radius: 6px; background: #ffffff08; color: #e6c5d7; font-weight: 400; line-height: 17.55px; }
+.muscle-panel--3d .stall { margin-top: 8px; padding: 8px; border-radius: 6px; background: var(--surface-raised); color: var(--text); font-weight: 400; line-height: 17.55px; }
 @media (max-width: 359px) {
   .sheet-scroll { padding: 0 10px 12px; }
-  .muscle-panel--3d .panel-head { padding-left: 10px; }
-  .muscle-panel--3d h3 { font-size: 16px; }
-  .muscle-panel--3d h3.long { font-size: 14px; }
-  .muscle-panel--3d .e1rm-graph { margin: 0 -10px; padding: 8px 10px 6px; }
+  .muscle-panel--3d .panel-head { padding-left: 4px; }
+  .muscle-panel--3d .muscle-pick { font-size: 16px; }
+  .muscle-panel--3d .e1rm-graph { margin: 0 -10px; padding: 8px 10px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .body-area { transition: width 260ms var(--focus-ease); }

@@ -9,7 +9,7 @@
 // below the diagram with the MuscleDetail that logger.getMuscleStatus built (src/domain/muscle-detail.js); this file
 // only draws the strings in it. The panel is not a modal. The selection (state.body.selected) lives in memory only:
 // app.js clears it when the tab is left, and a change of view keeps it only if that muscle is on the new view.
-// It closes by tapping the same muscle again, tapping elsewhere, the Close button, or Escape.
+// It closes by tapping the same muscle again, tapping elsewhere, the Close button (2D) or the back arrow (3D), or Escape.
 //
 // The figure is 3D (src/ui/body-3d.js) unless the app was mounted without a 3D loader (ctx.body3d null, as the
 // browser tests' shared setup does) or 3D failed this session (state.body.flat: no WebGL, a failed import, or a
@@ -17,7 +17,8 @@
 // position (below, within, above the target, or nothing), Front and Back (inside the stage) turn it and keep the
 // selection, and the text list has every muscle once, with that status in words. A tap on the figure opens the panel
 // as a sidebar inside the stage, at the figure's right (sheetPanelFor: the same data and regions as the 2D panel); the
-// figure moves left, and the page neither scrolls nor moves. Only the sidebar's content scrolls. Drags on the stage turn
+// figure moves left, and the page neither scrolls nor moves. Only the sidebar's content scrolls. In 3D a native select
+// (the sidebar's title, or "Choose a muscle" at the top of the stage with nothing open) switches muscle too. Drags on the stage turn
 // and tilt the figure and never scroll the page (the stage's touchmove, below); Front and Back follow every turn.
 
 import { h, button } from "./dom.js";
@@ -70,6 +71,14 @@ function svgElement(tag, attributes) {
   const element = document.createElementNS(ns, tag);
   for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, String(value));
   return element;
+}
+
+// The 3D sidebar's graph dates: "Nov 20", with the year on both only when the first and last are in different years.
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export function graphDates(first, last) {
+  const [a, b] = [localDate(first), localDate(last)]; // YYYY-MM-DD, local
+  const short = (day) => `${MONTHS[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8))}${a.slice(0, 4) === b.slice(0, 4) ? "" : `, ${day.slice(0, 4)}`}`;
+  return [short(a), short(b)];
 }
 
 // The value first, so the three values share one line whatever the label length.
@@ -151,7 +160,8 @@ function graphContent(name, points, unit, compact) {
         ? h("div", { class: "graph-y muted" }, h("span", { "data-region": "graph-max" }, keepUnits(`${high} ${unit}`)), h("span", { "data-region": "graph-min" }, keepUnits(`${low} ${unit}`)))
         : h("div", { class: "graph-y muted" }, h("span", { "data-region": "graph-max" }, `${high} ${unit}`), h("span", { "data-region": "graph-min" }, `${low} ${unit}`)),
       plot,
-      h("div", { class: "graph-x muted" }, h("span", { "data-region": "graph-first" }, localDate(points[0].date)), h("span", { "data-region": "graph-last" }, localDate(points.at(-1).date))),
+      h("div", { class: "graph-x muted" }, (compact ? graphDates(points[0].date, points.at(-1).date) : [localDate(points[0].date), localDate(points.at(-1).date)])
+        .map((text, i) => h("span", { "data-region": i === 0 ? "graph-first" : "graph-last" }, text))),
     ),
   ];
 }
@@ -220,8 +230,9 @@ function topSetRows(topSet, compact = false) {
 }
 
 // The 3D sidebar's version of the panel: the same data and regions, laid out for a narrow column beside the figure.
-// The name and Close stay pinned; the rest scrolls, with the graph sticky at the top of the scroll area.
-function sheetPanelFor(detail, body, onClose) {
+// The title is the muscle select (picker), with the name as a visually hidden heading for screen readers and the
+// panel's label; it stays pinned and the rest scrolls, with the graph sticky at the top of the scroll area.
+function sheetPanelFor(detail, body, picker) {
   const change = detail.weekDeltaText;
   const { balance } = detail;
   const [graph, rows] = graphAndRows(detail, body, true);
@@ -231,8 +242,8 @@ function sheetPanelFor(detail, body, onClose) {
     h(
       "div",
       { class: "panel-head" },
-      h("h3", { id: "muscle-panel-heading", tabindex: "-1", "data-region": "muscle-panel-heading", class: detail.label.length > 12 ? "long" : "" }, detail.label),
-      button("Close", { class: "sheet-close", "data-action": "muscle-close", onClick: onClose }),
+      h("h3", { id: "muscle-panel-heading", tabindex: "-1", "data-region": "muscle-panel-heading", class: "visually-hidden" }, detail.label),
+      picker,
     ),
     h(
       "div",
@@ -359,7 +370,29 @@ export async function renderBodyView(ctx) {
   const svg = load3d !== null ? null : renderBodyDiagram({ ...args, selected: body.selected, label: `Muscle diagram, ${current} view, last ${WINDOW_DAYS} days.` });
   // 3D: the stage keeps its size while the model loads, so the page does not jump. It holds the canvas, the body area
   // (the part the figure is framed in, with Front and Back at its foot) and, while a muscle is open, the sidebar.
-  const stage = load3d === null ? null : h("div", { class: `body-3d${body.selected !== null ? " is-open" : ""}`, "data-region": "body-3d", "data-no-pull": "" }, h("div", { class: "body-area" }, toggle));
+  // 3D: the muscle select, as the sidebar's title (muscle) or at the top of the stage (null: "Choose a muscle"). A choice
+  // opens or switches as the list does, and focus stays on a select (the new sidebar's).
+  const pickable = LISTED_MUSCLES.filter((muscle) => details[muscle] !== undefined);
+  function picker(muscle) {
+    const pick = h(
+      "select",
+      { class: "muscle-pick", "aria-label": "Muscle", "data-action": "muscle-pick", onChange: () => {
+        viaList = false;
+        select(pick.value || null);
+        sheet?.querySelector(".muscle-pick")?.focus({ preventScroll: true });
+      } },
+      muscle === null ? h("option", { value: "" }, "Choose a muscle") : null,
+      pickable.map((id) => h("option", { value: id }, details[id].label)),
+    );
+    pick.value = muscle ?? "";
+    return h("span", { class: `muscle-pick-wrap${muscle === null ? " muscle-pick-wrap--stage" : ""}` }, pick);
+  }
+  const stagePick = load3d === null ? null : picker(null);
+  // 3D: the way back to the full body while a muscle is open (app.css hides it otherwise); the sidebar has no Close.
+  const arrow = svgElement("svg", { class: "body-back-icon", viewBox: "0 0 24 24", "aria-hidden": "true", focusable: "false" });
+  arrow?.append(svgElement("path", { d: "M15 5l-7 7 7 7", fill: "none", stroke: "currentColor", "stroke-width": 2.2, "stroke-linecap": "round", "stroke-linejoin": "round" }));
+  const stage = load3d === null ? null : h("div", { class: `body-3d${body.selected !== null ? " is-open" : ""}`, "data-region": "body-3d", "data-no-pull": "" },
+    h("div", { class: "body-area" }, stagePick, button(arrow ?? "‹", { class: "body-back", "data-action": "muscle-close", "aria-label": "Back to full body", onClick: () => close() }), toggle));
   let sheet = null; // the open sidebar (3D)
 
   // A drag on the stage never scrolls the page and never starts pull-to-refresh (data-no-pull): on the figure it turns
@@ -417,13 +450,13 @@ export async function renderBodyView(ctx) {
     if (svg !== null) markSelected(svg, current, id);
     for (const item of list.querySelectorAll("button[data-muscle]")) item.setAttribute("aria-expanded", String(item.dataset.muscle === id));
     if (id === null) {
-      if (stage !== null) hideSheet();
+      if (stage !== null) { hideSheet(); stagePick.querySelector("select").value = ""; }
       else slot.replaceChildren();
       if (viewer !== null) viewer.select(null);
       stopOutside();
       return;
     }
-    const panel = stage !== null ? sheetPanelFor(details[id], body, close) : panelFor(details[id], body, close);
+    const panel = stage !== null ? sheetPanelFor(details[id], body, picker(id)) : panelFor(details[id], body, close);
     if (stage !== null) showSheet(panel, true);
     else slot.replaceChildren(panel);
     if (viewer !== null) {
@@ -464,9 +497,11 @@ export async function renderBodyView(ctx) {
   function close() {
     const was = body.selected;
     const returnFocus = viaList;
+    const inStage = stage?.contains(section.ownerDocument.activeElement) ?? false; // the arrow, or a select or row in the sidebar
     select(null);
     viaList = false;
     if (returnFocus && was !== null) list.querySelector(`button[data-muscle="${was}"]`)?.focus();
+    else if (inStage) stagePick.querySelector("select").focus({ preventScroll: true });
   }
 
   // The list is out of sight until a button in it has focus (app.css), so a keyboard user can see where they are.
@@ -550,7 +585,7 @@ export async function renderBodyView(ctx) {
     });
   }
   if (body.selected !== null) {
-    if (stage !== null) showSheet(sheetPanelFor(details[body.selected], body, close), false);
+    if (stage !== null) showSheet(sheetPanelFor(details[body.selected], body, picker(body.selected)), false);
     else slot.append(panelFor(details[body.selected], body, close));
     watchOutside();
   } else {

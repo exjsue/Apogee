@@ -19,11 +19,11 @@ test("body 3d: the status of each muscle is its detail's position alone (below, 
   assert.deepEqual([meshesOf("traps"), meshesOf("quads"), muscleOfMesh("neck"), muscleOfMesh("traps")], [["traps", "neck"], ["quads"], "traps", "traps"]);
 });
 
-// Triangles per mesh, from the release's own component list (pieces.csv in Apogee-Alloy-Final.zip, outside the repo).
+// Triangles per mesh, from the release's own mesh inventory (README.md in Alloy-Torso.zip, outside the repo).
 const TRIANGLES = {
-  abductors: 3448, abs: 1680, adductors: 2524, biceps: 3992, calves: 3160, chest: 3856, ctx_core: 500, ctx_feet: 3988, ctx_hands: 3116,
-  ctx_head: 2688, ctx_joints: 3504, ctx_shins: 3424, forearms: 6088, front_delts: 2084, glutes: 3512, hamstrings: 3796, lats: 4176,
-  lower_back: 1144, neck: 1820, obliques: 4472, quads: 4980, rear_delts: 2100, side_delts: 1908, traps: 2348, triceps: 4312, upper_back: 1352,
+  abductors: 2352, abs: 9000, adductors: 4168, biceps: 5124, calves: 8880, chest: 9998, ctx_core: 338, ctx_feet: 4882, ctx_hands: 5114,
+  ctx_head: 5490, ctx_joints: 708, ctx_shins: 6410, forearms: 7532, front_delts: 3512, glutes: 2258, hamstrings: 8262, lats: 3364,
+  lower_back: 908, neck: 1450, obliques: 7576, quads: 10066, rear_delts: 2168, side_delts: 1962, traps: 2258, triceps: 5088, upper_back: 1024,
 };
 
 test("body 3d: the viewer reads every Alloy mesh whole, with its _AO, _FADE and _SEAM per vertex in 0 to 1, and the lighting lookup decodes to exactly the PNG's bytes", async () => {

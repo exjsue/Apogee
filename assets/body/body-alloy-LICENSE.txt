@@ -1,4 +1,4 @@
-Apogee Alloy C2 | Final
+Apogee Alloy | Finish B | Adaptation of Alloy C2
 Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
 https://creativecommons.org/licenses/by-sa/4.0/
 https://creativecommons.org/licenses/by-sa/4.0/legalcode
@@ -16,8 +16,22 @@ revised muscle group boundaries, replacement context geometry, proportions
 and scale. Alloy reshapes the torso, hips, legs, head and feet, rebuilds the
 hands, smooths shared borders and adds custom normals, occlusion, seam and
 per-piece feather attributes. The included lighting lookup is original
-procedural work. This release includes the modified model, source geometry,
-scripts, lookup, renders and documentation under CC BY-SA 4.0.
+procedural work. 
+This edition adapts Alloy C2 and the approved checkpoint direction.
+It uses registered Z-Anatomy muscular sections and original sculpting.
+Changes include the mirrored unified surface, revised torso, limbs and
+back, joint transitions, smoothed extremities, baked attributes, vertex
+normals, Finish B shading, renders and documentation. The C2 studio
+lookup is unchanged. No further third-party assets were introduced.
 
-Retain these credits and license links, identify further modifications
-and share adaptations under the same license. No endorsement is implied.
+The modified model, lookup, documentation and reference renders are
+provided under CC BY-SA 4.0. Retain these credits and license links,
+identify further modifications and share adaptations under the same
+license. No endorsement is implied.
+
+Front torso revision of the Apogee Alloy release candidate.
+Revised chest, abdominal and oblique relief, normals, occlusion and
+recess shading. Reduced interior triangulation of the shins, hands
+and feet. Updated renders and documentation. The existing studio
+lookup was used for rendering and is not redistributed in this ZIP.
+No new external sources. This adaptation is licensed under CC BY-SA 4.0.
