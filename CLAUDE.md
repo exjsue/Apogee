@@ -14,6 +14,7 @@ The app is a PWA served from GitHub Pages and used as a Home Screen app. Current
 
 ## Technical direction
 - Stack: plain HTML, CSS, and JavaScript. No frameworks and no build tools yet. Adding either needs owner approval.
+- One narrow exception, approved by the owner (2026-12-14): the vendored three.js bundle for the Body tab's 3D figure (vendor/three-bundle.min.js, pinned and scanned by tests/guard.test.js), and the dev-only tools that build it and the model (tools/build-body-3d.mjs, tools/build-body-model.mjs, with their pinned devDependencies in package.json). Nothing else.
 - Storage: IndexedDB, with all data on-device. Request persistent storage with `navigator.storage.persist()`.
 - Offline-capable. No network calls at runtime except same-origin requests by the service worker, to cache the app's own files and check for updates. No third-party hosts, ever.
 - Export and import of user data is required in v1, not optional.
