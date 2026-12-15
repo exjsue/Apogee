@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Body preview (made-up workouts)</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../../src/ui/app.css">
+</head>
+<body>
+<!-- The real app on the Body tab, with made-up workouts in memory only: no database is opened, nothing is stored. -->
+<div id="app"><p class="muted loading">Loading…</p></div>
+<template id="rest-icon-template"><svg class="rest-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle class="rest-ring" cx="12" cy="12" r="10.5"></circle><path class="rest-pie" d=""></path></svg></template>
+<template id="body-diagram-template"><svg class="body-diagram" focusable="false"></svg></template>
+<script type="module" src="./body-preview.js"></script>
+</body>
+</html>
