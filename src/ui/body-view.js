@@ -371,7 +371,7 @@ export async function renderBodyView(ctx) {
   // 3D: the stage keeps its size while the model loads, so the page does not jump. It holds the canvas, the body area
   // (the part the figure is framed in, with Front and Back at its foot) and, while a muscle is open, the sidebar.
   // 3D: the muscle select, as the sidebar's title (muscle) or at the top of the stage (null: "Choose a muscle"). A choice
-  // opens or switches as the list does, and focus stays on a select (the new sidebar's).
+  // opens or switches as the list does, and focus moves to the new sidebar's hidden heading. Script never focuses a select: iOS opens its picker.
   const pickable = LISTED_MUSCLES.filter((muscle) => details[muscle] !== undefined);
   function picker(muscle) {
     const pick = h(
@@ -379,13 +379,13 @@ export async function renderBodyView(ctx) {
       { class: "muscle-pick", "aria-label": "Muscle", "data-action": "muscle-pick", onChange: () => {
         viaList = false;
         select(pick.value || null);
-        sheet?.querySelector(".muscle-pick")?.focus({ preventScroll: true });
+        sheet?.querySelector("h3")?.focus({ preventScroll: true });
       } },
       muscle === null ? h("option", { value: "" }, "Choose a muscle") : null,
       pickable.map((id) => h("option", { value: id }, details[id].label)),
     );
     pick.value = muscle ?? "";
-    return h("span", { class: `muscle-pick-wrap${muscle === null ? " muscle-pick-wrap--stage" : ""}` }, pick);
+    return h("span", { class: `muscle-pick-wrap${muscle === null ? " muscle-pick-wrap--stage" : ""}`, ...(muscle === null ? { tabindex: "-1", role: "group", "aria-label": "Choose a muscle" } : {}) }, pick);
   }
   const stagePick = load3d === null ? null : picker(null);
   // 3D: the way back to the full body while a muscle is open (app.css hides it otherwise); the sidebar has no Close.
@@ -501,7 +501,7 @@ export async function renderBodyView(ctx) {
     select(null);
     viaList = false;
     if (returnFocus && was !== null) list.querySelector(`button[data-muscle="${was}"]`)?.focus();
-    else if (inStage) stagePick.querySelector("select").focus({ preventScroll: true });
+    else if (inStage) stagePick.focus({ preventScroll: true }); // the wrapper, never the select (iOS opens its picker)
   }
 
   // The list is out of sight until a button in it has focus (app.css), so a keyboard user can see where they are.

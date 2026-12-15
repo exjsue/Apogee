@@ -4632,7 +4632,7 @@ rule("body 3d: the muscle select: \"Choose a muscle\" at the stage top clear of 
     ctx.assert.deepEqual([panelName(root), viewer.state().selected], ["Lats", "lats"], "a choice opens the muscle");
     ctx.assert.ok(Math.abs(viewer.state().turn) > 90, `and turns to show it (${viewer.state().turn})`);
     ctx.assert.ok(shows(sheetPick()) && !shows(stagePick()), "the select is now the sidebar's title");
-    ctx.assert.deepEqual([sheetPick().value, doc.activeElement], ["lats", sheetPick()], "focus is on the sidebar's select");
+    ctx.assert.deepEqual([sheetPick().value, doc.activeElement], ["lats", sheetPick().closest(".muscle-sheet").querySelector("h3")], "focus is on the sidebar's hidden heading, not its select");
     sized(sheetPick(), "sidebar");
     const opened = [viewer.state().turn, panelOf(root)];
     click(sheetPick());
@@ -4641,7 +4641,7 @@ rule("body 3d: the muscle select: \"Choose a muscle\" at the stage top clear of 
     choose(sheetPick(), "chest");
     viewer.step(400);
     ctx.assert.deepEqual([panelName(root), viewer.state().selected, sheetPick().value], ["Chest", "chest", "chest"], "a choice in the sidebar switches");
-    ctx.assert.equal(doc.activeElement, sheetPick(), "focus stays on the select after the switch");
+    ctx.assert.equal(doc.activeElement, sheetPick().closest(".muscle-sheet").querySelector("h3"), "focus is on the new heading after the switch");
 
     ctx.assert.ok(shows(back), "the back arrow shows with a muscle open");
     const box = back.getBoundingClientRect();
@@ -4650,11 +4650,36 @@ rule("body 3d: the muscle select: \"Choose a muscle\" at the stage top clear of 
     click(back);
     viewer.step(400);
     ctx.assert.deepEqual([panelOf(root), viewer.state().selected, stagePick().value], [null, null, ""], "the arrow closes");
-    ctx.assert.equal(doc.activeElement, stagePick(), "focus goes to the stage's select");
+    const wrap = stagePick().parentElement;
+    ctx.assert.equal(doc.activeElement, wrap, "focus goes to the stage's \"Choose a muscle\" wrapper, not its select");
+    ctx.assert.deepEqual([wrap.getAttribute("tabindex"), wrap.getAttribute("role"), wrap.getAttribute("aria-label"), getComputedStyle(wrap).outlineStyle], ["-1", "group", "Choose a muscle", "none"], "a quiet group, no ring");
     ctx.assert.ok(!shows(back), "and the arrow is gone");
     choose(stagePick(), "quads");
     pressEscape(root);
-    ctx.assert.deepEqual([panelOf(root), doc.activeElement], [null, stagePick()], "Escape from the select closes too");
+    ctx.assert.deepEqual([panelOf(root), doc.activeElement], [null, stagePick().parentElement], "Escape from the select closes too, focus on the wrapper");
+  });
+});
+
+rule("body 3d: script never focuses a select in the Body view (iOS would open its picker): choosing from the stage, switching in the sidebar, closing with the arrow or Escape", async (ctx) => {
+  await with3d(ctx, async ({ root, viewer }) => {
+    const proto = root.ownerDocument.defaultView.HTMLSelectElement.prototype;
+    const real = proto.focus;
+    const calls = [];
+    proto.focus = function (...args) { calls.push(this.className); return real.apply(this, args); };
+    try {
+      const choose = (pick, muscle) => { pick.value = muscle; pick.dispatchEvent(new Event("change", { bubbles: true })); };
+      choose($(root, ".muscle-pick-wrap--stage .muscle-pick"), "lats");
+      viewer.step(400);
+      choose(sheetOf(root).querySelector(".muscle-pick"), "chest");
+      viewer.step(400);
+      click(action(root, "muscle-close"));
+      viewer.step(400);
+      choose($(root, ".muscle-pick-wrap--stage .muscle-pick"), "quads");
+      pressEscape(root);
+      ctx.assert.deepEqual(calls, [], "HTMLSelectElement.focus was never called");
+    } finally {
+      proto.focus = real;
+    }
   });
 });
 

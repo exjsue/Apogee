@@ -787,6 +787,7 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
 }
 .muscle-pick:focus-visible { outline-offset: -3px; }
+.muscle-pick-wrap:focus { outline: none; } /* the wrapper takes focus from script on close, so the next Tab reaches the select */
 .muscle-pick option { background: var(--surface); color: var(--text); font-weight: 400; letter-spacing: normal; }
 .muscle-pick-wrap--stage { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); flex: none; pointer-events: auto; }
 .muscle-pick-wrap--stage::after { right: 14px; }
