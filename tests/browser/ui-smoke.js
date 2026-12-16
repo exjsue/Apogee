@@ -1917,12 +1917,71 @@ rule("ui: a filter or a new search narrows the list and starts again from 50 row
     click(action(root, "pick-more"));
     await waitFor(() => pickRows(root).length === 100, "100 rows again");
     setValue(field(root, "search"), "synthetic 07");
-    await waitFor(() => pickRows(root).length === 12, "the twelve names containing 07"); // 007, 070 to 079, 107
+    await waitFor(() => pickRows(root).length === 10, "the ten names with a word starting with 07"); // 070 to 079
     ctx.assert.equal(region(root, "pick-more"), null);
     setValue(field(root, "search"), "synthetic");
     await waitFor(() => moreText(root) !== null && moreText(root).startsWith("Showing 50 of 120."), "50 of 120 again");
     ctx.assert.equal(pickRows(root).length, 50);
   }, { prepare: addSynthetic });
+});
+
+// ---- one row per kind of exercise ----
+
+// Three bicep curls and a hammer curl, with the ids (and so the groups) of the shipped library; addUsedCurl also logs one.
+const CURLS = { Barbell_Curl: "Barbell Curl", Standing_Biceps_Cable_Curl: "Cable Curl (Straight Bar)", "EZ-Bar_Curl": "EZ-Bar Curl", Hammer_Curls: "Hammer Curl" };
+async function addCurls(store) {
+  for (const [id, name] of Object.entries(CURLS)) {
+    await store.saveExercise({ id, name, primaryMuscles: ["biceps"], secondaryMuscles: [], equipmentTags: ["barbell"], equipment: "barbell", origin: "upstream", upstreamId: id, catalogVersion: 2, isCustom: false });
+  }
+}
+const addUsedCurl = async (store) => {
+  await addCurls(store);
+  await store.saveWorkoutWithDetails({ id: "c1", startedAt: "2026-09-01T10:00:00.000Z", endedAt: "2026-09-01T11:00:00.000Z" },
+    [{ id: "c1-e", workoutId: "c1", exerciseId: "EZ-Bar_Curl", order: 0 }],
+    [{ id: "c1-s", entryId: "c1-e", order: 0, reps: 8, weightValue: 20, weightUnit: "kg", completedAt: "2026-09-01T10:05:00.000Z" }]);
+};
+const topRows = (root) => [...root.querySelectorAll('.pick-list > li:not(.pick-open) [data-action="pick-exercise"]')].map((row) => row.dataset.exerciseId);
+
+rule("ui: variations of one exercise share a row; its button opens and closes the others, keeps focus and starts closed again", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    await openPicker(root);
+    setValue(field(root, "search"), "curl");
+    await waitFor(() => topRows(root).length === 3, "three kinds of curl"); // bicep, leg, hammer
+    ctx.assert.deepEqual(topRows(root), ["seed-dumbbell-curl", "seed-seated-leg-curl", "Hammer_Curls"]);
+    ctx.assert.equal(region(root, "pick-open"), null);
+    const toggle = () => action(root, "pick-variations");
+    ctx.assert.equal(root.querySelectorAll('[data-action="pick-variations"]').length, 1); // only the kind with more
+    ctx.assert.equal(toggle().getAttribute("aria-expanded"), "false");
+    ctx.assert.equal(toggle().getAttribute("aria-label"), "Show 3 more variations of Bicep Curl");
+    toggle().focus();
+    click(toggle());
+    await waitFor(() => region(root, "pick-open") !== null, "the variations");
+    ctx.assert.deepEqual([...region(root, "pick-open").querySelectorAll('[data-action="pick-exercise"]')].map((row) => row.dataset.exerciseId),
+      ["Barbell_Curl", "EZ-Bar_Curl", "Standing_Biceps_Cable_Curl"]);
+    ctx.assert.equal(document.activeElement, toggle());
+    ctx.assert.equal(toggle().getAttribute("aria-expanded"), "true");
+    click(toggle());
+    ctx.assert.equal(region(root, "pick-open"), null);
+    click(toggle());
+    setValue(field(root, "search"), "curl "); // any new search starts closed
+    await waitFor(() => region(root, "pick-open") === null, "the variations to close");
+    await sheetReady(root);
+    click(toggle());
+    click(region(root, "pick-open").querySelector('[data-exercise-id="Barbell_Curl"]'));
+    await waitFor(() => $(root, '.entry[data-exercise-id="Barbell_Curl"]'), "the variation in the workout");
+  }, { prepare: addCurls });
+});
+
+rule("ui: the variation logged last leads its row and says so; an exact name is offered too", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    await openPicker(root);
+    setValue(field(root, "search"), "curl");
+    await waitFor(() => groupTexts(root).length === 0 && topRows(root)[0] === "EZ-Bar_Curl", "the logged curl first"); // not the Recent row
+    ctx.assert.equal($(root, '[data-exercise-id="EZ-Bar_Curl"] .pick-meta').textContent, "Last used · Biceps · Barbell");
+    setValue(field(root, "search"), "barbell curl");
+    await waitFor(() => topRows(root).includes("Barbell_Curl"), "the exact name");
+    ctx.assert.deepEqual(topRows(root).slice(0, 2), ["EZ-Bar_Curl", "Barbell_Curl"]);
+  }, { prepare: addUsedCurl });
 });
 
 // ---- the picker's Recent group ----
@@ -2077,7 +2136,7 @@ rule("ui: the custom exercise form offers all 20 muscles and all 16 equipment ta
 });
 
 // The library wired as src/ui/main.js wires it: mounted first, then onChange redraws and startAfterFirstPaint.
-rule("ui: the library starts only after the first frame; while it loads the app is usable and the note shows; when stored the picker lists 1512", async (ctx) => {
+rule("ui: the library starts only after the first frame; while it loads the app is usable and the note shows; when stored the picker lists the 105 kinds of exercise", async (ctx) => {
   let release;
   const gate = new Promise((resolve) => { release = resolve; });
   const seen = { checkAt: null, mountedAt: null, frameAt: null };
@@ -2115,7 +2174,7 @@ rule("ui: the library starts only after the first frame; while it loads the app 
     release();
     await waitFor(() => services.catalog.getStatus() === "ready", "the library");
     await openPicker(root);
-    await waitFor(() => moreText(root) !== null && moreText(root).startsWith("Showing 50 of 1512."), "1512 in the picker");
+    await waitFor(() => moreText(root) !== null && moreText(root).startsWith("Showing 50 of 105."), "the 105 kinds of exercise in the picker");
     ctx.assert.equal(region(root, "catalog-status"), null); // nothing shown when ready
   }, { catalog: make });
   ctx.assert.ok(seen.checkAt > seen.mountedAt);
@@ -5228,7 +5287,7 @@ rule("picker menu: a focus request not taken before a redraw without the picker 
     await benchOneSet(root); // an open workout
     await openPicker(root);
     await sheetReady(root);
-    const reading = holdFirstCall(services.logger, "findExercises");
+    const reading = holdFirstCall(services.logger, "findExerciseGroups");
     click(menuButton(root, FLY.id));
     await waitFor(() => reading.held, "the menu render's list read, held");
     await adapter.transaction(["workouts"], "readwrite", async (tx) => {

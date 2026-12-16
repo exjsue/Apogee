@@ -356,6 +356,27 @@ button.pick {
 .pick-list--rows .pick-row button.pick { padding-right: 12px; }
 .pick-list--rows .pick-row button.pick::after { content: none; }
 .pick-list--rows .pick-row button.menu-button { background: var(--surface); border-radius: var(--radius-card); }
+/* "+12" beside a row: opens the other variations of that exercise under it, indented on a line. */
+.pick-list--rows .pick-row button.pick-variations {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: none;
+  min-width: 68px;
+  padding: 0 12px;
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.pick-variations[aria-expanded="true"] { background: var(--surface-raised); color: var(--text); }
+.pick-caret { width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); }
+.pick-variations[aria-expanded="true"] .pick-caret { transform: translateY(2px) rotate(225deg); }
+.pick-list--rows li.pick-open { margin: 0 0 12px 19px; padding-left: 12px; border-left: 2px solid var(--surface-raised); }
+.pick-open ul { margin: 0; padding: 0; list-style: none; }
+.pick-open li:last-child { margin-bottom: 0; }
 /* Add custom exercise over Cancel, each full width and at least 44px high, so neither label wraps on a narrow phone. */
 .picker--sheetlike > .actions { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
 .picker--sheetlike > .actions > button { width: 100%; min-height: 44px; }

@@ -4,7 +4,7 @@
 
 import { createWorkout, createWorkoutEntry, createWorkSet, createExercise, workoutNameFromText } from "../domain/model.js";
 import { parseDecimal, parseWholeNumber } from "../domain/format.js";
-import { searchExercises } from "../domain/search.js";
+import { searchExercises, groupExercises } from "../domain/search.js";
 import { ambiguousCustomIds, requireFreeName } from "../domain/exercise-names.js";
 import { exerciseIdsByRecency } from "../domain/recent-exercises.js";
 import {
@@ -724,10 +724,29 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     return (await store.listExercises()).filter((exercise) => exercise.isCustom === true && exercise.retired === true);
   }
 
+  // The default exercises' groups and other names (src/catalog/exercise-info.js), loaded the first time they are needed.
+  // If the file cannot be loaded the search still works, by name only and without groups.
+  let infoLoad = null;
+  const exerciseInfo = () => (infoLoad ??= import("../catalog/exercise-info.js").then((module) => module.EXERCISE_INFO).catch(() => {
+    infoLoad = null;
+    return {};
+  }));
+
   // filters: { muscle, equipment } (ids, or null for any). Retired exercises are not offered; they still resolve in history.
   async function findExercises(query, filters) {
-    return searchExercises(await store.listExercises(), query, filters);
+    const [exercises, info] = await Promise.all([store.listExercises(), exerciseInfo()]);
+    return searchExercises(exercises, query, filters, info);
   }
+
+  // The same search for the picker: one row per kind of exercise, with the variation logged last first (groupExercises).
+  // lastUsed: what findLastUsed returned (the Map or its promise), so the picker reads the history once per opening and not on every key press.
+  async function findExerciseGroups(query, filters, lastUsed) {
+    const [exercises, info, used] = await Promise.all([store.listExercises(), exerciseInfo(), lastUsed]);
+    return groupExercises(exercises, query, filters, info, used);
+  }
+
+  // Map of exercise id -> when it was last logged, for findExerciseGroups.
+  const findLastUsed = () => store.listLastUsed();
 
   // The exercises used most recently, most recent first, at most `limit` (default RECENT_LIMIT), derived from
   // saved sets only (planned rows live in meta and are never read here). Matched by exercise id. Retired
@@ -926,6 +945,8 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     restoreCustomExercise: (id) => store.restoreCustomExercise(id),
     listHiddenCustomExercises,
     findExercises,
+    findExerciseGroups,
+    findLastUsed,
     findRecentExercises,
     getHistory,
     getMuscleStatus,

@@ -401,6 +401,24 @@ export function createStore(adapter) {
     }));
   }
 
+  // When each exercise was last in a saved workout: Map of exercise id -> the workout's startedAt, plus its place in the
+  // workout so that two from one workout keep their order. Two reads in one transaction, no sets.
+  async function listLastUsed() {
+    const { workouts, entries } = await adapter.transaction(["workouts", "entries"], "readonly", async (tx) => ({
+      workouts: await tx.getAll("workouts"),
+      entries: await tx.getAll("entries"),
+    }));
+    const started = new Map(workouts.map((workout) => [workout.id, workout.startedAt]));
+    const last = new Map();
+    for (const entry of entries) {
+      const at = started.get(entry.workoutId);
+      if (at === undefined) continue;
+      const key = `${at} ${String(entry.order).padStart(6, "0")}`;
+      if (!last.has(entry.exerciseId) || last.get(entry.exerciseId) < key) last.set(entry.exerciseId, key);
+    }
+    return last;
+  }
+
   // Every set of every FINISHED workout (endedAt set), flat, with workoutId and exerciseId joined on from its
   // entry, read in one transaction (the input of src/domain/strength.js). A set whose entry or workout is missing is
   // skipped. Read only: each record is a new object, never a stored one.
@@ -625,6 +643,7 @@ export function createStore(adapter) {
     listWorkouts,
     listWorkoutSummaries,
     listFinishedSetRecords,
+    listLastUsed,
     getWorkoutWithDetails,
     deleteWorkout,
     discardWorkout,

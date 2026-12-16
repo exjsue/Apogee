@@ -23,10 +23,11 @@ export const freshLogState = () => ({
   muscle: "", // the picker's filters: a muscle id or an equipment id, "" for any
   equipment: "",
   limit: PICKER_PAGE, // rows drawn so far; "Show 50 more" raises it, any new search or filter resets it
+  pickerGroup: null, // the group whose other variations are shown, by name
   pickerMenuId: null, // the custom exercise whose three-dot menu is open in the picker
   editingCustom: null, // the custom exercise record being edited
   confirmRemove: null, // { exercise, usage }: the remove question, worded from the usage read when it opened
-  pickerCache: null, // { key, results, recent }: the rows last drawn, memory only, so a redraw is never an empty list
+  pickerCache: null, // { key, results, recent, lastUsed }: the rows last drawn, memory only, so a redraw is never an empty list
   pickerReuse: false, // set by a tap inside the picker that changes no exercise; only then may the cache be drawn
   pickerScroll: null, // the list's scrollTop remembered by the last cache-eligible tap, drawn once by the next picker (memory only)
   pickerRemember: null, // set by the live picker: stores its list's scrollTop in pickerScroll
@@ -54,7 +55,7 @@ export const freshLogState = () => ({
 
 // What closing the picker resets: its menu, edit form and remove question. Its pending focus is cancelled with
 // ctx.askPickerFocus(null) next to each use.
-const closedPicker = () => ({ pickerOpen: false, pickerMenuId: null, editingCustom: null, confirmRemove: null, pickerCache: null, pickerReuse: false, pickerScroll: null, pickerRemember: null });
+const closedPicker = () => ({ pickerOpen: false, pickerGroup: null, pickerMenuId: null, editingCustom: null, confirmRemove: null, pickerCache: null, pickerReuse: false, pickerScroll: null, pickerRemember: null });
 
 // A tap inside the picker that changes no exercise: the next picker may draw the cached rows, at the scroll position
 // the list has now. Returns true, for the pickerReuse field.
@@ -899,6 +900,7 @@ function picker(ctx, lines) {
   // Anything that changes the results starts again from the first page.
   const narrow = () => {
     log.limit = PICKER_PAGE;
+    log.pickerGroup = null;
     list.scrollTop = 0; // new results start at the top
     return refreshList();
   };
@@ -909,8 +911,9 @@ function picker(ctx, lines) {
 
   // A custom row also gets the three-dot menu (the Log tab's pattern, see blockHeader in set-rows.js) and, when
   // asked, the remove question under it. Built-in and catalog rows have no menu.
-  const row = (exercise) => {
-    if (!exercise.isCustom) return h("li", {}, pickButton(exercise));
+  // group: set on the last row a group shows when it has more variations; its button opens and closes them.
+  const row = (exercise, group = null) => {
+    if (!exercise.isCustom) return h("li", {}, group === null ? pickButton(exercise) : h("div", { class: "pick-row" }, pickButton(exercise), variationsButton(group)));
     const open = log.pickerMenuId === exercise.id;
     const item = h("li", {}, h(
       "div",
@@ -935,6 +938,7 @@ function picker(ctx, lines) {
     return item;
   };
 
+  let lastShown = null; // while drawing: the variation that leads its group because it was logged last
   const pickButton = (exercise) => button(
     [
       h("span", { class: "pick-icon" }, svgIcon(equipmentIcon(exercise.equipment), { size: 24 })), // decoration, no text
@@ -943,6 +947,7 @@ function picker(ctx, lines) {
         "span",
         { class: "pick-meta" },
         [
+          exercise.id === lastShown ? "Last used" : null,
           ...exercise.primaryMuscles.map(formatLabel),
           exercise.equipment ? formatLabel(exercise.equipment) : null,
           exercise.isCustom ? "Custom" : null,
@@ -960,6 +965,23 @@ function picker(ctx, lines) {
       }),
     },
   );
+
+  // "+12" beside a row: the other variations of the same kind of exercise, opened under it.
+  const variationsButton = ({ group, more }) => {
+    const open = log.pickerGroup === group;
+    const count = `${more.length} more ${more.length === 1 ? "variation" : "variations"}`;
+    return button([h("span", { class: "pick-count", "aria-hidden": "true" }, `+${more.length}`), h("span", { class: "pick-caret", "aria-hidden": "true" })], {
+      class: "pick-variations",
+      "data-action": "pick-variations",
+      "data-exercise-id": group,
+      "aria-label": `${open ? "Hide" : "Show"} ${count} of ${group}`,
+      "aria-expanded": String(open),
+      onClick: () => {
+        log.pickerGroup = open ? null : group;
+        return redrawRows();
+      },
+    });
+  };
 
   // "Showing 50 of 775" with a button for the next page, when there are more results than rows drawn.
   const moreRow = (shown, total) => h(
@@ -981,24 +1003,47 @@ function picker(ctx, lines) {
   // The exercises used most recently, read once per opening of the picker. If the read fails there is no Recent group.
   let recentRead = null;
   const readRecent = () => (recentRead ??= logger.findRecentExercises().catch(() => []));
+  // When each exercise was last logged, read once per opening too; without it every group shows its usual variation.
+  let lastRead = null;
+  const readLastUsed = () => (lastRead ??= logger.findLastUsed().catch(() => new Map()));
 
   // The library note and the cache key both depend on this, so it is read before the first drawing.
   const libraryStatus = ctx.services.catalog ? ctx.services.catalog.getStatus() : "ready";
   // The cached rows are drawn only for the same query, filters, page size and library state.
   const cacheKey = () => JSON.stringify([log.query, log.muscle, log.equipment, log.limit, libraryStatus]);
 
-  // Recent is its own group above the list, not part of the 50-row page; its exercises are not repeated below.
-  const drawRows = (results, recent) => {
+  // results: one entry per kind of exercise (groupExercises). Recent is its own group above the list, not part of the
+  // 50-row page. Below it, a row that would only repeat a recent exercise is left out; one with more variations stays.
+  let drawn = { results: [], recent: [], lastUsed: new Map() };
+  const groupRows = ({ group, shown, more }) => {
+    const open = more.length > 0 && log.pickerGroup === group;
+    lastShown = more.length + shown.length > 1 && drawn.lastUsed.has(shown[0].id) ? shown[0].id : null;
+    const rows = shown.map((exercise, i) => row(exercise, more.length > 0 && i === shown.length - 1 ? { group, more } : null));
+    lastShown = null;
+    if (open) rows.push(h("li", { class: "pick-open", "data-region": "pick-open" }, h("ul", { "aria-label": `More of ${group}` }, more.map((exercise) => row(exercise)))));
+    return rows;
+  };
+  const drawRows = (results, recent, lastUsed) => {
+    drawn = { results, recent, lastUsed };
     const recentIds = new Set(recent.map((exercise) => exercise.id));
-    const rest = recent.length === 0 ? results : results.filter((exercise) => !recentIds.has(exercise.id));
+    const rest = recent.length === 0 ? results : results.filter(({ shown, more }) => more.length > 0 || !shown.every((exercise) => recentIds.has(exercise.id)));
     const shown = rest.slice(0, log.limit);
     list.replaceChildren(...(results.length === 0
       ? [h("li", { class: "muted" }, "No exercises match.")]
       : [
-        ...(recent.length === 0 ? [] : [groupHeading("Recent"), ...recent.map(row), ...(rest.length === 0 ? [] : [groupHeading("All exercises")])]),
-        ...shown.map(row),
-        ...(rest.length > shown.length ? [moreRow(recent.length + shown.length, results.length)] : []),
+        ...(recent.length === 0 ? [] : [groupHeading("Recent"), ...recent.map((exercise) => row(exercise)), ...(rest.length === 0 ? [] : [groupHeading("All exercises")])]),
+        ...shown.flatMap(groupRows),
+        ...(rest.length > shown.length ? [moreRow(recent.length + shown.length, recent.length + rest.length)] : []),
       ]));
+  };
+  // Opening or closing the variations changes no result: the same rows again, with focus back on the button.
+  const redrawRows = () => {
+    const active = list.ownerDocument.activeElement;
+    const held = list.contains(active) ? controlKey(active) : null;
+    const top = list.scrollTop;
+    drawRows(drawn.results, drawn.recent, drawn.lastUsed);
+    list.scrollTop = top;
+    if (held) list.querySelector(held)?.focus({ preventScroll: true });
   };
 
   // The scrollTop the last cache-eligible tap remembered. Taken now, so any other redraw (reuse false) or a changed
@@ -1024,7 +1069,7 @@ function picker(ctx, lines) {
     const epoch = log.pickerEpoch;
     const filters = { muscle: muscle.value(), equipment: equipment.value() };
     const plain = search.value.trim() === "" && !filters.muscle && !filters.equipment; // Recent only for the unfiltered list
-    const [results, recent] = await Promise.all([logger.findExercises(search.value, filters), plain ? readRecent() : []]);
+    const [results, recent, lastUsed] = await Promise.all([logger.findExerciseGroups(search.value, filters, readLastUsed()), plain ? readRecent() : [], readLastUsed()]);
     if (mine !== latest) return; // a newer search is already on its way
     // A newer render has started (its picker does not exist yet): this one is about to be replaced, and must
     // not draw, cache, or take the focus request that the newer render now owns (ctx.takePickerFocus).
@@ -1033,11 +1078,11 @@ function picker(ctx, lines) {
     // Focus on a control in the rows being replaced would drop to the page (where Escape misses the sheet).
     const active = list.ownerDocument.activeElement;
     const held = list.contains(active) ? controlKey(active) : null;
-    drawRows(results, recent);
+    drawRows(results, recent, lastUsed);
     restoreScroll();
     list.dataset.state = "ready";
     // Kept for the next redraw only if no exercise changed since this read began.
-    log.pickerCache = epoch === log.pickerEpoch ? { key: cacheKey(), results, recent } : null;
+    log.pickerCache = epoch === log.pickerEpoch ? { key: cacheKey(), results, recent, lastUsed } : null;
     log.pickerReuse = false;
     // Focus asked for inside the list (ctx.rerender cannot: the rows did not exist yet). A row that is no longer
     // drawn (an edited name that no longer matches the search, say) sends it to the search field.
@@ -1057,7 +1102,7 @@ function picker(ctx, lines) {
   // (and scroll back up) while the fresh read is under way. Any other redraw reads first, as before.
   const cached = log.pickerReuse && log.pickerCache?.key === cacheKey() ? log.pickerCache : null;
   if (!log.pickerReuse) log.pickerCache = null;
-  if (cached !== null) drawRows(cached.results, cached.recent);
+  if (cached !== null) drawRows(cached.results, cached.recent, cached.lastUsed);
   refreshList();
 
   // Only if the app has a library service (src/ui/main.js passes one): a note while the library loads or if it could not load.

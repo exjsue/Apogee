@@ -71,10 +71,10 @@ test("searchExercises: a catalog entry that sorts first alphabetically still com
   assert.deepEqual(ids(searchExercises(ALL, "zebra")), ["c-1", "seed-z", "Zebra_Row"]);
 });
 
-test("searchExercises: name matches come before tier: a catalog entry named for the muscle beats a custom exercise that only works it", () => {
+test("searchExercises: searching a muscle by name counts as a name match, so the user's own exercise for it comes first", () => {
   const namedChest = rec("Chest_Fly", "Chest fly", { primaryMuscles: ["chest"] });
   const onlyWorksChest = rec("c-2", "Cable cross", { isCustom: true, origin: "custom", catalogVersion: null, primaryMuscles: ["chest"] });
-  assert.deepEqual(ids(searchExercises([onlyWorksChest, namedChest], "chest")), ["Chest_Fly", "c-2"]);
+  assert.deepEqual(ids(searchExercises([onlyWorksChest, namedChest], "chest")), ["c-2", "Chest_Fly"]);
 });
 
 test("searchExercises: the muscle filter looks at PRIMARY muscles only", () => {
