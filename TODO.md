@@ -168,6 +168,17 @@
 - [x] Body 3D: landscape is untested (passed on John's iPhone, Home Screen app, 2026-12-14).
 - [x] Body 3D: verify on the iPhone, in the Home Screen app, portrait and landscape: a drag on the figure turns and tilts it and never scrolls the page or starts pull-to-refresh; a drag in the sidebar scrolls only the sidebar; in landscape a vertical swipe on the figure scrolls the page; Front and Back follow drags and the idle spin; the credit's licence opens offline (added 2026-12-14) (passed on John's iPhone, Home Screen app, 2026-12-14).
 - [ ] Body 3D: check CC BY-SA 4.0 (the model's licence) against the App Store terms before any native app.
+- [ ] Body 3D model, proportions and shape (John, 2026-12-16). One new model for all seven, so they are judged together:
+  - [ ] The torso is too long.
+  - [ ] The arms are too short (John: a result of the long torso). Recheck once the torso and forearms are fixed.
+  - [ ] The forearms are too short.
+  - [ ] The calves are a bit too short.
+  - [ ] The chest is too puffed up, almost touching the neck.
+  - [ ] The kneecaps are pointy.
+  - [ ] The shoulders look like football pads; they should be clean, natural shoulders.
+- [ ] Body 3D: more UI, including switching muscles while one is already selected (John, 2026-12-16). Today the sidebar's title is a select that switches (picker in src/ui/body-view.js); find out whether it is hard to notice or does not work on his phone before building more.
+- [ ] Body 3D: pinch with two fingers to zoom in and out (John, 2026-12-16). Two fingers tilt the figure today (src/ui/body-3d.js), so decide what happens to that gesture; one finger already tilts too.
+- [ ] Body 3D: move 360 degrees around the figure (John, 2026-12-16). The problem is the up and down tilt (John confirmed): it stops at 30 degrees each way (TILT_MAX in src/ui/body-3d.js). The sideways turn is fine. Decide the new limit: to straight above and below, or all the way over, which turns the figure upside down.
 - [ ] Body: the "half" shape type is unused after round 4 (added 2026-10-25); remove it with its helpers (halfPath in body-diagram.js, the half helper and half branches in body-regions.js) and its test helpers (centroid and the half branch of contains in tests/body-regions.test.js).
 - [ ] Body, unplaced shoulders (added 2026-10-25): the catalog leaves a shoulder with no head when the exercise name does not say which (shoulderHead in tools/exercise-catalog/lib/rules-muscles.js; DECISIONS.md 2026-10-23), so those exercises credit no deltoid in the load. Definition used for counting them: a distinct upstream exercise (free-exercise-db dist/exercises.json, the file pinned in tools/exercise-catalog/input-pin.json) whose primaryMuscles or secondaryMuscles list contains "shoulders" and for which shoulderHead(name) returns null, before any override in overrides.json. Exact count NOT COUNTED YET (needs the pinned upstream file, owner decision).
   - Approximate count, 2026-10-25, NOT the rules-muscles.js definition: 44 distinct exercises of the 830 in src/catalog/catalog.js whose name matches /shoulder|press|raise|fly|face.?pull|delt|upright|arnold/i and which have none of front_delts, side_delts, rear_delts in primaryMuscles or secondaryMuscles. It is noisy in both directions: it includes exercises that never involved a shoulder (calf raises, calf presses, hip raises, butterfly, bodyweight flyes), and it misses unplaced shoulders on exercises whose name matches none of those words. Use it only as a rough order of magnitude.
