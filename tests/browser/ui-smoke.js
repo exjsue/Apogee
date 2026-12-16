@@ -357,24 +357,23 @@ rule("ui: finishing the workout puts it in History, where its sets can be opened
   });
 });
 
-rule("ui: naming a workout: the title opens the form, Enter saves, the name reaches History and wraps at 320px; History Edit clears it", async (ctx) => {
+rule("ui: naming a workout: the title is typed in place, Enter saves,the name reaches History and wraps at 320px; History Edit clears it", async (ctx) => {
   const long = "W".repeat(80); // the longest name, with no space to break at
   await withApp(ctx, async ({ root, store, frame }) => {
     const doc = frame.contentDocument;
     const noSideScroll = (where) => ctx.assert.ok(doc.documentElement.scrollWidth <= frame.contentWindow.innerWidth, `no horizontal scroll: ${where}`);
-    ctx.assert.equal(action(root, "rename-workout"), null); // nothing planned: nothing to name
+    ctx.assert.equal(field(root, "workout-title"), null); // nothing planned: nothing to name
     await pickExercise(root, "bench", BENCH);
-    const title = await waitFor(() => action(root, "rename-workout"), "the title button");
+    const title = await waitFor(() => field(root, "workout-title"), "the title field");
     ctx.assert.ok(title.getBoundingClientRect().height >= 44, "a 44px target");
-    click(title);
-    const input = await waitFor(() => field(root, "workout-name"), "the name field");
-    await waitFor(() => doc.activeElement === field(root, "workout-name"), "focus in the name field");
-    setValue(input, long);
-    input.closest("form").requestSubmit(); // what Enter does
-    await waitForText(root, "Workout name saved.");
-    await waitFor(() => doc.activeElement === action(root, "rename-workout"), "focus back on the title");
-    ctx.assert.equal($(root, '[data-region="current-heading"] .workout-name').textContent, long);
+    title.focus();
+    setValue(title, long);
+    title.dispatchEvent(new frame.contentWindow.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    ctx.assert.equal(doc.activeElement === title, false, "Enter leaves the field");
+    title.dispatchEvent(new Event("change", { bubbles: true })); // a value set by script fires no change of its own
+    await waitFor(() => title.dataset.saved === long, "the saved name");
     ctx.assert.equal((await store.getWorkoutPlan()).name, long);
+    ctx.assert.equal(field(root, "workout-title"), title); // saving draws nothing: the same field is still there
     noSideScroll("New tab");
 
     await logOneSet(root, "8", "100", "kg");

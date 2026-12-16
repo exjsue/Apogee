@@ -506,12 +506,19 @@ table.counts th:first-child, table.counts tbody th { text-align: left; font-weig
    digits are tabular), so it can never change the row; only the title gives way (shrinks or wraps). */
 .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .card-head h2 { flex: 1 1 auto; min-width: 0; margin-bottom: 0; }
-/* The title as a button once the workout can be named: the heading's own look, a 44px target, a small pencil after it. */
-button.title-button {
-  min-height: 44px; padding: 0; border: 0; background: transparent; color: inherit;
-  font: inherit; font-weight: inherit; text-align: left; max-width: 100%;
+/* The title once the workout can be named: a field with the heading's own look, no box. The hidden copy sizes it to the
+   words, so the pencil follows them. The caret shows the focus, as in any text being typed. */
+.title-edit { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; max-width: 100%; cursor: text; }
+.title-edit svg { flex: none; color: var(--text-secondary); }
+.title-grow { display: inline-grid; min-width: 0; }
+.title-copy, input.title-input { grid-area: 1 / 1; align-self: center; font: inherit; letter-spacing: inherit; }
+.title-copy { min-width: 0; visibility: hidden; white-space: pre; overflow: hidden; padding-right: 3px; }
+input.title-input {
+  width: 0; min-width: 100%; min-height: 44px; padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit;
+  text-overflow: ellipsis; outline: none;
 }
-button.title-button svg { margin-left: 6px; vertical-align: -2px; color: var(--text-secondary); }
+input.title-input::placeholder { color: inherit; }
+input.title-input:focus::placeholder { color: var(--muted); }
 /* A workout name can be 80 characters with no spaces: it wraps anywhere rather than widen the page at 320px. */
 .workout-name { overflow-wrap: anywhere; min-width: 0; }
 /* Room for the name field's focus outline, so it does not cover the title above. */

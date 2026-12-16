@@ -39,7 +39,7 @@ export const freshLogState = () => ({
   confirmFinishLogged: false, // the Finish question when nothing is planned; dropped by renderLogView once it no longer applies
   confirmDeleteSetId: null,
   renamingTemplateId: null,
-  renamingWorkout: false, // the workout name form under the Current workout title is open
+  titleSave: null, // the save of a typed workout title still running; the next drawing waits for it
   confirmDeleteTemplateId: null,
   editingRestId: null,
   editingSetId: null, // the checked set whose edit form is open
@@ -323,33 +323,18 @@ function currentCard(ctx, session) {
   // The title row: with a workout open, the live elapsed time is at its right, an element of its own
   // with a reserved width, so a changing time cannot reflow the row.
   const elapsed = started ? elapsedElement(session.workout.startedAt) : null;
-  // A workout can be named once one is open or exercises are planned: the title is then a button that opens the form.
+  // A workout can be named once one is open or exercises are planned: the title is then typed in where it stands.
   const canName = !empty;
-  if (!canName) log.renamingWorkout = false;
-  const title = session.name ?? "Current workout";
   card.append(h(
     "div",
     { class: "card-head" },
     h(
       "h2",
       { tabindex: "-1", "data-region": "current-heading" }, // focus lands here after Start
-      canName
-        ? button([h("span", { class: "workout-name" }, title), " ", svgIcon("pencil", { size: 16 })], {
-          class: "title-button",
-          "data-action": "rename-workout",
-          "aria-label": session.name === undefined ? "Current workout. Name the workout" : `${session.name}. Rename the workout`,
-          "aria-expanded": String(log.renamingWorkout),
-          onClick: () => {
-            log.renamingWorkout = true;
-            ctx.state.focus = '[data-field="workout-name"]';
-            return ctx.rerender();
-          },
-        })
-        : title,
+      canName ? titleField(ctx, session.name ?? "") : "Current workout",
     ),
     elapsed,
   ));
-  if (log.renamingWorkout) card.append(workoutNameForm(ctx, session.name ?? ""));
   if (!started) {
     card.append(h("p", { class: "muted" }, "No workout in progress. Checking your first set starts one."));
   } else {
@@ -410,51 +395,42 @@ function currentCard(ctx, session) {
   return card;
 }
 
-// The workout's name, under the Current workout title. Blank removes the name; the rule is in the logger.
-function workoutNameForm(ctx, saved) {
+// The title as a field that looks like the heading: tap it and type, no box and no Save button. Enter (Done) or leaving
+// it saves, Escape puts the saved name back, blank means no name. The hidden copy of the text gives the field its width,
+// so the pencil stays right after the words. Saving draws nothing: a redraw here could replace the button being tapped.
+function titleField(ctx, saved) {
   const log = ctx.state.log;
-  const back = '[data-action="rename-workout"]';
-  const name = h("input", {
-    type: "text", "data-field": "workout-name", "data-saved": saved, autocomplete: "off", maxlength: NAME_MAX_LENGTH,
-    value: saved, "aria-label": "Workout name (leave blank for no name)",
-  });
-  const error = h("p", { class: "error", role: "alert", hidden: true, "data-region": "workout-name-error" });
-  return h(
-    "form",
-    {
-      class: "name-form",
-      "data-enter": "rename-workout",
-      onSubmit: async (event) => {
+  const shown = (text) => (text === "" ? "Current workout" : text);
+  const copy = h("span", { class: "title-copy", "aria-hidden": "true" }, shown(saved));
+  const input = h("input", {
+    type: "text", class: "title-input", "data-field": "workout-title", "data-saved": saved, value: saved, placeholder: "Current workout",
+    maxlength: NAME_MAX_LENGTH, autocomplete: "off", enterkeyhint: "done", "aria-label": "Workout title",
+    onInput: () => { copy.textContent = shown(input.value); },
+    onKeydown: (event) => {
+      if (event.key === "Enter" && !event.isComposing) {
         event.preventDefault();
-        try {
-          const named = await ctx.services.logger.renameWorkout(name.value);
-          log.renamingWorkout = false;
-          log.notice = named === undefined ? "Workout name removed." : "Workout name saved."; // the title shows it
-          ctx.state.focus = back;
-          await ctx.rerender();
-        } catch (caught) {
-          error.textContent = caught.message;
-          error.hidden = false;
-        }
-      },
+        input.blur(); // leaving the field saves it (change)
+      } else if (event.key === "Escape") {
+        input.value = input.dataset.saved;
+        copy.textContent = shown(input.value);
+        input.blur();
+      }
     },
-    name,
-    error,
-    h(
-      "div",
-      { class: "actions" },
-      h("button", { type: "submit", class: "primary small", "data-action": "save-workout-name" }, "Save"),
-      button("Cancel", {
-        class: "small",
-        "data-action": "cancel-workout-name",
-        onClick: () => {
-          log.renamingWorkout = false;
-          ctx.state.focus = back;
-          return ctx.rerender();
-        },
-      }),
-    ),
-  );
+    onChange: () => {
+      const typed = input.value;
+      const saving = Promise.resolve(log.titleSave).then(() => ctx.services.logger.renameWorkout(typed)).then((name = "") => {
+        input.dataset.saved = name;
+        if (input.value === typed) input.value = name; // spaces are tidied by the name rule
+        copy.textContent = shown(input.value);
+      }).catch((error) => {
+        log.error = error.message;
+        input.dataset.saved = input.value; // not stored; the redraw shows the stored name and the message
+        ctx.rerenderInBackground();
+      }).finally(() => { if (log.titleSave === saving) log.titleSave = null; });
+      log.titleSave = saving;
+    },
+  });
+  return h("label", { class: "title-edit" }, h("span", { class: "title-grow" }, copy, input), svgIcon("pencil", { size: 16 }));
 }
 
 // ---- templates: Start, Rename and Delete. Every rule (what Start refuses, the name rule) is in the logger. ----
@@ -1178,6 +1154,7 @@ export async function renderLogView(ctx) {
   });
   stopTicker(ctx);
   stopElapsed(ctx);
+  if (log.titleSave !== null) await log.titleSave; // a title just typed is saved before the session is read
   const session = await ctx.services.logger.getSession();
   // The nothing-planned Finish question is shown only while it still applies, worked out from this drawing's session:
   // an open (not stale) workout, at least one logged set, nothing planned, and no tab change since it opened. Once it
