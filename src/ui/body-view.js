@@ -99,6 +99,31 @@ function ratioTile(balance) {
   return tile(ratio === null ? "–" : `${ratio} : 1`, `${first.name} : ${second.name}`, { "data-region": "muscle-ratio" });
 }
 
+// `change` alters the height of `part`. The page is laid out once, then what is below slides from where it was: only
+// transforms move, so a phone never lays the panel out again for every frame. A part that appears fades in, and one that
+// grows uncovers its new end.
+const SLIDE = { duration: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
+function slideUnder(part, change) {
+  const win = part.ownerDocument.defaultView;
+  const card = part.firstElementChild;
+  const below = [];
+  for (let at = part; at !== null && !at.classList.contains("muscle-panel"); at = at.parentElement) {
+    for (let next = at.nextElementSibling; next !== null; next = next.nextElementSibling) if (!next.classList.contains("visually-hidden")) below.push(next);
+  }
+  if (!part.isConnected || win.matchMedia("(prefers-reduced-motion: reduce)").matches) { change(); return; }
+  const tops = below.map((element) => element.getBoundingClientRect().top); // with a slide still running, where it is now
+  const was = card.offsetHeight;
+  change();
+  for (const element of [card, ...below]) for (const running of element.getAnimations()) if (running.id === "slide") running.cancel();
+  const now = card.offsetHeight;
+  const moves = below.map((element, i) => tops[i] - element.getBoundingClientRect().top);
+  below.forEach((element, i) => {
+    if (moves[i] !== 0) element.animate({ transform: [`translateY(${moves[i]}px)`, "none"] }, { ...SLIDE, id: "slide" });
+  });
+  if (was === 0 && now > 0) card.animate({ opacity: [0, 1], transform: ["translateY(-8px)", "none"] }, { ...SLIDE, id: "slide" });
+  else if (now > was) card.animate({ clipPath: [`inset(0 0 ${now - was}px 0 round 12px)`, "inset(0 round 12px)"] }, { ...SLIDE, id: "slide" });
+}
+
 // The weekly target of one muscle: the button that opens it and the editor under it. Each tap saves at once (save
 // resolves when it is stored and the view is up to date), one after the other, so quick taps never cross. The two
 // numbers push each other along, so lowest is never over highest. Nothing here is replaced while it is used: a
@@ -107,33 +132,36 @@ function targetEditor(detail, save, label) {
   const { muscle } = detail;
   let range = { min: detail.target.min, max: detail.target.max };
   let queue = Promise.resolve();
-  // A part that opens and closes by height (app.css), so what is under it slides instead of jumping. Closed is inert.
-  const folding = (attributes, ...children) => h("div", { ...attributes, class: "target-fold", inert: true }, h("div", {}, children));
+  // A part that opens and closes (app.css). Closed is inert and takes no room.
+  const folding = (attributes, ...children) => h("div", { ...attributes, class: "target-fold", inert: true }, children);
   const show = (part, open) => { part.classList.toggle("is-open", open); part.inert = !open; };
   const toggle = button([label ?? h("span", { "data-region": "muscle-guide" }, detail.guideText), svgIcon("chevron", { size: 16 })], {
     class: "target-open", "data-action": "target-open", "aria-expanded": "false", "aria-controls": "target-editor",
     onClick: () => {
       const open = editor.inert;
-      show(editor, open);
-      toggle.setAttribute("aria-expanded", String(open));
-      ask(false);
+      slideUnder(editor, () => {
+        ask(false);
+        show(editor, open);
+        toggle.setAttribute("aria-expanded", String(open));
+      });
     },
   });
   const error = h("p", { class: "error", role: "alert", hidden: true });
   const numbers = {};
   const steps = [];
-  const resetRow = folding({}, button(`Reset to ${TARGET_RANGE.min}–${TARGET_RANGE.max}`, {
-    class: "target-line", "data-action": "target-reset",
-    onClick: () => { change({ ...TARGET_RANGE }); toggle.focus({ preventScroll: true }); }, // it folds itself away
-  }));
-  const everywhere = button("Use for every muscle", { class: "target-line", "data-action": "target-all", onClick: () => { ask(true); keep.focus({ preventScroll: true }); } });
+  const isDefault = () => range.min === TARGET_RANGE.min && range.max === TARGET_RANGE.max;
+  // Always there, dimmed when there is nothing to reset, so a tap on a number never changes the card's height.
+  const reset = button(`Reset to ${TARGET_RANGE.min}–${TARGET_RANGE.max}`, {
+    class: "target-line", "data-action": "target-reset", onClick: () => { if (!isDefault()) change({ ...TARGET_RANGE }); },
+  });
+  const everywhere = button("Use for every muscle", { class: "target-line", "data-action": "target-all", onClick: () => { slideUnder(editor, () => ask(true)); keep.focus({ preventScroll: true }); } });
   const question = h("p", {});
-  const keep = button("Cancel", { "data-action": "target-all-cancel", onClick: () => { ask(false); everywhere.focus({ preventScroll: true }); } });
+  const keep = button("Cancel", { "data-action": "target-all-cancel", onClick: () => { slideUnder(editor, () => ask(false)); everywhere.focus({ preventScroll: true }); } });
   const confirm = folding({ role: "alertdialog", "aria-label": "Confirm use for every muscle", "data-region": "target-confirm" },
     h("div", { class: "target-confirm" },
       question,
       keep,
-      button("Apply", { class: "primary", "data-action": "target-all-confirm", onClick: () => { ask(false); store(null); everywhere.focus({ preventScroll: true }); } })));
+      button("Apply", { class: "primary", "data-action": "target-all-confirm", onClick: () => { slideUnder(editor, () => ask(false)); store(null); everywhere.focus({ preventScroll: true }); } })));
   const everywhereRow = folding({}, everywhere);
   function ask(open) {
     if (open) question.textContent = `Use ${range.min}–${range.max} for all ${TARGET_MUSCLES.length} muscles? Your other targets are replaced.`;
@@ -147,7 +175,7 @@ function targetEditor(detail, save, label) {
       if (numbers[key].textContent !== String(range[key])) numbers[key].replaceChildren(h("span", { "data-move": range[key] > was ? "up" : range[key] < was ? "down" : null }, range[key]));
     }
     for (const { key, by, element } of steps) element.setAttribute("aria-disabled", String(stepped(key, by) === null));
-    show(resetRow, range.min !== TARGET_RANGE.min || range.max !== TARGET_RANGE.max);
+    reset.setAttribute("aria-disabled", String(isDefault()));
     toggle.setAttribute("aria-label", `Change the weekly target, ${range.min} to ${range.max} sets`);
   }
   function stepped(key, by) {
@@ -158,7 +186,7 @@ function targetEditor(detail, save, label) {
   function change(next) {
     if (next === null) return;
     range = next;
-    ask(false);
+    if (!confirm.inert) slideUnder(editor, () => ask(false));
     draw();
     store(muscle);
   }
@@ -183,7 +211,7 @@ function targetEditor(detail, save, label) {
       h("span", { class: "target-stepper" }, step(-1, "minus", "down"), step(1, "plus", "up")));
   };
   const editor = folding({ id: "target-editor", role: "group", "aria-label": `Weekly target, ${detail.label}`, "data-region": "target-editor" },
-    h("div", { class: "target-card" }, row("min", "Lowest"), row("max", "Highest"), error, everywhereRow, confirm, resetRow)); // Reset last: nothing may move under a finger
+    h("div", { class: "target-card" }, row("min", "Lowest"), row("max", "Highest"), error, everywhereRow, confirm, reset));
   draw();
   ask(false);
   return { toggle, editor };

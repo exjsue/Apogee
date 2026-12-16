@@ -141,7 +141,8 @@
 - [x] 5. Detail panel for a tapped muscle (2026-10-25: src/domain/muscle-detail.js, src/ui/body-hit.js, body-view.js; read only). Open follow-ups: owner's phone check (Safari getScreenCTM/DOMPoint, VoiceOver, scroll into view at 390 and 320 px); in dark mode the selected outline is white on a white level-5 fill, so a selected above-target muscle is hard to tell from its neighbours (fixed in round 2 by a second, dark inner line; check on the phone); tap targets under 44 CSS px, the hit formula unchanged (see the Body step 5 hit-area line).
 - [ ] Body: when a panel opened from the text list stays open across a Front/Back change, Close does not return focus to the list button (the flag lives in the render closure). Keyboard only.
 - [x] 6. Editable targets. Done 2026-12-16 (DECISIONS.md): per muscle, from the guide line in the Body sidebar.
-  - [ ] Check on the iPhone: the plus and minus buttons, the colour change, and that the targets are there after closing the app.
+  - [x] Check on the iPhone: the plus and minus buttons, the colour change, and that the targets are there after closing the app (passed 2026-12-16; the animation was slightly laggy).
+  - [ ] Check on the iPhone that the target card now opens and the numbers change without lag.
   - [ ] Put the targets and the kg/lb setting in backups, as one backup-format step (John, 2026-12-16: not now).
 - [ ] 7. "Resting" muscle flag. Stored-data step: same process, run on Opus.
 - Rule for step 7: the Resting flag never changes history or totals (workouts, sets, volume and exports stay as logged). Turning it on or off shows an inline notice in the panel, not a modal.

@@ -4408,7 +4408,7 @@ rule("weekly target, 3d: the guide line opens it; each tap saves, and the number
     ctx.assert.ok(part("target-editor").inert, "closed at first");
     press("target-open");
     ctx.assert.ok(!part("target-editor").inert && action(panel, "target-open").getAttribute("aria-expanded") === "true");
-    ctx.assert.ok(action(panel, "target-reset").closest("[inert]") !== null, "nothing to reset yet");
+    ctx.assert.ok(action(panel, "target-reset").getAttribute("aria-disabled") === "true", "nothing to reset yet");
     const up = action(panel, "target-max-up");
     up.focus();
     for (let i = 0; i < 4; i += 1) click(up); // quick taps, none awaited: 24
@@ -4484,6 +4484,44 @@ rule("weekly target, 3d: at 320 px the editor fits the sidebar with 44 px button
     ctx.assert.equal(region(panelOf(root), "muscle-guide").textContent, "guide 10–20");
     ctx.assert.equal(region(panelOf(root), "target-min").textContent, "10", "the number goes back to what is stored");
   }, { width: 320 });
+});
+
+rule("weekly target, 3d: smooth on a phone: opening moves only transforms, a tap never changes the card's height, and the figure is drawn again only when a colour changes; with reduced motion nothing moves", async (ctx) => {
+  await with3d(ctx, async ({ root, frame, viewer }) => {
+    const win = frame.contentWindow;
+    const part = (name) => region(panelOf(root), name);
+    click($(root, '[data-action="muscle-open"][data-muscle="quads"]'));
+    const editor = part("target-editor");
+    const graph = part("muscle-graph");
+    const slides = () => [editor.firstElementChild, graph].map((element) => element.getAnimations().filter((a) => a.id === "slide"));
+    const reduced = win.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const opener = action(panelOf(root), "target-open");
+    click(opener);
+    const height = editor.offsetHeight;
+    ctx.assert.ok(height > 150, "open at its full height at once: no frame lays it out again");
+    if (reduced) ctx.assert.deepEqual(slides().map((list) => list.length), [0, 0], "reduced motion: at once");
+    else {
+      ctx.assert.deepEqual(slides().map((list) => list.length), [1, 1], "the card and what is under it slide");
+      for (const [slide] of slides()) for (const key of slide.effect.getKeyframes()) ctx.assert.ok(!("height" in key || "gridTemplateRows" in key || "marginTop" in key), "no property that needs a layout");
+      click(opener);
+      click(opener);
+      ctx.assert.deepEqual(slides().map((list) => list.length), [1, 1], "quick taps never pile slides up");
+    }
+    await waitFor(() => slides().flat().length === 0, "the slide is over");
+    for (let i = 0; i < 3; i += 1) await new Promise((done) => win.requestAnimationFrame(done)); // the stage's size is reported once, after it is drawn
+    viewer.step(500); // the zoom to the quads is over
+    viewer.step(16);
+    const before = viewer.stats().draws; // the test clock stands still: a wanted drawing is made at the next step
+    click(action(panelOf(root), "target-max-up")); // 21: 22 sets are still above
+    await waitFor(() => part("muscle-guide").textContent === "target 10–21", "saved");
+    viewer.step(16);
+    ctx.assert.equal(viewer.stats().draws, before, "no colour changed: the figure is not drawn again");
+    ctx.assert.equal(editor.offsetHeight, height, "Reset is there from the start, so nothing moves under a finger");
+    click(action(panelOf(root), "target-max-up")); // 22: in range
+    await waitFor(() => part("muscle-status").textContent === "in target range", "the label");
+    viewer.step(16);
+    ctx.assert.ok(viewer.stats().draws > before, "the new colour is drawn");
+  });
 });
 
 rule("weekly target, 2d: the diagram's shade and ring, the panel and the list follow the new target, and the diagram still takes taps", async (ctx) => {

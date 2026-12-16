@@ -882,14 +882,12 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 .muscle-panel .top-set { margin-bottom: 8px; }
 .muscle-panel .tile-note { display: block; }
 /* the weekly target: a quiet line with a chevron that opens one card, with a row per number and the two actions under
-   them. Sized for the 3D sidebar, 154 px of room at its narrowest. Parts open by height (.target-fold), see targetEditor. */
+   them. Sized for the 3D sidebar, 154 px of room at its narrowest. Parts open and close with .target-fold, see targetEditor. */
 .muscle-panel button.target-open { display: flex; align-items: center; align-self: flex-start; gap: 4px; min-height: 44px; margin: 4px 0 0; padding: 0; border: 0; background: none; color: var(--text-secondary); font-size: 0.875rem; -webkit-tap-highlight-color: transparent; }
 .target-open .icon { flex: none; color: var(--muted); }
 .target-open[aria-expanded="true"] .icon { transform: rotate(180deg); }
 .target-open[aria-expanded="true"] { color: var(--text); }
-.target-fold { display: grid; grid-template-rows: 0fr; opacity: 0; }
-.target-fold.is-open { grid-template-rows: 1fr; opacity: 1; }
-.target-fold > div { min-height: 0; overflow: hidden; }
+.target-fold:not(.is-open) { display: none; } /* the movement is slideUnder's (body-view.js): transforms, never heights */
 .target-card { max-width: 260px; margin: 4px 0 8px; border-radius: 12px; background: var(--surface-active); overflow: hidden; touch-action: manipulation; }
 .target-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; min-height: 60px; padding: 8px 8px 8px 12px; }
 .target-row + .target-row { border-top: 1px solid var(--line); }
@@ -909,6 +907,7 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 .target-card button.target-line { display: block; width: 100%; min-height: 44px; padding: 8px 12px; border-top: 1px solid var(--line); border-radius: 0; text-align: left; }
 .target-card button.target-line:active { background: #ffffff14; }
 .target-card button[data-action="target-reset"] { color: var(--text-secondary); }
+.target-card button[data-action="target-reset"][aria-disabled="true"] { color: var(--line-strong); background: none; }
 .target-card button:focus-visible { outline-offset: -3px; }
 .target-confirm { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
 .muscle-panel .target-confirm p { grid-column: 1 / -1; margin: 0; font-size: 13px; line-height: 18px; }
@@ -916,7 +915,6 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 .target-card button.primary { background: var(--accent); color: var(--accent-text); }
 .muscle-panel .target-card .error { margin: 0; padding: 8px 12px; border: 0; border-top: 1px solid var(--line); border-radius: 0; font-size: 13px; }
 @media (prefers-reduced-motion: no-preference) {
-  .target-fold { transition: grid-template-rows 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease-out; }
   .target-open .icon { transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1); }
   .target-step::before { transition: opacity 240ms ease-out; }
   .target-step:active::before { transition-duration: 0s; } /* lights up at once, fades out */

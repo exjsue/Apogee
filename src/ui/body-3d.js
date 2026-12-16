@@ -685,10 +685,12 @@ function createViewer(THREE, parts, lookup) {
   // is shown at once: the spread brings the colour in.
   let statusShown = false;
   function setStatus(map) {
+    let changed = !statusShown;
     for (const mesh of selectable) {
       const kind = map[mesh.name] ?? null;
       const { uniforms } = mesh.material;
       if (statusShown && kind === mesh.userData.status) continue;
+      changed = true;
       const colour = (k) => (k === null ? [0, 0, 0] : linear(STATUS_COLOURS[k]));
       if (statusShown) {
         uniforms.fromColor.value.fromArray(colour(mesh.userData.status));
@@ -701,7 +703,7 @@ function createViewer(THREE, parts, lookup) {
       else { uniforms.fromColor.value.copy(uniforms.toColor.value); uniforms.fromOn.value = uniforms.toOn.value; settle(mesh.userData.mix, 1); }
     }
     statusShown = true;
-    requestRender();
+    if (changed) requestRender(); // the same colours: nothing to draw (a target changes tap by tap)
   }
 
   // Select an app muscle (or nothing). Open: the camera, the body area and the caller's sidebar move together, 340 ms
