@@ -1,7 +1,7 @@
 // The History tab: finished workouts, newest first, with a detail that can be deleted.
 
 import { h, button, exerciseHeading, setMark } from "./dom.js";
-import { formatSetWeight, formatDateTime, formatCount, formatSetLine } from "../domain/format.js";
+import { formatSetWeight, formatDateTime, formatDateParts, formatCount, formatSetLine } from "../domain/format.js";
 import { isWarmupSet, setNumbers } from "../domain/workout-plan.js";
 import { draftFromWorkout, localDate } from "../domain/workout-edit.js";
 import { WEIGHT_UNITS, NAME_MAX_LENGTH } from "../domain/model.js";
@@ -417,22 +417,26 @@ async function list(ctx) {
     view.append(h("p", { class: "muted" }, "No finished workouts yet. Finish a workout on the New tab and it appears here."));
     return view;
   }
+  let month = null; // a heading before the first workout of each month
   view.append(h(
     "ul",
     { class: "history-list history-list--rows", "data-region": "history-list" },
-    workouts.map((workout) => h(
-      "li",
-      {},
-      button(
+    workouts.flatMap((workout) => {
+      const when = formatDateParts(workout.startedAt);
+      const heading = when.month === month ? [] : [h("li", { class: "history-month" }, when.month)];
+      month = when.month;
+      return [...heading, h("li", {}, button(
         [
+          h("span", { class: "history-day", "aria-hidden": "true" }, when.day), // the full date is in the text below, for screen readers
           // a named workout: the name is the title and the date goes small under it; an unnamed one is as before
           h("span", { class: "pick-name workout-name" }, workout.name ?? formatDateTime(workout.startedAt)),
-          workout.name === undefined ? null : h("span", { class: "pick-meta" }, formatDateTime(workout.startedAt)),
+          workout.name === undefined ? null : h("span", { class: "pick-meta visually-hidden" }, formatDateTime(workout.startedAt)),
           h(
             "span",
             { class: "pick-meta" },
             `${formatCount(workout.entryCount, "exercise")} · ${formatCount(workout.setCount, "set")}`,
           ),
+          workout.name === undefined ? null : h("span", { class: "history-time", "aria-hidden": "true" }, when.time),
         ],
         {
           class: "pick",
@@ -446,8 +450,8 @@ async function list(ctx) {
             return ctx.rerender();
           },
         },
-      ),
-    )),
+      ))];
+    }),
   ));
   return view;
 }

@@ -43,6 +43,8 @@ export const freshLogState = () => ({
   titleSave: null, // the save of a typed workout title still running; the next drawing waits for it
   confirmDeleteTemplateId: null,
   editingRestId: null,
+  activeSetId: null, // the unchecked set last typed in (activeSetId in set-rows.js)
+  templateMenuId: null, // the template whose Rename and Delete are shown
   editingSetId: null, // the checked set whose edit form is open
   menuExerciseId: null,
   menuFocusId: null, // the exercise whose three-dot button takes focus in the next drawing
@@ -319,7 +321,7 @@ function currentCard(ctx, session) {
   const log = ctx.state.log;
   const started = session.status.kind !== "none";
   const empty = !started && session.blocks.length === 0; // nothing open and nothing planned: the centred empty state
-  const card = h("section", { class: empty ? "card empty-state" : "card", "aria-label": "Current workout" });
+  const card = h("section", { class: empty ? "card empty-state" : "card workout", "aria-label": "Current workout" });
   if (empty) card.append(svgIcon("dumbbell", { size: 48, class: "empty-icon" })); // decoration only
   // The title row: with a workout open, the live elapsed time is at its right, an element of its own
   // with a reserved width, so a changing time cannot reflow the row.
@@ -335,6 +337,7 @@ function currentCard(ctx, session) {
       canName ? titleField(ctx, session.name ?? "") : "Current workout",
     ),
     elapsed,
+    started ? finishButton(ctx, session) : null,
   ));
   if (!started) {
     card.append(h("p", { class: "muted" }, "No workout in progress. Checking your first set starts one."));
@@ -351,49 +354,68 @@ function currentCard(ctx, session) {
     card.elapsed = elapsed;
     if (session.loggedCount === 0 && session.plannedCount === 0) card.append(h("p", { class: "muted" }, "No sets yet."));
   }
-  card.append(exerciseBlocks(ctx, session.blocks));
-  if (!started) return card;
-
-  if (log.confirmDiscard) {
-    card.append(discardConfirm(ctx, session.loggedCount));
+  const blocks = exerciseBlocks(ctx, session.blocks, lastLoggedExercise(session));
+  if (!started) {
+    card.append(blocks);
     return card;
   }
+  // Finish is in the title row, so its question is drawn right under it, above the exercises.
   if (log.confirmFinish && session.plannedCount > 0) {
-    card.append(finishConfirm(ctx, session.plannedCount));
+    card.append(finishConfirm(ctx, session.plannedCount), blocks);
     return card;
   }
   if (log.confirmFinishLogged) {
-    card.append(finishLoggedConfirm(ctx, session));
+    card.append(finishLoggedConfirm(ctx, session), blocks);
     return card;
   }
-  card.append(h(
-    "div",
-    { class: "actions" },
-    button("Finish workout", {
-      class: "primary",
-      "data-action": "finish",
-      disabled: session.loggedCount === 0,
-      onClick: () => {
-        if (session.plannedCount > 0) {
-          log.confirmFinish = true;
-          ctx.state.focus = '[data-action="cancel-finish"]';
-          return ctx.rerender();
-        }
-        log.confirmFinishLogged = true;
-        ctx.state.focus = '[data-action="keep-logging"]';
-        return ctx.rerender();
-      },
-    }),
-    button("Discard workout", {
-      class: "danger-outline",
-      "data-action": "discard",
-      onClick: () => {
-        log.confirmDiscard = true;
-        return ctx.rerender();
-      },
-    }),
-  ));
+  card.append(blocks);
   return card;
+}
+
+// Finish sits in the title row, which stays at the top of the screen while the exercises scroll. While a question is
+// open the button is gone, as before.
+function finishButton(ctx, session) {
+  const log = ctx.state.log;
+  if (log.confirmDiscard || (log.confirmFinish && session.plannedCount > 0) || log.confirmFinishLogged) return null;
+  return button("Finish", {
+    class: "finish-button",
+    "data-action": "finish",
+    "aria-label": "Finish workout",
+    disabled: session.loggedCount === 0,
+    onClick: () => {
+      if (session.plannedCount > 0) {
+        log.confirmFinish = true;
+        ctx.state.focus = '[data-action="cancel-finish"]';
+        return ctx.rerender();
+      }
+      log.confirmFinishLogged = true;
+      ctx.state.focus = '[data-action="keep-logging"]';
+      return ctx.rerender();
+    },
+  });
+}
+
+// Discard, at the very end of the New tab: the quiet one of the two, out of the way of logging.
+function discardButton(ctx) {
+  const log = ctx.state.log;
+  return button("Discard workout", {
+    class: "quiet-danger",
+    "data-action": "discard",
+    onClick: () => {
+      log.confirmDiscard = true;
+      ctx.state.focus = '[data-action="keep-workout"]'; // which also scrolls the question into sight
+      return ctx.rerender();
+    },
+  });
+}
+
+// The exercise of the set checked most recently, or null.
+function lastLoggedExercise(session) {
+  let [latest, id] = ["", null];
+  for (const entry of session.workout?.entries ?? []) {
+    for (const set of entry.sets) if (set.completedAt > latest) [latest, id] = [set.completedAt, entry.exerciseId];
+  }
+  return id;
 }
 
 // The title as a field that looks like the heading: tap it and type, no box and no Save button. Enter (Done) or leaving
@@ -525,7 +547,7 @@ function templateItem(ctx, template, isLast) {
     "li",
     {},
     h("span", { class: "pick-name" }, template.name),
-    h("span", { class: "pick-meta" }, ` · ${count}`),
+    h("span", { class: "pick-meta" }, h("span", { class: "visually-hidden" }, " · "), count),
   );
   if (log.renamingTemplateId === template.id) {
     item.append(renameForm(ctx, template, label));
@@ -535,11 +557,37 @@ function templateItem(ctx, template, isLast) {
     item.append(deleteTemplateConfirm(ctx, template, isLast));
     return item;
   }
-  item.append(h(
+  // Start beside the name; Rename and Delete behind the three-dot button, opened in place under the row.
+  const menuOpen = log.templateMenuId === template.id;
+  const menu = h(
     "div",
-    { class: "actions" },
+    { class: "actions template-menu", hidden: !menuOpen },
+    button("Rename", {
+        class: "small",
+        "data-action": "rename-template",
+        "data-template-id": template.id,
+        "aria-label": `Rename ${label}`,
+        onClick: () => {
+          Object.assign(log, { templateMenuId: template.id, renamingTemplateId: template.id, confirmDeleteTemplateId: null });
+          ctx.state.focus = '[data-field="template-name"]';
+          return ctx.rerender();
+        },
+      }),
+    button("Delete", {
+        class: "danger-outline small",
+        "data-action": "delete-template",
+        "data-template-id": template.id,
+        "aria-label": `Delete ${label}`,
+        onClick: () => {
+          Object.assign(log, { templateMenuId: template.id, confirmDeleteTemplateId: template.id, renamingTemplateId: null });
+          ctx.state.focus = '[data-action="cancel-delete-template"]';
+          return ctx.rerender();
+        },
+      }),
+  );
+  item.append(
     button("Start", {
-      class: "primary small",
+      class: "small",
       "data-action": "start-template",
       "data-template-id": template.id,
       "aria-label": `Start ${label}`,
@@ -552,29 +600,22 @@ function templateItem(ctx, template, isLast) {
         });
       },
     }),
-    button("Rename", {
-      class: "small",
-      "data-action": "rename-template",
+    button("⋮", {
+      class: "menu-button",
+      "data-action": "template-menu",
       "data-template-id": template.id,
-      "aria-label": `Rename ${label}`,
-      onClick: () => {
-        Object.assign(log, { renamingTemplateId: template.id, confirmDeleteTemplateId: null });
-        ctx.state.focus = '[data-field="template-name"]';
-        return ctx.rerender();
+      "aria-label": `Options for ${label}`,
+      "aria-expanded": String(menuOpen),
+      onClick: (event) => {
+        const opening = log.templateMenuId !== template.id;
+        log.templateMenuId = opening ? template.id : null;
+        for (const other of event.currentTarget.closest("ul").querySelectorAll(".template-menu")) other.hidden = other !== menu || !opening;
+        for (const other of event.currentTarget.closest("ul").querySelectorAll('[data-action="template-menu"]')) other.setAttribute("aria-expanded", String(opening && other === event.currentTarget));
       },
     }),
-    button("Delete", {
-      class: "danger-outline small",
-      "data-action": "delete-template",
-      "data-template-id": template.id,
-      "aria-label": `Delete ${label}`,
-      onClick: () => {
-        Object.assign(log, { confirmDeleteTemplateId: template.id, renamingTemplateId: null });
-        ctx.state.focus = '[data-action="cancel-delete-template"]';
-        return ctx.rerender();
-      },
-    }),
-  ));
+    menu,
+  );
+  item.classList.add("template-row");
   return item;
 }
 
@@ -1244,9 +1285,10 @@ export async function renderLogView(ctx) {
   }
   if (!inSheet) view.append(...lines);
 
-  if (templates.length > 0) view.append(templatesSection(ctx, templates));
+  // Templates are for starting: they come last while nothing is in progress, and are not drawn during a workout.
   if (session.status.kind === "stale") {
     view.append(staleCard(ctx, session));
+    if (templates.length > 0) view.append(templatesSection(ctx, templates));
     return view;
   }
   const card = currentCard(ctx, session);
@@ -1254,6 +1296,10 @@ export async function renderLogView(ctx) {
   const area = addExerciseArea(ctx, session, inSheet ? lines : []);
   if (log.pickerOpen) sheet = area;
   view.append(area);
+  if (session.status.kind === "none") {
+    if (templates.length > 0) view.append(templatesSection(ctx, templates));
+  } else if (log.confirmDiscard) view.append(discardConfirm(ctx, session.loggedCount));
+  else if (!log.confirmFinish && !log.confirmFinishLogged) view.append(discardButton(ctx));
   if (card.elapsed) startElapsed(ctx, card.elapsed, session.workout.startedAt);
   // Only a timer that is still running gets a ticker; an expired one is already done.
   if (session.timer !== null && isRunning(session.timer, session.nowMs)) startTicker(ctx, view, session.timer);

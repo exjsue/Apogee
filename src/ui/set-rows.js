@@ -21,6 +21,24 @@ export async function perform(ctx, action) {
   await ctx.rerender();
 }
 
+// ---- the active set: the next one to do, drawn brighter than the ones after it and with its rest time ----
+
+// Which unchecked row it is: the one the person last typed in, while it is still unchecked; else the next
+// unchecked set of the exercise logged last; else the first unchecked set on the screen. null when nothing is unchecked.
+function activeSetId(ctx, blocks, lastExerciseId) {
+  const planned = blocks.flatMap((block) => block.rows.filter((row) => row.kind !== "logged").map((row) => ({ id: row.id, exerciseId: block.exerciseId })));
+  const typedIn = planned.find((row) => row.id === ctx.state.log.activeSetId);
+  return (typedIn ?? planned.find((row) => row.exerciseId === lastExerciseId) ?? planned[0])?.id ?? null;
+}
+
+// Typing in another unchecked row makes it the active one, in place: no redraw, so the field keeps its focus.
+function makeActive(ctx, row) {
+  const item = row.closest("li.set-row");
+  ctx.state.log.activeSetId = item.dataset.setId;
+  for (const other of item.closest(".entries").querySelectorAll("li.set-row[data-active]")) if (other !== item) delete other.dataset.active;
+  item.dataset.active = "true";
+}
+
 // What the row's labels call it: "set 2" (its number among the working sets) or "warm-up set".
 const setName = (row) => (row.isWarmup ? "warm-up set" : `set ${row.number}`);
 
@@ -176,7 +194,9 @@ function restLine(ctx, row, index, exerciseName) {
       },
     });
   }
-  return h("div", { class: "rest-line", "data-timer-for": row.id }, time, icon);
+  // The running rest also shows as a bar (decoration: the time beside it says the same).
+  const bar = row.phase === "resting" ? h("progress", { class: "rest-bar", max: "1", value: row.fraction, "aria-hidden": "true" }) : null;
+  return h("div", { class: "rest-line", "data-timer-for": row.id }, time, icon, bar);
 }
 
 // ---- the cells of a row ----
@@ -227,8 +247,9 @@ function plannedCells(ctx, row, index, exerciseName) {
     weight,
     reps,
     unit,
-    weightCell: h("span", { class: "cell cell-weight" }, weight, h("span", { class: "unit-suffix" }, unit)),
-    repsCell: h("span", { class: "cell cell-reps" }, reps),
+    // labels, so a tap anywhere in the cell reaches the field however narrow its text is
+    weightCell: h("label", { class: "cell cell-weight" }, weight, h("span", { class: "unit-suffix" }, unit)),
+    repsCell: h("label", { class: "cell cell-reps" }, reps),
   };
 }
 
@@ -359,7 +380,7 @@ function moveLine(ctx, rows, index, exerciseName) {
   return h("div", { class: "move-line" }, direction("up", "Up", "▲", index - 1), direction("down", "Down", "▼", index + 1));
 }
 
-function setRow(ctx, row, index, exerciseName, rows, reordering) {
+function setRow(ctx, row, index, exerciseName, rows, reordering, active) {
   const { logger } = ctx.services;
   const logged = row.kind === "logged";
   // What changed since the last drawing, so that only that animates (see the motion block in
@@ -389,6 +410,7 @@ function setRow(ctx, row, index, exerciseName, rows, reordering) {
     "li",
     {
       class: "set-row", "data-set-id": row.id, "data-phase": row.phase, "data-kind": row.kind,
+      "data-active": active ? "true" : null, onFocusin: (event) => { if (event.target.matches("label.cell input")) makeActive(ctx, event.target); },
       "data-warmup": row.isWarmup ? "true" : null, "data-anim": added ? "add" : toggled ? (logged ? "check" : "uncheck") : null,
     },
     h(
@@ -569,7 +591,8 @@ function reorderBar(ctx, block) {
 }
 
 // One block per exercise: its header row, its rows and an Add set button (which shows no timer).
-export function exerciseBlocks(ctx, blocks) {
+export function exerciseBlocks(ctx, blocks, lastExerciseId = null) {
+  const active = activeSetId(ctx, blocks, lastExerciseId);
   const element = h(
     "div",
     { class: "entries", "data-region": "exercise-blocks" },
@@ -581,7 +604,7 @@ export function exerciseBlocks(ctx, blocks) {
       ctx.state.log.reorderExerciseId === block.exerciseId ? reorderBar(ctx, block) : null,
       setHead(),
       h("ol", { class: "sets" }, block.rows.map((row, index) => setRow(
-        ctx, row, index, block.exerciseName, block.rows, ctx.state.log.reorderExerciseId === block.exerciseId,
+        ctx, row, index, block.exerciseName, block.rows, ctx.state.log.reorderExerciseId === block.exerciseId, row.id === active,
       ))),
       button("Add set", {
         class: "small",
@@ -649,7 +672,10 @@ export function startTicker(ctx, container, timer) {
     if (element === undefined) return;
     const time = element.querySelector("button.rest-time");
     if (time !== null) time.textContent = formatRest(remainingSeconds(timer, at));
-    paintIcon(element.querySelector(".rest-icon"), "resting", fractionRemaining(timer, at));
+    const fraction = fractionRemaining(timer, at);
+    paintIcon(element.querySelector(".rest-icon"), "resting", fraction);
+    const bar = element.querySelector(".rest-bar");
+    if (bar !== null) bar.value = fraction;
   }
   const onVisible = () => {
     if (document.visibilityState === "visible") update();

@@ -15,13 +15,14 @@ import { freshBackupState } from "./backup-view.js";
 import { renderBodyView, freshBodyState } from "./body-view.js";
 import { renderSettingsView } from "./settings-view.js";
 import { loadBody3d } from "./body-3d.js";
+import { svgIcon } from "./svg-icon.js";
 import { isReminderDue, REMINDER_SNOOZE_DAYS } from "../domain/backup-reminder.js";
 
 const TABS = [
-  { id: "log", label: "New", render: renderLogView },
-  { id: "history", label: "History", render: renderHistoryView },
-  { id: "body", label: "Body", render: renderBodyView },
-  { id: "settings", label: "Settings", render: renderSettingsView },
+  { id: "log", label: "New", icon: "plus", render: renderLogView },
+  { id: "history", label: "History", icon: "clock", render: renderHistoryView },
+  { id: "body", label: "Body", icon: "person", render: renderBodyView },
+  { id: "settings", label: "Settings", icon: "sliders", render: renderSettingsView },
 ];
 
 export async function mountApp(root, services, { body3d = loadBody3d } = {}) {
@@ -49,11 +50,11 @@ export async function mountApp(root, services, { body3d = loadBody3d } = {}) {
       releasePage(); // the picker sheet's lock on the page; the New tab sets it again when it draws the sheet
     }
     state.tab = id;
-    tabBar.dataset.active = id; // the bar slides now, not when the render finishes
+    tabBar.dataset.active = id; // the icon lights up now, not when the render finishes
     await render();
   }
 
-  const tabButtons = TABS.map((tab) => button(tab.label, {
+  const tabButtons = TABS.map((tab) => button([svgIcon(tab.icon, { size: 26 }), h("span", { class: "visually-hidden" }, tab.label)], {
     class: "tab",
     "data-action": "tab",
     "data-tab": tab.id,
@@ -61,6 +62,15 @@ export async function mountApp(root, services, { body3d = loadBody3d } = {}) {
   }));
   const tabBar = h("nav", { class: "tabs", "aria-label": "Sections", "data-active": state.tab }, tabButtons);
   const view = h("main", { id: "view", tabindex: "-1" });
+
+  // While something is typed on a touch screen the tab bar gives its room to the keyboard (app.css). Worked out again
+  // after every drawing too, because a field that is removed does not always report losing focus.
+  const markTyping = () => {
+    const active = document.activeElement;
+    tabBar.classList.toggle("is-typing", active !== null && view.contains(active) && active.matches('input[type="text"], input[type="search"], textarea'));
+  };
+  view.addEventListener("focusin", markTyping);
+  view.addEventListener("focusout", markTyping);
 
   // The update banner. It appears only when a new version is waiting (or this
   // tab is running older code after another tab updated), and the only thing
@@ -146,8 +156,8 @@ export async function mountApp(root, services, { body3d = loadBody3d } = {}) {
     ),
     banner,
     reminder,
-    tabBar,
     view,
+    tabBar, // fixed at the bottom of the screen (app.css); last in the page, so it is also last in the tab order
   );
 
   // Every render in flight, so a caller (a test, mostly) can wait until the UI
@@ -291,6 +301,7 @@ export async function mountApp(root, services, { body3d = loadBody3d } = {}) {
       const target = view.querySelector(wanted);
       if (target) target.focus();
     }
+    markTyping();
   }
 
   await render();

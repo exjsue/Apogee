@@ -60,6 +60,8 @@
 - [ ] Profile model (age bracket, height, body weight)
 - [ ] Consider optional passphrase encryption for exports (requires owner approval)
 - [ ] Rest timer extras, feature-detected: Wake Lock while a timer runs, a sound at the end only after a tap unlocked audio (see the notes in DECISIONS.md); vibration is documented as unsupported on iOS Safari
+- [ ] Rest timer: +30 s and Skip while a rest is running (idea from the 2026-12-16 redesign).
+- [ ] **Verify on iPhone (new look):** the bottom bar clears the home indicator, the page does not jump when the keyboard opens, and Finish stays at the top while scrolling.
 - [x] A way to mark a set as warm-up on the Log tab (isWarmup exists in the data; warm-up sets already get no timer)
 - [ ] Planned (unchecked) sets live in meta, so they are not in a backup and are lost if site data is cleared; decide whether that is acceptable
 - [ ] **Verify on iPhone (first launch after the update):** the database upgrades in place with your existing workouts (export first and confirm it, because a failed upgrade is undone but an export is your safety net), then History and Settings (Backup section) show the same data, and Update Rest Timers in an exercise's three-dot menu changes only its unchecked sets

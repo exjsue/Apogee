@@ -1,7 +1,7 @@
 // The Backup section of the Settings tab: export, import and storage. Builds elements and calls the
 // backup module; file parsing, validation and the replace itself happen there.
 
-import { h, button } from "./dom.js";
+import { h, button, fold } from "./dom.js";
 import { inspectBackup } from "../backup/backup.js";
 import { describePersistence } from "../app/persistence.js";
 import { formatDateTime, formatCount } from "../domain/format.js";
@@ -260,7 +260,7 @@ export async function renderBackupView(ctx) {
     );
   }
 
-  view.append(h(
+  view.append(fold(ctx, "import", h(
     "section",
     { class: "card", "aria-label": "Import" },
     h("h2", {}, "Import"),
@@ -272,7 +272,7 @@ export async function renderBackupView(ctx) {
       onClick: () => check(textarea.value),
     }),
     previewRegion,
-  ));
+  )));
 
   // ---- storage ----
   // The status comes from the last check stored on this device (run on every launch).
@@ -304,10 +304,10 @@ export async function renderBackupView(ctx) {
       },
     }));
   }
-  view.append(storageCard);
+  view.append(fold(ctx, "storage", storageCard, storageCard.querySelector('[data-region="persist-status"]')));
 
   // ---- offline ----
-  if (ctx.services.offline) view.append(await offlineCard(ctx));
+  if (ctx.services.offline) view.append(fold(ctx, "offline", await offlineCard(ctx)));
   return view;
 }
 

@@ -48,3 +48,21 @@ export function setMark(number) {
     ".",
   ];
 }
+
+// Folds a section to one row: its heading becomes the row, the rest opens under it. What is open is remembered (memory
+// only) and anything used inside keeps it open, so a redraw never closes a section someone is working in.
+export function fold(ctx, key, section, beside = null) {
+  if (section === null) return null;
+  const open = (ctx.state.openSections ??= new Set());
+  const heading = section.querySelector("h2");
+  const row = h("summary", {}, heading, beside);
+  const details = h("details", { class: "fold" }, row, ...section.childNodes);
+  details.open = open.has(key);
+  details.addEventListener("toggle", () => { if (details.open) open.add(key); else open.delete(key); });
+  for (const type of ["click", "change", "input"]) {
+    section.addEventListener(type, (event) => { if (!row.contains(event.target)) open.add(key); }, { capture: true });
+  }
+  section.classList.add("folded");
+  section.replaceChildren(details);
+  return section;
+}

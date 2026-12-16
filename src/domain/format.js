@@ -94,6 +94,14 @@ export function formatDateTime(isoTimestamp, { locale, timeZone } = {}) {
   return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone }).format(date);
 }
 
+// The parts of a date the History list shows apart: "December 2026", "13" and "11:55 AM".
+export function formatDateParts(isoTimestamp, { locale, timeZone } = {}) {
+  const date = new Date(isoTimestamp);
+  if (Number.isNaN(date.getTime())) fail("not a valid timestamp");
+  const part = (options) => new Intl.DateTimeFormat(locale, { ...options, timeZone }).format(date);
+  return { month: part({ month: "long", year: "numeric" }), day: part({ day: "numeric" }), time: part({ timeStyle: "short" }) };
+}
+
 // A timed set's duration: "45 s" under a minute, else m:ss ("1:15") or h:mm:ss.
 export const formatSetDuration = (seconds) => (seconds < 60 ? `${seconds} s` : formatElapsed(0, seconds * 1000));
 

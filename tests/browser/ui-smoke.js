@@ -667,7 +667,7 @@ rule("ui: Edit in History: a refused value, a future date or a change from elsew
 const startButton = (root, id) => $(root, `[data-action="start-template"][data-template-id="${id}"]`);
 const templateButton = (root, name, id) => $(root, `[data-action="${name}"][data-template-id="${id}"]`);
 
-rule("ui: templates on the New tab: list with exercise counts, Start (refused while rows are planned or a workout runs), rename, delete with confirm", async (ctx) => {
+rule("ui: templates on the New tab: list with exercise counts, Start (refused while rows are planned, not drawn while a workout runs), rename, delete with confirm", async (ctx) => {
   const prepare = async (store) => {
     await store.saveTemplate({ id: "t-a", name: "Push", exercises: [{ exerciseId: BENCH, setCount: 3 }, { exerciseId: "seed-barbell-squat", setCount: 2 }] });
     await store.saveTemplate({ id: "t-b", name: "Push", exercises: [{ exerciseId: BENCH, setCount: 1 }] }); // same name, told apart by the count
@@ -700,9 +700,19 @@ rule("ui: templates on the New tab: list with exercise counts, Start (refused wh
     setValue(first.querySelector('[data-field="weight"]'), "100");
     click(first.querySelector('[data-action="toggle-set"]'));
     await waitFor(() => loggedRows(root).length === 1, "a logged set");
-    click(startButton(root, "t-b"));
-    await waitFor(() => errorText(root).includes("A workout is already running"), "the refusal");
+    await waitFor(() => region(root, "templates") === null, "the templates to go while a workout runs");
+    ctx.assert.equal(startButton(root, "t-b"), null, "no Start during a workout (the logger refuses too: tests/template-rules.js)");
     ctx.assert.equal(plannedRows(root).length, 4);
+    click(action(root, "discard"));
+    click(await waitFor(() => action(root, "confirm-discard"), "the discard question"));
+    await waitFor(() => region(root, "templates") !== null, "the templates again after the workout");
+
+    // Rename and Delete are behind the three-dot button
+    const hiddenMenu = () => templateButton(root, "rename-template", "t-b").getClientRects().length === 0;
+    ctx.assert.ok(hiddenMenu(), "Rename is not shown until the menu is opened");
+    click(templateButton(root, "template-menu", "t-b"));
+    ctx.assert.ok(!hiddenMenu(), "the menu shows Rename");
+    ctx.assert.equal(templateButton(root, "template-menu", "t-b").getAttribute("aria-expanded"), "true");
 
     // rename: an empty name is refused and the field stays; a good one is saved
     click(templateButton(root, "rename-template", "t-b"));
@@ -3464,46 +3474,60 @@ rule("reminder: Go to Backup opens Settings and focuses the Backup heading, from
   }, { prepare });
 });
 
-// ---- the tab bar's sliding indicator (the nav's ::after, placed by data-active) ----
+// ---- the tab bar: icons only, the active one lit by data-active ----
 
-rule("tabs: after each switch the indicator sits under the active tab (left edge and width), passes taps through, and tapping the active tab changes nothing", async (ctx) => {
+rule("tabs: four equal icon buttons with names for screen readers, only the active one is lit, and tapping the active tab changes nothing", async (ctx) => {
   await withApp(ctx, async ({ root, frame }) => {
     const win = frame.contentWindow;
     const nav = $(root, "nav.tabs");
-    const settled = () => Promise.allSettled(nav.getAnimations({ subtree: true }).map((a) => a.finished)); // the slide is over
-    const check = async (tab) => {
-      await settled();
-      ctx.assert.equal(nav.dataset.active, tab, `data-active after going to ${tab}`);
-      const bar = win.getComputedStyle(nav, "::after");
-      const barLeft = nav.getBoundingClientRect().left + new win.DOMMatrix(bar.transform).m41;
-      const target = $(root, `[data-action="tab"][data-tab="${tab}"]`).getBoundingClientRect();
-      ctx.assert.ok(Math.abs(barLeft - target.left) <= 1, `${tab}: bar left ${barLeft} vs tab left ${target.left}`);
-      ctx.assert.ok(Math.abs(parseFloat(bar.width) - target.width) <= 1, `${tab}: bar width ${bar.width} vs tab width ${target.width}`);
-    };
-    ctx.assert.equal(win.getComputedStyle(nav, "::after").pointerEvents, "none", "the bar must not swallow taps");
-    // Four equal tabs: their widths and the three gaps fill the nav, and the bar is one tab wide.
     const tabs = [...nav.querySelectorAll('[data-action="tab"]')];
-    ctx.assert.equal(tabs.length, 4);
+    ctx.assert.deepEqual(tabs.map((tab) => tab.textContent), ["New", "History", "Body", "Settings"], "the names are still in the buttons");
+    for (const tab of tabs) {
+      ctx.assert.ok(tab.querySelector("svg").getBoundingClientRect().width >= 20, `${tab.textContent}: an icon`);
+      ctx.assert.ok(tab.querySelector("span").getBoundingClientRect().width <= 1, `${tab.textContent}: the name is not drawn`);
+      ctx.assert.ok(tab.getBoundingClientRect().height >= 44, `${tab.textContent}: at least 44 px high`);
+    }
     const gap = parseFloat(win.getComputedStyle(nav).columnGap);
     const widths = tabs.map((tab) => tab.getBoundingClientRect().width);
+    ctx.assert.ok(Math.max(...widths) - Math.min(...widths) <= 1, "equal tabs");
     ctx.assert.ok(Math.abs(widths.reduce((a, b) => a + b, 0) + 3 * gap - nav.getBoundingClientRect().width) <= 1, "four tabs and three gaps fill the nav");
-    ctx.assert.ok(Math.abs(parseFloat(win.getComputedStyle(nav, "::after").width) - widths[0]) <= 1, "the bar is one tab wide");
+    ctx.assert.ok(Math.abs(nav.getBoundingClientRect().bottom - win.innerHeight) <= 1, "at the bottom of the screen");
+    const check = async (active) => {
+      await Promise.allSettled(nav.getAnimations({ subtree: true }).map((a) => a.finished));
+      ctx.assert.equal(nav.dataset.active, active, `data-active after going to ${active}`);
+      const colors = new Map(tabs.map((tab) => [tab.dataset.tab, win.getComputedStyle(tab).color]));
+      const grey = new Set([...colors].filter(([id]) => id !== active).map(([, color]) => color));
+      ctx.assert.equal(grey.size, 1, `${active}: the other three share one colour`);
+      ctx.assert.ok(!grey.has(colors.get(active)), `${active}: its icon is lit`);
+      ctx.assert.deepEqual(tabs.filter((tab) => tab.getAttribute("aria-current") === "page").map((tab) => tab.dataset.tab), [active]);
+    };
     await check("log");
-    // Positive control for the waits in check(): when motion is allowed the slide really runs (so settled() waits for
-    // something); under reduced motion there is none.
-    click($(root, '[data-action="tab"][data-tab="history"]'));
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    ctx.assert.equal(nav.getAnimations({ subtree: true }).length > 0, !reduced, "the slide runs only when motion is allowed");
     for (const tab of ["history", "body", "settings", "log"]) {
       await goToTab(root, tab);
       await check(tab);
     }
     await goToTab(root, "settings");
-    await check("settings");
     click($(root, '[data-action="tab"][data-tab="settings"]')); // already active
     await goToTab(root, "settings");
     await check("settings");
   }, { width: 320 });
+});
+
+rule("styles: the next set is a plain row like the others (no box), and typing in a later one makes it the next", async (ctx) => {
+  await withApp(ctx, async ({ root, frame }) => {
+    const win = frame.contentWindow;
+    click(await waitFor(() => startButton(root, "t-a"), "the template"));
+    await waitFor(() => plannedRows(root).length === 3, "three unchecked rows");
+    const active = () => plannedRows(root).map((row) => row.dataset.active === "true");
+    ctx.assert.deepEqual(active(), [true, false, false], "the first unchecked set");
+    const size = (row) => win.getComputedStyle(row.querySelector('[data-field="weight"]')).fontSize;
+    ctx.assert.equal(new Set(plannedRows(root).map(size)).size, 1, "same number size in every row");
+    ctx.assert.equal(win.getComputedStyle(plannedRows(root)[0]).backgroundColor, "rgba(0, 0, 0, 0)");
+    const field = plannedRows(root)[2].querySelector('[data-field="weight"]');
+    field.focus();
+    ctx.assert.deepEqual(active(), [false, false, true], "the set being typed in");
+    ctx.assert.equal(field.ownerDocument.activeElement, field, "the field keeps its focus");
+  }, { prepare: (store) => store.saveTemplate({ id: "t-a", name: "Push", exercises: [{ exerciseId: BENCH, setCount: 3 }] }), width: 390 });
 });
 
 // ---- the Body tab's diagram ----
@@ -6112,6 +6136,7 @@ rule("styles: every small button drawn is at least 44 px high (the backup remind
       return buttons.length;
     };
     await waitFor(() => region(root, "backup-reminder") && !region(root, "backup-reminder").hidden && action(root, "start-template"), "the reminder and the template");
+    click(action(root, "template-menu")); // Rename and Delete are behind it
     ctx.assert.ok(measure("New") >= 5, "the reminder's two buttons and the template's three");
     click(action(root, "rename-template"));
     await waitFor(() => action(root, "save-rename-template"), "the rename form");

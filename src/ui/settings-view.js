@@ -3,7 +3,7 @@
 // never what is stored), the user's hidden exercises, the Strong import (strong-view.js), then the Backup section
 // (backup-view.js).
 
-import { h, button } from "./dom.js";
+import { h, button, fold } from "./dom.js";
 import { WEIGHT_UNITS } from "../domain/model.js";
 import { renderBackupView } from "./backup-view.js";
 import { renderStrongImport } from "./strong-view.js";
@@ -132,20 +132,21 @@ export async function renderSettingsView(ctx) {
   // Nor may a failure in the hidden list.
   let hiddenSection;
   try {
-    hiddenSection = await hiddenExercisesSection(ctx);
+    hiddenSection = fold(ctx, "hidden", await hiddenExercisesSection(ctx));
   } catch (error) {
     hiddenSection = h("p", { class: "error", role: "alert" }, `The hidden exercises could not be shown: ${error.message}`);
   }
   // Nor may a failure in the Strong import (an add-only import, kept apart from Backup's replace-everything one).
   let strongSection;
   try {
-    strongSection = renderStrongImport(ctx);
+    strongSection = fold(ctx, "strong", renderStrongImport(ctx));
   } catch (error) {
     strongSection = h("p", { class: "error", role: "alert" }, `The Strong import could not be shown: ${error.message}`);
   }
   return h(
     "section",
     { class: "view", "aria-label": "Settings" },
+    h("h2", { class: "page-title" }, "Settings"),
     h(
       "div",
       { class: "card", "aria-label": "Weight unit" },

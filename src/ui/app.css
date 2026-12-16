@@ -20,6 +20,11 @@
   --focus: #7ab0ff;
   --warmup-bg: #123352; /* the warm-up W: dark blue; text on it 8.34:1 */
   --warmup-text: #a8d4ff;
+  --surface-active: #24262a; /* quiet filled buttons and fields */
+  --timer: #80b4ff; /* the running rest; with the warm-up, the only blue */
+  --divider: #303236;
+  --suggested: #b9bdc5; /* a suggested weight or reps, in the next set */
+  --tab-bar: 52px; /* the bottom tab bar without the phone's own safe area */
   --figure-head-fill: #0d0d0f; /* the Body diagram's head: dark, grey outline */
   --figure-head-line: #8a8980;
   --figure-pelvis-fill: #141416; /* the front view's pelvis: quiet, an outline only a little lighter than the page, not a muscle */
@@ -41,7 +46,7 @@
 
 * { box-sizing: border-box; }
 
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; scroll-padding: 64px 0 calc(var(--tab-bar) + 16px + env(safe-area-inset-bottom, 0px)); } /* clear of the title row and the tab bar */
 
 body {
   margin: 0;
@@ -55,11 +60,11 @@ body {
 #app {
   max-width: 40rem;
   margin: 0 auto;
-  padding: 0 var(--gutter) 48px;
+  padding: env(safe-area-inset-top, 0px) calc(var(--gutter) + env(safe-area-inset-right, 0px)) calc(var(--tab-bar) + 32px + env(safe-area-inset-bottom, 0px)) calc(var(--gutter) + env(safe-area-inset-left, 0px));
 }
 
 h1, h2, h3 { line-height: 1.2; margin: 0; }
-h1 { font-size: 1.25rem; }
+h1 { font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
 h2 { font-size: 1.125rem; margin-bottom: 8px; }
 h3 { font-size: 1rem; margin: 12px 0 4px; }
 p { margin: 8px 0; }
@@ -76,7 +81,7 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 0 8px;
+  padding: 10px 0 2px;
 }
 
 .units { display: flex; }
@@ -98,51 +103,57 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
   font-weight: 600;
 }
 
+/* The tab bar, fixed at the bottom of the screen. Its background runs the full width; the tabs keep to the page column. */
 .tabs {
   --tab-gap: 4px;
-  position: relative;
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 3;
   display: flex;
   gap: var(--tab-gap);
-  margin-bottom: 16px;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
-
-/* The active-tab pill: one indicator laid over the active tab (a 1px light border, no fill, so the label shows
-   through), placed by data-active (set by app.js). The offsets assume exactly four equal-width tabs; change them
-   if tabs are added or made unequal. */
-.tabs::after {
+.tabs::before {
   content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
+  position: fixed;
+  right: 0;
   bottom: 0;
-  width: calc((100% - 3 * var(--tab-gap)) / 4);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
-  box-sizing: border-box; /* pseudo-elements do not get the global rule; or the border would widen the pill and its slide steps */
-  pointer-events: none; /* or it would swallow taps on the tab under it */
+  left: 0;
+  z-index: -1;
+  height: calc(var(--tab-bar) + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--divider);
+  background: var(--bg);
 }
-.tabs[data-active="history"]::after { transform: translateX(calc(100% + var(--tab-gap))); }
-.tabs[data-active="body"]::after { transform: translateX(calc(2 * (100% + var(--tab-gap)))); }
-.tabs[data-active="settings"]::after { transform: translateX(calc(3 * (100% + var(--tab-gap)))); }
+/* On a touch screen the bar gives its room to the keyboard while something is typed. */
+@media (pointer: coarse) {
+  .tabs.is-typing { visibility: hidden; }
+}
 
+/* Icons only: the names are in the buttons for screen readers. The active one is white, the rest are grey. */
 .tab {
-  flex: 1;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
   min-width: 0; /* four tabs fit a 320 px screen: the button padding must not set their minimum width */
-  padding: 8px 2px;
-  overflow-wrap: anywhere;
-  min-height: 44px;
-  border: 1px solid transparent; /* the same size as the pill's border, so the label sits centred in it */
-  border-radius: var(--radius-pill);
+  min-height: var(--tab-bar);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
   background: none;
   color: var(--muted);
-  font: inherit;
   -webkit-tap-highlight-color: transparent;
 }
 .tab:focus-visible { outline-offset: -3px; } /* inside the tab: clear of its neighbours */
-.tab[aria-current="page"] {
-  color: var(--text);
-  font-weight: 600;
-}
+/* data-active changes on the tap itself, before the screen is drawn */
+.tabs[data-active="log"] [data-tab="log"],
+.tabs[data-active="history"] [data-tab="history"],
+.tabs[data-active="body"] [data-tab="body"],
+.tabs[data-active="settings"] [data-tab="settings"] { color: var(--text); }
 
 /* cards and layout */
 
@@ -659,9 +670,6 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
   /* switching tabs */
   .view[data-anim="tab"] { animation: fade-in var(--motion-tab) ease-out; }
 
-  /* the tab bar's indicator slides to the tapped tab (under reduced motion it jumps) */
-  .tabs::after { transition: transform var(--motion-tab) ease-out; }
-
   /* the three-dot menu, notices, and the questions and forms that open in place (marked by renderNow);
      banners appear when they stop being hidden, and the pull-to-refresh question is created once */
   [data-anim="in"], .banner, .pull-confirm { animation: fade-in var(--motion) ease-out; }
@@ -1143,7 +1151,8 @@ button.rest-time {
 .set-editor .edit-actions button { width: 100%; min-height: 44px; }
 .set-editor .error { margin: 8px 0 0; }
 .rest-preview { min-width: 3.25rem; font-variant-numeric: tabular-nums; color: var(--muted); }
-.entry > button[data-action="add-set"] { min-height: 44px; margin-top: 2px; }
+.entry > button[data-action="add-set"] { width: 100%; min-height: 44px; margin-top: 8px; border-color: transparent; background: var(--surface-active); }
+.entry > button[data-action="add-set"]::before { content: "+" / ""; margin-right: 8px; }
 
 /* Done: the whole row is greyed with the muted colour (checked for contrast in
    tests/rest-timer.test.js), the time reads 0:00 and the outline is gone. */
@@ -1221,3 +1230,146 @@ html { overscroll-behavior-y: contain; }
   max-width: 40rem;
   margin: 0 auto;
 }
+
+/* ---- the quiet black-and-white look: lines instead of boxes ----
+   Kept together here: page titles, the New tab, the lists, a workout's detail and Settings. */
+
+.view > h2:first-child, .view > .page-title, .view > .workout-name { margin: 4px 0 12px; font-size: 1.875rem; font-weight: 700; letter-spacing: -0.02em; }
+.detail-bar ~ h2, .detail-bar ~ .workout-name { margin: 12px 0 0; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+
+/* A workout in progress: no box. The title row stays at the top of the screen while the exercises scroll. */
+.card.workout, .card.empty-state { margin-bottom: 8px; padding-inline: 0; border: 0; border-radius: 0; background: none; }
+.card.workout { padding-top: 0; }
+.workout .card-head {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 2;
+  align-items: center;
+  gap: 10px;
+  margin: 0 calc(var(--gutter) / -2);
+  padding: 4px calc(var(--gutter) / 2);
+  background: var(--bg);
+}
+.workout .card-head h2 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+.workout .elapsed { min-width: 6ch; color: var(--text-secondary); }
+.finish-button { flex: none; padding: 8px 14px; border-color: var(--text); background: none; font-weight: 600; }
+.workout .started-line { margin: 0; font-size: 0.8125rem; }
+.workout > .confirm { position: sticky; top: calc(60px + env(safe-area-inset-top, 0px)); z-index: 2; margin: 8px 0; background: var(--bg); } /* in sight wherever the page is scrolled */
+button.quiet-danger { display: block; margin: 20px auto 0; border-color: transparent; background: none; color: var(--danger); }
+[data-region="picker-sheet"] + button.quiet-danger { margin-top: 8px; }
+
+.workout .entry { margin-top: 12px; }
+.workout .entry + .entry { margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--divider); }
+.workout .entry-head h3 { margin: 4px 0; font-size: 1.1875rem; font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.workout .entry-head button.menu-button, .template-row > button.menu-button { border-color: transparent; background: none; }
+
+/* Every set is the same plain line, and nothing moves or grows as sets are checked. The next set is told apart by
+   light alone: its ring and number are white, the ones after it are grey. Its rest time is the small line under it. */
+.workout .set-grid { column-gap: 4px; }
+.workout .sets li.set-row { padding: 3px 0; border-bottom: 1px solid var(--divider); color: var(--text); font-size: 1.1875rem; }
+.workout .sets li.set-row:last-child { border-bottom: 0; }
+.workout .sets .cell-text { font-weight: 600; }
+.set-row .rest-icon { display: none; }
+.set-row:is([data-phase="done"], [data-phase="template"]):not([data-active]) .rest-line:not(.editing) { display: none; }
+.set-row[data-phase="done"] button.check-toggle { --check-ring: var(--text); --check-fill: var(--text); }
+.workout .cell input { padding: 0 6px; border-color: transparent; background: transparent; font-size: 1.1875rem; font-weight: 600; }
+.workout .cell input::placeholder { color: var(--muted); font-weight: 500; }
+.workout .cell input:focus-visible { outline: 0; background: var(--surface-active); box-shadow: inset 0 -2px var(--focus, var(--timer)); } /* typed in: a quiet fill with a blue line under it */
+.workout .cell .unit-suffix { margin-left: -4px; font-size: 1.1875rem; color: var(--muted); }
+.set-row[data-kind="planned"]:not([data-active]) button.set-num { color: var(--muted); }
+.set-row[data-active] .cell input::placeholder, .set-row[data-active] .unit-suffix { color: var(--suggested); }
+.set-row[data-active] button.check-toggle { --check-ring: var(--text); }
+/* The field is as wide as its text where the browser can do it, so the unit sits beside the number; elsewhere it fills
+   the cell and the unit is at its end. */
+@supports (field-sizing: content) {
+  .workout .cell-weight:not(.cell-text) { justify-content: center; }
+  .workout .cell-weight > input { field-sizing: content; width: auto; max-width: calc(100% - 1.25rem); min-width: 1.5ch; }
+}
+/* Nothing typed and nothing suggested (a first time with this exercise): a filled field, so it reads as one to fill in. */
+.workout .set-row[data-kind="planned"] .cell input:is(:not([placeholder]), [placeholder=""]) { width: 3.25rem; min-width: 0; border-width: 5px 0; background: var(--surface-active) padding-box; }
+.workout .set-row[data-kind="planned"] .cell:has(> input:is(:not([placeholder]), [placeholder=""])) { justify-content: center; }
+.workout .set-row[data-kind="planned"] .cell input:is(:not([placeholder]), [placeholder=""]) + .unit-suffix { margin-left: 4px; }
+@media (max-width: 359px) {
+  .workout .sets li.set-row, .workout .cell input, .workout .cell .unit-suffix { font-size: 1.0625rem; }
+}
+.set-row[data-phase="template"][data-active] .rest-line:not(.editing) { margin: -10px 0 -6px; padding-left: 48px; color: var(--muted); font-size: 0.8125rem; }
+.set-row button.rest-time::before { content: "Rest " / ""; white-space: pre; }
+.set-row[data-phase="template"] button.rest-time { padding: 0; text-align: left; text-decoration: none; }
+
+/* The running rest, under the set it belongs to: the time and a bar that empties, in blue. */
+.set-row[data-phase="resting"] .rest-line { padding: 0 8px 0 12px; color: var(--timer); font-size: 1rem; font-weight: 600; }
+.set-row[data-phase="resting"] button.rest-time { flex: none; padding: 0; text-align: left; text-decoration: none; }
+.rest-bar { flex: 1; min-width: 0; height: 6px; border: 0; border-radius: 3px; overflow: hidden; -webkit-appearance: none; appearance: none; background: var(--divider); color: var(--timer); }
+.rest-bar::-webkit-progress-bar { background: var(--divider); }
+.rest-bar::-webkit-progress-value { border-radius: 3px; background: var(--timer); }
+.rest-bar::-moz-progress-bar { border-radius: 3px; background: var(--timer); }
+
+/* Templates: the name and Start on one line, the rest behind the three-dot button. */
+section.card[data-region="templates"] { margin-top: 28px; padding: 0; border: 0; background: none; }
+.template-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 4px; align-items: center; padding: 10px 0; border-top: 1px solid var(--divider); }
+.history-list li.template-row { margin: 0; }
+.template-row .pick-name { grid-column: 1; font-size: 1.125rem; overflow-wrap: anywhere; }
+.template-row .pick-meta { grid-column: 1; grid-row: 2; }
+.template-row > button { grid-row: 1 / span 2; }
+.template-row > [data-action="start-template"] { grid-column: 2; min-width: 72px; border-color: transparent; background: var(--surface-active); font-weight: 600; }
+.template-row > button.menu-button { grid-column: 3; }
+.template-row > .template-menu { grid-column: 1 / -1; margin-top: 8px; }
+.card.empty-state { padding: 20px 0 8px; }
+
+/* Lists of rows: a line between rows, no boxes. */
+.history-list--rows button.pick, .pick-list--rows button.pick, .pick-list--rows .pick-row button.pick-variations, .pick-list--rows .pick-row button.menu-button {
+  border: 0; border-radius: 0; background: none;
+}
+.history-list--rows li, .pick-list--rows li { margin: 0; border-bottom: 1px solid var(--divider); }
+.pick-list--rows li.pick-open { margin: 0 0 0 19px; border-bottom: 0; border-left-color: var(--divider); }
+.pick-list--rows li.pick-group, .pick-list--rows li.pick-more { margin: 0; padding: 14px 0 8px; }
+.pick-list--rows li.pick-group { color: var(--text); font-size: 1rem; }
+.pick-list--rows button.pick { padding-left: 0; grid-template-columns: 28px minmax(0, 1fr); }
+.pick-list--rows .pick-icon { width: 28px; background: none; }
+.sheet > .sheet-panel { max-height: calc(100dvh - 12px - env(safe-area-inset-top, 0px)); background: var(--bg); }
+.sheet-panel > h2 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+.sheet-panel input[type="search"], .sheet-panel .pick-filters select { border-color: transparent; background: var(--surface-active); }
+
+/* History: the day in the margin, the workout beside it, under a heading for each month. */
+.history-list li.history-month { margin: 0; padding: 18px 0 8px; font-size: 1rem; font-weight: 600; }
+.history-list li.history-month:first-child { padding-top: 4px; }
+.history-list--rows button.pick {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-items: center;
+  align-content: center;
+  min-height: 64px;
+  padding: 8px 26px 8px 0;
+}
+.history-list--rows button.pick::after { right: 6px; }
+.history-day { grid-column: 1; grid-row: 1 / span 2; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.history-list--rows .pick-name { grid-column: 2; grid-row: 1; font-size: 1.0625rem; font-weight: 600; }
+.history-list--rows .pick-meta { grid-column: 2; grid-row: 2; }
+.history-time { grid-column: 3; grid-row: 1 / span 2; font-size: 0.8125rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+
+/* One workout: the exercises are separated by lines too. */
+.card.entry-card { margin: 0; border: 0; border-top: 1px solid var(--divider); border-radius: 0; background: none; padding-inline: 0; }
+.detail-bar { margin: 4px 0 0; }
+.detail-bar button { padding: 8px 11px; border-color: transparent; background: var(--surface-active); font-size: 0.875rem; }
+.detail-bar .delete-workout { background: none; }
+.entry-card h3 { font-size: 1.0625rem; }
+.entry-card .sets li { min-height: 40px; border-color: var(--divider); }
+.card.entry-card + .card.entry-card { margin-top: 4px; }
+.view > .muted { margin-top: 4px; margin-bottom: 0; }
+.detail-bar ~ .card.entry-card:not(.card.entry-card ~ .card.entry-card) { margin-top: 16px; }
+.pr-label { padding: 1px 8px; border-color: var(--text-secondary); color: var(--text); }
+
+/* Settings: sections under lines; a folded one is a single row. */
+.view[aria-label="Settings"] .card:not(.warning) { margin: 0; padding: 16px 0; border: 0; border-top: 1px solid var(--divider); border-radius: 0; background: none; }
+.view[aria-label="Settings"] .card.folded { padding: 0; }
+.section-divider { margin-top: 16px; padding-top: 20px; border-top-color: var(--divider); font-size: 1.1875rem; }
+.fold[open] { padding-bottom: 16px; }
+.fold > summary { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding-right: 26px; list-style: none; cursor: pointer; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary h2 { margin: 0; font-size: 1.0625rem; font-weight: 500; }
+.fold > summary p { margin: 0; font-size: 0.8125rem; text-align: right; color: var(--text-secondary); }
+.fold > summary strong { font-weight: 400; }
+.fold > summary::after { content: ""; position: absolute; top: 50%; right: 6px; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: translateY(-70%) rotate(45deg); }
+.fold[open] > summary::after { transform: translateY(-30%) rotate(225deg); }
+[data-region="app-version"] { margin: 20px 0 0; padding-top: 16px; border-top: 1px solid var(--divider); font-size: 0.8125rem; }
