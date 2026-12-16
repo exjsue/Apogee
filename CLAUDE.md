@@ -91,3 +91,4 @@ How the browser suite is run without touching the owner's Chrome or phone (used 
 ## Gotchas
 - Update on the phone by fully closing and reopening the Home Screen app, possibly twice.
 - Exports and backups never go in the repo.
+- Each release: set APP_VERSION in src/ui/settings-view.js (shown at the bottom of Settings) to the new tag, then rebuild the manifest, before the owner tags it.

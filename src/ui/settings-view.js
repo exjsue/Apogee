@@ -8,6 +8,9 @@ import { WEIGHT_UNITS } from "../domain/model.js";
 import { renderBackupView } from "./backup-view.js";
 import { renderStrongImport } from "./strong-view.js";
 
+// Shown at the bottom of Settings. Change it with each release, to match the tag.
+export const APP_VERSION = "0.9";
+
 const HEADING = '[data-region="hidden-exercises-heading"]';
 
 // Hidden exercises: each can be shown again, and one that nothing uses any more can be deleted for good, after a
@@ -154,5 +157,6 @@ export async function renderSettingsView(ctx) {
     strongSection,
     h("h2", { tabindex: "-1", "data-region": "backup-heading", class: "section-divider" }, "Backup"),
     backupSection,
+    h("p", { class: "muted", "data-region": "app-version" }, `Apogee ${APP_VERSION}`),
   );
 }
