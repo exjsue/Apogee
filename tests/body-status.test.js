@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { computeMuscleLoad } from "../src/domain/muscle-load.js";
-import { computeBodyStatus, TARGET_RANGE, WINDOW_DAYS, NEGLECTED_WEEKS } from "../src/domain/body-status.js";
+import { computeBodyStatus, normalizeTargets, withTarget, targetFor, positionOf, aboveTarget, TARGET_MUSCLES, TARGET_RANGE, WINDOW_DAYS, NEGLECTED_WEEKS } from "../src/domain/body-status.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.parse("2026-10-25T12:00:00.000Z");
@@ -109,4 +109,34 @@ test("the two loads are not changed", () => {
   const result = computeBodyStatus({ recent, longer });
   assert.equal(JSON.stringify({ recent, longer }), before);
   assert.equal(result.values.traps, 2);
+});
+
+// ---- the user's own weekly targets ----
+
+test("targets: anything missing, damaged or unknown falls back to 10 to 20 for that muscle alone", () => {
+  for (const bad of [undefined, null, "x", 7, [], { chest: null }, { chest: { min: 8 } }, { chest: { min: "8", max: 16 } }, { chest: { min: 16, max: 8 } },
+    { chest: { min: -1, max: 8 } }, { chest: { min: 0, max: 0 } }, { chest: { min: 8, max: 51 } }, { chest: { min: 8.5, max: 16 } }, { neck: { min: 1, max: 2 } }, { wings: { min: 1, max: 2 } }]) {
+    assert.deepEqual(normalizeTargets(bad), {}, JSON.stringify(bad));
+  }
+  const kept = normalizeTargets({ chest: { min: 8, max: 16, extra: 1 }, lats: { min: 9 }, quads: { min: 10, max: 20 } });
+  assert.deepEqual(kept, { chest: { min: 8, max: 16 } }, "a good one is kept beside a bad one, and the default is not stored");
+  assert.deepEqual([targetFor(kept, "chest"), targetFor(kept, "lats"), targetFor(undefined, "chest")], [{ min: 8, max: 16 }, TARGET_RANGE, TARGET_RANGE]);
+});
+
+test("targets: one muscle or every muscle can be set, the default clears it, the old targets are not changed, and bad input is refused", () => {
+  assert.ok(TARGET_MUSCLES.length === 19 && !TARGET_MUSCLES.includes("neck"));
+  const one = Object.freeze(withTarget({}, "chest", { min: 8, max: 16 }));
+  assert.deepEqual(withTarget(one, "lats", { min: 12, max: 12 }), { chest: { min: 8, max: 16 }, lats: { min: 12, max: 12 } });
+  assert.deepEqual(withTarget(one, "chest", TARGET_RANGE), {});
+  const all = withTarget(one, null, { min: 6, max: 12 });
+  assert.ok(Object.keys(all).length === 19 && all.chest.min === 6);
+  assert.deepEqual(withTarget(all, null, TARGET_RANGE), {});
+  assert.throws(() => withTarget({}, "neck", { min: 8, max: 16 }), /unknown muscle/);
+  for (const range of [null, { min: 9, max: 8 }, { min: 0, max: 0 }, { min: 1, max: 51 }, { min: 1.5, max: 3 }]) assert.throws(() => withTarget({}, "chest", range), /whole sets/);
+});
+
+test("targets: the position and the above list follow each muscle's own range, both ends included", () => {
+  const range = { min: 8, max: 12 };
+  assert.deepEqual([0, 7.5, 8, 12, 12.5].map((n) => positionOf(n, range)), [null, "below", "within", "within", "above"]);
+  assert.deepEqual(aboveTarget({ chest: 15, lats: 15, quads: 21 }, { chest: range }), ["chest", "quads"]);
 });

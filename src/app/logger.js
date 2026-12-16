@@ -884,7 +884,8 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     // The window before the recent one, [now - 14 days, now - 7 days): it ends where the recent one starts, so no set counts twice.
     const previous = load(nowAt - 2 * WINDOW_DAYS * DAY_MS, recentStart);
     // The detail panel's numbers come from the same reads: no read per tap.
-    const muscleDetails = buildMuscleDetails({ recent, previous, longer, exercises, now: nowAt });
+    const targets = await store.getMuscleTargets();
+    const muscleDetails = buildMuscleDetails({ recent, previous, longer, exercises, now: nowAt, targets });
     // Each detail's topSet (the Top set row): the month load picks the exercise, the finished sets give its sessions (any age).
     const sets = await store.listFinishedSetRecords();
     const unit = await store.getPreferredUnit();
@@ -902,7 +903,7 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
       const rows = [...detail.contributors.primary, ...detail.contributors.secondary, detail.topSet];
       detail.series = Object.fromEntries(rows.filter((row) => row.exerciseId !== null).map((row) => [row.exerciseId, seriesOf(row.exerciseId)]));
     }
-    return { ...computeBodyStatus({ recent, longer }), details: muscleDetails };
+    return { ...computeBodyStatus({ recent, longer, targets }), targets, details: muscleDetails };
   }
 
   // Personal records from the sets of finished workouts, in the preferred unit (src/domain/strength.js). Read only:
@@ -961,5 +962,6 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     startFromTemplate,
     getPreferredUnit: () => store.getPreferredUnit(),
     setPreferredUnit: (unit) => store.setPreferredUnit(unit),
+    setMuscleTarget: (muscle, range) => store.setMuscleTarget(muscle, range),
   };
 }

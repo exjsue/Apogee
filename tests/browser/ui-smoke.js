@@ -4396,6 +4396,116 @@ rule("body 3d: the list has every muscle once with its status in words, and the 
   });
 });
 
+const listText = (root, muscle) => $(root, `[data-action="muscle-open"][data-muscle="${muscle}"]`).textContent;
+
+rule("weekly target, 3d: the guide line opens it; each tap saves, and the number, label, dot, figure and list change together without a redraw; the default comes back with Reset", async (ctx) => {
+  await with3d(ctx, async ({ root, frame, store, viewer }) => {
+    const part = (name) => region(panelOf(root), name);
+    const press = (name) => click(action(panelOf(root), name));
+    click($(root, '[data-action="muscle-open"][data-muscle="quads"]'));
+    const panel = panelOf(root);
+    ctx.assert.equal(part("muscle-guide").textContent, "guide 10–20");
+    ctx.assert.ok(part("target-editor").inert, "closed at first");
+    press("target-open");
+    ctx.assert.ok(!part("target-editor").inert && action(panel, "target-open").getAttribute("aria-expanded") === "true");
+    ctx.assert.ok(action(panel, "target-reset").closest("[inert]") !== null, "nothing to reset yet");
+    const up = action(panel, "target-max-up");
+    up.focus();
+    for (let i = 0; i < 4; i += 1) click(up); // quick taps, none awaited: 24
+    ctx.assert.equal(part("target-max").textContent, "24", "the number follows the taps at once");
+    await waitFor(() => part("muscle-guide").textContent === "target 10–24", "all four taps saved");
+    ctx.assert.deepEqual(await store.getMuscleTargets(), { quads: { min: 10, max: 24 } });
+    ctx.assert.equal(part("muscle-status").textContent, "in target range", "22 sets");
+    ctx.assert.equal(part("muscle-position").textContent, "Within your target");
+    ctx.assert.equal(panel.closest(".muscle-sheet").dataset.status, "in");
+    ctx.assert.deepEqual(viewer.state().status.quads, [0, 1, 0], "the figure's colour");
+    ctx.assert.equal(listText(root, "quads"), "Quads: in target range");
+    ctx.assert.equal(listText(root, "hamstrings"), "Hamstrings: below target", "the others keep theirs");
+    ctx.assert.ok(panelOf(root) === panel && frame.contentDocument.activeElement === up, "nothing was redrawn and focus stayed");
+    press("target-reset");
+    await waitFor(() => part("muscle-guide").textContent === "guide 10–20", "the default again");
+    ctx.assert.deepEqual(await store.getMuscleTargets(), {});
+    ctx.assert.deepEqual([part("muscle-status").textContent, viewer.state().status.quads], ["above target", [0, 0, 1]]);
+    ctx.assert.equal(panelOf(root), panel, "the panel stayed open");
+  });
+});
+
+rule("weekly target, 3d: lowest and highest push each other and stop at the ends; every muscle only after the question; the targets are there after leaving Body", async (ctx) => {
+  await with3d(ctx, async ({ root, frame, store, viewer }) => {
+    const part = (name) => region(panelOf(root), name);
+    const press = (name) => click(action(panelOf(root), name));
+    const numbers = () => [part("target-min").textContent, part("target-max").textContent];
+    await store.setMuscleTarget("quads", { min: 1, max: 2 });
+    await goToTab(root, "history");
+    await goToTab(root, "body");
+    await waitFor(() => region(root, "body-list") !== null, "Body again");
+    click($(root, '[data-action="muscle-open"][data-muscle="quads"]'));
+    press("target-open");
+    ctx.assert.deepEqual(numbers(), ["1", "2"], "read back");
+    press("target-max-down"); press("target-max-down"); press("target-max-down");
+    ctx.assert.deepEqual(numbers(), ["1", "1"], "highest stops at 1");
+    ctx.assert.equal(action(panelOf(root), "target-max-down").getAttribute("aria-disabled"), "true");
+    press("target-min-up");
+    ctx.assert.deepEqual(numbers(), ["2", "2"], "lowest pushes highest");
+    press("target-min-down"); press("target-min-down"); press("target-min-down");
+    ctx.assert.deepEqual(numbers(), ["0", "2"], "lowest stops at 0");
+    press("target-all");
+    ctx.assert.ok(part("target-confirm").textContent.includes("Use 0–2 for all 19 muscles?"));
+    ctx.assert.equal(frame.contentDocument.activeElement, action(panelOf(root), "target-all-cancel"), "Cancel has focus");
+    press("target-all-cancel");
+    ctx.assert.ok(part("target-confirm").inert);
+    await waitFor(() => part("muscle-guide").textContent === "target 0–2", "saved");
+    ctx.assert.deepEqual(Object.keys(await store.getMuscleTargets()), ["quads"], "Cancel changed no other muscle");
+    press("target-all");
+    press("target-all-confirm");
+    await waitFor(() => listText(root, "hamstrings") === "Hamstrings: above target" || listText(root, "glutes") === "Glutes: above target", "the others follow");
+    ctx.assert.equal(Object.keys(await store.getMuscleTargets()).length, 19);
+    ctx.assert.deepEqual(viewer.state().status.glutes, [0, 0, 1]);
+  });
+});
+
+rule("weekly target, 3d: at 320 px the editor fits the sidebar with 44 px buttons, and a failed save says so and keeps the app's target", async (ctx) => {
+  await with3d(ctx, async ({ root, services }) => {
+    click($(root, '[data-action="muscle-open"][data-muscle="quads"]'));
+    click(action(panelOf(root), "target-open"));
+    const sheet = region(panelOf(root), "muscle-scroll");
+    ctx.assert.ok(sheet.scrollWidth <= sheet.clientWidth, "nothing runs out of the sidebar");
+    const side = sheet.getBoundingClientRect();
+    for (const item of region(panelOf(root), "target-editor").querySelectorAll("button")) {
+      const box = item.getBoundingClientRect();
+      if (box.width === 0) continue; // hidden
+      ctx.assert.ok(box.height >= 44 && box.width >= 44 && box.left >= side.left && box.right <= side.right, `${item.dataset.action}: ${box.width} x ${box.height}`);
+    }
+    services.logger.setMuscleTarget = async () => { throw new Error("disk full"); };
+    click(action(panelOf(root), "target-min-up"));
+    const error = region(panelOf(root), "target-editor").querySelector(".error");
+    await waitFor(() => !error.hidden, "the error");
+    ctx.assert.equal(error.textContent, "The target was not saved: disk full");
+    ctx.assert.equal(region(panelOf(root), "muscle-guide").textContent, "guide 10–20");
+    ctx.assert.equal(region(panelOf(root), "target-min").textContent, "10", "the number goes back to what is stored");
+  }, { width: 320 });
+});
+
+rule("weekly target, 2d: the diagram's shade and ring, the panel and the list follow the new target, and the diagram still takes taps", async (ctx) => {
+  await withApp(ctx, async ({ root, store }) => {
+    await goToTab(root, "body");
+    await waitFor(() => diagram(root), "the diagram");
+    tapDiagram(root, ...QUADS);
+    const quads = () => diagram(root).querySelector('g[data-muscle="quads"]');
+    ctx.assert.ok(quads().classList.contains("above") && quads().classList.contains("level-5"));
+    click(action(panelOf(root), "target-open"));
+    const up = action(panelOf(root), "target-max-up");
+    for (let i = 0; i < 20; i += 1) click(up);
+    await waitFor(() => region(panelOf(root), "muscle-guide").textContent === "target 10–40", "saved");
+    ctx.assert.ok(!quads().classList.contains("above") && quads().classList.contains("level-3") && quads().classList.contains("selected"), "22 of 40 is the middle shade, still selected");
+    ctx.assert.equal(region(panelOf(root), "muscle-position").textContent, "Within your target");
+    ctx.assert.equal(listText(root, "quads"), "Quads: medium");
+    ctx.assert.deepEqual(await store.getMuscleTargets(), { quads: { min: 10, max: 40 } });
+    tapDiagram(root, ...QUADS);
+    ctx.assert.equal(panelOf(root), null, "a tap on the new drawing closes it");
+  }, { prepare: seedBodyWorkouts, width: 390 });
+});
+
 rule("body 3d: a tap on the neck selects traps, marks and frames both, and opens Traps and neck; Back turns the figure and keeps it", async (ctx) => {
   await with3d(ctx, async ({ root, app, viewer }) => {
     tap3d(viewer, viewer.pointOn("neck"));

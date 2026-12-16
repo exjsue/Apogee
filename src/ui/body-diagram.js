@@ -54,12 +54,12 @@ function makeShape(ns, shape, className) {
 }
 
 // What each muscle on `view` is shown as, for the diagram's shading and for its text list. `max` is the value that gets
-// the darkest shade: a fixed reference from the caller, never the largest value in the map. `neglected` and `above`
+// the darkest shade: a fixed reference from the caller (one number, or a function of the muscle id), never the largest value in the map. `neglected` and `above`
 // are Sets of muscle ids. The word is the shade, then ", above target" and ", not trained in N weeks" where they
 // apply, so the markers are never colour alone.
 export function intensityLines({ values, view, max, neglected = new Set(), above = new Set() }) {
   return BODY_REGIONS[view].regions.map(({ muscle }) => {
-    const step = intensityStep(values[muscle] ?? 0, max);
+    const step = intensityStep(values[muscle] ?? 0, typeof max === "function" ? max(muscle) : max);
     const word = `${INTENSITY_WORDS[step]}${above.has(muscle) ? ", above target" : ""}${neglected.has(muscle) ? `, not trained in ${NEGLECTED_WEEKS} weeks` : ""}`;
     return { muscle, label: formatLabel(muscle), step, word };
   });

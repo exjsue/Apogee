@@ -435,6 +435,19 @@ rule("import: leaves the schema version and lastExportAt in meta alone", async (
   assert.deepEqual(stored, { key: "schemaVersion", value: SCHEMA_VERSION });
 });
 
+rule("weekly targets stay on the device: the export is the same with and without them, and an import leaves them alone", async (ctx) => {
+  const { assert } = ctx;
+  const { store, backup } = await openBackup(ctx);
+  await seedFull(store);
+  const before = parse(await backup.exportToText()).data;
+  await store.setMuscleTarget("chest", { min: 8, max: 16 });
+  const text = await backup.exportToText();
+  assert.deepEqual(parse(text).data, before);
+  assert.ok(!text.includes("muscleTargets"));
+  await backup.importFromText(incomingFile(), { confirmReplace: true });
+  assert.deepEqual(await store.getMuscleTargets(), { chest: { min: 8, max: 16 } });
+});
+
 rule("import: a workout with 50 sets round-trips", async (ctx) => {
   const { assert } = ctx;
   const { adapter, store, backup } = await openBackup(ctx);

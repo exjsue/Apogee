@@ -10,7 +10,7 @@
 
 import { foldNeckIntoTraps } from "./body-display.js";
 import { formatLabel, formatCount } from "./format.js";
-import { TARGET_RANGE, WINDOW_DAYS, NEGLECTED_WEEKS } from "./body-status.js";
+import { TARGET_RANGE, WINDOW_DAYS, NEGLECTED_WEEKS, positionOf, targetFor } from "./body-status.js";
 import { roundToHalf } from "./muscle-load.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -79,21 +79,36 @@ function balanceFor(muscle, values) {
   };
 }
 
+// The fields of a MuscleDetail that depend on its target, so a changed target updates them alone (the Body view does).
+export function targetFields(weighted, target) {
+  const custom = target.min !== TARGET_RANGE.min || target.max !== TARGET_RANGE.max;
+  const position = positionOf(weighted, target);
+  const word = { below: "Below", within: "Within", above: "Above" }[position];
+  return {
+    target: { min: target.min, max: target.max, custom },
+    position,
+    guideText: `${custom ? "target" : "guide"} ${target.min}–${target.max}`,
+    targetText: `${custom ? "Your" : "Default"} target: ${target.min} to ${target.max} weighted sets in ${WINDOW_DAYS} days`,
+    positionText: position === null ? null : `${word} ${custom ? "your" : "the default"} target`,
+  };
+}
+
 // recent, longer: loads made with detail: true; previous: any load. exercises: records or a Map by id (for the names).
 // Returns { muscleId: MuscleDetail } for every muscle the diagram draws (the neck is inside "traps"):
 //   muscle, label
 //   weighted, hasSets      weighted sets in the recent window; hasSets is false for 0 (the panel then says there are none)
-//   position               "below" | "within" | "above" the default target, or null when there are no sets
+//   target                 { min, max, custom }: the user's own for this muscle (custom) or the default
+//   position               "below" | "within" | "above" the target, or null when there are no sets
 //   targetText, positionText, weightedText
 //   weeklyValueText        the weekly row's number alone, "11"
 //   weekDeltaText          "+3 vs last wk" / "-3 vs last wk", the trend's own delta, only when the 7 days before had at
 //                          least 1 weighted set and the delta is not 0, else null
-//   guideText              "guide 10–20", the small line under the weekly number
+//   guideText              "guide 10–20", or "target 8–16" for the user's own; the small line under the weekly number
 //   daysSince, lastTrainedText   whole elapsed days since the latest counted set in the longer window (null when none)
 //   trend                  null when both windows are empty, else { current, previous, delta }
 //   contributors           { primary, secondary }, every { exerciseId, name, sets, weighted, text }, biggest first
 //   balance                null for muscles in no pair, else { first, second, ratio }
-export function buildMuscleDetails({ recent, previous, longer, exercises, now }) {
+export function buildMuscleDetails({ recent, previous, longer, exercises, now, targets = {} }) {
   if (recent?.breakdown === undefined || longer?.lastAt === undefined) throw new TypeError("recent and longer must be loads made with detail: true");
   const names = new Map((exercises instanceof Map ? [...exercises.values()] : exercises ?? []).map((exercise) => [exercise.id, exercise.name]));
   const values = totalsOf(recent);
@@ -106,20 +121,16 @@ export function buildMuscleDetails({ recent, previous, longer, exercises, now })
     const lastAt = times.length === 0 ? null : Math.max(...times);
     const weighted = values[muscle];
     const hasSets = weighted > 0;
-    const position = !hasSets ? null : weighted < TARGET_RANGE.min ? "below" : weighted > TARGET_RANGE.max ? "above" : "within";
     const delta = Math.round((weighted - before[muscle]) * 100) / 100;
     details[muscle] = {
       muscle,
       label: folded ? "Traps and neck" : formatLabel(muscle),
       weighted,
       hasSets,
-      position,
+      ...targetFields(weighted, targetFor(targets, muscle)),
       weeklyValueText: fmt(weighted),
       weekDeltaText: before[muscle] >= 1 && delta !== 0 ? `${signed(delta)} vs last wk` : null,
-      guideText: `guide ${TARGET_RANGE.min}–${TARGET_RANGE.max}`,
       weightedText: hasSets ? `${fmt(weighted)} weighted sets in the last ${WINDOW_DAYS} days` : `No sets in the last ${WINDOW_DAYS} days`,
-      targetText: `Default target: ${TARGET_RANGE.min} to ${TARGET_RANGE.max} weighted sets in ${WINDOW_DAYS} days`,
-      positionText: position === null ? null : `${position === "below" ? "Below" : position === "above" ? "Above" : "Within"} the default target`,
       daysSince: lastAt === null ? null : Math.max(0, Math.floor((now - lastAt) / DAY_MS)),
       lastTrainedText: lastTrainedText(lastAt, now),
       trend: weighted === 0 && before[muscle] === 0 ? null : { current: weighted, previous: before[muscle], delta },

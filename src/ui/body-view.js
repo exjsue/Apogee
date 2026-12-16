@@ -1,6 +1,6 @@
 // The Body tab: a muscle diagram, front or back, shaded from the weighted sets of the last WINDOW_DAYS days, with
 // markers for muscles not trained in NEGLECTED_WEEKS weeks and muscles above the target range. The numbers come from
-// logger.getMuscleStatus (read only; nothing is stored); every threshold is in src/domain/body-status.js.
+// logger.getMuscleStatus (only a weekly target is ever stored from here); every threshold is in src/domain/body-status.js.
 //
 // The data is loaded each time the tab is drawn, but not when only the Front/Back button was pressed: that redraw
 // reuses state.body.status (state.body.reuse), so a set logged a minute ago shows after leaving and re-entering.
@@ -23,10 +23,12 @@
 
 import { h, button } from "./dom.js";
 import { renderBodyDiagram, intensityLines, markSelected } from "./body-diagram.js";
+import { svgIcon } from "./svg-icon.js";
 import { BODY_REGIONS } from "./body-regions.js";
 import { resolveTap } from "./body-hit.js";
 import { statusFromDetails, STATUS_OF_POSITION } from "./body-3d.js";
-import { TARGET_RANGE, WINDOW_DAYS, NEGLECTED_WEEKS } from "../domain/body-status.js";
+import { TARGET_RANGE, TARGET_LIMITS, TARGET_MUSCLES, WINDOW_DAYS, NEGLECTED_WEEKS, aboveTarget, targetFor } from "../domain/body-status.js";
+import { targetFields } from "../domain/muscle-detail.js";
 import { localDate } from "../domain/workout-edit.js";
 import { formatCount } from "../domain/format.js";
 
@@ -97,9 +99,100 @@ function ratioTile(balance) {
   return tile(ratio === null ? "–" : `${ratio} : 1`, `${first.name} : ${second.name}`, { "data-region": "muscle-ratio" });
 }
 
+// The weekly target of one muscle: the button that opens it and the editor under it. Each tap saves at once (save
+// resolves when it is stored and the view is up to date), one after the other, so quick taps never cross. The two
+// numbers push each other along, so lowest is never over highest. Nothing here is replaced while it is used: a
+// clicked button that left the page would count as a click outside and close the panel.
+function targetEditor(detail, save, label) {
+  const { muscle } = detail;
+  let range = { min: detail.target.min, max: detail.target.max };
+  let queue = Promise.resolve();
+  // A part that opens and closes by height (app.css), so what is under it slides instead of jumping. Closed is inert.
+  const folding = (attributes, ...children) => h("div", { ...attributes, class: "target-fold", inert: true }, h("div", {}, children));
+  const show = (part, open) => { part.classList.toggle("is-open", open); part.inert = !open; };
+  const toggle = button([label ?? h("span", { "data-region": "muscle-guide" }, detail.guideText), svgIcon("chevron", { size: 16 })], {
+    class: "target-open", "data-action": "target-open", "aria-expanded": "false", "aria-controls": "target-editor",
+    onClick: () => {
+      const open = editor.inert;
+      show(editor, open);
+      toggle.setAttribute("aria-expanded", String(open));
+      ask(false);
+    },
+  });
+  const error = h("p", { class: "error", role: "alert", hidden: true });
+  const numbers = {};
+  const steps = [];
+  const resetRow = folding({}, button(`Reset to ${TARGET_RANGE.min}–${TARGET_RANGE.max}`, {
+    class: "target-line", "data-action": "target-reset",
+    onClick: () => { change({ ...TARGET_RANGE }); toggle.focus({ preventScroll: true }); }, // it folds itself away
+  }));
+  const everywhere = button("Use for every muscle", { class: "target-line", "data-action": "target-all", onClick: () => { ask(true); keep.focus({ preventScroll: true }); } });
+  const question = h("p", {});
+  const keep = button("Cancel", { "data-action": "target-all-cancel", onClick: () => { ask(false); everywhere.focus({ preventScroll: true }); } });
+  const confirm = folding({ role: "alertdialog", "aria-label": "Confirm use for every muscle", "data-region": "target-confirm" },
+    h("div", { class: "target-confirm" },
+      question,
+      keep,
+      button("Apply", { class: "primary", "data-action": "target-all-confirm", onClick: () => { ask(false); store(null); everywhere.focus({ preventScroll: true }); } })));
+  const everywhereRow = folding({}, everywhere);
+  function ask(open) {
+    if (open) question.textContent = `Use ${range.min}–${range.max} for all ${TARGET_MUSCLES.length} muscles? Your other targets are replaced.`;
+    show(confirm, open);
+    show(everywhereRow, !open);
+  }
+  function draw() {
+    for (const key of ["min", "max"]) {
+      const was = Number(numbers[key].textContent || range[key]);
+      // The new number comes from the side it moved to.
+      if (numbers[key].textContent !== String(range[key])) numbers[key].replaceChildren(h("span", { "data-move": range[key] > was ? "up" : range[key] < was ? "down" : null }, range[key]));
+    }
+    for (const { key, by, element } of steps) element.setAttribute("aria-disabled", String(stepped(key, by) === null));
+    show(resetRow, range.min !== TARGET_RANGE.min || range.max !== TARGET_RANGE.max);
+    toggle.setAttribute("aria-label", `Change the weekly target, ${range.min} to ${range.max} sets`);
+  }
+  function stepped(key, by) {
+    const value = range[key] + by;
+    if (value < (key === "min" ? TARGET_LIMITS.min : 1) || value > TARGET_LIMITS.max) return null;
+    return key === "min" ? { min: value, max: Math.max(value, range.max) } : { min: Math.min(value, range.min), max: value };
+  }
+  function change(next) {
+    if (next === null) return;
+    range = next;
+    ask(false);
+    draw();
+    store(muscle);
+  }
+  function store(which) {
+    const wanted = range;
+    queue = queue.then(() => save(which, wanted)).then(() => { error.hidden = true; }, (problem) => {
+      error.textContent = `The target was not saved: ${problem.message}`;
+      error.hidden = false;
+      range = { min: detail.target.min, max: detail.target.max }; // what is stored
+      draw();
+    });
+  }
+  const row = (key, name) => {
+    numbers[key] = h("span", { class: "target-value", "aria-live": "polite", "data-region": `target-${key}` });
+    const step = (by, icon, word) => {
+      const element = button(svgIcon(icon, { size: 18 }), { class: "target-step", "data-action": `target-${key}-${word}`, "aria-label": `${name}, one set ${by > 0 ? "more" : "fewer"}`, onClick: () => change(stepped(key, by)) });
+      steps.push({ key, by, element });
+      return element;
+    };
+    return h("div", { class: "target-row", role: "group", "aria-label": `${name} weekly sets` },
+      h("span", { class: "target-name" }, name), numbers[key],
+      h("span", { class: "target-stepper" }, step(-1, "minus", "down"), step(1, "plus", "up")));
+  };
+  const editor = folding({ id: "target-editor", role: "group", "aria-label": `Weekly target, ${detail.label}`, "data-region": "target-editor" },
+    h("div", { class: "target-card" }, row("min", "Lowest"), row("max", "Highest"), error, everywhereRow, confirm, resetRow)); // Reset last: nothing may move under a finger
+  draw();
+  ask(false);
+  return { toggle, editor };
+}
+
 // The tiles. The weekly sets tile is for the eye: the three full sentences (the total, where it is against the default
 // target, and the target itself) stay below it, visually hidden, so a screen reader loses nothing.
-function weeklyRow(detail) {
+function weeklyRow(detail, save) {
+  const { toggle, editor } = targetEditor(detail, save, "Change target");
   return h(
     "div",
     { class: "weekly", "data-region": "muscle-weekly" },
@@ -110,6 +203,8 @@ function weeklyRow(detail) {
       changeTile(detail.weekDeltaText),
       ratioTile(detail.balance),
     ),
+    toggle,
+    editor,
     h("p", { class: "visually-hidden", "data-region": "muscle-weighted" }, detail.weightedText),
     detail.positionText === null ? null : h("p", { class: "visually-hidden", "data-region": "muscle-position" }, detail.positionText),
     h("p", { class: "visually-hidden", "data-region": "muscle-target" }, detail.targetText),
@@ -232,7 +327,8 @@ function topSetRows(topSet, compact = false) {
 // The 3D sidebar's version of the panel: the same data and regions, laid out for a narrow column beside the figure.
 // The title is the muscle select (picker), with the name as a visually hidden heading for screen readers and the
 // panel's label; it stays pinned and the rest scrolls, with the graph sticky at the top of the scroll area.
-function sheetPanelFor(detail, body, picker) {
+function sheetPanelFor(detail, body, picker, save) {
+  const { toggle, editor } = targetEditor(detail, save);
   const change = detail.weekDeltaText;
   const { balance } = detail;
   const [graph, rows] = graphAndRows(detail, body, true);
@@ -255,10 +351,11 @@ function sheetPanelFor(detail, body, picker) {
         h(
           "p",
           { class: "weekly-status" },
-          h("span", { class: "status-line" }, h("span", { class: "status-dot", "aria-hidden": "true" }), statusWords(detail.position)),
-          h("span", { class: "muted", "data-region": "muscle-guide" }, detail.guideText),
+          h("span", { class: "status-line" }, h("span", { class: "status-dot", "aria-hidden": "true" }), h("span", { "data-region": "muscle-status" }, statusWords(detail.position))),
+          toggle,
           change === null ? null : h("span", { class: "muted", "data-region": "muscle-weekly-delta" }, change),
         ),
+        editor,
         h("p", { class: "visually-hidden", "data-region": "muscle-weighted" }, detail.weightedText),
         detail.positionText === null ? null : h("p", { class: "visually-hidden", "data-region": "muscle-position" }, detail.positionText),
         h("p", { class: "visually-hidden", "data-region": "muscle-target" }, detail.targetText),
@@ -282,7 +379,7 @@ function sheetPanelFor(detail, body, picker) {
 }
 
 // data-state is "ready" once the panel is built: everything in it comes from the one read already done.
-function panelFor(detail, body, onClose) {
+function panelFor(detail, body, onClose, save) {
   return h(
     "section",
     { class: "muscle-panel", id: "muscle-panel", "data-region": "muscle-panel", "data-muscle": detail.muscle, "data-state": "ready", "aria-labelledby": "muscle-panel-heading" },
@@ -292,7 +389,7 @@ function panelFor(detail, body, onClose) {
       h("h3", { id: "muscle-panel-heading", tabindex: "-1", "data-region": "muscle-panel-heading" }, detail.label),
       button("Close", { class: "small", "data-action": "muscle-close", onClick: onClose }),
     ),
-    weeklyRow(detail),
+    weeklyRow(detail, save),
     graphAndRows(detail, body),
     h("p", { "data-region": "muscle-last" }, `Last trained: ${detail.lastTrainedText}`),
     topSetRows(detail.topSet),
@@ -365,9 +462,10 @@ export async function renderBodyView(ctx) {
   if (body.selected !== null && details[body.selected] === undefined) body.selected = null;
 
   const neglected = new Set(status.neglected);
-  const above = new Set(status.above);
-  const args = { values: status.values, view: current, max: TARGET_RANGE.max, neglected, above };
-  const svg = load3d !== null ? null : renderBodyDiagram({ ...args, selected: body.selected, label: `Muscle diagram, ${current} view, last ${WINDOW_DAYS} days.` });
+  // Read again after a target changes: the top of each muscle's own target is its darkest shade.
+  const diagramArgs = () => ({ values: status.values, view: current, max: (muscle) => targetFor(status.targets, muscle).max, neglected, above: new Set(status.above) });
+  const drawDiagram = () => renderBodyDiagram({ ...diagramArgs(), selected: body.selected, label: `Muscle diagram, ${current} view, last ${WINDOW_DAYS} days.` });
+  let svg = load3d !== null ? null : drawDiagram();
   // 3D: the stage keeps its size while the model loads, so the page does not jump. It holds the canvas, the body area
   // (the part the figure is framed in, with Front and Back at its foot) and, while a muscle is open, the sidebar.
   // 3D: the muscle select, as the sidebar's title (muscle) or at the top of the stage (null: "Choose a muscle"). A choice
@@ -456,7 +554,7 @@ export async function renderBodyView(ctx) {
       stopOutside();
       return;
     }
-    const panel = stage !== null ? sheetPanelFor(details[id], body, picker(id)) : panelFor(details[id], body, close);
+    const panel = stage !== null ? sheetPanelFor(details[id], body, picker(id), saveTarget) : panelFor(details[id], body, close, saveTarget);
     if (stage !== null) showSheet(panel, true);
     else slot.replaceChildren(panel);
     if (viewer !== null) {
@@ -479,6 +577,31 @@ export async function renderBodyView(ctx) {
     sheet.dataset.status = STATUS_OF_POSITION[details[body.selected].position] ?? "none";
     sheet.replaceChildren(panel);
     stage.classList.add("is-open");
+  }
+  // Stores a target (muscle null: every muscle's), then updates what depends on it in place: no read and no redraw, so
+  // the open editor, its focus and the figure stay as they are.
+  async function saveTarget(muscle, range) {
+    status.targets = await services.logger.setMuscleTarget(muscle, range);
+    status.above = aboveTarget(status.values, status.targets);
+    for (const [id, detail] of Object.entries(details)) Object.assign(detail, targetFields(detail.weighted, targetFor(status.targets, id)));
+    if (!section.isConnected) return;
+    const open = details[body.selected];
+    const panel = section.querySelector('[data-region="muscle-panel"]');
+    if (open !== undefined && panel !== null) {
+      for (const [name, text] of [["guide", open.guideText], ["target", open.targetText], ["position", open.positionText], ["status", statusWords(open.position)]]) {
+        const element = panel.querySelector(`[data-region="muscle-${name}"]`);
+        if (element !== null) element.textContent = text;
+      }
+      if (sheet !== null) sheet.dataset.status = STATUS_OF_POSITION[open.position] ?? "none";
+    }
+    viewer?.setStatus(statusFromDetails(details));
+    if (svg !== null) {
+      const next = drawDiagram();
+      next.addEventListener("click", tapDiagram);
+      svg.replaceWith(next);
+      svg = next;
+    }
+    for (const { muscle: id, text } of listLines()) list.querySelector(`button[data-muscle="${id}"]`).textContent = text;
   }
   function hideSheet() {
     stage.classList.remove("is-open");
@@ -505,12 +628,12 @@ export async function renderBodyView(ctx) {
   }
 
   // The list is out of sight until a button in it has focus (app.css), so a keyboard user can see where they are.
-  const lines = load3d !== null
+  const listLines = () => (load3d !== null
     ? LISTED_MUSCLES.filter((muscle) => details[muscle] !== undefined).map((muscle) => ({
       muscle,
       text: `${details[muscle].label}: ${statusWords(details[muscle].position)}${neglected.has(muscle) ? `, not trained in ${NEGLECTED_WEEKS} weeks` : ""}`,
     }))
-    : intensityLines(args).map(({ muscle, label, word }) => ({ muscle, text: `${label}: ${word}` }));
+    : intensityLines(diagramArgs()).map(({ muscle, label, word }) => ({ muscle, text: `${label}: ${word}` })));
   const list = h(
     "ul",
     {
@@ -518,7 +641,7 @@ export async function renderBodyView(ctx) {
       "aria-label": load3d !== null ? `Muscle status, last ${WINDOW_DAYS} days` : `Muscle intensity, ${current} view, last ${WINDOW_DAYS} days`,
       "data-region": "body-list",
     },
-    lines.map(({ muscle, text }) => h("li", {}, button(text, {
+    listLines().map(({ muscle, text }) => h("li", {}, button(text, {
       class: "list-open",
       "data-action": "muscle-open",
       "data-muscle": muscle,
@@ -533,14 +656,15 @@ export async function renderBodyView(ctx) {
   );
 
   // A tap is turned into the diagram's own coordinates with the SVG's transform, then resolved by geometry.
-  svg?.addEventListener("click", (event) => {
+  function tapDiagram(event) {
     const matrix = svg.getScreenCTM();
     if (matrix === null) return;
     const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
     const muscle = resolveTap(BODY_REGIONS[current].regions, [point.x, point.y]);
     viaList = false;
     select(muscle === null || muscle === body.selected ? null : muscle);
-  });
+  }
+  svg?.addEventListener("click", tapDiagram);
 
   const notes = [
     h("p", { class: "body-note", "data-region": "body-note" }, `Last ${WINDOW_DAYS} days. All completed sets count; effort is not tracked yet. Secondary muscles count half.`),
@@ -585,8 +709,8 @@ export async function renderBodyView(ctx) {
     });
   }
   if (body.selected !== null) {
-    if (stage !== null) showSheet(sheetPanelFor(details[body.selected], body, picker(body.selected)), false);
-    else slot.append(panelFor(details[body.selected], body, close));
+    if (stage !== null) showSheet(sheetPanelFor(details[body.selected], body, picker(body.selected), saveTarget), false);
+    else slot.append(panelFor(details[body.selected], body, close, saveTarget));
     watchOutside();
   } else {
     stopOutside();

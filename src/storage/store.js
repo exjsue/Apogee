@@ -32,6 +32,7 @@ import {
   createWorkSet,
   createTemplate,
 } from "../domain/model.js";
+import { normalizeTargets, withTarget } from "../domain/body-status.js";
 import { WORKOUT_META_KEYS, SESSION_CONFLICT, WORKOUT_CHANGED, CATALOG_VERSION_META_KEY, CONTINUED_WORKOUT_KEY, UPDATE_STEPS } from "./schema.js";
 import { normalizePlan, emptyPlan } from "../domain/workout-plan.js";
 import { requireFreeName } from "../domain/exercise-names.js";
@@ -39,6 +40,8 @@ import { requireFreeName } from "../domain/exercise-names.js";
 const SCHEMA_KEY = "schemaVersion";
 // Settings kept in meta. Meta is not part of exports or imports.
 const PREFERRED_UNIT_KEY = "preferredUnit";
+// The user's weekly set targets (src/domain/body-status.js). On this device only: meta is not in a backup, and an import leaves it.
+const MUSCLE_TARGETS_KEY = "muscleTargets";
 const DEFAULT_PREFERRED_UNIT = "lb";
 const SEED_VERSION_KEY = "seedVersion";
 const PERSIST_STATUS_KEY = "persistStatus";
@@ -573,6 +576,19 @@ export function createStore(adapter) {
     return unit;
   }
 
+  // The user's own weekly set targets, only the muscles that differ from the default; {} when none or unreadable.
+  const getMuscleTargets = async () => normalizeTargets(await readSetting(MUSCLE_TARGETS_KEY));
+
+  // Sets one muscle's target, or every muscle's when muscle is null; the default range clears it. Resolves all targets.
+  // Read and written in one transaction, so a change in another tab is not lost.
+  async function setMuscleTarget(muscle, range) {
+    return adapter.transaction(["meta"], "readwrite", async (tx) => {
+      const next = withTarget(normalizeTargets((await tx.get("meta", MUSCLE_TARGETS_KEY))?.value), muscle, range);
+      await tx.put("meta", { key: MUSCLE_TARGETS_KEY, value: next });
+      return next;
+    });
+  }
+
   // The unfinished workout the user chose to Continue, or null.
   async function getContinuedWorkoutId() {
     const stored = await readSetting(CONTINUED_WORKOUT_KEY);
@@ -660,6 +676,8 @@ export function createStore(adapter) {
     deleteTemplate,
     getPreferredUnit,
     setPreferredUnit,
+    getMuscleTargets,
+    setMuscleTarget,
     getContinuedWorkoutId,
     setContinuedWorkoutId,
   };

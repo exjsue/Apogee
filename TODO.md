@@ -61,7 +61,7 @@
 - [ ] Consider optional passphrase encryption for exports (requires owner approval)
 - [ ] Rest timer extras, feature-detected: Wake Lock while a timer runs, a sound at the end only after a tap unlocked audio (see the notes in DECISIONS.md); vibration is documented as unsupported on iOS Safari
 - [ ] Rest timer: +30 s and Skip while a rest is running (idea from the 2026-12-16 redesign).
-- [ ] **Verify on iPhone (new look):** the bottom bar clears the home indicator, the page does not jump when the keyboard opens, and Finish stays at the top while scrolling.
+- [x] (passed on John's iPhone, 2026-12-16) **Verify on iPhone (new look):** the bottom bar clears the home indicator, the page does not jump when the keyboard opens, and Finish stays at the top while scrolling.
 - [x] A way to mark a set as warm-up on the Log tab (isWarmup exists in the data; warm-up sets already get no timer)
 - [ ] Planned (unchecked) sets live in meta, so they are not in a backup and are lost if site data is cleared; decide whether that is acceptable
 - [ ] **Verify on iPhone (first launch after the update):** the database upgrades in place with your existing workouts (export first and confirm it, because a failed upgrade is undone but an export is your safety net), then History and Settings (Backup section) show the same data, and Update Rest Timers in an exercise's three-dot menu changes only its unchecked sets
@@ -114,12 +114,12 @@
   - Retired entries are hidden from the picker and search and still resolve in history; ids are never deleted (tools/exercise-catalog/retired.json lists the retired ones).
   - Beta testers: ask them to export before the schema upgrade (no forced prompt).
   - Export stays self-contained and includes the builtin records (about 290 KB more per export): measure a real export on an iPhone after the schema step.
-- [ ] More animations across the app.
+- [ ] More animations across the app. Next step (John, 2026-12-16), together with a polish of the exercise picker, the search and the add-exercise form, which look unpolished and not premium. Show him a design first.
 - [ ] Make existing animations smoother and more noticeable (currently 120-160 ms and very subtle). Must still turn off under Reduce Motion. NOTE: John's iPhone has Reduce Motion off, so animations show when testing. Phase 1 (done) covers the tab fade, panels, forms, notices, banners and button press at 200 ms (--motion). Phase 2: A (the set delete button's press dip), B and B2 (the set check's press dip, pop and disc at 200 ms), B3 (the boxes fade in on uncheck) and D1 (the new-row slide at 200 ms) are done. D2 (an exit animation for a deleted set) is dropped: the redraw destroys the old row, so it would be a ghost copy overlapping the row that moved up, which reads as a glitch. C (splash lines) is not started and optional.
 - [x] Test "styles: the check control is a 44 px target…" read the check disc's opacity while the disc-in animation was running, so it failed with prefers-reduced-motion: no-preference (it passed here only because this desktop's Chrome reports Reduce Motion ON). Fixed (Phase 2 step B1, 2026-10-25): the test now waits for the check's animations to finish before reading the opacity; the assertion itself is unchanged.
 - [x] Phase 2 step B3 (built 2026-10-25, waiting for the phone check): the weight and reps boxes fade in (opacity 0.3 to 1) when a set is unchecked. The check direction (a ghost box fading out behind the new text) is deliberately not built: it would be a fake fade-out with a hand-measured edge that could flicker. Remaining Phase 2: C (splash lines), optional; D1 done, D2 dropped (see the summary line above).
 - [ ] Known flaky browser test: "the real reset removes only this app's caches…" fails intermittently with CacheStorage.open: Unexpected internal error in headless Chrome 156 (not caused by app code; waived in DECISIONS.md 2026-10-24).
-- [ ] Move UI tabs to the bottom. Respect iOS safe-area insets (home indicator) in the Home Screen app.
+- [x] (done 2026-12-16, new look) Move UI tabs to the bottom. Respect iOS safe-area insets (home indicator) in the Home Screen app.
 - [ ] Make the set UI slightly smaller / more compact.
 - [x] Show total workout time during a workout (done 2026-10-24 as a live elapsed time in the Current workout card; not yet tested on an iPhone).
 - [x] Autofill from the previous set (done 2026-10-24; not yet tested on an iPhone): if the next set is empty and the set directly above it has a weight entered, show a ghost of the above set's weight and reps in the next set. Pressing check fills the next set with those exact values.
@@ -140,7 +140,9 @@
 - [x] 4. Shading from real data, plus neglected-muscle markers (src/domain/body-status.js, logger.getMuscleStatus, src/ui/body-view.js; rolling 7 days, target 10 to 20, neglected after 3 weeks, above-target ring).
 - [x] 5. Detail panel for a tapped muscle (2026-10-25: src/domain/muscle-detail.js, src/ui/body-hit.js, body-view.js; read only). Open follow-ups: owner's phone check (Safari getScreenCTM/DOMPoint, VoiceOver, scroll into view at 390 and 320 px); in dark mode the selected outline is white on a white level-5 fill, so a selected above-target muscle is hard to tell from its neighbours (fixed in round 2 by a second, dark inner line; check on the phone); tap targets under 44 CSS px, the hit formula unchanged (see the Body step 5 hit-area line).
 - [ ] Body: when a panel opened from the text list stays open across a Front/Back change, Close does not return focus to the list button (the flag lives in the render closure). Keyboard only.
-- [ ] 6. Editable targets. Stored-data step: plan with diffs first, owner approves each commit, run on Opus.
+- [x] 6. Editable targets. Done 2026-12-16 (DECISIONS.md): per muscle, from the guide line in the Body sidebar.
+  - [ ] Check on the iPhone: the plus and minus buttons, the colour change, and that the targets are there after closing the app.
+  - [ ] Put the targets and the kg/lb setting in backups, as one backup-format step (John, 2026-12-16: not now).
 - [ ] 7. "Resting" muscle flag. Stored-data step: same process, run on Opus.
 - Rule for step 7: the Resting flag never changes history or totals (workouts, sets, volume and exports stay as logged). Turning it on or off shows an inline notice in the panel, not a modal.
 - [ ] Body, optional setting to show the neck separately instead of folded into the traps (added 2026-10-25). A stored setting, so a stored-data step: plan with diffs first, run on Opus.

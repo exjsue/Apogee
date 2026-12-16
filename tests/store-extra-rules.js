@@ -377,3 +377,39 @@ rule("listFinishedSetRecords writes nothing: every store is identical before and
   records[0].weightValue = 999; // changing a returned record must not reach the store
   assert.deepEqual(await rawEverything(adapter), before);
 });
+
+// ---- weekly set targets ----
+
+rule("weekly targets: none at first, one muscle or all can be set and cleared, bad input changes nothing, and no other store is touched", async (ctx) => {
+  const { assert } = ctx;
+  const { adapter, store } = await openSeeded(ctx);
+  await saveDetails(store, finishedDetails("done", 2, 2));
+  await store.setPreferredUnit("kg");
+  const before = await rawEverything(adapter);
+  assert.deepEqual(await store.getMuscleTargets(), {});
+  assert.deepEqual(await rawEverything(adapter), before, "reading writes nothing");
+  assert.deepEqual(await store.setMuscleTarget("chest", { min: 8, max: 16 }), { chest: { min: 8, max: 16 } });
+  await store.setMuscleTarget("lats", { min: 12, max: 18 });
+  assert.deepEqual(await store.getMuscleTargets(), { chest: { min: 8, max: 16 }, lats: { min: 12, max: 18 } }, "the first is kept");
+  await assert.rejects(store.setMuscleTarget("chest", { min: 9, max: 8 }), /whole sets/);
+  await assert.rejects(store.setMuscleTarget("neck", { min: 8, max: 16 }), /unknown muscle/);
+  assert.deepEqual(await store.getMuscleTargets(), { chest: { min: 8, max: 16 }, lats: { min: 12, max: 18 } });
+  await store.setMuscleTarget("lats", { min: 10, max: 20 });
+  assert.deepEqual((await rawMeta(adapter, "muscleTargets")).value, { chest: { min: 8, max: 16 } }, "only what differs is stored");
+  assert.equal(Object.keys(await store.setMuscleTarget(null, { min: 6, max: 12 })).length, 19);
+  assert.deepEqual(await store.setMuscleTarget(null, { min: 10, max: 20 }), {});
+  await adapter.transaction(["meta"], "readwrite", (tx) => tx.delete("meta", "muscleTargets"));
+  assert.deepEqual(await rawEverything(adapter), before, "workouts, sets, exercises and the other settings are as they were");
+});
+
+rule("weekly targets: a damaged stored value reads as the default, and the next change repairs it", async (ctx) => {
+  const { assert } = ctx;
+  const { adapter, store } = await openStore(ctx);
+  const damage = (value) => adapter.transaction(["meta"], "readwrite", (tx) => tx.put("meta", { key: "muscleTargets", value }));
+  for (const value of [null, "broken", 5, { chest: "x" }]) {
+    await damage(value);
+    assert.deepEqual(await store.getMuscleTargets(), {});
+  }
+  await damage({ chest: { min: 30, max: 2 }, quads: { min: 8, max: 14 } });
+  assert.deepEqual(await store.setMuscleTarget("lats", { min: 5, max: 9 }), { quads: { min: 8, max: 14 }, lats: { min: 5, max: 9 } });
+});

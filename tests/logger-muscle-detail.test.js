@@ -43,7 +43,7 @@ test("details: 19 muscles, no neck, built from the same read as the values, with
   for (const id of Object.keys(status.values)) assert.equal(status.details[id].weighted, status.values[id], id);
   assert.deepEqual(status.details.biceps.contributors.primary.map((row) => [row.name, row.sets, row.weighted]), [["Dumbbell Curl", 1, 1]]);
   assert.deepEqual(status.details.forearms.contributors.secondary, []); // the curl has no secondary muscle
-  assert.deepEqual(Object.keys(status).sort(), ["above", "details", "hasHistory", "neglected", "values"]);
+  assert.deepEqual(Object.keys(status).sort(), ["above", "details", "hasHistory", "neglected", "targets", "values"]);
 });
 
 test("details: the windows meet without a gap or an overlap at exactly 7 days, and the previous one ends at 14 days", async () => {

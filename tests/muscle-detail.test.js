@@ -4,7 +4,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { computeMuscleLoad } from "../src/domain/muscle-load.js";
-import { buildMuscleDetails } from "../src/domain/muscle-detail.js";
+import { buildMuscleDetails, targetFields } from "../src/domain/muscle-detail.js";
+import { TARGET_RANGE } from "../src/domain/body-status.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 const HOUR = 60 * 60 * 1000;
@@ -252,4 +253,16 @@ test("the weekly row's number, its short suffix only when the week before had at
   assert.equal(of("triceps", entry("bench", ...day(9, 1)), entry("bench", ...day(1, 2))).weekDeltaText, null, "0.5 the week before is below 1");
   assert.equal(of("biceps", entry("curl", ...day(1, 2), ...day(9, 2))).weekDeltaText, null, "a delta of 0");
   assert.equal(of("chest").guideText, "guide 10–20");
+});
+
+test("targetFields: the colour's position and every text come from the same target, the default and the user's own", () => {
+  assert.deepEqual(targetFields(9, TARGET_RANGE), {
+    target: { min: 10, max: 20, custom: false }, position: "below", guideText: "guide 10–20",
+    targetText: "Default target: 10 to 20 weighted sets in 7 days", positionText: "Below the default target",
+  });
+  assert.deepEqual(targetFields(9, { min: 8, max: 16 }), {
+    target: { min: 8, max: 16, custom: true }, position: "within", guideText: "target 8–16",
+    targetText: "Your target: 8 to 16 weighted sets in 7 days", positionText: "Within your target",
+  });
+  assert.deepEqual([targetFields(17, { min: 8, max: 16 }).positionText, targetFields(0, { min: 0, max: 16 }).positionText], ["Above your target", null]);
 });
