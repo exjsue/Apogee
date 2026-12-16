@@ -65,7 +65,7 @@ The app is a PWA served from GitHub Pages and used as a Home Screen app. Current
 - Abort without pushing if git status is unexpected, any Node test fails, the browser suite fails, or any control-character hit appears.
 - No force push, no history rewriting, no tags or releases (the owner tags releases).
 - Report the commit hash and file list each time.
-- Commit messages are plain: no Co-Authored-By line and no tool or AI attribution.
+- Commit messages are plain, and end with your standard Co-Authored-By line when you wrote or helped write the change (the owner wants AI use to be transparent, 2026-12-15).
 - Stored-data steps (schema changes, sets with no reps, workout naming) are never auto-committed: plan with diffs first, wait for the owner's "approved commit N", and the owner pushes manually.
 - These rules are instructions, not enforced limits.
 - If .git/index.lock blocks git: check Get-Process git, then Remove-Item .git\index.lock.
