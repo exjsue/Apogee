@@ -234,3 +234,53 @@ rule("edit: a workout with a timed set (no reps) can be edited; the timed set ke
   await logger.saveWorkoutEdit(again, second);
   assert.deepEqual((await store.getWorkoutWithDetails(id)).entries[0].sets[1], { ...timed, weightValue: 5 });
 });
+
+// ---- the workout name ----
+
+rule("edit: the name is set, changed and cleared (the key removed); a bad name writes nothing; sets and dates are untouched", async (ctx) => {
+  const { assert } = ctx;
+  const { store, logger, id, detail } = await setup(ctx);
+  const without = ({ name: _name, ...rest }) => rest;
+  const original = await store.getWorkoutWithDetails(id);
+  const save = async (name) => {
+    const current = await logger.getWorkoutDetail(id);
+    const draft = draftFromWorkout(current);
+    draft.name = name;
+    return logger.saveWorkoutEdit(current, draft);
+  };
+  assert.equal(draftFromWorkout(detail).name, "");
+  await save("  Heavy\tbench ");
+  assert.equal((await store.getWorkout(id)).name, "Heavy bench");
+  assert.equal(draftFromWorkout(await logger.getWorkoutDetail(id)).name, "Heavy bench");
+  await save("Bench PR day");
+  assert.equal((await store.getWorkout(id)).name, "Bench PR day");
+  assert.deepEqual(without(await store.getWorkoutWithDetails(id)), original);
+
+  const before = await store.getWorkoutWithDetails(id);
+  await assert.rejects(save("b".repeat(81)), /name must be at most 80 characters/);
+  assert.deepEqual(await store.getWorkoutWithDetails(id), before);
+
+  await save("");
+  const cleared = await store.getWorkoutWithDetails(id);
+  assert.equal(Object.prototype.hasOwnProperty.call(cleared, "name"), false);
+  assert.deepEqual(cleared, original);
+});
+
+rule("edit: a name removed somewhere else while an edit is open refuses the save (WORKOUT_CHANGED)", async (ctx) => {
+  const { assert } = ctx;
+  const { store, logger, id, detail } = await setup(ctx);
+  const named = draftFromWorkout(detail);
+  named.name = "Push";
+  await logger.saveWorkoutEdit(detail, named);
+  const open = await logger.getWorkoutDetail(id); // this tab opens the edit: the workout is named
+  const other = draftFromWorkout(open);
+  other.name = "";
+  await logger.saveWorkoutEdit(open, other); // another tab removes the name
+  const stale = draftFromWorkout(open);
+  stale.entries[0].sets[0].reps = "6";
+  const error = await logger.saveWorkoutEdit(open, stale).then(() => null, (caught) => caught);
+  assert.equal(error?.code, WORKOUT_CHANGED);
+  const stored = await store.getWorkoutWithDetails(id);
+  assert.equal(Object.prototype.hasOwnProperty.call(stored, "name"), false);
+  assert.equal(stored.entries[0].sets[0].reps, 8);
+});

@@ -123,6 +123,12 @@ function requireName(value, field) {
   return text;
 }
 
+// A workout name as typed: blank (or only spaces), null or undefined means no name (undefined); anything else must pass requireName.
+export function workoutNameFromText(text) {
+  if (text === undefined || text === null || (typeof text === "string" && text.trim() === "")) return undefined;
+  return requireName(text, "name");
+}
+
 function optionalNotes(value, field) {
   if (value === undefined) return "";
   return normalizeText(value, field, NOTES_MAX_LENGTH);

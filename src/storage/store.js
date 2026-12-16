@@ -123,7 +123,8 @@ async function checkUnchanged(tx, workoutId, expected) {
   const entries = await tx.getAllByIndex("entries", "workoutId", workoutId);
   const sets = [];
   for (const entry of entries) sets.push(...await tx.getAllByIndex("sets", "entryId", entry.id));
-  if (!sameRecords([stored], [expected.workout]) || !sameRecords(entries, expected.entries) || !sameRecords(sets, expected.sets)) {
+  // sameRecords reads only the stored record's keys, so a name removed elsewhere would slip through: compared here.
+  if (!sameRecords([stored], [expected.workout]) || stored.name !== expected.workout.name || !sameRecords(entries, expected.entries) || !sameRecords(sets, expected.sets)) {
     const error = new Error("This workout was changed somewhere else since you started editing. Nothing was saved: cancel, then edit again.");
     error.code = WORKOUT_CHANGED;
     throw error;

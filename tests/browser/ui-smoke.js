@@ -357,6 +357,53 @@ rule("ui: finishing the workout puts it in History, where its sets can be opened
   });
 });
 
+rule("ui: naming a workout: the title opens the form, Enter saves, the name reaches History and wraps at 320px; History Edit clears it", async (ctx) => {
+  const long = "W".repeat(80); // the longest name, with no space to break at
+  await withApp(ctx, async ({ root, store, frame }) => {
+    const doc = frame.contentDocument;
+    const noSideScroll = (where) => ctx.assert.ok(doc.documentElement.scrollWidth <= frame.contentWindow.innerWidth, `no horizontal scroll: ${where}`);
+    ctx.assert.equal(action(root, "rename-workout"), null); // nothing planned: nothing to name
+    await pickExercise(root, "bench", BENCH);
+    const title = await waitFor(() => action(root, "rename-workout"), "the title button");
+    ctx.assert.ok(title.getBoundingClientRect().height >= 44, "a 44px target");
+    click(title);
+    const input = await waitFor(() => field(root, "workout-name"), "the name field");
+    await waitFor(() => doc.activeElement === field(root, "workout-name"), "focus in the name field");
+    setValue(input, long);
+    input.closest("form").requestSubmit(); // what Enter does
+    await waitForText(root, "Workout name saved.");
+    await waitFor(() => doc.activeElement === action(root, "rename-workout"), "focus back on the title");
+    ctx.assert.equal($(root, '[data-region="current-heading"] .workout-name').textContent, long);
+    ctx.assert.equal((await store.getWorkoutPlan()).name, long);
+    noSideScroll("New tab");
+
+    await logOneSet(root, "8", "100", "kg");
+    click(await waitFor(() => action(root, "finish") && !action(root, "finish").disabled && action(root, "finish"), "the Finish button"));
+    click(await waitFor(() => action(root, "confirm-finish-logged"), "the Finish question"));
+    await waitForText(root, "Workout finished");
+    ctx.assert.ok(region(root, "current-heading").textContent.includes("Current workout")); // the next workout starts unnamed
+    await goToTab(root, "history");
+    const row = await waitFor(() => $(root, '[data-action="open-workout"]'), "a workout in History");
+    ctx.assert.equal(row.querySelector(".pick-name").textContent, long);
+    ctx.assert.equal(row.querySelectorAll(".pick-meta").length, 2); // the date, then the counts
+    noSideScroll("History list");
+    click(row);
+    await waitFor(() => region(root, "workout-date"), "the detail with its date line");
+    ctx.assert.equal($(root, "h2.workout-name").textContent, long);
+    noSideScroll("detail");
+
+    click(action(root, "edit-workout"));
+    const name = await waitFor(() => field(root, "past-name"), "the Name field");
+    ctx.assert.equal(name.value, long);
+    setValue(name, "");
+    click(action(root, "save-past-edit"));
+    await waitFor(() => region(root, "notice")?.textContent === "Workout saved.", "the saved notice");
+    const [stored] = await store.listWorkouts();
+    ctx.assert.equal(Object.prototype.hasOwnProperty.call(stored, "name"), false);
+    ctx.assert.equal($(root, "h2.workout-name"), null);
+  }, { width: 320 });
+});
+
 // Two finished workouts, one set each: bench 8 x 100 kg, then bench 5 x 120 kg.
 async function twoFinishedWorkouts(store) {
   let time = Date.now() - 48 * HOUR;

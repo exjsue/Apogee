@@ -4,7 +4,7 @@ import { h, button, exerciseHeading, setMark } from "./dom.js";
 import { formatSetWeight, formatDateTime, formatCount, formatSetLine } from "../domain/format.js";
 import { isWarmupSet, setNumbers } from "../domain/workout-plan.js";
 import { draftFromWorkout, localDate } from "../domain/workout-edit.js";
-import { WEIGHT_UNITS } from "../domain/model.js";
+import { WEIGHT_UNITS, NAME_MAX_LENGTH } from "../domain/model.js";
 import { bestSet } from "../domain/best-set.js";
 
 // editing: null, or { original, draft, error } while a finished workout is edited (Cancel sets it back to null).
@@ -27,6 +27,10 @@ function editView(ctx) {
     "section",
     { class: "view", "aria-label": "Workout detail" },
     h("h2", {}, "Edit workout"),
+    h("label", { class: "field" }, h("span", {}, "Name (optional)"), h("input", {
+      type: "text", "data-field": "past-name", value: draft.name, maxlength: NAME_MAX_LENGTH, autocomplete: "off",
+      onInput: (event) => { draft.name = event.target.value; },
+    })),
     h("label", { class: "field" }, h("span", {}, "Date"), h("input", {
       type: "date", "data-field": "past-date", value: draft.date, max: localDate(new Date().toISOString()),
       onInput: (event) => { draft.date = event.target.value; },
@@ -386,7 +390,9 @@ async function detail(ctx, id) {
       deleteButton(ctx),
     ),
     history.savingTemplate ? template : null,
-    h("h2", {}, formatDateTime(workout.startedAt)),
+    workout.name === undefined
+      ? h("h2", {}, formatDateTime(workout.startedAt))
+      : [h("h2", { class: "workout-name" }, workout.name), h("p", { class: "muted", "data-region": "workout-date" }, formatDateTime(workout.startedAt))],
     workout.endedAt ? finishedLine(workout) : null,
   );
   workout.entries.forEach((entry, index) => view.append(entryCard(ctx, workout, entry, index, rec, prSets)));
@@ -414,7 +420,9 @@ async function list(ctx) {
       {},
       button(
         [
-          h("span", { class: "pick-name" }, formatDateTime(workout.startedAt)),
+          // a named workout: the name is the title and the date goes small under it; an unnamed one is as before
+          h("span", { class: "pick-name workout-name" }, workout.name ?? formatDateTime(workout.startedAt)),
+          workout.name === undefined ? null : h("span", { class: "pick-meta" }, formatDateTime(workout.startedAt)),
           h(
             "span",
             { class: "pick-meta" },

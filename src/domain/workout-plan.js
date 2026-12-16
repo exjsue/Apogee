@@ -6,7 +6,9 @@
 // a real set with the same id; unchecking deletes that set and makes the row
 // again.
 //
-// plan = { exercises: [exerciseId, ...], rows: [row, ...], rev }
+// plan = { exercises: [exerciseId, ...], rows: [row, ...], rev, name? }
+//   name       optional: the name of a workout not yet started (checkSet moves it onto the workout). Kept
+//              only while the plan has exercises; absent when unset, never null or "".
 //   exercises  the exercises of the session, in the order shown
 //   rev        a revision number, raised by every write to the session (see store.js:
 //              a write made from an older revision is refused)
@@ -17,7 +19,7 @@
 // A ghost is what an unchecked row would be checked with when a field is left
 // blank: shown in the field, never stored (see ghostFor). Checking takes it.
 
-import { WEIGHT_UNITS, convertWeight } from "./model.js";
+import { WEIGHT_UNITS, convertWeight, workoutNameFromText } from "./model.js";
 import { DEFAULT_REST_SECONDS, setPhase, remainingSeconds, fractionRemaining } from "./rest-timer.js";
 
 const UNKNOWN_EXERCISE = "Unknown exercise";
@@ -29,6 +31,15 @@ export const bumpPlan = (plan) => ({ ...plan, rev: plan.rev + 1 });
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const isText = (value) => typeof value === "string" && value !== "";
+
+// `next` with `plan`'s pending name, only while `next` has exercises, so a name can never outlive its plan.
+const keepName = (plan, next) => (plan.name === undefined || next.exercises.length === 0 ? next : { ...next, name: plan.name });
+export const withoutName = ({ name, ...plan }) => plan;
+
+// A damaged stored name is dropped by the requireName rule, never thrown on.
+function cleanName(value) {
+  try { return workoutNameFromText(value); } catch { return undefined; }
+}
 
 function cleanRow(row) {
   if (!isObject(row) || !isText(row.id) || !isText(row.exerciseId)) return null;
@@ -64,18 +75,18 @@ export function normalizePlan(value) {
     if (isText(id) && !exercises.includes(id)) exercises.push(id);
   }
   const rev = Number.isInteger(value.rev) && value.rev >= 0 ? value.rev : 0;
-  return { exercises, rows, rev };
+  return keepName({ name: cleanName(value.name) }, { exercises, rows, rev });
 }
 
 export function addRow(plan, row) {
   const clean = cleanRow(row);
   if (clean === null) throw new Error("not a valid planned set");
   if (plan.rows.some((existing) => existing.id === clean.id)) throw new Error("a planned set with this id already exists");
-  return {
+  return keepName(plan, {
     exercises: plan.exercises.includes(clean.exerciseId) ? plan.exercises : [...plan.exercises, clean.exerciseId],
     rows: [...plan.rows, clean],
     rev: plan.rev,
-  };
+  });
 }
 
 // Only the fields a user can edit while a row is unchecked.
@@ -102,7 +113,7 @@ export function updateRow(plan, id, patch) {
 export function removeRow(plan, id, loggedExerciseIds = []) {
   const rows = plan.rows.filter((row) => row.id !== id);
   const keep = new Set([...rows.map((row) => row.exerciseId), ...loggedExerciseIds]);
-  return { exercises: plan.exercises.filter((exerciseId) => keep.has(exerciseId)), rows, rev: plan.rev };
+  return keepName(plan, { exercises: plan.exercises.filter((exerciseId) => keep.has(exerciseId)), rows, rev: plan.rev });
 }
 
 // Drops planned rows (and exercises) whose exercise no longer exists, for example
@@ -114,7 +125,7 @@ export function pruneOrphans(plan, existingExerciseIds, loggedExerciseIds = []) 
   const keep = new Set([...rows.map((row) => row.exerciseId), ...loggedExerciseIds]);
   const exercises = plan.exercises.filter((id) => exists(id) || keep.has(id));
   const unchanged = rows.length === plan.rows.length && exercises.length === plan.exercises.length;
-  return unchanged ? plan : { exercises, rows, rev: plan.rev };
+  return unchanged ? plan : keepName(plan, { exercises, rows, rev: plan.rev });
 }
 
 // The next order number for an exercise: after every logged set and planned row.

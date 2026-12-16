@@ -4,7 +4,7 @@
 // strictly as live logging reads them; a new set is completed after every existing set; ids never change; an
 // exercise left with no sets loses its entry, and a workout left with no sets is refused.
 
-import { createWorkout, createWorkoutEntry, createWorkSet } from "./model.js";
+import { createWorkout, createWorkoutEntry, createWorkSet, workoutNameFromText } from "./model.js";
 import { parseDecimal, parseWholeNumber } from "./format.js";
 import { setNumbers } from "./workout-plan.js";
 
@@ -22,6 +22,7 @@ export function localDate(iso) {
 // getWorkoutDetail (entries with exerciseName and sets).
 export function draftFromWorkout(detail) {
   return {
+    name: detail.name ?? "",
     date: localDate(detail.startedAt),
     entries: detail.entries.map((entry) => ({
       id: entry.id,
@@ -54,6 +55,8 @@ export function applyWorkoutEdit(original, draft, { now }) {
   const before = original.workout;
   if (before.endedAt === null || before.endedAt === undefined) throw new Error("This workout is still in progress. Finish it before editing it here.");
   const offset = dateOffset(before.startedAt, draft.date);
+  // A draft without `name` keeps the stored one; blank removes it (absent, never "").
+  const name = draft.name === undefined ? before.name : workoutNameFromText(draft.name);
   let endedAt = shift(before.endedAt, offset);
   const entryById = new Map(original.entries.map((entry) => [entry.id, entry]));
   const setById = new Map(original.sets.map((set) => [set.id, set]));
@@ -103,6 +106,7 @@ export function applyWorkoutEdit(original, draft, { now }) {
   }
   if (sets.length === 0) throw new Error("A workout needs at least one set. To remove it, use Delete workout instead.");
   if (Date.parse(endedAt) > now.getTime()) throw new Error("That date is in the future. Choose today or an earlier day.");
-  const workout = createWorkout({ ...before, startedAt: shift(before.startedAt, offset), endedAt });
+  const { name: _old, ...unnamed } = before;
+  const workout = createWorkout({ ...unnamed, name, startedAt: shift(before.startedAt, offset), endedAt });
   return { workout, entries, sets };
 }

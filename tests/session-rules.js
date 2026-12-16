@@ -1118,3 +1118,139 @@ rule("session: the last session's suggestion skips a heavier timed set and comes
   const row = await logger.addSet(BENCH);
   assert.deepEqual(rowOf(await logger.getSession(), row.id).ghost, { reps: "8", weight: "100", unit: "kg" });
 });
+
+// ---- the workout name ----
+
+const hasKey = (record, key) => Object.prototype.hasOwnProperty.call(record, key);
+const rowsOf = async (store) => (await store.getWorkoutPlan()).rows;
+
+rule("name: a template's name stays on the plan through add, update, delete and prune, and moves onto the workout at the first check", async (ctx) => {
+  const { assert } = ctx;
+  const { adapter, store, logger } = await setup(ctx);
+  await logger.addCustomExercise({ name: "Doomed fly", primaryMuscles: ["chest"], secondaryMuscles: [], equipmentTags: [] });
+  const doomed = (await store.listExercises()).find((exercise) => exercise.name === "Doomed fly").id;
+  await store.saveTemplate({ id: "t", name: "Push day", exercises: [{ exerciseId: BENCH, setCount: 1 }, { exerciseId: SQUAT, setCount: 1 }, { exerciseId: doomed, setCount: 1 }] });
+  await logger.startFromTemplate("t");
+  assert.equal((await store.getWorkoutPlan()).name, "Push day");
+  assert.equal((await logger.getSession()).name, "Push day");
+
+  const added = await logger.addSet(BENCH); // addRow
+  await logger.updatePlannedSet(added.id, { reps: "3" }); // updateRow
+  assert.equal((await store.getWorkoutPlan()).name, "Push day");
+  const squatRow = (await rowsOf(store)).find((row) => row.exerciseId === SQUAT);
+  await logger.deleteSet(squatRow.id); // removeRow: SQUAT leaves the plan, BENCH stays
+  assert.equal((await store.getWorkoutPlan()).name, "Push day");
+  // prune: the exercise disappears underneath the plan (as after an import); getSession tidies the plan
+  await adapter.transaction(["exercises"], "readwrite", (tx) => tx.delete("exercises", doomed));
+  const pruned = await logger.getSession();
+  assert.deepEqual(pruned.blocks.map((block) => block.exerciseId), [BENCH]);
+  assert.equal(pruned.name, "Push day");
+  assert.equal((await store.getWorkoutPlan()).name, "Push day");
+  assert.ok(!(await store.getWorkoutPlan()).exercises.includes(doomed), "the tidied plan was written");
+
+  const first = (await rowsOf(store))[0];
+  const set = await logger.checkSet(first.id, FIELDS);
+  const details = await store.getWorkoutWithDetails((await logger.getStatus()).workout.id);
+  assert.equal(details.name, "Push day");
+  assert.equal(details.entries[0].sets[0].id, set.id);
+  assert.equal(hasKey(await store.getWorkoutPlan(), "name"), false); // moved, not copied: in the same transaction
+  assert.equal((await logger.getSession()).name, "Push day"); // now read from the workout
+});
+
+rule("name: a pending name goes when the plan empties and after discard, so it never reaches the next workout", async (ctx) => {
+  const { assert } = ctx;
+  const { store, logger } = await setup(ctx);
+  // no exercise planned and no workout: nothing to name, nothing written
+  await assert.rejects(logger.renameWorkout("Legs"), /Add an exercise before naming the workout/);
+  assert.equal(await store.getWorkoutPlan(), null);
+
+  const row = await logger.addSet(SQUAT);
+  await logger.renameWorkout("Legs");
+  assert.equal((await store.getWorkoutPlan()).name, "Legs");
+  await logger.deleteSet(row.id); // the last row: the plan is empty, the name goes with it
+  assert.equal(hasKey(await store.getWorkoutPlan(), "name"), false);
+  const again = await logger.addSet(SQUAT);
+  assert.equal(hasKey(await store.getWorkoutPlan(), "name"), false);
+  assert.equal(hasKey(await logger.getSession(), "name"), false);
+
+  // named, checked (the workout takes it), discarded: the next workout starts unnamed
+  await logger.renameWorkout("Legs");
+  await logger.checkSet(again.id, FIELDS);
+  assert.equal((await logger.getStatus()).workout.name, "Legs");
+  await logger.discardWorkout();
+  assert.equal(await store.getWorkoutPlan(), null);
+  const next = await logger.addSet(BENCH);
+  await logger.checkSet(next.id, FIELDS);
+  assert.equal(hasKey((await logger.getStatus()).workout, "name"), false);
+});
+
+rule("name: renaming and clearing mid-workout leave sets, entries, planned rows and the running timer identical; a bad name writes nothing", async (ctx) => {
+  const { assert } = ctx;
+  const { store, clock, logger } = await setup(ctx);
+  const a = await logger.addSet(BENCH);
+  await logger.checkSet(a.id, FIELDS); // the timer runs on this set
+  await logger.addSet(BENCH); // and one planned row
+  await logger.addSet(SQUAT);
+  clock.time += 10 * SECOND;
+  const id = (await logger.getStatus()).workout.id;
+  const snapshot = async () => {
+    const { name: _name, ...details } = await store.getWorkoutWithDetails(id);
+    return { details, rows: await rowsOf(store), exercises: (await store.getWorkoutPlan()).exercises, timer: await store.getRunningTimer() };
+  };
+  const before = await snapshot();
+  assert.ok(before.timer !== null, "a timer is running");
+
+  assert.equal(await logger.renameWorkout("  Upper \n body "), "Upper body");
+  assert.equal((await store.getWorkoutWithDetails(id)).name, "Upper body");
+  assert.deepEqual(await snapshot(), before);
+  assert.equal((await logger.getSession()).name, "Upper body");
+
+  assert.equal(await logger.renameWorkout("Upper B"), "Upper B");
+  assert.deepEqual(await snapshot(), before);
+
+  assert.equal(await logger.renameWorkout("   "), undefined); // blank clears
+  const cleared = await store.getWorkoutWithDetails(id);
+  assert.equal(hasKey(cleared, "name"), false); // absent, never null or ""
+  assert.deepEqual(await snapshot(), before);
+
+  await logger.renameWorkout("Kept");
+  const plan = await store.getWorkoutPlan();
+  const workout = await store.getWorkout(id);
+  for (const bad of ["a".repeat(81), 5, ["x"]]) {
+    await assert.rejects(logger.renameWorkout(bad), /name must be/, String(bad));
+  }
+  assert.deepEqual(await store.getWorkoutPlan(), plan); // not even the revision moved
+  assert.deepEqual(await store.getWorkout(id), workout);
+  assert.deepEqual(await snapshot(), before);
+});
+
+rule("name: a damaged pending name in meta is dropped by the name rule and never blocks checking a set", async (ctx) => {
+  const { assert } = ctx;
+  const { store, logger } = await setup(ctx);
+  for (const bad of ["", "   ", "a".repeat(81), 7, null, { text: "x" }]) {
+    const row = await logger.addSet(BENCH);
+    const stored = await store.getWorkoutPlan();
+    await store.setWorkoutMeta({ plan: { ...stored, name: bad } });
+    assert.equal(hasKey(await logger.getSession(), "name"), false, JSON.stringify(bad));
+    await logger.checkSet(row.id, FIELDS);
+    assert.equal(hasKey((await logger.getStatus()).workout, "name"), false, JSON.stringify(bad));
+    await logger.discardWorkout();
+  }
+});
+
+rule("name: a name set with renameWorkout survives export and import", async (ctx) => {
+  const { assert } = ctx;
+  const { adapter, store, logger } = await setup(ctx);
+  const backup = createBackup(adapter);
+  const row = await logger.addSet(BENCH);
+  await logger.renameWorkout("Leg day ☝🏽");
+  await logger.checkSet(row.id, FIELDS);
+  const { id } = await logger.finishWorkout();
+  const text = await backup.exportToText();
+  assert.equal(parse(text).data.workouts.find((workout) => workout.id === id).name, "Leg day ☝🏽");
+  await logger.deleteFinishedWorkout(id);
+  assert.equal(await store.getWorkout(id), null);
+  await backup.importFromText(text, { confirmReplace: true });
+  assert.equal((await store.getWorkout(id)).name, "Leg day ☝🏽");
+  assert.equal(await backup.exportToText({ now: new Date(parse(text).exportedAt) }), text);
+});

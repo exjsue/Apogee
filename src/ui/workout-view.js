@@ -39,6 +39,7 @@ export const freshLogState = () => ({
   confirmFinishLogged: false, // the Finish question when nothing is planned; dropped by renderLogView once it no longer applies
   confirmDeleteSetId: null,
   renamingTemplateId: null,
+  renamingWorkout: false, // the workout name form under the Current workout title is open
   confirmDeleteTemplateId: null,
   editingRestId: null,
   editingSetId: null, // the checked set whose edit form is open
@@ -268,7 +269,12 @@ function staleCard(ctx, session) {
   const card = h(
     "section",
     { class: "card warning", "data-region": "stale-workout", "aria-label": "Unfinished workout" },
-    h("h2", { tabindex: "-1", "data-region": "stale-heading" }, `Unfinished workout from ${formatDateTime(workout.startedAt)}`),
+    workout.name === undefined
+      ? h("h2", { tabindex: "-1", "data-region": "stale-heading" }, `Unfinished workout from ${formatDateTime(workout.startedAt)}`)
+      : [
+        h("h2", { tabindex: "-1", "data-region": "stale-heading", class: "workout-name" }, workout.name),
+        h("p", { class: "muted" }, `Unfinished workout from ${formatDateTime(workout.startedAt)}`),
+      ],
     h(
       "p",
       {},
@@ -317,12 +323,33 @@ function currentCard(ctx, session) {
   // The title row: with a workout open, the live elapsed time is at its right, an element of its own
   // with a reserved width, so a changing time cannot reflow the row.
   const elapsed = started ? elapsedElement(session.workout.startedAt) : null;
+  // A workout can be named once one is open or exercises are planned: the title is then a button that opens the form.
+  const canName = !empty;
+  if (!canName) log.renamingWorkout = false;
+  const title = session.name ?? "Current workout";
   card.append(h(
     "div",
     { class: "card-head" },
-    h("h2", { tabindex: "-1", "data-region": "current-heading" }, "Current workout"), // focus lands here after Start
+    h(
+      "h2",
+      { tabindex: "-1", "data-region": "current-heading" }, // focus lands here after Start
+      canName
+        ? button([h("span", { class: "workout-name" }, title), " ", svgIcon("pencil", { size: 16 })], {
+          class: "title-button",
+          "data-action": "rename-workout",
+          "aria-label": session.name === undefined ? "Current workout. Name the workout" : `${session.name}. Rename the workout`,
+          "aria-expanded": String(log.renamingWorkout),
+          onClick: () => {
+            log.renamingWorkout = true;
+            ctx.state.focus = '[data-field="workout-name"]';
+            return ctx.rerender();
+          },
+        })
+        : title,
+    ),
     elapsed,
   ));
+  if (log.renamingWorkout) card.append(workoutNameForm(ctx, session.name ?? ""));
   if (!started) {
     card.append(h("p", { class: "muted" }, "No workout in progress. Checking your first set starts one."));
   } else {
@@ -381,6 +408,52 @@ function currentCard(ctx, session) {
     }),
   ));
   return card;
+}
+
+// The workout's name, under the Current workout title. Blank removes the name; the rule is in the logger.
+function workoutNameForm(ctx, saved) {
+  const log = ctx.state.log;
+  const back = '[data-action="rename-workout"]';
+  const name = h("input", {
+    type: "text", "data-field": "workout-name", "data-saved": saved, autocomplete: "off", maxlength: NAME_MAX_LENGTH,
+    value: saved, "aria-label": "Workout name (leave blank for no name)",
+  });
+  const error = h("p", { class: "error", role: "alert", hidden: true, "data-region": "workout-name-error" });
+  return h(
+    "form",
+    {
+      "data-enter": "rename-workout",
+      onSubmit: async (event) => {
+        event.preventDefault();
+        try {
+          const named = await ctx.services.logger.renameWorkout(name.value);
+          log.renamingWorkout = false;
+          log.notice = named === undefined ? "Workout name removed." : "Workout name saved."; // the title shows it
+          ctx.state.focus = back;
+          await ctx.rerender();
+        } catch (caught) {
+          error.textContent = caught.message;
+          error.hidden = false;
+        }
+      },
+    },
+    name,
+    error,
+    h(
+      "div",
+      { class: "actions" },
+      h("button", { type: "submit", class: "primary small", "data-action": "save-workout-name" }, "Save"),
+      button("Cancel", {
+        class: "small",
+        "data-action": "cancel-workout-name",
+        onClick: () => {
+          log.renamingWorkout = false;
+          ctx.state.focus = back;
+          return ctx.rerender();
+        },
+      }),
+    ),
+  );
 }
 
 // ---- templates: Start, Rename and Delete. Every rule (what Start refuses, the name rule) is in the logger. ----

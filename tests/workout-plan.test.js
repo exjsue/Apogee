@@ -17,6 +17,24 @@ test("plan: starts empty, and a damaged plan from storage becomes an empty one w
   }
 });
 
+test("plan name: normalizePlan, addRow, removeRow and pruneOrphans keep a pending name only while the plan has exercises", () => {
+  const named = { exercises: ["bench", "squat"], rows: [row("a", "bench"), row("b", "squat")], rev: 3, name: "Push" };
+  assert.equal(normalizePlan(named).name, "Push");
+  assert.equal(normalizePlan({ ...named, name: "  Push \n day " }).name, "Push day");
+  for (const bad of ["", "  ", "x".repeat(81), 5, null, ["Push"]]) {
+    assert.equal("name" in normalizePlan({ ...named, name: bad }), false, JSON.stringify(bad));
+  }
+  assert.equal("name" in normalizePlan({ exercises: [], rows: [], rev: 1, name: "Push" }), false);
+  assert.equal(addRow(named, row("c", "bench", 1)).name, "Push");
+  assert.equal(updateRow(named, "a", { reps: "5" }).name, "Push");
+  assert.equal(bumpPlan(named).name, "Push");
+  assert.equal(removeRow(named, "b").name, "Push");
+  assert.equal("name" in removeRow(removeRow(named, "b"), "a"), false); // empty: the name goes
+  assert.equal(pruneOrphans(named, new Set(["bench"])).name, "Push");
+  assert.equal("name" in pruneOrphans(named, new Set()), false);
+  assert.equal(pruneOrphans(named, new Set([]), ["squat"]).name, "Push"); // a logged exercise keeps the plan non-empty
+});
+
 test("plan: normalizePlan keeps good rows, drops bad and duplicate ones, and coerces text", () => {
   const plan = normalizePlan({
     exercises: ["squat", 5, "squat"],

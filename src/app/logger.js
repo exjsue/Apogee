@@ -2,7 +2,7 @@
 // Everything that decides, validates or calculates for the logging screens
 // lives here or in the domain and storage modules, never in src/ui.
 
-import { createWorkout, createWorkoutEntry, createWorkSet, createExercise } from "../domain/model.js";
+import { createWorkout, createWorkoutEntry, createWorkSet, createExercise, workoutNameFromText } from "../domain/model.js";
 import { parseDecimal, parseWholeNumber } from "../domain/format.js";
 import { searchExercises } from "../domain/search.js";
 import { ambiguousCustomIds, requireFreeName } from "../domain/exercise-names.js";
@@ -13,7 +13,7 @@ import {
 import {
   normalizePlan, addRow, updateRow, removeRow, bumpPlan, pruneOrphans, nextOrder as nextRowOrder, buildExerciseBlocks,
   heaviestSet, sameGhost, displayedExerciseIds, orderEntriesLike, swapped, reorderedRowOrders, applyRowOrders,
-  isWarmupSet, workingSetCount,
+  isWarmupSet, workingSetCount, withoutName,
 } from "../domain/workout-plan.js";
 import { templateFromWorkout, planFromTemplate } from "../domain/template.js";
 import { applyWorkoutEdit } from "../domain/workout-edit.js";
@@ -216,6 +216,7 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     }
     const marked = ambiguousCustomIds(session.exercises);
     const at = nowMs();
+    const name = session.workout === null ? session.plan.name : session.workout.name; // the open workout's, else the pending one
     return {
       status: session.status,
       workout: session.status.kind === "none" ? null : await detailWithNames(session.status.workout.id),
@@ -225,6 +226,7 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
       plannedCount: session.plan.rows.length,
       loggedCount: session.sets.length, // every checked set: Finish and Discard care about all of them
       workingCount: workingSetCount(session.sets), // what the "N sets" line shows
+      ...(name === undefined ? {} : { name }), // absent when unnamed
     };
   }
 
@@ -339,7 +341,7 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
       const timestamp = new Date(at).toISOString();
 
       let { workout, entries } = session;
-      if (workout === null) workout = createWorkout({ now: timestamp });
+      if (workout === null) workout = createWorkout({ now: timestamp, name: session.plan.name }); // undefined = no name
       let entry = entries.find((candidate) => candidate.exerciseId === row.exerciseId);
       if (entry === undefined) {
         entry = createWorkoutEntry({ workoutId: workout.id, exerciseId: row.exerciseId, order: nextOrder(entries) });
@@ -367,7 +369,8 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
       });
       const logged = entries.map((candidate) => candidate.exerciseId);
       const timer = row.isWarmup ? undefined : startTimer({ setId: set.id, nowMs: at, restSeconds });
-      await store.saveWorkoutWithDetails(workout, entries, [...session.sets, set], commit(session, removeRow(session.plan, row.id, logged), timer));
+      // the pending name has moved onto the workout: it leaves the plan in the same transaction
+      await store.saveWorkoutWithDetails(workout, entries, [...session.sets, set], commit(session, withoutName(removeRow(session.plan, row.id, logged)), timer));
       return set;
     });
   }
@@ -429,6 +432,26 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
       const sets = session.sets.map((candidate) => (candidate.id === setId ? edited : candidate));
       await store.saveWorkoutWithDetails(session.workout, session.entries, sets, commit(session, session.plan)); // timer undefined: untouched
       return edited;
+    });
+  }
+
+  // Names the session: the open workout's record, or, before the first set is checked (no workout yet), the plan.
+  // Blank removes the name (the key is left absent). Entries, sets, planned rows and the timer are not changed.
+  async function renameWorkout(text) {
+    const name = workoutNameFromText(text); // a bad name throws before anything is read or written
+    return retryOnConflict(async () => {
+      const session = await readSession();
+      requireNotStale(session.status);
+      if (session.workout !== null) {
+        const workout = { ...withoutName(session.workout), ...(name === undefined ? {} : { name }) };
+        await store.saveWorkoutWithDetails(workout, session.entries, session.sets, commit(session, session.plan)); // timer untouched
+        return name;
+      }
+      if (session.plan.exercises.length === 0) throw new Error("Add an exercise before naming the workout");
+      const plan = { ...withoutName(session.plan), ...(name === undefined ? {} : { name }) };
+      const { meta, expectRev } = commit(session, plan);
+      await store.setWorkoutMeta(meta, { expectRev });
+      return name;
     });
   }
 
@@ -798,10 +821,11 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
       if (template.exercises.some(({ exerciseId }) => !known.has(exerciseId))) {
         throw new Error(`The template "${template.name}" lists an exercise that is no longer in the library`);
       }
-      const plan = planFromTemplate(session.plan, template, {
-        unit: await store.getPreferredUnit(),
-        newId: () => crypto.randomUUID(),
-      });
+      // The workout takes the template's name (template names pass the same name rule); it can be changed or cleared.
+      const plan = {
+        ...planFromTemplate(session.plan, template, { unit: await store.getPreferredUnit(), newId: () => crypto.randomUUID() }),
+        name: template.name,
+      };
       const { meta, expectRev } = commit(session, plan);
       await store.setWorkoutMeta(meta, { expectRev });
       return template;
@@ -881,6 +905,7 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     setWarmup,
     uncheckSet,
     editSet,
+    renameWorkout,
     moveSet,
     moveExercise,
     setRest,

@@ -506,6 +506,14 @@ table.counts th:first-child, table.counts tbody th { text-align: left; font-weig
    digits are tabular), so it can never change the row; only the title gives way (shrinks or wraps). */
 .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .card-head h2 { flex: 1 1 auto; min-width: 0; margin-bottom: 0; }
+/* The title as a button once the workout can be named: the heading's own look, a 44px target, a small pencil after it. */
+button.title-button {
+  min-height: 44px; padding: 0; border: 0; background: transparent; color: inherit;
+  font: inherit; font-weight: inherit; text-align: left; max-width: 100%;
+}
+button.title-button svg { margin-left: 6px; vertical-align: -2px; color: var(--text-secondary); }
+/* A workout name can be 80 characters with no spaces: it wraps anywhere rather than widen the page at 320px. */
+.workout-name { overflow-wrap: anywhere; min-width: 0; }
 
 /* The New tab with no workout: a centred card, then a full-width Choose exercise button with a plus and a chevron
    drawn in CSS (no text characters). */
