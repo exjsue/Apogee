@@ -81,6 +81,32 @@ export function parseGlb(bytes) {
   });
 }
 
+// Two muscles that are shown, counted and selected as one (traps and neck): the model fades each one's colour to silver
+// at its own edge, which drew a pale line where they meet. Works out fade and seam again as if their shared edge were not
+// an edge: the distance to the edge of the pair, on each mesh's own scale. Pure; changes the two parts.
+export function joinParts(parts, first, second) {
+  const pair = [first, second].map((id) => parts.find((part) => part.id === id));
+  if (pair.includes(undefined)) return;
+  const SAME = 0.005; // metres: points this close belong to both meshes
+  const apart = (a, i, b, j) => Math.hypot(a.position[3 * i] - b.position[3 * j], a.position[3 * i + 1] - b.position[3 * j + 1], a.position[3 * i + 2] - b.position[3 * j + 2]);
+  const nearest = (part, i, points) => points.reduce((best, [other, j]) => Math.min(best, apart(part, i, other, j)), Infinity);
+  const edges = pair.map((part) => [...part.fade.keys()].filter((i) => part.fade[i] < 0.01).map((i) => [part, i]));
+  const shared = edges.map((edge, k) => edge.filter(([part, i]) => nearest(part, i, edges[1 - k]) < SAME));
+  const outer = edges.flatMap((edge, k) => edge.filter((point) => !shared[k].includes(point)));
+  if (shared[0].length === 0 || outer.length === 0) return;
+  pair.forEach((part, k) => {
+    const all = [...part.fade.keys()];
+    const own = all.map((i) => nearest(part, i, edges[k]));
+    const scales = all.filter((i) => part.fade[i] > 0.05 && part.fade[i] < 0.95).map((i) => own[i] / part.fade[i]).sort((a, b) => a - b);
+    const full = scales[Math.floor(scales.length / 2)]; // how far from the edge this mesh has its full colour
+    for (const i of all) {
+      const away = nearest(part, i, outer);
+      part.fade[i] = Math.max(part.fade[i], Math.min(1, away / full));
+      if (nearest(part, i, shared[k]) < 2 * SAME) part.seam[i] *= Math.max(0, 1 - away / (4 * SAME)); // the dark groove goes with it
+    }
+  });
+}
+
 // Decodes an 8-bit RGB, non-interlaced PNG (the lighting lookup) to RGBA bytes, alpha 255, rows top first. Its own
 // decoder, so the bytes are exactly the file's: no browser colour management can touch them. Pure: no DOM.
 export async function decodePng(bytes) {
@@ -325,6 +351,7 @@ function createViewer(THREE, parts, lookup) {
   scene.add(stage);
   const body = new THREE.Group();
   scene.add(body);
+  joinParts(parts, "traps", "neck");
   const meshes = new Map(); // id -> mesh
   const codeOf = new Map(parts.map(({ id }, index) => [id, index + 1]));
   parts.forEach((part, index) => {

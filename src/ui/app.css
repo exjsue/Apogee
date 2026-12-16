@@ -46,7 +46,7 @@
 
 * { box-sizing: border-box; }
 
-html { -webkit-text-size-adjust: 100%; scroll-padding: 64px 0 calc(var(--tab-bar) + 16px + env(safe-area-inset-bottom, 0px)); } /* clear of the title row and the tab bar */
+html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; scroll-padding: 64px 0 calc(var(--tab-bar) + 16px + env(safe-area-inset-bottom, 0px)); } /* clear of the title row and the tab bar */
 
 body {
   margin: 0;
@@ -251,34 +251,8 @@ textarea { min-height: 120px; font-family: ui-monospace, Menlo, Consolas, monosp
 input::placeholder { color: var(--muted); opacity: 1; }
 input[type="file"] { padding: 8px; }
 
-fieldset.checks { border: 1px solid var(--line); border-radius: var(--radius); margin: 12px 0 0; padding: 8px 12px 12px; }
-fieldset.checks legend { padding: 0 4px; font-size: 0.875rem; color: var(--muted); }
-fieldset.checks { display: flex; flex-wrap: wrap; gap: 4px 16px; }
-fieldset.checks legend { width: 100%; }
-
 .check { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; margin: 4px 0; }
 .check input { width: 20px; height: 20px; accent-color: var(--accent); }
-/* Custom exercise form: the weight of a ticked secondary muscle, on its own line under the muscle. The colours are
-   the tokens. */
-.weight-row { display: contents; }
-.weight-choice { display: flex; flex-wrap: wrap; flex-basis: 100%; margin: 0 0 8px; }
-.weight-button {
-  flex: 1 1 auto;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 4px 8px;
-  border-radius: 0;
-  font-size: 0.875rem;
-}
-.weight-button:first-child { border-radius: var(--radius) 0 0 var(--radius); }
-.weight-button:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
-.weight-button + .weight-button { border-left: 0; }
-.weight-button[aria-pressed="true"] {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-text);
-  font-weight: 600;
-}
 
 /* lists */
 
@@ -315,107 +289,8 @@ button.pick {
 .pick-name { font-weight: 600; }
 .pick-meta { font-size: 0.875rem; color: var(--muted); }
 
-/* The New tab's exercise picker only (.pick-list--rows, .picker--sheetlike): each exercise is a card row with an
-   equipment icon in a tile, the name over its muscles and equipment, and a CSS chevron at the right edge (no text). The
-   History edit list, the Templates list, the History list and the Strong muscle picker do not use these classes. */
-.pick-list--rows li { margin: 0 0 8px; }
-.pick-list--rows li.pick-group { margin: 12px 0 6px; font-size: 0.8125rem; color: var(--text-secondary); }
-.pick-list--rows li.pick-group:first-child { margin-top: 4px; }
-.pick-list--rows button.pick {
-  position: relative;
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
-  align-content: center;
-  align-items: center;
-  column-gap: 12px;
-  row-gap: 2px;
-  min-height: 56px;
-  padding: 8px 44px 8px 12px;
-  background: var(--surface);
-  border-radius: var(--radius-card);
-}
-.pick-list--rows .pick-icon {
-  grid-column: 1;
-  grid-row: 1 / span 2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-control);
-  background: var(--surface-raised);
-  color: var(--text-secondary);
-}
-.pick-list--rows .pick-name { grid-column: 2; grid-row: 1; font-weight: 500; }
-.pick-list--rows .pick-meta { grid-column: 2; grid-row: 2; font-size: 0.8125rem; color: var(--text-secondary); }
-/* Pressed: the surface rises. No transform and no size change, so the tap area stays under the finger. */
-.pick-list--rows button.pick:not(:disabled):active { background: var(--surface-raised); transform: none; }
-.pick-list--rows button.pick::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  right: 20px;
-  width: 8px;
-  height: 8px;
-  border-top: 2px solid var(--muted);
-  border-right: 2px solid var(--muted);
-  transform: translateY(-50%) rotate(45deg);
-}
-/* A custom row: the three-dot button is a separate card-like control to the right of the row button, so the row
-   button has no chevron (the two would collide). */
-.pick-list--rows .pick-row { align-items: stretch; }
-.pick-list--rows .pick-row button.pick { padding-right: 12px; }
-.pick-list--rows .pick-row button.pick::after { content: none; }
-.pick-list--rows .pick-row button.menu-button { background: var(--surface); border-radius: var(--radius-card); }
-/* "+12" beside a row: opens the other variations of that exercise under it, indented on a line. */
-.pick-list--rows .pick-row button.pick-variations {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  flex: none;
-  min-width: 68px;
-  padding: 0 12px;
-  background: var(--surface);
-  border-radius: var(--radius-card);
-  color: var(--text-secondary);
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-}
-.pick-variations[aria-expanded="true"] { background: var(--surface-raised); color: var(--text); }
-.pick-caret { width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); }
-.pick-variations[aria-expanded="true"] .pick-caret { transform: translateY(2px) rotate(225deg); }
-.pick-list--rows li.pick-open { margin: 0 0 12px 19px; padding-left: 12px; border-left: 2px solid var(--surface-raised); }
-.pick-open ul { margin: 0; padding: 0; list-style: none; }
-.pick-open li:last-child { margin-bottom: 0; }
-/* Add custom exercise over Cancel, each full width and at least 44px high, so neither label wraps on a narrow phone. */
-.picker--sheetlike > .actions { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
-.picker--sheetlike > .actions > button { width: 100%; min-height: 44px; }
-/* "Showing N of M" on its own line over a full-width Show more button of the same 44px height as the pair above. */
-.picker--sheetlike .pick-more { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 8px; }
-.picker--sheetlike .pick-more .muted { font-size: 0.8125rem; color: var(--text-secondary); }
-.picker--sheetlike .pick-more button.small { width: 100%; min-height: 44px; padding: 8px 16px; }
-
 /* While the picker sheet is open the page behind it does not scroll (src/ui/workout-view.js sets the class). */
 body.sheet-open { overflow: hidden; }
-
-/* The picker as a modal bottom sheet:a backdrop over the whole screen (no handler, taps on it do nothing) and the
-   panel anchored to the bottom, as wide as the page column. */
-.sheet { position: fixed; inset: 0; z-index: 4; display: flex; flex-direction: column; justify-content: flex-end; }
-.sheet-backdrop { position: absolute; inset: 0; background: var(--bg); opacity: 0.8; }
-.sheet > .sheet-panel {
-  position: relative;
-  width: 100%;
-  max-width: 40rem;
-  margin: 0 auto;
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-  border-bottom: 0;
-  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  max-height: calc(100dvh - 24px); /* the edit form is taller than a phone screen: the panel scrolls inside itself */
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
 
 /* The History tab's list only (the Templates list on the New tab shares .history-list, .pick-name and .pick-meta and is
    left as it was): each workout is a card row with its date as the title, its counts under it and a chevron at the
@@ -685,7 +560,6 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
   button.entry-toggle::after { transition: transform var(--motion-soft) var(--ease-motion); }
   .card.entry-card { transition: background-color var(--motion-quick) var(--ease-motion); }
   .history-list--rows button.pick { transition: transform var(--motion) ease-out, background-color var(--motion-quick) var(--ease-motion); }
-  .pick-list--rows button.pick { transition: background-color var(--motion-quick) var(--ease-motion); }
   button.check-toggle:not(:disabled):active { transform: scale(0.9); }
 
   /* Stage 3. Everything here is opacity, transform or a colour, so nothing moves the layout, and none of it is waited
@@ -704,10 +578,10 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
   .pr-label[data-anim="in"] { animation: pop-in var(--motion) var(--ease-motion); }
 
   /* the weight buttons are changed in place, so a real transition runs; the press dip is the general button rule */
-  button.weight-button { transition: transform var(--motion-quick) var(--ease-motion), background-color var(--motion-quick) var(--ease-motion), border-color var(--motion-quick) var(--ease-motion), color var(--motion-quick) var(--ease-motion); }
+  button.weight-button { transition: transform var(--motion-quick) var(--ease-motion), color var(--motion-quick) var(--ease-motion); }
 
-  /* the exercise form and the picker menu rise as they open; closing has no animation, so nothing waits to be removed */
-  .custom-form[data-anim="in"], .menu[data-anim="in"] { animation: rise-in var(--motion-form) var(--ease-motion); }
+  /* the three-dot menus rise as they open; closing has no animation, so nothing waits to be removed */
+  .menu[data-anim="in"] { animation: rise-in var(--motion-form) var(--ease-motion); }
 
   /* the History detail's exercises (the Records line is inside) and the Records line itself */
   .entry[data-anim="in"], [data-region="records"][data-anim="in"] { animation: fade-in var(--motion-soft) var(--ease-motion); }
@@ -728,6 +602,173 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
   button:not(:disabled):not(.check-toggle):not([aria-pressed="true"]):active { background-color: var(--line); }
   button.primary:not(:disabled):not(.check-toggle):not([aria-pressed="true"]):active,
   button.danger:not(:disabled):not(.check-toggle):not([aria-pressed="true"]):active { background-color: var(--text); }
+}
+
+/* ---- the exercise picker and the exercise form ----
+   A sheet with two panes: the list, and the form that slides in over it. The motion rules are in src/ui/motion.js; here are
+   the parts that are plain state changes. */
+
+/* While the sheet is open the page behind it does not scroll (src/ui/workout-view.js sets the class). */
+.sheet { position: fixed; inset: 0; z-index: 4; overflow: hidden; }
+.sheet.is-leaving { z-index: 5; pointer-events: none; }
+.sheet-backdrop { position: absolute; inset: 0; background: #000; opacity: 0.8; }
+.sheet > .sheet-panel {
+  position: absolute; inset: calc(14px + env(safe-area-inset-top, 0px)) 0 0; width: 100%; max-width: 40rem; margin: 0 auto; padding: 0;
+  border: 0; border-radius: 18px 18px 0 0; background: #161618; overflow: hidden;
+}
+.sheet-pane { position: absolute; inset: 0; display: flex; flex-direction: column; background: #161618; }
+.browse[inert] { opacity: 0; transform: translateX(-28%); }
+.sheet-bar { position: relative; flex: none; display: flex; align-items: center; gap: 8px; padding: 18px 12px 10px 16px; user-select: none; -webkit-user-select: none; }
+.sheet-bar h2 { flex: 1; min-width: 0; margin: 0; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+.sheet-bar h3 { flex: 1; min-width: 0; margin: 0; font-size: 1.1875rem; }
+.sheet-bar--pull { touch-action: none; cursor: grab; }
+.sheet-bar--pull::before { content: ""; position: absolute; top: 7px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: #4a4c52; }
+.custom-form .sheet-bar { padding-left: 4px; }
+.browse > .notice, .browse > .error, .browse > .confirm { margin: 0 16px 10px; }
+.browse > [data-region="catalog-status"] { margin: 4px 16px; font-size: 0.8125rem; }
+
+/* round and pill buttons: 44 px to touch, less to look at */
+.sheet button.round-button, .sheet button.pill-button { position: relative; flex: none; display: grid; place-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text); isolation: isolate; }
+.sheet button.round-button { width: 44px; }
+.sheet button.pill-button { padding: 0 14px; font-size: 0.9375rem; font-weight: 600; }
+.round-button::before, .pill-button::before { content: ""; position: absolute; z-index: -1; inset: 6px; border-radius: 50%; background: #ffffff14; }
+.pill-button::before { inset: 6px 0; border-radius: 16px; }
+.round-button:active::before, .pill-button:active::before { background: #ffffff38; }
+.sheet button.to-top { position: absolute; right: 16px; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); width: 48px; height: 48px; opacity: 0; transform: scale(0.95); pointer-events: none; }
+.to-top::before { inset: 0; background: #3a3c42; box-shadow: 0 6px 20px #0008; }
+.sheet button.to-top.is-shown { opacity: 1; transform: none; pointer-events: auto; }
+
+/* one of two icons, crossing with a little blur */
+.swap { position: relative; display: grid; place-items: center; }
+.swap > * { grid-area: 1 / 1; }
+.swap > :last-child, :is(.is-on, .is-picked, .is-done) .swap > :first-child { opacity: 0; filter: blur(4px); transform: scale(0.7); }
+:is(.is-on, .is-picked, .is-done) .swap > :last-child { opacity: 1; filter: none; transform: none; }
+.pulse-ring { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 2px var(--text); pointer-events: none; }
+.flyer { position: fixed; z-index: 6; color: #fff; mix-blend-mode: difference; overflow-wrap: anywhere; transform-origin: 0 0; pointer-events: none; }
+
+/* search and filters */
+.search { position: relative; flex: none; margin: 0 16px; }
+.search > .icon { position: absolute; top: 13px; left: 12px; color: var(--muted); pointer-events: none; }
+.sheet .search input[type="search"] { height: 46px; margin: 0; padding: 0 44px 0 42px; border: 0; border-radius: 13px; background: var(--surface-active); caret-color: var(--focus); -webkit-appearance: none; appearance: none; }
+.sheet .search input[type="search"]:focus { outline: 0; background: #303238; }
+.search input::-webkit-search-cancel-button { display: none; }
+.sheet button.search-clear { position: absolute; top: 1px; right: 1px; }
+.search-clear::before { inset: 12px; background: #6b6e76; }
+.pick-filters { flex: none; display: flex; gap: 8px; padding: 4px 16px 2px; }
+.filter { position: relative; }
+.sheet button.filter-chip { position: relative; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px 0 14px; border: 0; background: none; color: var(--suggested); font-size: 0.9375rem; isolation: isolate; }
+.filter-chip::before, .filter-chip::after { content: ""; position: absolute; z-index: -1; inset: 4px 0; border-radius: 18px; background: var(--surface-active); }
+.filter-chip::after { background: var(--accent); clip-path: circle(0 at var(--touch-x, 50%) var(--touch-y, 50%)); }
+.sheet button.filter-chip.is-on { color: var(--accent-text); font-weight: 600; }
+.filter-chip.is-on::after { clip-path: circle(150% at var(--touch-x, 50%) var(--touch-y, 50%)); }
+.sheet button.filter-clear { position: absolute; top: 0; right: 0; width: 40px; min-height: 44px; padding: 0; border: 0; background: none; }
+.filter-guard { position: absolute; inset: 0; z-index: 1; }
+.filter-menu { position: absolute; z-index: 2; width: 214px; padding: 6px; overflow-y: auto; overscroll-behavior: contain; border-radius: 16px; background: #2c2e33; box-shadow: 0 12px 40px #000a, inset 0 0 0 1px #ffffff12; scrollbar-width: none; }
+.filter-menu button { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0 12px; border: 0; border-radius: 10px; background: none; text-align: left; }
+.filter-menu button[aria-selected="true"] { font-weight: 600; }
+.filter-menu button:active { background: #ffffff1c; }
+
+/* the list */
+.pick-list--rows { flex: 1; min-height: 0; max-height: none; margin: 0; padding: 0 16px calc(40px + env(safe-area-inset-bottom, 0px)); scrollbar-width: none; }
+.pick-list--rows li { margin: 0; }
+.pick-list--rows li[data-row]:not(.pick-group), .pick-list--rows .pick-more { border-bottom: 1px solid var(--divider); }
+.pick-list--rows li.pick-group { margin: 0; padding: 16px 0 6px; font-size: 0.8125rem; color: var(--muted); }
+.pick-list--rows .pick-row { gap: 0; align-items: stretch; }
+.pick-list--rows button.pick { position: relative; display: grid; grid-template-columns: 26px minmax(0, 1fr); align-content: center; align-items: center; gap: 1px 12px; min-height: 62px; padding: 10px 0; border: 0; border-radius: 0; background: none; isolation: isolate; }
+.pick-list--rows button.pick::before { content: ""; position: absolute; z-index: -1; inset: 0 -16px; background: #fff; opacity: 0; }
+.pick-list--rows button.pick:active { transform: none; } /* a row this wide lights up; shrinking it looks odd */
+.pick-list--rows button.pick:active::before { opacity: 0.07; }
+.pick-list--rows .pick-icon { position: relative; grid-column: 1; grid-row: 1 / span 2; color: var(--muted); }
+.pick.is-picked .pick-icon { color: var(--text); }
+.pick-list--rows .pick-name { grid-column: 2; font-weight: 500; overflow-wrap: anywhere; }
+.pick-list--rows .pick-name:has(b) { color: var(--suggested); }
+.pick-name b { color: #fff; font-weight: 700; }
+.pick-list--rows .pick-meta { grid-column: 2; font-size: 0.8125rem; color: var(--muted); }
+.pick-list--rows button.menu-button { align-self: center; border: 0; background: none; }
+.pick-list--rows button.pick-variations { display: flex; align-items: center; justify-content: flex-end; gap: 4px; flex: none; min-width: 64px; padding: 0 0 0 12px; border: 0; background: none; color: var(--muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.pick-list--rows button.pick-variations[aria-expanded="true"] { color: var(--text); }
+.pick-variations[aria-expanded="true"] .icon { transform: rotate(180deg); }
+.pick-open ul { margin: 0; padding: 0; }
+.pick-open button.pick { min-height: 56px; padding-left: 38px; }
+.pick-open .pick-name { font-size: 1rem; }
+.pick-list--rows .pick-more { display: block; padding: 16px 0; text-align: center; font-size: 0.8125rem; }
+.pick-list--rows .pick-more button { width: 100%; margin-top: 10px; border: 0; background: var(--surface-active); }
+.pick-list--rows .pick-none { padding: 48px 0; text-align: center; }
+.pick-none button { width: 100%; margin-top: 16px; overflow-wrap: anywhere; }
+
+/* the form */
+.form-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 16px calc(60px + env(safe-area-inset-bottom, 0px)); scrollbar-width: none; }
+.form-body h4 { margin: 24px 0 10px; font-size: 1.0625rem; font-weight: 600; }
+.form-body > .error { margin: 12px 0 0; }
+.sheet input.form-name[type="text"] { height: 56px; padding: 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; caret-color: var(--focus); }
+.sheet input.form-name[type="text"]:focus { outline: 0; border-color: var(--text); }
+.form-hint { margin: 8px 0 12px; font-size: 0.8125rem; color: var(--muted); }
+.save-button::after { content: ""; position: absolute; z-index: -1; inset: 6px 0; border-radius: 16px; background: var(--accent); clip-path: circle(0 at 50% 50%); }
+.save-button > .swap { opacity: 0.5; }
+.save-button.is-ready::after { clip-path: circle(120% at 50% 50%); }
+.sheet button.save-button.is-ready { color: var(--accent-text); }
+.save-button.is-ready > .swap { opacity: 1; }
+
+/* choices with a sliding knob: the knob is one place wide and rests where data-at says */
+.segments, .weight-choice { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 3px; border-radius: 12px; background: var(--surface-active); isolation: isolate; }
+.knob { position: absolute; z-index: -1; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / var(--places)); border-radius: 9px; background: #4a4d54; }
+.segments { --places: 2; }
+.weight-choice { --places: 4; width: 182px; flex: none; }
+[data-at="1"] > .knob { transform: translateX(100%); }
+[data-at="2"] > .knob { transform: translateX(200%); }
+[data-at="3"] > .knob { transform: translateX(300%); }
+:is(.segments, .weight-choice) button { min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 9px; background: none; color: var(--muted); font-size: 0.9375rem; font-weight: 600; }
+:is(.segments, .weight-choice) button[aria-pressed="true"] { color: var(--text); }
+.weight-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--divider); font-size: 0.9375rem; }
+
+/* chips: a checkbox each. White is a main muscle or a chosen tag, an outline is a muscle it also works. */
+fieldset.chips { min-width: 0; margin: 0; padding: 0; border: 0; }
+.chip-area { display: grid; grid-template-columns: 82px minmax(0, 1fr); padding: 5px 0; border-bottom: 1px solid var(--divider); }
+.chip-area:last-child { border-bottom: 0; }
+.chip-area-name { padding-top: 12px; font-size: 0.875rem; color: var(--muted); }
+.chip-set { display: flex; flex-wrap: wrap; gap: 0 6px; }
+.chip { position: relative; }
+.chip-face { position: relative; display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 13px; font-size: 0.9375rem; cursor: pointer; isolation: isolate; user-select: none; -webkit-user-select: none; }
+.chip-face::before, .chip-face::after { content: ""; position: absolute; z-index: -1; inset: 4px 0; border-radius: 18px; background: var(--surface-active); box-shadow: inset 0 0 0 1.5px transparent; }
+.chip-face::after { background: var(--accent); clip-path: circle(0 at var(--touch-x, 50%) var(--touch-y, 50%)); }
+.chip-face i { font-style: normal; font-weight: 700; }
+.chip-face i:empty { display: none; }
+.chip input:focus-visible + .chip-face { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: 20px; }
+:is([data-chips="primary"], [data-chips="equipment"]) input:checked + .chip-face, .chip.is-main .chip-face { color: var(--accent-text); font-weight: 600; }
+:is([data-chips="primary"], [data-chips="equipment"]) input:checked + .chip-face::after, .chip.is-main .chip-face::after { clip-path: circle(150% at var(--touch-x, 50%) var(--touch-y, 50%)); }
+[data-chips="secondary"] input:checked + .chip-face::before, .chip.is-also .chip-face::before { box-shadow: inset 0 0 0 1.5px var(--text); }
+.chip-set > button.chip-more { min-height: 44px; padding: 0 13px; border: 0; background: none; color: var(--muted); font-size: 0.9375rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes sheet-up { from { transform: translateY(100%); } }
+  @keyframes backdrop-in { from { opacity: 0; } }
+  @keyframes pane-in { from { transform: translateX(100%); } }
+  @keyframes pane-back { from { opacity: 0; transform: translateX(-28%); } }
+  @keyframes settle { from { opacity: 0; transform: translateY(10px); } }
+  .sheet[data-anim="in"] > .sheet-panel { animation: sheet-up 400ms cubic-bezier(0.32, 0.72, 0, 1); }
+  .sheet[data-anim="in"] > .sheet-backdrop { animation: backdrop-in 400ms cubic-bezier(0.32, 0.72, 0, 1); }
+  .custom-form[data-anim="in"] { animation: pane-in 340ms cubic-bezier(0.32, 0.72, 0, 1); }
+  .browse:has(+ .custom-form[data-anim="in"]) { animation: pane-away 340ms cubic-bezier(0.32, 0.72, 0, 1); }
+  @keyframes pane-away { from { opacity: 1; transform: none; } }
+  .browse.is-back { animation: pane-back 272ms cubic-bezier(0.32, 0.72, 0, 1); }
+  /* the form's parts settle one after another */
+  .custom-form[data-anim="in"] .form-body > * { animation: settle 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(80ms + var(--i, 8) * 30ms); }
+  .form-body > :nth-child(1) { --i: 0; } .form-body > :nth-child(3) { --i: 1; } .form-body > :nth-child(4) { --i: 2; } .form-body > :nth-child(5) { --i: 3; }
+  .form-body > :nth-child(6) { --i: 4; } .form-body > :nth-child(7) { --i: 5; } .form-body > :nth-child(8) { --i: 6; } .form-body > :nth-child(9) { --i: 7; }
+
+  .swap > * { transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1), filter 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 180ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .filter-chip::after, .chip-face::after, .save-button::after { transition: clip-path 208ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .filter-chip.is-on::after, input:checked + .chip-face::after, .chip.is-main .chip-face::after, .save-button.is-ready::after { transition-duration: 260ms; }
+  .chip-face { transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms; }
+  .chip-face:active { transform: scale(0.97); }
+  .chip-face::before { transition: box-shadow 180ms; }
+  .save-button > .swap { transition: opacity 200ms; }
+  .round-button::before, .pill-button::before, .pick-list--rows button.pick::before { transition: background-color 220ms, opacity 260ms; }
+  .round-button:active::before, .pill-button:active::before, .pick-list--rows button.pick:active::before { transition-duration: 0s; } /* lights up at once, fades out */
+  .sheet button.to-top { transition: opacity 145ms ease-out, transform 145ms ease-out; }
+  .sheet button.to-top.is-shown { transition-duration: 180ms; }
+  .pick-variations .icon { transition: transform 200ms cubic-bezier(0.65, 0, 0.35, 1); }
+  .search input[type="search"] { transition: background-color 200ms; }
 }
 
 /* Body tab: the front/back toggle and the muscle diagram. A muscle's shade is its level-N class (0 to 5, set by
@@ -1360,18 +1401,10 @@ section.card[data-region="templates"] { margin-top: 28px; padding: 0; border: 0;
 .card.empty-state { padding: 20px 0 8px; }
 
 /* Lists of rows: a line between rows, no boxes. */
-.history-list--rows button.pick, .pick-list--rows button.pick, .pick-list--rows .pick-row button.pick-variations, .pick-list--rows .pick-row button.menu-button {
+.history-list--rows button.pick {
   border: 0; border-radius: 0; background: none;
 }
-.history-list--rows li, .pick-list--rows li { margin: 0; border-bottom: 1px solid var(--divider); }
-.pick-list--rows li.pick-open { margin: 0 0 0 19px; border-bottom: 0; border-left-color: var(--divider); }
-.pick-list--rows li.pick-group, .pick-list--rows li.pick-more { margin: 0; padding: 14px 0 8px; }
-.pick-list--rows li.pick-group { color: var(--text); font-size: 1rem; }
-.pick-list--rows button.pick { padding-left: 0; grid-template-columns: 28px minmax(0, 1fr); }
-.pick-list--rows .pick-icon { width: 28px; background: none; }
-.sheet > .sheet-panel { max-height: calc(100dvh - 12px - env(safe-area-inset-top, 0px)); background: var(--bg); }
-.sheet-panel > h2 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
-.sheet-panel input[type="search"], .sheet-panel .pick-filters select { border-color: transparent; background: var(--surface-active); }
+.history-list--rows li { margin: 0; border-bottom: 1px solid var(--divider); }
 
 /* History: the day in the margin, the workout beside it, under a heading for each month. */
 .history-list li.history-month { margin: 0; padding: 18px 0 8px; font-size: 1rem; font-weight: 600; }

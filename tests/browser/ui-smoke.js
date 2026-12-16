@@ -2749,9 +2749,9 @@ function motionProbe(win, element, what) {
   return { element, seconds: motionSeconds(win, element) };
 }
 
-function expectMotion(win, caught, what, wanted = caught.seconds) {
+function expectMotion(win, caught, what, wanted = caught.seconds, most = 0.25) {
   const allowed = win.matchMedia("(prefers-reduced-motion: no-preference)").matches;
-  if (allowed ? !(wanted > 0 && wanted <= 0.25) : wanted !== 0) throw new Error(`${what}: duration ${wanted}s, but motion is ${allowed ? "allowed (want 0 to 0.25 s)" : "reduced (want exactly 0)"}`);
+  if (allowed ? !(wanted > 0 && wanted <= most) : wanted !== 0) throw new Error(`${what}: duration ${wanted}s, but motion is ${allowed ? `allowed (want 0 to ${most} s)` : "reduced (want exactly 0)"}`);
   if (!allowed && caught.element.getAnimations().length !== 0) throw new Error(`${what}: an animation runs under reduced motion`);
 }
 
@@ -2785,7 +2785,8 @@ rule("motion (stage 3): the picker menu, the exercise form, the weight buttons a
     expectMotion(win, motionProbe(win, $(root, ".pick-list .menu"), "the picker menu"), "picker menu");
     click($(root, '[data-action="edit-custom"]'));
     const form = await waitFor(() => $(root, ".custom-form"), "the edit form");
-    expectMotion(win, motionProbe(win, form, "the edit form"), "edit form");
+    const pane = motionProbe(win, form, "the edit form"); // a whole page slides in: longer than a panel
+    expectMotion(win, pane, "edit form", pane.seconds, 0.34);
     await waitFor(() => root.ownerDocument.activeElement === field(root, "custom-name"), "focus in the name field");
     const buttons = weightButtons(root, "triceps");
     expectMotion(win, { element: buttons[3], seconds: motionSeconds(win, buttons[3]) }, "weight button");
@@ -5100,15 +5101,11 @@ rule("picker rows: each row has an aria-hidden equipment icon and the same meta 
     ctx.assert.equal(curl.contains(menuButton(root, CURL.id)), false);
     const menuBox = menuButton(root, CURL.id).getBoundingClientRect();
     ctx.assert.equal(menuBox.height >= 44 && menuBox.width >= 44 ? "44+" : `${menuBox.width} x ${menuBox.height}`, "44+");
-    // chevron-free custom row: the row button's ::after is off, the other rows keep theirs
-    const doc = curl.ownerDocument.defaultView;
-    ctx.assert.equal(doc.getComputedStyle(curl, "::after").content, "none");
-    ctx.assert.equal(doc.getComputedStyle(bench, "::after").content, '""');
-  }, { prepare: addMine, width: 390 }); // the real stylesheet is loaded, for the 44 px target and the chevron
+  }, { prepare: addMine, width: 390 }); // the real stylesheet is loaded, for the 44 px target
 });
 
 for (const width of [390, 320]) {
-  rule(`picker layout, ${width}px: Showing text stacked over a full-width 44px Show more button with the same text, and the Add custom exercise / Cancel pair is measured (one line at 390)`, async (ctx) => {
+  rule(`picker layout, ${width}px: Showing text stacked over a full-width 44px Show more button with the same text, and Create and the X are 44px beside the title`, async (ctx) => {
     await withApp(ctx, async ({ root }) => {
       await openPicker(root);
       const more = await waitFor(() => region(root, "pick-more"), "the Show more row");
@@ -5121,13 +5118,12 @@ for (const width of [390, 320]) {
       ctx.assert.equal(showMore.height >= 44 ? "44+" : `${showMore.height}`, "44+");
       const add = action(root, "add-custom").getBoundingClientRect();
       const cancel = action(root, "cancel-picker").getBoundingClientRect();
-      const pair = action(root, "add-custom").parentElement.getBoundingClientRect();
-      ctx.assert.equal(add.top < cancel.top, true); // stacked: Add custom exercise over Cancel
-      ctx.assert.equal(add.left === cancel.left, true); // same left edge
-      ctx.assert.equal(Math.abs(add.width - pair.width) <= 1 && Math.abs(cancel.width - pair.width) <= 1, true); // both full width
-      ctx.assert.equal(add.height >= 44 && cancel.height >= 44, true);
-      layoutMeasures.push(`Picker, ${width}px: Add custom exercise ${Math.round(add.width)} x ${Math.round(add.height)}, Cancel ${Math.round(cancel.width)} x ${Math.round(cancel.height)}, Show more ${Math.round(showMore.width)} x ${Math.round(showMore.height)}`);
-      if (width === 390) ctx.assert.equal(add.height <= 46 ? "one line" : `${add.height}`, "one line");
+      const title = dialogOf(root).querySelector("h2").getBoundingClientRect();
+      ctx.assert.ok(title.right <= add.left && add.right <= cancel.left && cancel.right <= width, "the title, Create, the X, in one row on the screen");
+      for (const box of [add, cancel]) ctx.assert.ok(box.height >= 44 && box.width >= 44, `${box.width} x ${box.height}`);
+      ctx.assert.ok(title.height <= 34, `the title is on one line (${title.height})`);
+      const list = region(root, "exercise-list");
+      ctx.assert.ok(list.scrollWidth <= list.clientWidth, "nothing runs out of the list");
     }, { prepare: addSynthetic, width });
   });
 }
@@ -5279,7 +5275,7 @@ for (const [label, steps] of [
         await nap(300);
         heldWithin2(ctx, before, [...samples, listY(frame)], label);
       }
-    }, { prepare: addMidList, width: 390 });
+    }, { prepare: addMidList, width: 390, height: 700 });
   });
 }
 
@@ -5292,7 +5288,7 @@ rule("picker list, 390px, list scrolled: typing in the search box puts the list 
     await waitFor(() => pickRows(root).length === 45, "the 45 matching rows");
     await nap(300);
     ctx.assert.equal(Math.max(...samples, listY(frame)), 0);
-  }, { prepare: addMidList, width: 390 });
+  }, { prepare: addMidList, width: 390, height: 700 });
 });
 
 // The rows a redraw puts in a new list must never be ones the change just removed or renamed.
@@ -5329,21 +5325,6 @@ for (const [label, setup, act, oldName] of [
     }, { prepare: useCurl });
   });
 }
-
-rule("picker layout, 360px: Add custom exercise and Cancel are stacked, full width and at least 44px high", async (ctx) => {
-  await withApp(ctx, async ({ root }) => {
-    await openPicker(root);
-    const add = action(root, "add-custom").getBoundingClientRect();
-    const cancel = action(root, "cancel-picker").getBoundingClientRect();
-    const row = action(root, "add-custom").parentElement.getBoundingClientRect();
-    ctx.assert.equal(add.bottom <= cancel.top, true); // one above the other
-    for (const [name, box] of [["Add custom exercise", add], ["Cancel", cancel]]) {
-      ctx.assert.equal(Math.abs(box.width - row.width) <= 1 ? "full width" : `${name} ${box.width} of ${row.width}`, "full width");
-      ctx.assert.equal(box.height >= 44 ? "44+" : `${name} ${box.height}`, "44+");
-    }
-    ctx.assert.equal(add.height <= 46 ? "one line" : `${add.height}`, "one line");
-  }, { prepare: addMine, width: 360 });
-});
 
 rule("picker menu: Edit opens a prefilled form with the notice and the catalog-only ids it already has; Save changes only those fields and focus returns to its button", async (ctx) => {
   await withApp(ctx, async ({ root, adapter }) => {
@@ -5491,7 +5472,7 @@ const openSheet = async (root) => {
 const keyOn = (element, key, shiftKey = false) => element.dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true }));
 // What Tab can reach inside the dialog: the same rule as the trap (enabled, not tabindex -1, drawn).
 const tabStops = (root) => [...dialogOf(root).querySelectorAll("button, input, select, textarea, a[href], [tabindex]")]
-  .filter((el) => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length > 0);
+  .filter((el) => !el.disabled && el.tabIndex >= 0 && el.closest("[inert]") === null && el.getClientRects().length > 0);
 
 rule("picker sheet: a modal dialog named Choose exercise, over a backdrop hidden from assistive tech, and no pull-to-refresh on it", async (ctx) => {
   await withApp(ctx, async ({ root }) => {
@@ -5607,16 +5588,150 @@ rule("picker sheet: Escape with nothing else open closes the sheet and puts focu
   });
 });
 
-rule("picker sheet: a click or tap on the backdrop leaves the sheet open", async (ctx) => {
+rule("picker sheet: a tap on the backdrop closes it, with focus back on the opener; with the form open it does nothing, so typed text is never lost", async (ctx) => {
   await withApp(ctx, async ({ root }) => {
-    const shown = await openSheet(root);
-    const backdrop = shown.querySelector(".sheet-backdrop");
-    backdrop.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
-    backdrop.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
-    click(backdrop);
-    await nap(200);
-    ctx.assert.equal(sheet(root), shown, "the same sheet, not redrawn or closed");
-    ctx.assert.equal(locked(root), true);
+    await openSheet(root);
+    await sheetReady(root);
+    click(action(root, "add-custom"));
+    await waitFor(() => field(root, "custom-name"), "the form");
+    setValue(field(root, "custom-name"), "Half typed");
+    click(sheet(root).querySelector(".sheet-backdrop"));
+    await nap(150);
+    ctx.assert.equal(field(root, "custom-name")?.value, "Half typed");
+    click(action(root, "cancel-custom"));
+    await waitFor(() => field(root, "custom-name") === null, "the form closed");
+    await sheetReady(root);
+    click(sheet(root).querySelector(".sheet-backdrop"));
+    await waitFor(() => sheet(root) === null, "the sheet closed");
+    ctx.assert.equal(locked(root), false);
+    await waitFor(() => document.activeElement === action(root, "choose-exercise"), "focus on the opener");
+  });
+});
+
+// A finger on the sheet's title row, from 100 px down to each y in turn, then let go.
+async function pullSheet(root, ys, beforeLetGo = () => {}) {
+  const bar = sheet(root).querySelector(".sheet-bar--pull");
+  const send = (type, y) => bar.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 3, isPrimary: true, clientX: 40, clientY: y }));
+  send("pointerdown", 100);
+  for (const y of ys) {
+    await nap(60);
+    send("pointermove", y);
+  }
+  beforeLetGo();
+  send("pointerup", ys.at(-1));
+}
+const shiftOf = (element) => new DOMMatrix(element.ownerDocument.defaultView.getComputedStyle(element).transform).f;
+
+rule("picker sheet: pulled down it is exactly where the finger is and closes past the mark; a short pull goes back; pulled up it gives less and less", async (ctx) => {
+  await withApp(ctx, async ({ root, frame }) => {
+    const panel = () => dialogOf(root);
+    await openSheet(root);
+    await sheetReady(root);
+    await nap(450); // the sheet has arrived
+    await pullSheet(root, [130, 160], () => ctx.assert.equal(Math.round(shiftOf(panel())), 60, "60 px down is 60 px"));
+    await waitFor(() => shiftOf(panel()) === 0, "back in place");
+    await pullSheet(root, [50, 0], () => { const up = -shiftOf(panel()); ctx.assert.ok(up > 5 && up < 60, `100 px up moves it ${up}`); });
+    await waitFor(() => shiftOf(panel()) === 0, "back in place again");
+    ctx.assert.ok(sheet(root) !== null, "still open");
+    await pullSheet(root, [200, 300]);
+    await waitFor(() => sheet(root) === null, "closed");
+    ctx.assert.equal(locked(root), false);
+    await waitFor(() => frame.contentDocument.querySelector(".is-leaving") === null, "nothing is left behind");
+  }, { width: 390, height: 700 });
+});
+
+rule("picker sheet: choosing is done at once and the leaving sheet is only a picture: outside the app, inert, without actions, gone in time; with reduced motion there is none", async (ctx) => {
+  await withApp(ctx, async ({ root, frame }) => {
+    const doc = frame.contentDocument;
+    const still = frame.contentWindow.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    await openSheet(root);
+    await sheetReady(root);
+    click($(root, `[data-action="pick-exercise"][data-exercise-id="${BENCH}"]`));
+    await waitFor(() => sheet(root) === null && lastPlanned(root), "the exercise in the workout");
+    const left = doc.querySelector(".is-leaving");
+    if (still) ctx.assert.equal(left, null);
+    else {
+      ctx.assert.ok(left !== null && !root.contains(left) && left.inert && left.getAttribute("aria-hidden") === "true");
+      ctx.assert.equal(left.querySelectorAll("[data-action], [data-region], [data-field], [id], [role]").length, 0);
+    }
+    await waitFor(() => doc.querySelector(".is-leaving, .flyer") === null, "all of it gone");
+    ctx.assert.equal($(root, ".entry h3").textContent, "Barbell Bench Press");
+  }, { width: 390, height: 700 });
+});
+
+rule("picker filters: the chip opens a menu under it, Escape closes only the menu, a choice fills the chip and filters, and its X clears it", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    await openSheet(root);
+    await sheetReady(root);
+    const chip = () => action(root, "filter-muscle");
+    const menu = () => $(root, ".filter-menu");
+    chip().focus();
+    click(chip());
+    ctx.assert.equal(menu().hidden, false);
+    ctx.assert.equal(chip().getAttribute("aria-expanded"), "true");
+    ctx.assert.equal(menu().querySelectorAll('[role="option"]').length, 20);
+    const [at, under] = [chip().getBoundingClientRect(), menu().getBoundingClientRect()];
+    ctx.assert.ok(Math.abs(under.left - at.left) < 12 && under.right <= 320, "under its chip and on the screen");
+    ctx.assert.equal(root.ownerDocument.activeElement.dataset.value, "chest", "from the keyboard, focus goes in");
+    keyOn(root.ownerDocument.activeElement, "Escape");
+    await waitFor(() => menu().hidden, "the menu closed");
+    ctx.assert.ok(sheet(root) !== null && root.ownerDocument.activeElement === chip(), "the sheet stays, focus is back on the chip");
+    click(chip());
+    click($(root, '[data-action="filter-option"][data-value="quads"]'));
+    await waitFor(() => pickRows(root).length > 0 && [...root.querySelectorAll(".pick-meta")].every((m) => m.textContent.includes("Quads")), "only quads");
+    ctx.assert.equal(chip().textContent, "Quads");
+    ctx.assert.equal(field(root, "filter-muscle").value, "quads");
+    click(action(root, "clear-filter-muscle"));
+    await waitFor(() => $(root, `[data-action="pick-exercise"][data-exercise-id="${BENCH}"]`), "every muscle again");
+    ctx.assert.deepEqual([chip().textContent, action(root, "clear-filter-muscle").hidden], ["Muscle", true]);
+    await sheetReady(root);
+  }, { width: 320, height: 640 });
+});
+
+rule("picker search: typed words are picked out in the names as text, and a search with no match offers to create it with its name filled in", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    await openSheet(root);
+    await sheetReady(root);
+    setValue(field(root, "search"), "bench pre");
+    const row = () => $(root, `[data-action="pick-exercise"][data-exercise-id="${BENCH}"] .pick-name`);
+    await waitFor(() => row()?.querySelectorAll("b").length === 2, "two words picked out");
+    ctx.assert.deepEqual([row().textContent, [...row().querySelectorAll("b")].map((b) => b.textContent)], ["Barbell Bench Press", ["Bench", "Pre"]]);
+    setValue(field(root, "search"), "qqq <b>(x");
+    click(await waitFor(() => action(root, "create-typed"), "the offer"));
+    const name = await waitFor(() => field(root, "custom-name"), "the form");
+    ctx.assert.equal(name.value, "qqq <b>(x");
+    const save = action(root, "save-custom");
+    ctx.assert.equal(save.classList.contains("is-ready"), false, "no main muscle yet");
+    $(root, 'input[data-group="primary"][value="lats"]').click();
+    ctx.assert.equal(save.classList.contains("is-ready"), true);
+    click(save);
+    await waitFor(() => sheet(root) === null && $(root, ".entry h3")?.textContent.includes("qqq <b>(x"), "added");
+  });
+});
+
+rule("custom form: a muscle is a main one or one it also works, never both; Main and Also works show the same picture", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    await openSheet(root);
+    await sheetReady(root);
+    click(action(root, "add-custom"));
+    await waitFor(() => field(root, "custom-name"), "the form");
+    const box = (group, id) => $(root, `input[data-group="${group}"][value="${id}"]`);
+    const role = (name) => $(root, `[data-action="muscle-role"][data-role="${name}"]`);
+    ctx.assert.deepEqual([box("primary", "lats").closest("fieldset").hidden, box("secondary", "lats").closest("fieldset").hidden], [false, true]);
+    box("primary", "lats").click();
+    click(role("secondary"));
+    ctx.assert.deepEqual([box("primary", "lats").closest("fieldset").hidden, box("secondary", "lats").closest("fieldset").hidden], [true, false]);
+    ctx.assert.ok(box("secondary", "lats").closest(".chip").classList.contains("is-main"), "lats still shows as main");
+    box("secondary", "lats").click();
+    ctx.assert.deepEqual([box("primary", "lats").checked, box("secondary", "lats").checked], [false, true], "it changed sides");
+    ctx.assert.ok(box("primary", "lats").closest(".chip").classList.contains("is-also"));
+    ctx.assert.equal(weightButtons(root, "lats")[0].parentElement.hidden, false);
+    click(role("primary"));
+    box("primary", "lats").click();
+    ctx.assert.deepEqual([box("primary", "lats").checked, box("secondary", "lats").checked], [true, false], "and back");
+    ctx.assert.equal(weightButtons(root, "lats")[0].parentElement.hidden, true, "a main muscle has no weight");
+    click(action(root, "cancel-custom"));
+    await waitFor(() => field(root, "custom-name") === null, "closed");
     await sheetReady(root);
   });
 });
@@ -5649,6 +5764,7 @@ rule("picker sheet: a redraw while the sheet is open and a rest timer runs keeps
     for (const css of ["header.top", "nav.tabs", "section.view > section.card"]) ctx.assert.equal($(root, css).inert, true, `${css} is inert`);
     ctx.assert.equal(document.activeElement === action(root, "cancel-picker"), true, "focus on the same control in the new sheet");
     const stops = tabStops(root);
+    stops[stops.length - 1].focus();
     keyOn(stops[stops.length - 1], "Tab");
     ctx.assert.equal(document.activeElement === stops[0], true, "the trap works on the new sheet");
     await waitFor(() => first().dataset.phase === "done", "the timer to run out", 8000);
@@ -5748,7 +5864,7 @@ rule("picker menu: a secondary muscle's weight is four labelled 44 px buttons, a
     await waitFor(() => field(root, "custom-name"), "the edit form");
     await sheetReady(root);
     const buttons = weightButtons(root, "triceps");
-    ctx.assert.deepEqual(buttons.map((b) => b.textContent), ["Quarter", "Half", "Three quarters", "Full"]);
+    ctx.assert.deepEqual(buttons.map((b) => b.textContent), ["¼", "½", "¾", "1"]);
     ctx.assert.deepEqual(buttons.map((b) => b.getAttribute("aria-label")), ["Triceps weight, 0.25 of a set", "Triceps weight, 0.5 of a set", "Triceps weight, 0.75 of a set", "Triceps weight, 1 of a set"]);
     ctx.assert.equal(buttons[0].parentElement.getAttribute("role"), "group");
     ctx.assert.equal(buttons[0].parentElement.getAttribute("aria-label"), "Triceps weight");

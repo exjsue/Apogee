@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import zlib from "node:zlib";
-import { statusFromDetails, meshesOf, muscleOfMesh, parseGlb, decodePng } from "../src/ui/body-3d.js";
+import { statusFromDetails, meshesOf, muscleOfMesh, parseGlb, decodePng, joinParts } from "../src/ui/body-3d.js";
 import { BODY_GLB_BASE64 } from "../assets/body/body-alloy-glb.js";
 import { LIGHTING_PNG_BASE64 } from "../assets/body/body-alloy-lighting.js";
 
@@ -51,4 +51,24 @@ test("body 3d: the viewer reads every Alloy mesh whole, with its _AO, _FADE and 
   }
   assert.ok(Buffer.from(rgba).equals(Buffer.from(expected)), "the same bytes");
   await assert.rejects(decodePng(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8])), /not a PNG/);
+});
+test("body 3d: traps and neck are joined: no pale edge or groove where they meet, their outer edge as it was, and nothing else changed", () => {
+  const read = () => parseGlb(Uint8Array.from(atob(BODY_GLB_BASE64), (c) => c.charCodeAt(0)));
+  const [before, after] = [read(), read()];
+  joinParts(after, "traps", "neck");
+  const find = (parts, id) => parts.find((part) => part.id === id);
+  for (const [id, other] of [["traps", "neck"], ["neck", "traps"]]) {
+    const [was, is, next] = [find(before, id), find(after, id), find(before, other)];
+    const edge = [...was.fade.keys()].filter((i) => was.fade[i] < 0.01);
+    const meets = (i) => { for (let j = 0; j < next.fade.length; j += 1) if (Math.hypot(...[0, 1, 2].map((k) => was.position[3 * i + k] - next.position[3 * j + k])) < 0.005) return true; return false; };
+    const shared = edge.filter(meets);
+    const outer = edge.filter((i) => !meets(i));
+    assert.ok(shared.length > 40 && outer.length > 40, `${id}: ${shared.length} shared, ${outer.length} outer`);
+    const full = shared.filter((i) => is.fade[i] >= 1 / 6).length; // a sixth is already the whole colour (the shader)
+    assert.ok(full > shared.length * 0.8, `${id}: ${full} of ${shared.length} shared points have their colour`);
+    assert.ok(outer.every((i) => is.fade[i] < 0.02), `${id}: the outer edge still fades`);
+    assert.ok(shared.filter((i) => is.seam[i] < 0.2).length > shared.length * 0.6, `${id}: the groove is gone`);
+    assert.deepEqual([is.position, is.normal, is.ao, is.index], [was.position, was.normal, was.ao, was.index]);
+  }
+  for (const part of after) if (!["traps", "neck"].includes(part.id)) assert.deepEqual(part, find(before, part.id));
 });

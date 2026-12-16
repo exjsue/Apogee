@@ -10,6 +10,7 @@ import { formatLabel, formatSetWeight, formatDateTime, formatCount, formatSetLin
 import { NAME_TAKEN } from "../domain/exercise-names.js";
 import { isRunning } from "../domain/rest-timer.js";
 import { exerciseBlocks, startTicker, stopTicker, perform } from "./set-rows.js";
+import { swap, slideKnob, pulse, trackTouch, measureRows, moveRows, leaveBehind, scrollsIn, travel, placeOf, play, hold, letGo, stopMotion, isStill, exitMs, MS, OUT, SHEET } from "./motion.js";
 import { elapsedElement, startElapsed, stopElapsed } from "./elapsed.js";
 
 // How many rows the picker draws at a time. With the whole exercise library the list has hundreds of rows, and
@@ -30,6 +31,10 @@ export const freshLogState = () => ({
   pickerCache: null, // { key, results, recent, lastUsed }: the rows last drawn, memory only, so a redraw is never an empty list
   pickerReuse: false, // set by a tap inside the picker that changes no exercise; only then may the cache be drawn
   pickerScroll: null, // the list's scrollTop remembered by the last cache-eligible tap, drawn once by the next picker (memory only)
+  pickerEntering: false, // the sheet is being opened: the first rows drawn come in one after another
+  customName: "", // what the create form starts with: the search that found nothing
+  leaving: null, // { part, form, scrolls, offset, travels }: what the next drawing removes, shown once more as it leaves
+  paneBack: false, // the form was closed: the list slides back in
   pickerRemember: null, // set by the live picker: stores its list's scrollTop in pickerScroll
   pickerEpoch: 0, // raised whenever an exercise changes, so a read that started before it cannot fill the cache
   error: null,
@@ -115,7 +120,7 @@ const controlKey = (active) =>
 // Tab and Shift+Tab wrap inside the sheet's panel (everything outside it is inert as well).
 const FOCUSABLE = "button, input, select, textarea, a[href], [tabindex]";
 function trapTab(panel, event) {
-  const items = [...panel.querySelectorAll(FOCUSABLE)].filter((el) => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length > 0);
+  const items = [...panel.querySelectorAll(FOCUSABLE)].filter((el) => !el.disabled && el.tabIndex >= 0 && el.closest("[inert]") === null && el.getClientRects().length > 0);
   if (items.length === 0) return;
   const active = panel.ownerDocument.activeElement;
   const edge = event.shiftKey ? items[0] : items[items.length - 1];
@@ -630,11 +635,15 @@ function templatesSection(ctx, templates) {
 }
 
 // How much of a set a secondary muscle counts for, in the words the weight buttons show.
-const WEIGHT_WORDS = [[0.25, "Quarter"], [0.5, "Half"], [0.75, "Three quarters"], [1, "Full"]];
+const WEIGHT_WORDS = [[0.25, "¼"], [0.5, "½"], [0.75, "¾"], [1, "1"]];
+const weightWord = (weight) => WEIGHT_WORDS.find(([value]) => value === weight)?.[1] ?? String(weight);
 
-// Four buttons for how much of a working set one muscle counts for; chosen holds the pick for every muscle.
-function weightChoice(value, label, chosen) {
-  const buttons = WEIGHT_WORDS.map(([weight, words]) => button(words, {
+// Four buttons for how much of a working set one muscle counts for; chosen holds the pick for every muscle. The knob
+// behind them rests where data-at says (app.css).
+function weightChoice(value, label, chosen, changed) {
+  const place = () => WEIGHT_WORDS.findIndex(([weight]) => weight === chosen.get(value));
+  const knob = h("span", { class: "knob", "aria-hidden": "true" });
+  const buttons = WEIGHT_WORDS.map(([weight, words], index) => button(words, {
     class: "weight-button",
     "data-action": "secondary-weight",
     "data-muscle": value,
@@ -642,32 +651,132 @@ function weightChoice(value, label, chosen) {
     "aria-pressed": String(chosen.get(value) === weight),
     "aria-label": `${label} weight, ${weight} of a set`,
     onClick: () => {
+      slideKnob(knob, place(), index);
       chosen.set(value, weight);
+      group.dataset.at = String(index);
       for (const other of buttons) other.setAttribute("aria-pressed", String(other.dataset.weight === String(weight)));
+      changed();
     },
   }));
-  return h("div", { class: "weight-choice", role: "group", "aria-label": `${label} weight` }, buttons);
+  const group = h("div", { class: "weight-choice", role: "group", "aria-label": `${label} weight`, "data-at": String(place()) }, buttons, knob);
+  return group;
 }
 
-// A group of checkboxes, `checked` ticked to begin with; selected() returns the ticked values. With `weights` (the
-// stored secondaryWeights, {} for none) each ticked value also shows a weight choice, starting at 0.5 where there is
-// no stored weight, and weights() returns { value: weight } for the ticked values.
+// The muscles by area of the body, for the form: 20 in one block are hard to scan.
+const MUSCLE_AREAS = [
+  ["Chest", ["chest"]], ["Shoulders", ["front_delts", "side_delts", "rear_delts"]], ["Arms", ["biceps", "triceps", "forearms"]],
+  ["Back", ["lats", "upper_back", "traps", "lower_back"]], ["Core", ["abs", "obliques"]],
+  ["Legs", ["quads", "hamstrings", "glutes", "calves", "adductors", "abductors"]], ["Neck", ["neck"]],
+];
+function areasOf(values) {
+  const known = MUSCLE_AREAS.map(([area, ids]) => [area, values.filter((id) => ids.includes(id))]);
+  const rest = values.filter((id) => !MUSCLE_AREAS.some(([, ids]) => ids.includes(id)));
+  return [...known, ["Other", rest]].filter(([, ids]) => ids.length > 0);
+}
+const GEAR_SHOWN = ["barbell", "dumbbell", "machine", "cable", "bodyweight", "smith_machine"]; // the rest are behind More
+
+// A group of checkboxes drawn as chips, `checked` ticked to begin with; selected() returns the ticked values. Muscles are
+// laid out by area; equipment has icons and the less common behind More. With `weights` (the stored secondaryWeights, {}
+// for none) each ticked value also has a weight choice in weightRows, starting at 0.5 where there is no stored weight, and
+// weights() returns { value: weight } for the ticked values. chips: value -> { input, label, badge }.
 function checkboxGroup(legend, values, group, checked = [], weights = null) {
+  const gear = group === "equipment";
   const chosen = new Map(values.map((value) => [value, weights?.[value] ?? 0.5]));
-  const inputs = values.map((value) => h("input", { type: "checkbox", value, "data-group": group, checked: checked.includes(value) }));
-  const rows = values.map((value, index) => {
-    const label = h("label", { class: "check" }, inputs[index], formatLabel(value));
-    if (weights === null) return label;
-    const choice = weightChoice(value, formatLabel(value), chosen);
-    choice.hidden = !inputs[index].checked;
-    inputs[index].addEventListener("change", () => {
-      choice.hidden = !inputs[index].checked;
+  const chips = new Map(values.map((value) => {
+    const input = h("input", { type: "checkbox", class: "visually-hidden", value, "data-group": group, checked: checked.includes(value) });
+    const badge = h("i", { "aria-hidden": "true" });
+    const label = h("label", { class: "chip" }, input, h("span", { class: "chip-face" }, gear ? svgIcon(equipmentIcon(value), { size: 18 }) : null, formatLabel(value), badge));
+    return [value, { input, label, badge }];
+  }));
+  const weightRows = h("div", { class: "weight-rows" });
+  if (weights !== null) {
+    for (const [value, { input, badge }] of chips) {
+      const choice = weightChoice(value, formatLabel(value), chosen, () => show());
+      const row = h("div", { class: "weight-row" }, h("span", {}, formatLabel(value)), choice);
+      const show = () => {
+        const appears = input.checked && row.hidden;
+        row.hidden = !input.checked;
+        choice.hidden = !input.checked;
+        badge.textContent = input.checked ? weightWord(chosen.get(value)) : "";
+        if (appears && row.isConnected) play(row, { opacity: [0, 1], transform: ["translateY(-6px)", "none"] }, MS.move);
+      };
+      show();
+      input.addEventListener("change", show);
+      weightRows.append(row);
+    }
+  }
+  const labels = (ids) => ids.map((id) => chips.get(id).label);
+  let body;
+  if (gear) {
+    const extra = values.filter((id) => !GEAR_SHOWN.includes(id) && !checked.includes(id));
+    for (const id of extra) chips.get(id).label.hidden = true;
+    const more = button("More", {
+      class: "chip-more",
+      "data-action": "more-equipment",
+      onClick: (event) => {
+        more.hidden = true;
+        extra.forEach((id, i) => {
+          const { label, input } = chips.get(id);
+          label.hidden = false;
+          if (i === 0 && event.detail === 0) input.focus({ preventScroll: true }); // from the keyboard: More has gone
+          play(label, { opacity: [0, 1], transform: ["scale(0.95)", "none"] }, 200, OUT, { delay: Math.min(i, 10) * 15, fill: "backwards" });
+        });
+      },
     });
-    return h("div", { class: "weight-row" }, label, choice);
-  });
-  const element = h("fieldset", { class: "checks" }, h("legend", {}, legend), rows);
-  const selected = () => inputs.filter((input) => input.checked).map((input) => input.value);
-  return { element, selected, weights: () => Object.fromEntries(selected().map((value) => [value, chosen.get(value)])) };
+    const shown = [...GEAR_SHOWN.filter((id) => values.includes(id)), ...values.filter((id) => !GEAR_SHOWN.includes(id) && !extra.includes(id))];
+    body = h("div", { class: "chip-set" }, labels(shown), labels(extra), extra.length === 0 ? null : more);
+  } else {
+    body = areasOf(values).map(([area, ids]) => h("div", { class: "chip-area" }, h("span", { class: "chip-area-name" }, area), h("div", { class: "chip-set" }, labels(ids))));
+  }
+  const element = h("fieldset", { class: "chips", "data-chips": group }, h("legend", { class: "visually-hidden" }, legend), body);
+  trackTouch(element, ".chip-face");
+  const selected = () => values.filter((value) => chips.get(value).input.checked);
+  return { element, selected, weightRows, chips, weights: () => Object.fromEntries(selected().map((value) => [value, chosen.get(value)])) };
+}
+
+// The two muscle groups as one picture: Main or Also works says which one a tap changes, and each chip shows both. A
+// muscle is in one of them only, so ticking it in one takes it out of the other.
+function muscleRoles(primary, secondary) {
+  const hint = h("p", { class: "form-hint" });
+  const knob = h("span", { class: "knob", "aria-hidden": "true" });
+  const roles = [["primary", "Main", "Counts as a full set."], ["secondary", "Also works", "Counts as half a set, unless you change it below."]];
+  const buttons = roles.map(([role, label], index) => button(label, { "data-action": "muscle-role", "data-role": role, onClick: () => choose(index) }));
+  const control = h("div", { class: "segments", role: "group", "aria-label": "Which muscles to choose", "data-at": "0" }, buttons, knob);
+  function choose(index, first = false) {
+    const was = Number(control.dataset.at);
+    control.dataset.at = String(index);
+    buttons.forEach((item, i) => item.setAttribute("aria-pressed", String(i === index)));
+    primary.element.hidden = index !== 0;
+    secondary.element.hidden = index !== 1;
+    hint.textContent = roles[index][2];
+    if (first || was === index) return;
+    slideKnob(knob, was, index);
+    play(hint, { opacity: [0, 1], filter: ["blur(3px)", "blur(0)"] }, MS.menu);
+  }
+  const mark = () => {
+    for (const [id, main] of primary.chips) {
+      const also = secondary.chips.get(id);
+      main.label.classList.toggle("is-also", also.input.checked && !main.input.checked);
+      main.badge.textContent = also.badge.textContent;
+      also.label.classList.toggle("is-main", main.input.checked);
+    }
+  };
+  for (const [group, other] of [[primary, secondary], [secondary, primary]]) {
+    for (const [id, { input }] of group.chips) {
+      input.addEventListener("change", () => {
+        const twin = other.chips.get(id).input;
+        if (input.checked && twin.checked) {
+          twin.checked = false;
+          twin.dispatchEvent(new Event("change"));
+        }
+        mark();
+      });
+    }
+  }
+  secondary.weightRows.addEventListener("click", mark);
+  choose(0, true);
+  mark();
+  return [control, hint, primary.element, secondary.element, secondary.weightRows];
 }
 
 // The ids the form offers, plus any the record already has that it does not offer (an id a later model adds and
@@ -690,7 +799,8 @@ function customForm(ctx, existing = null) {
   const editing = existing !== null;
   const name = h("input", {
     type: "text", "data-field": "custom-name", "data-saved": "", maxlength: NAME_MAX_LENGTH, autocomplete: "off",
-    value: editing ? existing.name : undefined,
+    value: editing ? existing.name : log.customName,
+    class: "form-name", placeholder: "Exercise name", "aria-label": "Name",
   });
   const has = (field) => (editing ? existing[field] : []);
   // Every id the model accepts (ALL_MUSCLES, ALL_EQUIPMENT), neck and abductors included.
@@ -699,7 +809,7 @@ function customForm(ctx, existing = null) {
   const secondary = checkboxGroup("Secondary muscles", muscles, "secondary", has("secondaryMuscles"), (editing ? existing.secondaryWeights : null) ?? {});
   const equipment = checkboxGroup("Equipment", offered(ALL_EQUIPMENT, has("equipmentTags")), "equipment", has("equipmentTags"));
   const error = h("p", { class: "error", role: "alert", hidden: true, "data-region": "custom-error" });
-  const close = () => Object.assign(log, { addingCustom: false, editingCustom: null });
+  const close = () => Object.assign(log, { addingCustom: false, editingCustom: null, customName: "" });
 
   // The hidden exercise comes back; when adding, it also joins the session the way Save does.
   const showAgain = (hidden) => button("Show it again", {
@@ -726,6 +836,7 @@ function customForm(ctx, existing = null) {
     if (hidden === undefined) error.replaceChildren(caught.message);
     else error.replaceChildren(`You have a hidden exercise named "${hidden.name}". `, showAgain(hidden));
     error.hidden = false;
+    error.scrollIntoView({ block: "nearest" });
   }
 
   const fields = () => ({
@@ -736,10 +847,15 @@ function customForm(ctx, existing = null) {
     // No secondary muscle, no weights: nothing to store.
     secondaryWeights: secondary.selected().length > 0 ? secondary.weights() : undefined,
   });
+  const save = h(
+    "button",
+    { type: "submit", class: "pill-button save-button", "data-action": editing ? "save-edit-custom" : "save-custom" },
+    swap(h("span", {}, "Save"), svgIcon("check", { size: 20 })),
+  );
   const form = h(
     "form",
     {
-      class: "custom-form",
+      class: "custom-form sheet-pane",
       "data-enter": editing ? `edit-custom:${existing.id}` : "add-custom",
       onSubmit: async (event) => {
         event.preventDefault();
@@ -754,12 +870,15 @@ function customForm(ctx, existing = null) {
             dropPickerCache(log);
             close();
             Object.assign(log, { notice: `Saved "${saved.name}".`, error: null });
+            leaveNext(log, form, { form: true });
             askPickerFocus(ctx, menuButtonFor(saved.id));
           } else {
             const saved = await logger.addCustomExercise(fields());
             dropPickerCache(log);
             await logger.addSet(saved.id);
-            Object.assign(log, { pickerOpen: false, addingCustom: false, notice: `Added "${saved.name}".`, error: null });
+            save.classList.add("is-done");
+            leaveNext(log, form, { travels: { id: saved.id, name: saved.name, from: placeOf(name) } });
+            Object.assign(log, { pickerOpen: false, addingCustom: false, customName: "", notice: `Added "${saved.name}".`, error: null });
           }
           await ctx.rerender();
         } catch (caught) {
@@ -767,35 +886,48 @@ function customForm(ctx, existing = null) {
         }
       },
     },
-    h("h3", {}, editing ? "Edit exercise" : "Add custom exercise"),
-    editing
-      ? h(
-        "p",
-        { class: "muted", "data-region": "edit-custom-notice" },
-        "Changes apply everywhere this exercise appears, including past workouts: a new name shows in History, "
-        + "and changed muscles change how past sets count on the Body tab.",
-      )
-      : null,
-    h("label", { class: "field" }, h("span", {}, "Name"), name),
-    primary.element,
-    secondary.element,
-    equipment.element,
-    error,
     h(
       "div",
-      { class: "actions" },
-      h("button", { type: "submit", class: "primary", "data-action": editing ? "save-edit-custom" : "save-custom" }, editing ? "Save changes" : "Save exercise"),
-      button("Cancel", {
+      { class: "sheet-bar" },
+      button(svgIcon("back", { size: 20 }), {
+        class: "round-button",
+        "aria-label": "Cancel",
         "data-action": editing ? "cancel-edit-custom" : "cancel-custom",
         onClick: () => {
           log.pickerReuse = reusePicker(log); // nothing was saved, so the rows on screen are still right
           close();
+          leaveNext(log, form, { form: true });
           if (editing) askPickerFocus(ctx, menuButtonFor(existing.id));
           return ctx.rerender();
         },
       }),
+      h("h3", {}, editing ? "Edit exercise" : "Create exercise"),
+      save,
+    ),
+    h(
+      "div",
+      { class: "form-body" },
+      name,
+      error,
+      editing
+        ? h(
+          "p",
+          { class: "muted", "data-region": "edit-custom-notice" },
+          "Changes apply everywhere this exercise appears, including past workouts: a new name shows in History, "
+          + "and changed muscles change how past sets count on the Body tab.",
+        )
+        : null,
+      h("h4", {}, "Muscles"),
+      muscleRoles(primary, secondary),
+      h("h4", {}, "Equipment"),
+      equipment.element,
     ),
   );
+  // Save lights up once there is a name and a main muscle. It can be pressed before that: then it says what is missing.
+  const ready = () => save.classList.toggle("is-ready", name.value.trim() !== "" && primary.selected().length > 0);
+  form.addEventListener("input", ready);
+  form.addEventListener("change", ready);
+  ready();
   return form;
 }
 
@@ -916,15 +1048,161 @@ function closeInnermost(ctx, panel) {
   return (inner ?? panel.querySelector('[data-action="cancel-picker"]'))?.click();
 }
 
-// A drop-down filter for the picker: "Any" or one of the ids, shown with formatLabel. value() is the chosen id or null.
-function filterSelect(label, field, ids, selected, onChange) {
+// A filter for the picker: a chip with a menu of the ids, shown with formatLabel; its X clears it. The
+// hidden select keeps the value; value() is the chosen id or null. menu: { open(chip, name, ids, value, choose), close }.
+function filterChip(label, field, ids, selected, menu, onChange) {
   const select = h(
     "select",
-    { "data-field": field, onChange },
+    { "data-field": field, hidden: true, "aria-hidden": "true", tabindex: "-1", onChange: () => { draw(); return onChange(); } },
     h("option", { value: "" }, "Any"),
     ids.map((id) => h("option", { value: id, selected: id === selected }, formatLabel(id))),
   );
-  return { element: h("label", { class: "field" }, h("span", {}, label), select), value: () => select.value || null };
+  const pick = (id) => {
+    select.value = id;
+    select.dispatchEvent(new Event("change"));
+  };
+  const text = h("span", {});
+  const chip = button([text, swap(svgIcon("chevron", { size: 16 }), svgIcon("close", { size: 14 }))], {
+    class: "filter-chip", "data-action": field, "aria-haspopup": "listbox", "aria-expanded": "false",
+    onClick: (event) => menu.toggle(chip, label, ids, select.value, pick, event.detail === 0),
+  });
+  const clear = button("", { class: "filter-clear", "data-action": `clear-${field}`, "aria-label": `Any ${label.toLowerCase()}`, onClick: (event) => { pick(""); if (event.detail === 0) chip.focus({ preventScroll: true }); } });
+  const element = h("div", { class: "filter", "data-filter": field }, chip, clear, select);
+  function draw() {
+    const on = select.value !== "";
+    const words = on ? formatLabel(select.value) : label;
+    const next = element.nextElementSibling;
+    const was = next?.getBoundingClientRect().left;
+    if (text.textContent !== words) {
+      text.textContent = words;
+      if (element.isConnected) play(text, { opacity: [0, 1], filter: ["blur(3px)", "blur(0)"] }, MS.menu);
+    }
+    chip.classList.toggle("is-on", on);
+    chip.setAttribute("aria-label", on ? `${label}: ${words}` : label);
+    clear.hidden = !on;
+    const moved = next ? was - next.getBoundingClientRect().left : 0;
+    if (Math.abs(moved) > 1) play(next, { transform: [`translateX(${moved}px)`, "none"] }, MS.move);
+  }
+  draw();
+  return { element, value: () => select.value || null };
+}
+
+// The one menu the filters share. It grows out of its chip from 95% and goes back into it. It lives only in this drawing
+// of the sheet, and a redraw nobody asked for waits while it is open (app.js).
+function filterMenu() {
+  const list = h("div", { class: "filter-menu", role: "listbox", hidden: true });
+  const guard = h("div", { class: "filter-guard", "aria-hidden": "true", hidden: true, onClick: () => close() });
+  let owner = null;
+  // byKey: opened without a pointer, so focus moves into the menu. A tap leaves focus alone: no ring, no keyboard change.
+  function toggle(chip, label, ids, value, choose, byKey) {
+    if (owner === chip) return close();
+    owner = chip;
+    chip.setAttribute("aria-expanded", "true");
+    list.setAttribute("aria-label", label);
+    list.replaceChildren(...ids.map((id) => button([formatLabel(id), id === value ? svgIcon("check", { size: 18 }) : ""], {
+      role: "option", "data-action": "filter-option", "data-value": id, "aria-selected": String(id === value), onClick: () => { close(); choose(id); },
+    })));
+    stopMotion(list);
+    list.hidden = guard.hidden = false;
+    const at = chip.getBoundingClientRect();
+    const pane = list.parentElement.getBoundingClientRect();
+    const left = Math.min(at.left - pane.left, pane.width - list.offsetWidth - 16);
+    hold(list, { left: `${left}px`, top: `${at.bottom - pane.top + 8}px`, maxHeight: `${Math.max(132, Math.min(364, pane.bottom - at.bottom - 40))}px`, transformOrigin: `${at.left - pane.left + at.width / 2 - left}px -8px` });
+    play(list, { opacity: [0, 1], transform: ["scale(0.95)", "none"] }, MS.menu);
+    const current = list.querySelector('[aria-selected="true"]');
+    list.scrollTop = current === null ? 0 : current.offsetTop - 44;
+    if (byKey) (current ?? list.firstElementChild).focus({ preventScroll: true });
+  }
+  function close() {
+    if (owner === null) return;
+    owner.setAttribute("aria-expanded", "false");
+    if (list.contains(list.ownerDocument.activeElement)) owner.focus({ preventScroll: true });
+    owner = null;
+    guard.hidden = true;
+    const leaving = play(list, { opacity: [1, 0], transform: ["none", "scale(0.95)"] }, exitMs(MS.menu), "ease-in");
+    if (leaving === null) list.hidden = true;
+    else leaving.onfinish = () => { if (owner === null) list.hidden = true; };
+  }
+  list.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      (event.key === "ArrowDown" ? event.target.nextElementSibling : event.target.previousElementSibling)?.focus();
+    }
+  });
+  return { elements: [guard, list], toggle, close, isOpen: () => owner !== null };
+}
+
+// What the next drawing removes (the sheet, or with form: true only the form) is shown once more as it leaves, see
+// showLeaving. `inside` is anything in the sheet. offset: how far a finger has already pulled it down.
+function leaveNext(log, inside, { form = false, offset = 0, travels = null } = {}) {
+  const part = form ? inside : inside.closest(".sheet");
+  log.leaving = { part, form, offset, travels, scrolls: scrollsIn(part) };
+  if (form) log.paneBack = true;
+}
+function showLeaving(log, view) {
+  const { leaving } = log;
+  log.leaving = null;
+  // Nothing left: the step failed and the same sheet, or form, was drawn again.
+  if (leaving === null || view.querySelector(leaving.form ? ".custom-form" : ".sheet") !== null) return;
+  const { part, form, offset, travels } = leaving;
+  const host = view.ownerDocument.body;
+  const wait = travels === null ? 0 : 140; // the tick is seen before the sheet goes
+  if (form) {
+    const frame = h("div", { class: "sheet" }, h("div", { class: "sheet-panel picker" }, part));
+    leaveBehind(frame, leaving.scrolls, host, exitMs(MS.pane), () => play(part, { transform: ["none", "translateX(100%)"] }, exitMs(MS.pane), SHEET, { fill: "forwards" }));
+    return;
+  }
+  const ms = exitMs(MS.sheet);
+  leaveBehind(part, leaving.scrolls, host, wait + ms, () => {
+    play(part.querySelector(".sheet-panel"), { transform: [`translateY(${offset}px)`, "translateY(105%)"] }, ms, SHEET, { delay: wait, fill: "both" });
+    play(part.querySelector(".sheet-backdrop"), { opacity: [0.8, 0] }, ms, SHEET, { delay: wait, fill: "both" });
+  });
+  if (travels === null) return;
+  const goal = view.querySelector(`.entry[data-exercise-id="${CSS.escape(travels.id)}"] h3`);
+  if (goal !== null) travel(travels.name, travels.from, goal, wait);
+}
+
+// The top of the sheet follows the finger: down closes it, up gives less and less, like a rubber band. While it is held
+// nothing is animated.
+const PULL_CLOSES_PX = 140;
+function pullToClose(bar, panel, close) {
+  const backdrop = () => panel.previousElementSibling;
+  let held = null;
+  const place = (y) => {
+    hold(panel, { transform: `translateY(${y}px)` });
+    hold(backdrop(), { opacity: String(0.8 * Math.min(1, Math.max(0, 1 - y / panel.offsetHeight))) });
+  };
+  bar.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || event.target.closest("button") !== null) return;
+    stopMotion(panel);
+    held = { id: event.pointerId, from: event.clientY, y: 0, last: event.clientY, at: event.timeStamp, speed: 0 };
+    try { bar.setPointerCapture(event.pointerId); } catch { /* a synthetic test pointer cannot be captured */ }
+  });
+  bar.addEventListener("pointermove", (event) => {
+    if (held === null || event.pointerId !== held.id) return;
+    const ms = Math.max(1, event.timeStamp - held.at);
+    held.speed = 0.7 * ((event.clientY - held.last) / ms) + 0.3 * held.speed;
+    Object.assign(held, { last: event.clientY, at: event.timeStamp });
+    const pulled = event.clientY - held.from;
+    const size = panel.offsetHeight;
+    held.y = pulled >= 0 ? pulled : -(1 - 1 / ((-pulled * 0.55) / size + 1)) * size * 0.35;
+    place(held.y);
+  });
+  const release = (event) => {
+    if (held === null || event.pointerId !== held.id) return;
+    const { y, speed } = held;
+    held = null;
+    if (event.type === "pointerup" && (y > PULL_CLOSES_PX || (speed > 0.5 && y > 20))) return close(y);
+    letGo(panel);
+    letGo(backdrop());
+    if (y !== 0) play(panel, { transform: [`translateY(${y}px)`, "none"] }, 260, SHEET);
+  };
+  bar.addEventListener("pointerup", release);
+  bar.addEventListener("pointercancel", release);
 }
 
 function picker(ctx, lines) {
@@ -934,29 +1212,44 @@ function picker(ctx, lines) {
     type: "search",
     "data-field": "search",
     "aria-label": "Search exercises",
-    placeholder: "Search by name, muscle or equipment",
+    placeholder: "Name, muscle or equipment",
     autocomplete: "off",
+    autocorrect: "off",
+    spellcheck: "false",
+    enterkeyhint: "search",
     value: log.query,
   });
   // Anything that changes the results starts again from the first page.
-  const narrow = () => {
+  const narrow = (why) => {
+    clearSearch.hidden = search.value === "";
     log.limit = PICKER_PAGE;
     log.pickerGroup = null;
     list.scrollTop = 0; // new results start at the top
-    return refreshList();
+    return refreshList(why);
   };
-  const muscle = filterSelect("Muscle", "filter-muscle", ALL_MUSCLES, log.muscle, narrow);
-  const equipment = filterSelect("Equipment", "filter-equipment", ALL_EQUIPMENT, log.equipment, narrow);
+  const clearSearch = button(svgIcon("close", { size: 14 }), {
+    class: "round-button search-clear", "data-action": "clear-search", "aria-label": "Clear the search", hidden: log.query === "",
+    onClick: () => {
+      search.value = "";
+      search.focus();
+      return narrow("type");
+    },
+  });
+  const menu = filterMenu();
+  const muscle = filterChip("Muscle", "filter-muscle", ALL_MUSCLES, log.muscle, menu, () => narrow("filter"));
+  const equipment = filterChip("Equipment", "filter-equipment", ALL_EQUIPMENT, log.equipment, menu, () => narrow("filter"));
   // data-state is "loading" until refreshList has drawn the fresh rows ("ready"); a cached draw is still "loading".
   const list = h("ul", { class: "pick-list pick-list--rows", "data-region": "exercise-list", "data-state": "loading", "data-no-pull": "" });
 
   // A custom row also gets the three-dot menu (the Log tab's pattern, see blockHeader in set-rows.js) and, when
   // asked, the remove question under it. Built-in and catalog rows have no menu.
   // group: set on the last row a group shows when it has more variations; its button opens and closes them.
-  const row = (exercise, group = null) => {
-    if (!exercise.isCustom) return h("li", {}, group === null ? pickButton(exercise) : h("div", { class: "pick-row" }, pickButton(exercise), variationsButton(group)));
+  // place: "r", "x" or "v" (recent, in the list, a variation), so a row is told apart from the same exercise elsewhere.
+  const row = (exercise, group = null, place = "x") => {
+    const key = `${place}:${exercise.id}`;
+    if (!exercise.isCustom) return h("li", { "data-row": key }, group === null ? pickButton(exercise) : h("div", { class: "pick-row" }, pickButton(exercise), variationsButton(group)));
     const open = log.pickerMenuId === exercise.id;
-    const item = h("li", {}, h(
+    const item = h("li", { "data-row": key }, h(
       "div",
       { class: "pick-row" },
       pickButton(exercise),
@@ -982,8 +1275,8 @@ function picker(ctx, lines) {
   let lastShown = null; // while drawing: the variation that leads its group because it was logged last
   const pickButton = (exercise) => button(
     [
-      h("span", { class: "pick-icon" }, svgIcon(equipmentIcon(exercise.equipment), { size: 24 })), // decoration, no text
-      h("span", { class: "pick-name" }, exercise.name),
+      h("span", { class: "pick-icon" }, swap(svgIcon(equipmentIcon(exercise.equipment), { size: 24 }), svgIcon("check", { size: 24 }))), // decoration, no text
+      h("span", { class: "pick-name" }, markMatches(exercise.name, search.value)),
       h(
         "span",
         { class: "pick-meta" },
@@ -999,7 +1292,10 @@ function picker(ctx, lines) {
       class: "pick",
       "data-action": "pick-exercise",
       "data-exercise-id": exercise.id,
-      onClick: () => perform(ctx, async () => {
+      onClick: ({ currentTarget: picked }) => perform(ctx, async () => {
+        picked.classList.add("is-picked");
+        pulse(picked.querySelector(".pick-icon"));
+        leaveNext(log, picked, { travels: { id: exercise.id, name: exercise.name, from: placeOf(picked.querySelector(".pick-name")) } });
         await logger.addSet(exercise.id); // the exercise joins the session with one unchecked row
         Object.assign(log, { ...closedPicker(), query: "", muscle: "", equipment: "", limit: PICKER_PAGE });
         ctx.askPickerFocus(null);
@@ -1011,7 +1307,7 @@ function picker(ctx, lines) {
   const variationsButton = ({ group, more }) => {
     const open = log.pickerGroup === group;
     const count = `${more.length} more ${more.length === 1 ? "variation" : "variations"}`;
-    return button([h("span", { class: "pick-count", "aria-hidden": "true" }, `+${more.length}`), h("span", { class: "pick-caret", "aria-hidden": "true" })], {
+    return button([h("span", { class: "pick-count", "aria-hidden": "true" }, `+${more.length}`), svgIcon("chevron", { size: 16 })], {
       class: "pick-variations",
       "data-action": "pick-variations",
       "data-exercise-id": group,
@@ -1034,12 +1330,21 @@ function picker(ctx, lines) {
       "data-action": "pick-more",
       onClick: () => {
         log.limit += PICKER_PAGE;
-        return refreshList();
+        return refreshList("filter");
       },
     }),
   );
 
-  const groupHeading = (text) => h("li", { class: "pick-group", "data-region": "pick-group" }, text);
+  const groupHeading = (text) => h("li", { class: "pick-group", "data-region": "pick-group", "data-row": `h:${text}` }, text);
+  const startCustom = (name) => {
+    Object.assign(log, { addingCustom: true, customName: name, pickerMenuId: null, confirmRemove: null, pickerReuse: reusePicker(log) });
+    return ctx.rerender();
+  };
+  // Nothing found: what was typed can become an exercise of the user's own.
+  const nothingFound = () => {
+    const typed = search.value.trim();
+    return h("li", { class: "pick-none muted" }, h("p", {}, "No exercises match."), typed === "" ? null : button(`Create “${typed}”`, { class: "primary", "data-action": "create-typed", onClick: () => startCustom(typed) }));
+  };
 
   // The exercises used most recently, read once per opening of the picker. If the read fails there is no Recent group.
   let recentRead = null;
@@ -1061,30 +1366,39 @@ function picker(ctx, lines) {
     lastShown = more.length + shown.length > 1 && drawn.lastUsed.has(shown[0].id) ? shown[0].id : null;
     const rows = shown.map((exercise, i) => row(exercise, more.length > 0 && i === shown.length - 1 ? { group, more } : null));
     lastShown = null;
-    if (open) rows.push(h("li", { class: "pick-open", "data-region": "pick-open" }, h("ul", { "aria-label": `More of ${group}` }, more.map((exercise) => row(exercise)))));
+    if (open) rows.push(h("li", { class: "pick-open", "data-region": "pick-open" }, h("ul", { "aria-label": `More of ${group}` }, more.map((exercise) => row(exercise, null, "v")))));
     return rows;
   };
-  const drawRows = (results, recent, lastUsed) => {
+  const drawRows = (results, recent, lastUsed, why = null) => {
+    const before = why === null ? null : measureRows(list);
     drawn = { results, recent, lastUsed };
     const recentIds = new Set(recent.map((exercise) => exercise.id));
     const rest = recent.length === 0 ? results : results.filter(({ shown, more }) => more.length > 0 || !shown.every((exercise) => recentIds.has(exercise.id)));
     const shown = rest.slice(0, log.limit);
     list.replaceChildren(...(results.length === 0
-      ? [h("li", { class: "muted" }, "No exercises match.")]
+      ? [nothingFound()]
       : [
-        ...(recent.length === 0 ? [] : [groupHeading("Recent"), ...recent.map((exercise) => row(exercise)), ...(rest.length === 0 ? [] : [groupHeading("All exercises")])]),
+        ...(recent.length === 0 ? [] : [groupHeading("Recent"), ...recent.map((exercise) => row(exercise, null, "r")), ...(rest.length === 0 ? [] : [groupHeading("All exercises")])]),
         ...shown.flatMap(groupRows),
         ...(rest.length > shown.length ? [moreRow(recent.length + shown.length, recent.length + rest.length)] : []),
       ]));
+    if (why !== null && list.isConnected) moveRows(list, before, why);
   };
   // Opening or closing the variations changes no result: the same rows again, with focus back on the button.
   const redrawRows = () => {
     const active = list.ownerDocument.activeElement;
     const held = list.contains(active) ? controlKey(active) : null;
     const top = list.scrollTop;
+    const before = measureRows(list);
     drawRows(drawn.results, drawn.recent, drawn.lastUsed);
     list.scrollTop = top;
+    moveRows(list, before, "fold");
     if (held) list.querySelector(held)?.focus({ preventScroll: true });
+    // Variations opened low on the screen glide up to where they can be seen.
+    const head = list.querySelector('.pick-variations[aria-expanded="true"]')?.closest("li");
+    const box = list.getBoundingClientRect();
+    const under = head ? head.getBoundingClientRect().top - box.top : 0;
+    if (under > box.height * 0.6) list.scrollBy({ top: under - 60, behavior: isStill(list) ? "auto" : "smooth" });
   };
 
   // The scrollTop the last cache-eligible tap remembered. Taken now, so any other redraw (reuse false) or a changed
@@ -1104,7 +1418,7 @@ function picker(ctx, lines) {
   ctx.afterAttach(restoreScroll);
 
   let latest = 0;
-  async function refreshList() {
+  async function refreshList(why = null) {
     const mine = ++latest;
     list.dataset.state = "loading";
     const epoch = log.pickerEpoch;
@@ -1119,7 +1433,9 @@ function picker(ctx, lines) {
     // Focus on a control in the rows being replaced would drop to the page (where Escape misses the sheet).
     const active = list.ownerDocument.activeElement;
     const held = list.contains(active) ? controlKey(active) : null;
-    drawRows(results, recent, lastUsed);
+    const entering = log.pickerEntering;
+    log.pickerEntering = false;
+    drawRows(results, recent, lastUsed, entering ? "open" : why);
     restoreScroll();
     list.dataset.state = "ready";
     // Kept for the next redraw only if no exercise changed since this read began.
@@ -1138,7 +1454,7 @@ function picker(ctx, lines) {
       ((held && list.querySelector(held)) || search).focus({ preventScroll: true }); // gone from the new rows: the search field
     }
   }
-  search.addEventListener("input", narrow);
+  search.addEventListener("input", () => narrow("type"));
   // A redraw caused by a tap inside the picker draws the rows it already had at once, so the page does not shrink
   // (and scroll back up) while the fresh read is under way. Any other redraw reads first, as before.
   const cached = log.pickerReuse && log.pickerCache?.key === cacheKey() ? log.pickerCache : null;
@@ -1153,48 +1469,67 @@ function picker(ctx, lines) {
       ? h("p", { class: "muted", "data-region": "catalog-status" }, "Loading the exercise library…")
       : null;
 
-  const panel = h(
-    "section",
-    { class: "card picker--sheetlike sheet-panel", role: "dialog", "aria-modal": "true", "aria-label": "Choose exercise" },
-    h("h2", {}, "Choose exercise"),
+  const closeSheet = (offset = 0) => {
+    leaveNext(log, list, { offset });
+    Object.assign(log, closedPicker());
+    ctx.askPickerFocus(null);
+    ctx.state.focus = '[data-action="choose-exercise"]'; // back to the button that opened the sheet
+    return ctx.rerender();
+  };
+  const bar = h(
+    "div",
+    { class: "sheet-bar sheet-bar--pull" },
+    h("h2", {}, "Exercises"),
+    button("Create", { class: "pill-button", "data-action": "add-custom", "aria-label": "Create an exercise", onClick: () => startCustom(search.value.trim()) }),
+    button(svgIcon("close", { size: 18 }), { class: "round-button", "data-action": "cancel-picker", "aria-label": "Close", onClick: () => closeSheet() }),
+  );
+  const toTop = button(svgIcon("up", { size: 20 }), {
+    class: "round-button to-top", "data-action": "list-top", "aria-label": "Back to the top of the list", inert: true,
+    onClick: () => list.scrollTo({ top: 0, behavior: isStill(list) ? "auto" : "smooth" }),
+  });
+  list.addEventListener("scroll", () => {
+    const far = list.scrollTop > 900;
+    toTop.classList.toggle("is-shown", far);
+    toTop.inert = !far;
+  }, { passive: true });
+  const form = log.editingCustom !== null ? customForm(ctx, log.editingCustom) : log.addingCustom ? customForm(ctx) : null;
+  const browse = h(
+    "div",
+    { class: `sheet-pane browse${log.paneBack && form === null ? " is-back" : ""}`, inert: form !== null },
+    bar,
     lines,
-    search,
+    h("div", { class: "search" }, svgIcon("search", { size: 20 }), search, clearSearch),
     h("div", { class: "pick-filters" }, muscle.element, equipment.element),
     libraryNote,
     list,
+    toTop,
+    menu.elements,
   );
-  if (log.editingCustom !== null) {
-    panel.append(customForm(ctx, log.editingCustom));
-  } else if (log.addingCustom) {
-    panel.append(customForm(ctx));
-  } else {
-    panel.append(h(
-      "div",
-      { class: "actions" },
-      button("Add custom exercise", {
-        "data-action": "add-custom",
-        onClick: () => {
-          Object.assign(log, { addingCustom: true, pickerMenuId: null, confirmRemove: null, pickerReuse: reusePicker(log) });
-          return ctx.rerender();
-        },
-      }),
-      button("Cancel", {
-        "data-action": "cancel-picker",
-        onClick: () => {
-          Object.assign(log, closedPicker());
-          ctx.askPickerFocus(null);
-          ctx.state.focus = '[data-action="choose-exercise"]'; // back to the button that opened the sheet
-          return ctx.rerender();
-        },
-      }),
-    ));
-  }
+  log.paneBack = false;
+  trackTouch(browse, ".filter-chip");
+  const panel = h("section", { class: "card sheet-panel picker", role: "dialog", "aria-modal": "true", "aria-label": "Choose exercise" }, browse, form);
+  pullToClose(bar, panel, closeSheet);
   return panel;
+}
+
+// A name with the typed words picked out where a word of the name starts with one.
+function markMatches(name, query) {
+  const words = query.trim().split(/\s+/).filter(Boolean).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (words.length === 0) return name;
+  const parts = [];
+  let from = 0;
+  for (const match of name.matchAll(new RegExp(`(^|[\\s(-])(${words.join("|")})`, "gi"))) {
+    const at = match.index + match[1].length;
+    parts.push(name.slice(from, at), h("b", {}, match[2]));
+    from = at + match[2].length;
+  }
+  return parts.length === 0 ? name : [...parts, name.slice(from)];
 }
 
 function addExerciseArea(ctx, session, lines) {
   const log = ctx.state.log;
-  // The picker is a modal bottom sheet. The backdrop has no handler: only Cancel and Escape close the sheet. The sheet
+  // The picker is a modal bottom sheet. Its X, Escape, a tap on the backdrop and pulling its top down close it; with the form
+  // open the backdrop does nothing, so a stray tap never loses what was typed. The sheet
   // and its key handler are built again with every drawing, so the trap is always on the sheet that is on screen.
   if (log.pickerOpen) {
     const panel = picker(ctx, lines);
@@ -1204,6 +1539,7 @@ function addExerciseArea(ctx, session, lines) {
         class: "sheet",
         "data-region": "picker-sheet",
         "data-no-pull": "",
+        "data-enter": "picker-sheet",
         onKeydown: (event) => {
           if (event.key === "Tab") trapTab(panel, event);
           if (event.key !== "Escape" || event.target.closest('[role="menu"]')) return; // the menu's own Escape closes it
@@ -1211,7 +1547,7 @@ function addExerciseArea(ctx, session, lines) {
           closeInnermost(ctx, panel);
         },
       },
-      h("div", { class: "sheet-backdrop", "aria-hidden": "true" }),
+      h("div", { class: "sheet-backdrop", "aria-hidden": "true", onClick: () => { if (panel.querySelector(".custom-form") === null) panel.querySelector('[data-action="cancel-picker"]').click(); } }),
       panel,
     );
   }
@@ -1219,7 +1555,7 @@ function addExerciseArea(ctx, session, lines) {
     class: session.status.kind === "none" && session.blocks.length === 0 ? "primary wide choose-empty" : "primary wide",
     "data-action": "choose-exercise",
     onClick: () => {
-      log.pickerOpen = true;
+      Object.assign(log, { pickerOpen: true, pickerEntering: true });
       askPickerFocus(ctx, '[data-field="search"]'); // not in the list, so refreshList falls back to the search field
       return ctx.rerender();
     },
@@ -1234,6 +1570,7 @@ export async function renderLogView(ctx) {
   // goes to the same control in the new one (or the search field), never to the page behind.
   ctx.afterAttach(() => {
     holdPage(sheet);
+    showLeaving(log, view);
     if (kept === null || sheet === null || !sheet.isConnected || sheet.contains(sheet.ownerDocument.activeElement)) return;
     const search = '[data-field="search"]';
     (sheet.querySelector(kept || search) ?? sheet.querySelector(search))?.focus({ preventScroll: true });

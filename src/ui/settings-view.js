@@ -9,7 +9,7 @@ import { renderBackupView } from "./backup-view.js";
 import { renderStrongImport } from "./strong-view.js";
 
 // Shown at the bottom of Settings. Change it with each release, to match the tag.
-export const APP_VERSION = "0.10";
+export const APP_VERSION = "0.11";
 
 const HEADING = '[data-region="hidden-exercises-heading"]';
 

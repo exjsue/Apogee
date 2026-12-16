@@ -114,7 +114,10 @@
   - Retired entries are hidden from the picker and search and still resolve in history; ids are never deleted (tools/exercise-catalog/retired.json lists the retired ones).
   - Beta testers: ask them to export before the schema upgrade (no forced prompt).
   - Export stays self-contained and includes the builtin records (about 290 KB more per export): measure a real export on an iPhone after the schema step.
-- [ ] More animations across the app. Next step (John, 2026-12-16), together with a polish of the exercise picker, the search and the add-exercise form, which look unpolished and not premium. Show him a design first.
+- [ ] More animations across the app, with the rules in src/ui/motion.js (John, 2026-12-16: the picker's feel "throughout the whole app").
+  - [x] The exercise picker, the search, the filters and the exercise form (2026-12-16).
+  - [ ] **Verify on iPhone (picker and form):** pulling the sheet down, the filter menus and their X, the name travelling into the workout, and the form with the keyboard open.
+  - [ ] The New tab, History, Body and Settings: buttons, menus, questions, notices and folding sections with the same rules.
 - [ ] Make existing animations smoother and more noticeable (currently 120-160 ms and very subtle). Must still turn off under Reduce Motion. NOTE: John's iPhone has Reduce Motion off, so animations show when testing. Phase 1 (done) covers the tab fade, panels, forms, notices, banners and button press at 200 ms (--motion). Phase 2: A (the set delete button's press dip), B and B2 (the set check's press dip, pop and disc at 200 ms), B3 (the boxes fade in on uncheck) and D1 (the new-row slide at 200 ms) are done. D2 (an exit animation for a deleted set) is dropped: the redraw destroys the old row, so it would be a ghost copy overlapping the row that moved up, which reads as a glitch. C (splash lines) is not started and optional.
 - [x] Test "styles: the check control is a 44 px target…" read the check disc's opacity while the disc-in animation was running, so it failed with prefers-reduced-motion: no-preference (it passed here only because this desktop's Chrome reports Reduce Motion ON). Fixed (Phase 2 step B1, 2026-10-25): the test now waits for the check's animations to finish before reading the opacity; the assertion itself is unchanged.
 - [x] Phase 2 step B3 (built 2026-10-25, waiting for the phone check): the weight and reps boxes fade in (opacity 0.3 to 1) when a set is unchecked. The check direction (a ghost box fading out behind the new text) is deliberately not built: it would be a fake fade-out with a hand-measured edge that could flicker. Remaining Phase 2: C (splash lines), optional; D1 done, D2 dropped (see the summary line above).
@@ -142,7 +145,7 @@
 - [ ] Body: when a panel opened from the text list stays open across a Front/Back change, Close does not return focus to the list button (the flag lives in the render closure). Keyboard only.
 - [x] 6. Editable targets. Done 2026-12-16 (DECISIONS.md): per muscle, from the guide line in the Body sidebar.
   - [x] Check on the iPhone: the plus and minus buttons, the colour change, and that the targets are there after closing the app (passed 2026-12-16; the animation was slightly laggy).
-  - [ ] Check on the iPhone that the target card now opens and the numbers change without lag.
+  - [x] Check on the iPhone that the target card now opens and the numbers change without lag (passed 2026-12-16).
   - [ ] Put the targets and the kg/lb setting in backups, as one backup-format step (John, 2026-12-16: not now).
 - [ ] 7. "Resting" muscle flag. Stored-data step: same process, run on Opus.
 - Rule for step 7: the Resting flag never changes history or totals (workouts, sets, volume and exports stay as logged). Turning it on or off shows an inline notice in the panel, not a modal.
@@ -181,6 +184,7 @@
   - [ ] The chest is too puffed up, almost touching the neck.
   - [ ] The kneecaps are pointy.
   - [ ] The shoulders look like football pads; they should be clean, natural shoulders.
+- [x] Body 3D: no pale line between the traps and the neck (John, 2026-12-16). Done in code; the model file is unchanged.
 - [ ] Body 3D: more UI, including switching muscles while one is already selected (John, 2026-12-16). Today the sidebar's title is a select that switches (picker in src/ui/body-view.js); find out whether it is hard to notice or does not work on his phone before building more.
 - [ ] Body 3D: pinch with two fingers to zoom in and out (John, 2026-12-16). Two fingers tilt the figure today (src/ui/body-3d.js), so decide what happens to that gesture; one finger already tilts too.
 - [ ] Body 3D: move 360 degrees around the figure (John, 2026-12-16). The problem is the up and down tilt (John confirmed): it stops at 30 degrees each way (TILT_MAX in src/ui/body-3d.js). The sideways turn is fine. Decide the new limit: to straight above and below, or all the way over, which turns the figure upside down.

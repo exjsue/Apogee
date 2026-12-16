@@ -179,7 +179,7 @@ export async function mountApp(root, services, { body3d = loadBody3d } = {}) {
   function typingInView() {
     const active = document.activeElement;
     if (active !== null && view.contains(active) && active.matches("input, textarea, select")) return true;
-    if (view.querySelector(".custom-form") !== null) return true; // its ticked boxes are not saved anywhere
+    if (view.querySelector(".custom-form, .filter-menu:not([hidden])") !== null) return true; // the form's ticks are not saved anywhere; an open menu would close
     return [...view.querySelectorAll("input[data-saved], textarea[data-saved]")].some((el) => el.value !== el.dataset.saved);
   }
   let waiting = null;
