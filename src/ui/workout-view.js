@@ -422,6 +422,7 @@ function workoutNameForm(ctx, saved) {
   return h(
     "form",
     {
+      class: "name-form",
       "data-enter": "rename-workout",
       onSubmit: async (event) => {
         event.preventDefault();
@@ -471,9 +472,15 @@ function renameForm(ctx, template, label) {
   return h(
     "form",
     {
+      class: "name-form",
       "data-enter": `rename-template:${template.id}`,
       onSubmit: async (event) => {
         event.preventDefault();
+        if (!name.value.trim()) {
+          error.textContent = "Give the template a name.";
+          error.hidden = false;
+          return name.focus();
+        }
         try {
           const saved = await ctx.services.logger.renameTemplate(template.id, name.value);
           log.renamingTemplateId = null;
@@ -718,6 +725,11 @@ function customForm(ctx, existing = null) {
       "data-enter": editing ? `edit-custom:${existing.id}` : "add-custom",
       onSubmit: async (event) => {
         event.preventDefault();
+        if (!name.value.trim()) {
+          error.replaceChildren("Give the exercise a name.");
+          error.hidden = false;
+          return name.focus();
+        }
         try {
           if (editing) {
             const saved = await logger.updateCustomExercise(existing.id, fields());

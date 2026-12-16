@@ -552,7 +552,7 @@ rule("ui: Save as template asks for a name, shows the refusal and keeps the fiel
 
     click(action(root, "confirm-save-template")); // no name
     await waitFor(() => region(root, "template-error") && !region(root, "template-error").hidden
-      && region(root, "template-error").textContent.includes("name must be a non-empty string"), "the name error");
+      && region(root, "template-error").textContent.includes("Give the template a name."), "the name error");
     ctx.assert.deepEqual(await store.listTemplates(), []);
 
     setValue(name, "  Bench   day ");
@@ -713,6 +713,10 @@ rule("ui: templates on the New tab: list with exercise counts, Start (refused wh
     setValue(input, "");
     click(action(root, "save-rename-template"));
     await waitFor(() => region(root, "template-error") && !region(root, "template-error").hidden, "the rename error");
+    ctx.assert.equal((await store.getTemplate("t-b")).name, "Push");
+    setValue(input, "   ");
+    click(action(root, "save-rename-template"));
+    await waitFor(() => region(root, "template-error").textContent === "Give the template a name.", "the blank-name message");
     ctx.assert.equal((await store.getTemplate("t-b")).name, "Push");
     setValue(input, "Pull");
     click(action(root, "save-rename-template"));

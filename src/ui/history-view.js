@@ -163,6 +163,11 @@ function templateSection(ctx, workout) {
       "data-enter": "save-template",
       onSubmit: async (event) => {
         event.preventDefault();
+        if (!name.value.trim()) {
+          error.textContent = "Give the template a name.";
+          error.hidden = false;
+          return name.focus();
+        }
         try {
           const saved = await ctx.services.logger.saveWorkoutAsTemplate(workout.id, name.value);
           history.savingTemplate = false;

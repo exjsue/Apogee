@@ -514,6 +514,8 @@ button.title-button {
 button.title-button svg { margin-left: 6px; vertical-align: -2px; color: var(--text-secondary); }
 /* A workout name can be 80 characters with no spaces: it wraps anywhere rather than widen the page at 320px. */
 .workout-name { overflow-wrap: anywhere; min-width: 0; }
+/* Room for the name field's focus outline, so it does not cover the title above. */
+.name-form { margin-top: 10px; }
 
 /* The New tab with no workout: a centred card, then a full-width Choose exercise button with a plus and a chevron
    drawn in CSS (no text characters). */
