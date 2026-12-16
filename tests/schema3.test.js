@@ -41,7 +41,7 @@ const v1Shape = (record) => { const { defaultRestSeconds, ...rest } = legacy(rec
 
 // The fresh seed-barbell-squat, as schema 3 stores it.
 const SQUAT_V3 = {
-  id: "seed-barbell-squat", name: "Barbell back squat", primaryMuscles: ["quads", "glutes"], secondaryMuscles: ["adductors", "hamstrings", "lower_back"],
+  id: "seed-barbell-squat", name: "Barbell Back Squat", primaryMuscles: ["quads", "glutes"], secondaryMuscles: ["adductors"],
   equipmentTags: ["barbell"], notes: "", isCustom: false, defaultRestSeconds: null,
   baseMovementId: "squat", equipment: "barbell", variations: [], origin: "seed", upstreamId: "Barbell_Squat", catalogVersion: null, retired: false,
 };
@@ -169,7 +169,7 @@ test("schema 3 upgrade: from version 2, each of the 16 seeds gets exactly its gr
   // the user's own edits on a seed are kept
   assert.deepEqual([byId.get("seed-barbell-squat").notes, byId.get("seed-barbell-squat").defaultRestSeconds], ["my own note", 150]);
   assert.deepEqual(byId.get("seed-lat-pulldown"), {
-    id: "seed-lat-pulldown", name: "Lat pulldown", primaryMuscles: ["lats"], secondaryMuscles: ["biceps", "upper_back"], equipmentTags: ["cable"], notes: "", isCustom: false, defaultRestSeconds: null,
+    id: "seed-lat-pulldown", name: "Lat Pulldown", primaryMuscles: ["lats"], secondaryMuscles: ["upper_back", "biceps"], equipmentTags: ["cable"], notes: "", isCustom: false, defaultRestSeconds: null,
     baseMovementId: "pulldown", equipment: "cable", variations: [], origin: "seed", upstreamId: null, catalogVersion: null, retired: false,
   });
   for (const custom of customs) {

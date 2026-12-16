@@ -46,7 +46,7 @@ rule("logger: the first set starts a workout, an entry and a set", async (ctx) =
   assert.equal(workout.startedAt, START);
   assert.equal(workout.endedAt, null);
   assert.equal(workout.entries.length, 1);
-  assert.equal(workout.entries[0].exerciseName, "Barbell bench press");
+  assert.equal(workout.entries[0].exerciseName, "Barbell Bench Press");
   assert.deepEqual(workout.entries[0].sets.map((s) => s.id), [set.id]);
   assert.deepEqual(await rawCounts(adapter), { workouts: 1, entries: 1, sets: 1 });
 });
@@ -63,8 +63,8 @@ rule("logger: more sets reuse the exercise's entry; a new exercise gets a new en
   assert.equal(third.order, 2);
   const { workout } = await logger.getCurrent();
   assert.deepEqual(workout.entries.map((e) => [e.exerciseName, e.order, e.sets.length]), [
-    ["Barbell bench press", 0, 3],
-    ["Barbell back squat", 1, 1],
+    ["Barbell Bench Press", 0, 3],
+    ["Barbell Back Squat", 1, 1],
   ]);
   assert.deepEqual(workout.entries[0].sets.map((s) => s.reps), [8, 6, 5]);
   assert.equal(workout.startedAt, START); // the workout start does not move
@@ -192,7 +192,7 @@ rule("logger: deleteSet removes a set of the current workout, and the last set o
   await logger.deleteSet(a.id);
   assert.deepEqual((await logger.getCurrent()).workout.entries.map((e) => e.sets.length), [1, 1]);
   await logger.deleteSet(c.id);
-  assert.deepEqual((await logger.getCurrent()).workout.entries.map((e) => e.exerciseName), ["Barbell bench press"]);
+  assert.deepEqual((await logger.getCurrent()).workout.entries.map((e) => e.exerciseName), ["Barbell Bench Press"]);
   assert.deepEqual(await rawCounts(adapter), { workouts: 1, entries: 1, sets: 1 });
   // a new set after deleting continues numbering after the highest order
   const d = await logger.logSet(bench("4", "110"));
@@ -463,8 +463,8 @@ rule("logger: findExercises searches names, muscles and equipment", async (ctx) 
   const { logger } = await setup(ctx);
   assert.equal((await logger.findExercises("")).length, SEED_EXERCISES.length);
   assert.equal((await logger.findExercises("bench"))[0].id, BENCH);
-  const calves = (await logger.findExercises("calves")).map((e) => e.id);
-  assert.ok(calves.includes("seed-standing-calf-raise") && calves.includes("seed-seated-leg-curl"));
+  assert.ok((await logger.findExercises("calves")).some((e) => e.id === "seed-standing-calf-raise"));
+  assert.ok((await logger.findExercises("adductors")).some((e) => e.id === "seed-barbell-squat")); // a secondary muscle
   assert.deepEqual(await logger.findExercises("zzzz"), []);
 });
 
@@ -484,7 +484,7 @@ rule("logger: history lists finished workouts newest first with counts, and deta
     [START, 1, 2],
   ]);
   const detail = await logger.getWorkoutDetail(history[1].id);
-  assert.equal(detail.entries[0].exerciseName, "Barbell bench press");
+  assert.equal(detail.entries[0].exerciseName, "Barbell Bench Press");
   assert.equal(detail.entries[0].sets.length, 2);
   assert.equal(await logger.getWorkoutDetail("no-such-workout"), null);
 });

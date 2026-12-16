@@ -49,8 +49,8 @@ export function exerciseV3Defaults(record) {
 
 // The weights a custom exercise's secondary muscle may have: how much of a working set it is credited with. Stored
 // as the optional secondaryWeights { muscle: weight }; a secondary muscle without one counts 0.5 (DEFAULT_CREDIT in
-// muscle-load.js). Optional, so records saved before it need no migration. Default exercises never store it: theirs
-// are read from src/catalog/secondary-weights.js.
+// muscle-load.js). Optional, so records saved before it need no migration. Default exercises never store it: every
+// secondary muscle of theirs counts 0.5.
 export const SECONDARY_WEIGHT_STEPS = Object.freeze([0.25, 0.5, 0.75, 1]);
 
 // Maximum lengths, in characters (Unicode code points) after normalization.

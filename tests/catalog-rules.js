@@ -7,6 +7,7 @@ import { createCatalogStore } from "../src/storage/catalog-store.js";
 import { createLogger } from "../src/app/logger.js";
 import { createBackup } from "../src/backup/backup.js";
 import { createExercise } from "../src/domain/model.js";
+import { catalogEntryToRecord } from "../src/domain/builtin.js";
 import { SEED_EXERCISES, SEED_VERSION } from "../src/domain/seed.js";
 import { CATALOG_VERSION_META_KEY } from "../src/storage/schema.js";
 import { CATALOG } from "../src/catalog/catalog.js";
@@ -357,4 +358,82 @@ rule("the whole catalog: every entry stored, seeds and customs untouched, curren
   assert.deepEqual(notCatalog(after), notCatalog(before));
   assert.equal(after.exercises.length, before.exercises.length + CATALOG_COUNT);
   assert.equal(await catalog.catalogIsCurrent(FULL), true);
+});
+
+// ---- library version 2 over a version 1 install ----
+
+// The shape of an install from before library version 2: 16 seeds and OLD_COUNT catalog records at version 1, each with
+// another name and no secondary muscles, and a version 1 flag. Simulated from the shipped catalog, since the old catalog.js
+// is not in the repo. Also used by the browser page to time the refresh.
+export const OLD_COUNT = 830;
+export async function oldInstall(adapter) {
+  const store = createStore(adapter);
+  await store.open();
+  await store.seedExercises(SEED_EXERCISES, SEED_VERSION);
+  await adapter.transaction(["exercises", "meta"], "readwrite", async (tx) => {
+    for (const seed of SEED_EXERCISES) await tx.put("exercises", { ...seed, name: seed.name.toLowerCase(), secondaryMuscles: [] });
+    for (const entry of CATALOG.slice(0, OLD_COUNT)) {
+      await tx.put("exercises", { ...catalogEntryToRecord(entry), name: `${entry.name} (v1)`, secondaryMuscles: [], catalogVersion: 1 });
+    }
+    await tx.put("meta", { key: CATALOG_VERSION_META_KEY, value: { version: 1, conflicts: [], stored: OLD_COUNT } });
+  });
+  return store;
+}
+
+const shipped = (record) => ({ name: record.name, primaryMuscles: record.primaryMuscles, secondaryMuscles: record.secondaryMuscles, equipment: record.equipment, equipmentTags: record.equipmentTags });
+async function expectShipped(assert, adapter) {
+  const after = await dump(adapter);
+  const byId = new Map(after.exercises.map((e) => [e.id, e]));
+  for (const entry of CATALOG) assert.deepEqual({ ...shipped(byId.get(entry.id)), catalogVersion: byId.get(entry.id).catalogVersion }, { ...shipped(entry), catalogVersion: CATALOG_VERSION }, entry.id);
+  for (const seed of SEED_EXERCISES) assert.deepEqual(shipped(byId.get(seed.id)), shipped(seed), seed.id);
+  assert.deepEqual(after.flag, { version: CATALOG_VERSION, conflicts: [], stored: CATALOG_COUNT });
+  return after;
+}
+
+rule("library v2: a version 1 install takes the whole library in one sync; rest time, notes, customs and history stay; a second sync writes only the flag", async (ctx) => {
+  const { assert } = ctx;
+  const adapter = ctx.createAdapter();
+  const store = await oldInstall(adapter);
+  await store.saveExercise(CUSTOM);
+  await store.saveExercise({ ...(await store.getExercise(CATALOG[0].id)), defaultRestSeconds: 75, notes: "my cue" });
+  await store.saveExercise({ ...(await store.getExercise("seed-pull-up")), defaultRestSeconds: 200, notes: "strict" });
+  const details = makeDetails("w9", 1, 2);
+  await store.saveWorkoutWithDetails({ ...details.workout, endedAt: "2026-10-22T11:00:00.000Z" }, details.entries.map((e) => ({ ...e, exerciseId: "seed-pull-up" })), details.sets);
+  const before = await dump(adapter);
+  const result = await createCatalogStore(adapter).syncCatalog(CATALOG, FULL);
+  assert.deepEqual([result.added, result.present, result.stored, result.conflicts.length, result.nameClashes.length], [CATALOG_COUNT - OLD_COUNT, OLD_COUNT, CATALOG_COUNT, 0, 0]);
+  const after = await expectShipped(assert, adapter);
+  assert.deepEqual([after.workouts, after.entries, after.sets], [before.workouts, before.entries, before.sets]);
+  assert.deepEqual(after.exercises.find((e) => e.id === CUSTOM.id), CUSTOM);
+  for (const [id, rest, notes] of [[CATALOG[0].id, 75, "my cue"], ["seed-pull-up", 200, "strict"]]) {
+    const record = after.exercises.find((e) => e.id === id);
+    assert.deepEqual([record.defaultRestSeconds, record.notes], [rest, notes], id);
+  }
+  assert.equal((await store.getWorkoutWithDetails("w9")).entries[0].exerciseId, "seed-pull-up");
+  let puts = 0;
+  const counting = {
+    transaction: (names, mode, fn) => adapter.transaction(names, mode, (tx) => fn({
+      get: (...args) => tx.get(...args),
+      getAll: (...args) => tx.getAll(...args),
+      put: (...args) => { puts += 1; return tx.put(...args); },
+    })),
+  };
+  await createCatalogStore(counting).syncCatalog(CATALOG, FULL);
+  assert.equal(puts, 1); // the flag only
+  assert.deepEqual(await dump(adapter), after);
+});
+
+rule("library v2: a backup from a version 1 install, imported, ends on version 2 with the shipped names and muscles", async (ctx) => {
+  const { assert } = ctx;
+  const adapter = ctx.createAdapter();
+  await oldInstall(adapter);
+  const backup = createBackup(adapter);
+  const file = await backup.exportToText({ now: "2026-10-24T12:00:00.000Z" });
+  await createCatalogStore(adapter).syncCatalog(CATALOG, FULL);
+  await backup.importFromText(file, { confirmReplace: true });
+  assert.equal((await dump(adapter)).flag, null);
+  assert.equal((await createStore(adapter).getExercise("seed-pull-up")).name, "pull-up");
+  await createCatalogStore(adapter).syncCatalog(CATALOG, FULL);
+  await expectShipped(assert, adapter);
+  assert.equal(await createCatalogStore(adapter).catalogIsCurrent(FULL), true);
 });

@@ -38,8 +38,8 @@ const SEED_UPSTREAM_IDS = [
 
 const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-test("catalog: all 830 entries are accepted by createExercise as stored built-in records, and nothing is dropped", () => {
-  assert.equal(CATALOG.length, 830);
+test("catalog: all 1496 entries are accepted by createExercise as stored built-in records, and nothing is dropped", () => {
+  assert.equal(CATALOG.length, 1496);
   const refused = [];
   for (const entry of CATALOG) {
     const record = asStored(entry);
@@ -52,16 +52,16 @@ test("catalog: all 830 entries are accepted by createExercise as stored built-in
   assert.deepEqual(refused, []);
 });
 
-test("catalog-info.js says version 1 and 830 entries, and matches catalog.js", () => {
-  assert.equal(CATALOG_VERSION, 1);
-  assert.equal(CATALOG_COUNT, 830);
+test("catalog-info.js says version 2 and 1496 entries, and matches catalog.js", () => {
+  assert.equal(CATALOG_VERSION, 2);
+  assert.equal(CATALOG_COUNT, 1496);
   assert.equal(CATALOG_JS_VERSION, CATALOG_VERSION);
   assert.equal(CATALOG.length, CATALOG_COUNT);
   assert.ok(CATALOG.every((e) => e.catalogVersion === CATALOG_VERSION));
 });
 
 test("catalog: ids are unique and none starts with seed-", () => {
-  assert.equal(new Set(CATALOG.map((e) => e.id)).size, 830);
+  assert.equal(new Set(CATALOG.map((e) => e.id)).size, 1496);
   assert.deepEqual(CATALOG.filter((e) => e.id.startsWith("seed-")).map((e) => e.id), []);
 });
 
@@ -106,18 +106,18 @@ test("catalog: the stretch and foam-roll tags that used to contain an underscore
 test("catalog: three entries, compared as full stored records", () => {
   const byId = (id) => asStored(CATALOG.find((e) => e.id === id));
   assert.deepEqual(byId("3_4_Sit-Up"), {
-    id: "3_4_Sit-Up", name: "3/4 Sit-Up", primaryMuscles: ["abs"], secondaryMuscles: [], equipmentTags: ["bodyweight"], notes: "", isCustom: false,
+    id: "3_4_Sit-Up", name: "3/4 Sit-Up", primaryMuscles: ["abs"], secondaryMuscles: ["obliques"], equipmentTags: ["bodyweight"], notes: "", isCustom: false,
     defaultRestSeconds: null, baseMovementId: "sit-up", equipment: "bodyweight", variations: [], origin: "upstream", upstreamId: "3_4_Sit-Up",
-    catalogVersion: 1, retired: false,
+    catalogVersion: 2, retired: false,
   });
   assert.deepEqual(byId("Cat_Stretch"), {
-    id: "Cat_Stretch", name: "Cat Stretch", primaryMuscles: ["lower_back"], secondaryMuscles: ["traps", "upper_back"], equipmentTags: ["bodyweight"],
+    id: "Cat_Stretch", name: "Cat Stretch", primaryMuscles: ["lower_back"], secondaryMuscles: [], equipmentTags: ["bodyweight"],
     notes: "", isCustom: false, defaultRestSeconds: null, baseMovementId: "stretch", equipment: "bodyweight", variations: ["target-lower-back"],
-    origin: "upstream", upstreamId: "Cat_Stretch", catalogVersion: 1, retired: false,
+    origin: "upstream", upstreamId: "Cat_Stretch", catalogVersion: 2, retired: false,
   });
   assert.deepEqual(byId("Seated_Front_Deltoid"), {
-    id: "Seated_Front_Deltoid", name: "Seated Front Deltoid", primaryMuscles: ["front_delts"], secondaryMuscles: ["chest"], equipmentTags: ["bodyweight"],
+    id: "Seated_Front_Deltoid", name: "Seated Front Deltoid", primaryMuscles: ["front_delts"], secondaryMuscles: [], equipmentTags: ["bodyweight"],
     notes: "", isCustom: false, defaultRestSeconds: null, baseMovementId: "stretch", equipment: "bodyweight", variations: ["front", "seated", "target-front-delts"],
-    origin: "upstream", upstreamId: "Seated_Front_Deltoid", catalogVersion: 1, retired: false,
+    origin: "upstream", upstreamId: "Seated_Front_Deltoid", catalogVersion: 2, retired: false,
   });
 });

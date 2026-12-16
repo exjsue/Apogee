@@ -19,6 +19,7 @@ import { renderReviewBatches, renderAudit, renderExcluded, renderFamilies, rende
 import { candidatePairs, renderSeedPairs } from "./lib/seed-pairs.js";
 import { buildAdditions, formatProblems, formatWarnings } from "./lib/additions.js";
 import { buildEmission, readPreviousCatalog } from "./lib/emit.js";
+import { applyLibrary } from "./lib/library.js";
 import { SEED_EXERCISES } from "../../src/domain/seed.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -49,8 +50,12 @@ function insideRepo(folder) {
 // options (for the tests only; the command line cannot set them):
 //   emitFolder  the one folder --emit may write; the default is src/catalog in this repository
 //   emitSeeds   the seed records every one of which must be grouped; the default is the app's seeds
-export function run(argv, { emitFolder = path.join(repoRoot, "src", "catalog"), emitSeeds = SEED_EXERCISES } = {}) {
+//   library     the reviewed library file applied after curation (lib/library.js), or null for none. By default it is
+//               applied when the run emits the app's catalog from the real pinned input (no --pin), since library.json
+//               is written against that input; fixture runs and report-only runs go without it.
+export function run(argv, { emitFolder = path.join(repoRoot, "src", "catalog"), emitSeeds = SEED_EXERCISES, library } = {}) {
   const args = parseArgs(argv);
+  const libraryFile = library !== undefined ? library : args.emit !== undefined && args.pin === undefined ? path.join(here, "library.json") : null;
   if (insideRepo(args.out)) throw new Error(`--out must be outside the repository (got ${args.out})`);
   if (args.emit !== undefined && path.resolve(args.emit) !== path.resolve(emitFolder)) {
     throw new Error(`--emit writes only into src/catalog/ and refuses any other folder (got ${args.emit})`);
@@ -91,7 +96,15 @@ export function run(argv, { emitFolder = path.join(repoRoot, "src", "catalog"), 
     fs.writeFileSync(warningsFile, report);
     process.stderr.write(`${report}\n`);
   }
-  const everyEntry = [...result.entries, ...added.entries];
+  // The owner's reviewed library wins over everything above for the ids it lists, and adds the new entries.
+  let everyEntry = [...result.entries, ...added.entries];
+  let exerciseInfo = {};
+  if (libraryFile !== null) {
+    const applied = applyLibrary({ library: readJson(libraryFile), entries: everyEntry, seeds: SEED_EXERCISES, vocabulary });
+    if (applied.problems.length > 0) throw new Error(`library.json was not applied; ${applied.problems.length} problem(s):\n  ${applied.problems.join("\n  ")}`);
+    everyEntry = applied.entries;
+    exerciseInfo = applied.info;
+  }
 
   // The generated module is worked out now, so a problem (a missing primary muscle, a value outside the lists, an
   // id that vanished) stops the build before anything is written; the files are written at the very end.
@@ -108,6 +121,7 @@ export function run(argv, { emitFolder = path.join(repoRoot, "src", "catalog"), 
       pin,
       previous: fs.existsSync(previousFile) ? readPreviousCatalog(fs.readFileSync(previousFile, "utf8")) : null,
       retired: readJson(args.retired ?? path.join(here, "retired.json")),
+      exerciseInfo,
     });
   }
 

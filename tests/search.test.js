@@ -26,7 +26,7 @@ test("searchExercises: every word must match, in any order", () => {
 test("searchExercises: also matches muscles and equipment, with name matches first", () => {
   const calves = ids(searchExercises(SEED_EXERCISES, "calves"));
   assert.ok(calves.includes("seed-standing-calf-raise")); // primary muscle
-  assert.ok(calves.includes("seed-seated-leg-curl")); // secondary muscle
+  assert.ok(ids(searchExercises(SEED_EXERCISES, "adductors")).includes("seed-barbell-squat")); // secondary muscle
   const front = ids(searchExercises(SEED_EXERCISES, "front delts"));
   assert.ok(front.includes("seed-overhead-press"));
   const cable = ids(searchExercises(SEED_EXERCISES, "cable"));

@@ -8,13 +8,15 @@
 // is split by when each set was done.
 //
 // Credit: every counted set gives each primary muscle of its exercise the primary credit and each secondary
-// muscle its own weight (secondaryWeightOf). A muscle listed as both primary and secondary is credited as primary
+// muscle its weight (secondaryWeightOf: a custom exercise's own, otherwise credit.secondary). A muscle listed as both primary and secondary is credited as primary
 // only, once. An exercise is found by its id (exerciseId on the entry), never by name. weighted is the exact sum;
 // a view rounds a muscle's total once, at the end (roundToHalf), never per set.
 //
 // Cardio is left out (owner's decision 2026-12-04): an exercise whose baseMovementId is "cardio" (the default catalog
 // cardio exercises) gives no credit and is not in the breakdown, whether its sets are timed or have reps. A custom
 // exercise has no such marker, so a custom cardio exercise still counts.
+// The same for a default exercise whose id is in noCredit (count: false in tools/exercise-catalog/library.json, read from
+// src/catalog/exercise-info.js by the caller; owner's decision 2026-12-15): its sets stay in History but earn nothing.
 //
 // History is joined to muscles here, at read time, from the exercise as it is stored now. Nothing about
 // muscles is copied onto entries or sets.
@@ -31,11 +33,10 @@ export const isCardio = (exercise) => exercise?.baseMovementId === "cardio";
 // A per-muscle total rounded to the nearest 0.5. Applied once to a total, never to a single set.
 export const roundToHalf = (value) => Math.round(value * 2) / 2;
 
-// The weight of one secondary muscle. A default exercise (isCustom false) takes it from the bundled catalog weights
-// (defaultWeights, by id), never from its stored copy, so new numbers reach old installs without a rewrite. A custom
-// exercise takes it from its own secondaryWeights. A missing or unusable weight is the fallback (credit.secondary).
-export function secondaryWeightOf(exercise, muscle, defaultWeights, fallback) {
-  const own = exercise.isCustom === true ? exercise.secondaryWeights : defaultWeights?.[exercise.id];
+// The weight of one secondary muscle. A custom exercise takes it from its own secondaryWeights; a default exercise
+// (isCustom false) has none, so it always gets the fallback (credit.secondary), as does a missing or unusable weight.
+export function secondaryWeightOf(exercise, muscle, fallback) {
+  const own = exercise.isCustom === true ? exercise.secondaryWeights : undefined;
   const weight = own !== null && typeof own === "object" && Object.hasOwn(own, muscle) ? own[muscle] : undefined;
   return SECONDARY_WEIGHT_STEPS.includes(weight) ? weight : fallback;
 }
@@ -68,7 +69,7 @@ function timeOf(completedAt) {
 // exercises: the stored exercises, an array of records or a Map by id
 // window:    { start, end } in ms; start inclusive, end exclusive
 // credit:    { primary, secondary }
-// defaultWeights: { exerciseId: { muscle: weight } } for default exercises (src/catalog/secondary-weights.js)
+// noCredit: ids of default exercises that earn no credit (a Set or an array; custom exercises are never matched)
 //
 // Returns { muscles, skipped }:
 //   muscles  one { weighted, primarySets, secondarySets } for EVERY id in ALL_MUSCLES, zeros included.
@@ -87,11 +88,12 @@ function timeOf(completedAt) {
 //              ALL_MUSCLES (an empty list when nothing counted), one entry per exercise and role; the weighted
 //              of a muscle's entries adds up to that muscle's weighted
 //   lastAt     { muscleId: ms of the latest counted set that gave the muscle a credit above 0, or null }
-export function computeMuscleLoad({ workouts, exercises, window: range, credit = DEFAULT_CREDIT, defaultWeights = {}, detail = false }) {
+export function computeMuscleLoad({ workouts, exercises, window: range, credit = DEFAULT_CREDIT, noCredit = [], detail = false }) {
   requireCredit(credit);
   requireWindow(range);
   if (!Array.isArray(workouts)) throw new TypeError("workouts must be an array");
   const byId = exercises instanceof Map ? exercises : new Map((exercises ?? []).map((exercise) => [exercise.id, exercise]));
+  const noCreditIds = new Set(noCredit);
 
   const muscles = Object.fromEntries(ALL_MUSCLES.map((id) => [id, { weighted: 0, primarySets: 0, secondarySets: 0 }]));
   const breakdown = detail ? Object.fromEntries(ALL_MUSCLES.map((id) => [id, []])) : null;
@@ -121,7 +123,7 @@ export function computeMuscleLoad({ workouts, exercises, window: range, credit =
         unknownExerciseIds.add(entry.exerciseId);
         continue;
       }
-      if (isCardio(exercise)) continue;
+      if (isCardio(exercise) || (exercise.isCustom !== true && noCreditIds.has(exercise.id))) continue;
       const primary = new Set();
       const secondary = new Set();
       for (const [list, into] of [[exercise.primaryMuscles, primary], [exercise.secondaryMuscles, secondary]]) {
@@ -149,7 +151,7 @@ export function computeMuscleLoad({ workouts, exercises, window: range, credit =
       }
       for (const muscle of secondary) {
         if (primary.has(muscle)) continue;
-        const weight = secondaryWeightOf(exercise, muscle, defaultWeights, credit.secondary);
+        const weight = secondaryWeightOf(exercise, muscle, credit.secondary);
         muscles[muscle].weighted += counted * weight;
         muscles[muscle].secondarySets += counted;
         note(muscle, "secondary", weight);

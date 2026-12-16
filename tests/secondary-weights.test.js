@@ -1,5 +1,6 @@
-// Secondary-muscle weights: the bundled weights of the default exercises, the per-muscle credit and its one rounding,
-// custom exercises' stored weights (create, edit, backup) and the 0.5 that a missing weight means.
+// Secondary-muscle weights: every secondary muscle of a default exercise counts 0.5, count: false exercises earn nothing,
+// the per-muscle credit and its one rounding, custom exercises' stored weights (create, edit, backup) and the 0.5 that a
+// missing weight means.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -8,12 +9,12 @@ import { createStore } from "../src/storage/store.js";
 import { createBackup } from "../src/backup/backup.js";
 import { createLogger } from "../src/app/logger.js";
 import { createExercise, SECONDARY_WEIGHT_STEPS } from "../src/domain/model.js";
-import { computeMuscleLoad, roundToHalf } from "../src/domain/muscle-load.js";
+import { computeMuscleLoad, roundToHalf, isCardio } from "../src/domain/muscle-load.js";
 import { computeBodyStatus } from "../src/domain/body-status.js";
 import { CATALOG } from "../src/catalog/catalog.js";
-import { SECONDARY_WEIGHTS } from "../src/catalog/secondary-weights.js";
+import { EXERCISE_INFO } from "../src/catalog/exercise-info.js";
+import { catalogEntryToRecord } from "../src/domain/builtin.js";
 import { SEED_EXERCISES, SEED_VERSION } from "../src/domain/seed.js";
-import { OVERRIDES } from "../tools/exercise-catalog/lib/rules-weights.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.parse("2026-10-25T12:00:00.000Z");
@@ -27,21 +28,16 @@ const custom = (secondaryWeights) => createExercise({
 });
 const shown = (load) => computeBodyStatus({ recent: load, longer: load }).values;
 
-test("weights: every secondary muscle of every default exercise has a weight of 0.25, 0.5, 0.75 or 1, and nothing else is weighted", () => {
-  const defaults = [...CATALOG, ...SEED_EXERCISES];
-  const ids = new Set(defaults.map((e) => e.id));
+test("weights: every secondary muscle of every default exercise (cardio aside) counts exactly 0.5 a set, even when its stored copy holds other numbers", () => {
+  const defaults = [...CATALOG.map(catalogEntryToRecord), ...SEED_EXERCISES].filter((exercise) => !isCardio(exercise));
+  assert.ok(defaults.length > 1400);
   for (const exercise of defaults) {
-    assert.ok(!exercise.secondaryMuscles.some((m) => exercise.primaryMuscles.includes(m)), `${exercise.id} lists a muscle as primary and secondary`);
-    const weights = SECONDARY_WEIGHTS[exercise.id] ?? {};
-    assert.deepEqual(Object.keys(weights).sort(), [...exercise.secondaryMuscles].sort(), exercise.id);
-    for (const [muscle, weight] of Object.entries(weights)) assert.ok(SECONDARY_WEIGHT_STEPS.includes(weight), `${exercise.id} ${muscle} ${weight}`);
-  }
-  for (const id of Object.keys(SECONDARY_WEIGHTS)) assert.ok(ids.has(id), `${id} is weighted but is not a default exercise`);
-  // every hand-set override names a real exercise and one of its secondary muscles
-  const byId = new Map(defaults.map((e) => [e.id, e]));
-  for (const [id, muscles] of Object.entries(OVERRIDES)) {
-    assert.ok(byId.has(id), `override for unknown id ${id}`);
-    for (const muscle of Object.keys(muscles)) assert.ok(byId.get(id).secondaryMuscles.includes(muscle), `${id} ${muscle}`);
+    const stored = { ...exercise, secondaryWeights: Object.fromEntries(exercise.secondaryMuscles.map((m) => [m, 1])) };
+    const load = computeMuscleLoad({ workouts: [workout(exercise.id, 2)], exercises: [stored], window: WINDOW, detail: true });
+    for (const muscle of exercise.secondaryMuscles) {
+      assert.equal(load.muscles[muscle].weighted, 1, `${exercise.id} ${muscle}`);
+      assert.deepEqual(load.breakdown[muscle].map((row) => [row.role, row.weighted]), [["secondary", 1]], `${exercise.id} ${muscle}`);
+    }
   }
 });
 
@@ -69,26 +65,46 @@ test("weights: a custom exercise without stored weights counts 0.5 per secondary
   assert.equal(weighted.muscles.front_delts.weighted, 1, "a muscle left out of the stored weights still counts 0.5");
 });
 
-test("weights: a default exercise takes its weights from the bundled catalog by id, even when its stored copy holds other numbers", () => {
-  const stored = { ...SEED_EXERCISES.find((e) => e.id === "seed-barbell-squat"), secondaryWeights: { hamstrings: 1, adductors: 1, lower_back: 1 } };
-  const load = computeMuscleLoad({ workouts: [workout(stored.id, 4)], exercises: [stored], window: WINDOW, defaultWeights: SECONDARY_WEIGHTS, detail: true });
-  for (const muscle of stored.secondaryMuscles) assert.equal(load.muscles[muscle].weighted, 4 * SECONDARY_WEIGHTS[stored.id][muscle], muscle);
-  assert.equal(load.muscles.hamstrings.weighted, 1);
-  assert.deepEqual(load.breakdown.adductors.map((row) => row.weighted), [2]);
-});
-
-test("weights: the Body tab reads the bundled weights for a stored seed (old installs get the new numbers with no rewrite)", async () => {
+test("weights: the Body tab counts a stored seed's secondary muscles at 0.5 a set, and the stored seed is not rewritten", async () => {
   const store = createStore(createMemoryAdapter());
   await store.open();
   await store.seedExercises(SEED_EXERCISES, SEED_VERSION);
-  const before = await store.getExercise("seed-barbell-squat");
-  const entry = { id: "e1", workoutId: "w1", exerciseId: "seed-barbell-squat", order: 0 };
+  const before = await store.getExercise("seed-leg-press");
+  const entry = { id: "e1", workoutId: "w1", exerciseId: "seed-leg-press", order: 0 };
   const sets = [0, 1, 2].map((order) => ({ id: `s${order}`, entryId: "e1", order, reps: 5, weightValue: 100, weightUnit: "kg", isWarmup: false, completedAt: at(DAY) }));
   await store.saveWorkoutWithDetails({ id: "w1", startedAt: at(DAY + 60000), endedAt: at(DAY - 60000) }, [entry], sets);
   const status = await createLogger(store, { now: () => new Date(NOW) }).getMuscleStatus();
-  assert.equal(status.values.hamstrings, roundToHalf(3 * SECONDARY_WEIGHTS["seed-barbell-squat"].hamstrings));
-  assert.equal(status.values.adductors, roundToHalf(3 * SECONDARY_WEIGHTS["seed-barbell-squat"].adductors));
-  assert.deepEqual(await store.getExercise("seed-barbell-squat"), before, "the stored seed is not rewritten");
+  assert.deepEqual([status.values.quads, status.values.glutes, status.values.adductors], [3, 1.5, 1.5]);
+  assert.deepEqual(await store.getExercise("seed-leg-press"), before);
+});
+
+test("weights: a count: false exercise earns no muscle credit in the load, the Body tab or its detail panel, and stays in History", async () => {
+  const noCredit = Object.keys(EXERCISE_INFO).filter((id) => EXERCISE_INFO[id].count === false);
+  assert.equal(noCredit.length, 119);
+  for (const id of noCredit) {
+    const entry = CATALOG.find((e) => e.id === id);
+    assert.ok(entry !== undefined, `${id} is not a catalog entry`);
+    const load = computeMuscleLoad({ workouts: [workout(id, 3)], exercises: [catalogEntryToRecord(entry)], window: WINDOW, noCredit, detail: true });
+    assert.ok(Object.values(load.muscles).every((m) => m.weighted === 0 && m.primarySets === 0 && m.secondarySets === 0), id);
+    assert.ok(Object.values(load.breakdown).every((rows) => rows.length === 0), id);
+  }
+  // a custom exercise is never matched by id, and the same exercise counts when noCredit does not list it
+  const stretch = catalogEntryToRecord(CATALOG.find((e) => e.id === noCredit[0]));
+  const muscle = stretch.primaryMuscles[0];
+  assert.equal(computeMuscleLoad({ workouts: [workout(stretch.id, 2)], exercises: [{ ...stretch, isCustom: true }], window: WINDOW, noCredit }).muscles[muscle].weighted, 2);
+  assert.equal(computeMuscleLoad({ workouts: [workout(stretch.id, 2)], exercises: [stretch], window: WINDOW }).muscles[muscle].weighted, 2);
+  // through the logger, as the app reads it
+  const store = createStore(createMemoryAdapter());
+  await store.open();
+  await store.saveExercise(stretch);
+  const entry = { id: "e1", workoutId: "w1", exerciseId: stretch.id, order: 0 };
+  const sets = [0, 1].map((order) => ({ id: `s${order}`, entryId: "e1", order, reps: 5, weightValue: 0, weightUnit: "kg", isWarmup: false, completedAt: at(DAY) }));
+  await store.saveWorkoutWithDetails({ id: "w1", startedAt: at(DAY + 60000), endedAt: at(DAY - 60000) }, [entry], sets);
+  const logger = createLogger(store, { now: () => new Date(NOW) });
+  const status = await logger.getMuscleStatus();
+  assert.ok(Object.values(status.values).every((value) => value === 0));
+  assert.ok(Object.values(status.details).every((d) => d.contributors.primary.length === 0 && d.contributors.secondary.length === 0));
+  assert.deepEqual((await logger.getHistory()).map((w) => [w.id, w.setCount]), [["w1", 2]]);
 });
 
 test("weights: createExercise refuses a weight that is not 0.25, 0.5, 0.75 or 1, a weight for a muscle that is not secondary, and weights on a default exercise", () => {

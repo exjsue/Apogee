@@ -14,7 +14,7 @@ import { editRules } from "../edit-rules.js";
 import { customExerciseRules } from "../custom-exercise-rules.js";
 import { upgradeRules } from "./upgrade-rules.js";
 import { uiRules, layoutMeasures } from "./ui-smoke.js";
-import { catalogRules } from "../catalog-rules.js";
+import { catalogRules, oldInstall, OLD_COUNT } from "../catalog-rules.js";
 import { catalogWiringRules } from "../catalog-wiring-rules.js";
 import { createLogger } from "../../src/app/logger.js";
 import { prepareCatalog } from "../../src/domain/builtin.js";
@@ -171,6 +171,18 @@ async function seeded(ctx) {
 }
 
 const catalogBrowserRules = [
+  {
+    name: "catalog (IndexedDB): the refresh of a version 1 install (16 seeds, 830 catalog records) to the shipped library, timed",
+    async run(ctx) {
+      const adapter = ctx.createAdapter();
+      await oldInstall(adapter);
+      const started = performance.now();
+      const result = await createCatalogStore(adapter).syncCatalog(CATALOG, FULL);
+      const refreshMs = performance.now() - started;
+      assert.deepEqual([result.added, result.stored], [CATALOG_COUNT - OLD_COUNT, CATALOG_COUNT]);
+      notes.push(`Catalog refresh of a version 1 install (${OLD_COUNT} catalog records rewritten, ${result.added} inserted, 16 seeds; one transaction): ${refreshMs.toFixed(1)} ms`);
+    },
+  },
   {
     name: "catalog (IndexedDB): the whole catalog commits in one transaction; a brand-new connection sees every record and a current flag",
     async run(ctx) {

@@ -89,6 +89,18 @@ and in additions.txt it is a warning (additions-warnings.txt) and not an error.
 - `catalog-info.js`: `CATALOG_VERSION` and `CATALOG_COUNT` (retired entries included), so the app can check whether the
   catalog is already stored without loading `catalog.js`.
 - `NOTICE.md`: the Unlicense text, the upstream commit, and what the statement covers.
+- `exercise-info.js`: `EXERCISE_INFO`, by id (catalog entries and seeds): group, search aliases, and `count: false` for an
+  exercise whose sets earn no muscle credit. Read at view time, never stored.
+
+## The reviewed library (library.json)
+
+`library.json` is the owner's reviewed exercise library (1512 entries: 16 seeds, the existing catalog ids and the new
+`apogee-` entries). It is never edited by the tool. When the build emits `src/catalog` from the real pinned input (no
+`--pin`), it is applied after curation and additions.txt: for every id it lists, its name, primary and secondary muscles
+(in its own order) win over upstream, overrides.json and the rules; `equipment` wins where given and the equipment tags
+follow it; entries marked `new` become authored entries. The build stops, writing nothing, if an id is missing or
+unknown, a name or id repeats, a muscle, equipment or base movement is outside the lists, or a seed's name or muscles
+differ from src/domain/seed.js (change seed.js to match). Every secondary muscle of a default exercise counts 0.5.
 
 The files are committed on purpose. The app does not import them yet. Regenerate with the pinned input and commit the
 result; a test (needs `EXERCISE_CATALOG_INPUT`) fails if the committed files differ from a fresh run.

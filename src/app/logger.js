@@ -855,9 +855,10 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
       if (found !== null) details.push(found);
     }
     const exercises = await store.listExercises();
-    // Default exercises' secondary weights come from the bundled file, by id, at view time (loaded only here).
-    const { SECONDARY_WEIGHTS: defaultWeights } = await import("../catalog/secondary-weights.js");
-    const load = (start, stop, detail = false) => computeMuscleLoad({ workouts: details, exercises, window: { start, end: stop }, defaultWeights, detail });
+    // Default exercises marked count: false earn no credit; read from the bundled file, by id, at view time (loaded only here).
+    const { EXERCISE_INFO } = await import("../catalog/exercise-info.js");
+    const noCredit = Object.keys(EXERCISE_INFO).filter((id) => EXERCISE_INFO[id].count === false);
+    const load = (start, stop, detail = false) => computeMuscleLoad({ workouts: details, exercises, window: { start, end: stop }, noCredit, detail });
     const recentStart = nowAt - WINDOW_DAYS * DAY_MS;
     const recent = load(recentStart, end, true);
     const longer = load(longerStart, end, true);

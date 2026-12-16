@@ -77,7 +77,7 @@ test("emit: catalog.js is a module whose entries match catalog.json field for fi
   await withFixture(async ({ dir, emitFolder, emit, outOf }) => {
     emit();
     const module = await load(dir, "catalog.js");
-    assert.equal(module.CATALOG_VERSION, 1);
+    assert.equal(module.CATALOG_VERSION, 2);
     const catalog = JSON.parse(text(outOf(1), "catalog.json")).exercises.filter((e) => e.id !== "Barbell_Squat"); // the paired entry is left out
     assert.equal(module.CATALOG.length, catalog.length);
     for (const [i, e] of catalog.entries()) {
@@ -85,7 +85,7 @@ test("emit: catalog.js is a module whose entries match catalog.json field for fi
       for (const key of ["id", "name", "primaryMuscles", "secondaryMuscles", "equipmentTags", "equipment", "baseMovementId", "variations", "origin"]) {
         assert.deepEqual(module.CATALOG[i][key], e[key], `${e.id}.${key}`);
       }
-      assert.equal(module.CATALOG[i].catalogVersion, 1);
+      assert.equal(module.CATALOG[i].catalogVersion, 2);
       assert.equal(module.CATALOG[i].retired, false);
     }
     const ids = module.CATALOG.map((e) => e.id);
@@ -107,7 +107,7 @@ test("emit: catalog.js is a module whose entries match catalog.json field for fi
     assert.ok(info.includes(`export const CATALOG_VERSION = ${module.CATALOG_VERSION};`));
     assert.ok(info.includes(`export const CATALOG_COUNT = ${module.CATALOG.length};`));
     assert.ok(!/https?:\/\//.test(info));
-    assert.deepEqual(fs.readdirSync(emitFolder).sort(), ["NOTICE.md", "catalog-info.js", "catalog.js", "secondary-weights.js", "seed-grouping.js"]);
+    assert.deepEqual(fs.readdirSync(emitFolder).sort(), ["NOTICE.md", "catalog-info.js", "catalog.js", "exercise-info.js", "seed-grouping.js"]);
   });
 });
 
@@ -139,7 +139,7 @@ test("emit: the generated files hold no web address, and the notice names the co
     assert.match(notice, /Unlicense/);
     assert.match(notice, /only the entries with origin upstream/);
     assert.match(notice, /public domain/);
-    assert.match(text(emitFolder, "catalog.js"), /Catalog version 1\. Entries: \d+\./);
+    assert.match(text(emitFolder, "catalog.js"), /Catalog version 2\. Entries: \d+\./);
   });
 });
 
@@ -261,7 +261,7 @@ test("emit: only the library service imports catalog.js and catalog-info.js, onl
   const groupingUsers = referring(/seed-grouping/);
   assert.ok(groupingUsers.length > 0 && groupingUsers.every((file) => MAY_IMPORT_SEED_GROUPING.includes(file)), `seed-grouping.js is used by: ${groupingUsers.join(", ")}`);
   assert.deepEqual(findPrecacheFiles().filter((f) => f.includes("catalog")), [
-    "src/app/catalog.js", "src/catalog/catalog-info.js", "src/catalog/catalog.js", "src/catalog/secondary-weights.js", "src/catalog/seed-grouping.js", "src/storage/catalog-store.js",
+    "src/app/catalog.js", "src/catalog/catalog-info.js", "src/catalog/catalog.js", "src/catalog/exercise-info.js", "src/catalog/seed-grouping.js", "src/storage/catalog-store.js",
   ]);
   const manifest = fs.readFileSync(path.join(ROOT, "sw-manifest.js"), "utf8");
   for (const file of ["seed-grouping.js", "catalog.js", "catalog-info.js"]) assert.ok(manifest.includes(`"./src/catalog/${file}"`), file);

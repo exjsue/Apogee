@@ -457,12 +457,13 @@ test("strong muscle table: every id is a real muscle, every key is in its stored
 
 const ALIAS_NAMES = [
   "Hip Abductor (Machine)", "Hip Adductor (Machine)", "Farmer Carries", "Palloff Press", "Cable Woodchoppers",
-  "Reverse Fly (Dumbbell)", "Triceps Pushdown (Cable - Straight Bar)",
+  "Reverse Fly (Dumbbell)", "Triceps Pushdown (Cable - Straight Bar)", "Hack Squat", "Spider Curl", "Cable Crunch", "Reverse Fly (Machine)",
+  "Bent Over Row (Barbell)", "Seated Calf Raise (Machine)", "Deadlift (Barbell)", "Iso-Lateral Row (Machine)", "Pec Deck (Machine)",
 ];
 const BUILT_IN = [...SEED_EXERCISES, ...CATALOG.map(catalogEntryToRecord)];
 
-test("strong aliases: exactly the 7 known misses, each pointing at a seed or catalog exercise that is not retired", () => {
-  assert.equal(CATALOG_VERSION, 1, "the catalog changed: check every alias target again, then update this pin");
+test("strong aliases: exactly the 16 known misses, each pointing at a seed or catalog exercise that is not retired", () => {
+  assert.equal(CATALOG_VERSION, 2, "the catalog changed: check every alias target again, then update this pin");
   assert.deepEqual(Object.keys(STRONG_ALIASES).sort(), ALIAS_NAMES.map(nameKey).sort());
   const byId = new Map(BUILT_IN.map((exercise) => [exercise.id, exercise]));
   for (const [key, id] of Object.entries(STRONG_ALIASES)) {
@@ -482,8 +483,10 @@ test("strong aliases: shown first and only suggested, muscles from the target's 
     assert.deepEqual(r.muscles, { source: "candidate", ids: target.primaryMuscles }, r.name);
   }
   const palloff = results.find((r) => r.name === "Palloff Press");
-  assert.deepEqual(palloff.muscles.ids, ["abs"]); // the catalog record's muscles, not the importer's table (obliques)
-  assert.match(renderReview(results), /1\) "Pallof Press" \[abs\] alias/);
+  assert.deepEqual(palloff.muscles.ids, ["obliques"]);
+  // the catalog record's muscles, not the importer's table (forearms and traps)
+  assert.deepEqual(results.find((r) => r.name === "Farmer Carries").muscles.ids, ["forearms"]);
+  assert.match(renderReview(results), /1\) "Pallof Press" \[obliques\] alias/);
   const withoutTarget = BUILT_IN.filter((exercise) => exercise.id !== "Pallof_Press");
   const retiredTarget = BUILT_IN.map((exercise) => (exercise.id === "Pallof_Press" ? { ...exercise, retired: true } : exercise));
   for (const stored of [withoutTarget, retiredTarget]) {

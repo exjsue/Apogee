@@ -158,8 +158,8 @@ test("logger: each detail's topSet comes from the 28-day window (a workout 25 da
   await save("w2", 25, 100);
   const status = await createLogger(store, { now: () => new Date(NOW) }).getMuscleStatus();
   assert.equal(status.values.chest, 0, "the weekly total is unchanged: nothing in the last 7 days");
-  assert.equal(status.details.chest.topSet.name, "Barbell bench press");
-  assert.equal(status.details.chest.topSet.text, "Top set: Barbell bench press, 5 reps · 100 kg");
+  assert.equal(status.details.chest.topSet.name, "Barbell Bench Press");
+  assert.equal(status.details.chest.topSet.text, "Top set: Barbell Bench Press, 5 reps · 100 kg");
   assert.deepEqual(status.details.chest.topSet.spark, [231.5, 257.3], "in the preferred unit, lb by default: 198.4 lb x 5, 220.5 lb x 5");
   assert.ok(Object.values(status.details).every((detail) => detail.topSet !== undefined), "every displayed muscle has one");
   await store.setPreferredUnit("kg");

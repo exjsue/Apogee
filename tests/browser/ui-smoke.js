@@ -231,7 +231,7 @@ rule("ui: with an exercise planned and no set logged, the card and the Choose ex
 rule("ui: choosing an exercise adds an unchecked row; checking it logs the set in the current workout", async (ctx) => {
   await withApp(ctx, async ({ root, adapter }) => {
     await pickExercise(root, "bench", BENCH);
-    ctx.assert.ok(root.textContent.includes("Barbell bench press"));
+    ctx.assert.ok(root.textContent.includes("Barbell Bench Press"));
     // nothing is logged until a row is checked
     ctx.assert.deepEqual(await rawCounts(adapter), { workouts: 0, entries: 0, sets: 0 });
     ctx.assert.ok(root.textContent.includes("No workout in progress"));
@@ -350,7 +350,7 @@ rule("ui: finishing the workout puts it in History, where its sets can be opened
     const row = await waitFor(() => $(root, '[data-action="open-workout"]'), "a workout in History");
     ctx.assert.ok(row.textContent.includes("1 exercise · 1 set"));
     click(row);
-    await waitForText(root, "Barbell bench press");
+    await waitForText(root, "Barbell Bench Press");
     ctx.assert.ok(root.textContent.includes("8 reps"));
     click(await waitFor(() => action(root, "back-to-history"), "the back button"));
     await waitFor(() => region(root, "history-list"), "the history list");
@@ -2077,7 +2077,7 @@ rule("ui: the custom exercise form offers all 20 muscles and all 16 equipment ta
 });
 
 // The library wired as src/ui/main.js wires it: mounted first, then onChange redraws and startAfterFirstPaint.
-rule("ui: the library starts only after the first frame; while it loads the app is usable and the note shows; when stored the picker lists 846", async (ctx) => {
+rule("ui: the library starts only after the first frame; while it loads the app is usable and the note shows; when stored the picker lists 1512", async (ctx) => {
   let release;
   const gate = new Promise((resolve) => { release = resolve; });
   const seen = { checkAt: null, mountedAt: null, frameAt: null };
@@ -2115,7 +2115,7 @@ rule("ui: the library starts only after the first frame; while it loads the app 
     release();
     await waitFor(() => services.catalog.getStatus() === "ready", "the library");
     await openPicker(root);
-    await waitFor(() => moreText(root) !== null && moreText(root).startsWith("Showing 50 of 846."), "846 in the picker");
+    await waitFor(() => moreText(root) !== null && moreText(root).startsWith("Showing 50 of 1512."), "1512 in the picker");
     ctx.assert.equal(region(root, "catalog-status"), null); // nothing shown when ready
   }, { catalog: make });
   ctx.assert.ok(seen.checkAt > seen.mountedAt);
@@ -2416,8 +2416,8 @@ rule("ui: an exercise and its sets can be moved with buttons that are 44 px high
     click($(block(SQUAT), '[data-action="exercise-menu"]'));
     const up = await waitFor(() => $(block(SQUAT), '[data-action="move-exercise-up"]'), "the Move up item");
     const down = $(block(SQUAT), '[data-action="move-exercise-down"]');
-    assert.equal(up.getAttribute("aria-label"), "Move Barbell back squat up");
-    assert.equal(down.getAttribute("aria-label"), "Move Barbell back squat down");
+    assert.equal(up.getAttribute("aria-label"), "Move Barbell Back Squat up");
+    assert.equal(down.getAttribute("aria-label"), "Move Barbell Back Squat down");
     assert.deepEqual([up.disabled, down.disabled], [false, true]); // last of two
     for (const item of [up, down, $(block(SQUAT), '[data-action="reorder-sets"]')]) {
       const rect = item.getBoundingClientRect();
@@ -2439,7 +2439,7 @@ rule("ui: an exercise and its sets can be moved with buttons that are 44 px high
     click($(block(BENCH), '[data-action="exercise-menu"]'));
     click(await waitFor(() => $(block(BENCH), '[data-action="reorder-sets"]'), "Reorder sets"));
     const moveDown = await waitFor(() => $(block(BENCH), `[data-action="move-set-down"][data-set-id="${first}"]`), "Move down for the first row");
-    assert.equal(moveDown.getAttribute("aria-label"), "Move set 1 of Barbell bench press down");
+    assert.equal(moveDown.getAttribute("aria-label"), "Move set 1 of Barbell Bench Press down");
     assert.equal($(block(BENCH), `[data-action="move-set-up"][data-set-id="${first}"]`).disabled, true);
     for (const item of block(BENCH).querySelectorAll(".move-line button")) {
       const rect = item.getBoundingClientRect();
@@ -2766,17 +2766,17 @@ rule("settings: the Backup section sits below the Weight unit card; there is no 
 // ---- the Strong import (Settings), up to the dry run ----
 
 // Inline, not fetched: the test page's policy (connect-src 'none') blocks fetch. One workout, one set per name:
-// a rule-a match (Overhead Press), a rule-b match (Bench Press (Barbell)), an alias whose target is a seed,
+// a rule-a match (Barbell Overhead Press), a rule-b match (Bench Press (Barbell)), an alias whose target is a seed,
 // a name with table muscles only, and a name with no suggestion at all.
 const STRONG_CSV = [
   "Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,RPE",
-  '2025-02-01 09:00:00,"Strong test",30m,"Overhead Press",1,95.0,5.0,0,0.0,',
+  '2025-02-01 09:00:00,"Strong test",30m,"Barbell Overhead Press",1,95.0,5.0,0,0.0,',
   '2025-02-01 09:00:00,"Strong test",30m,"Bench Press (Barbell)",1,135.0,5.0,0,0.0,',
   '2025-02-01 09:00:00,"Strong test",30m,"Triceps Pushdown (Cable - Straight Bar)",1,50.0,10.0,0,0.0,',
   '2025-02-01 09:00:00,"Strong test",30m,"Hip Abductor (Machine)",1,90.0,12.0,0,0.0,',
   '2025-02-01 09:00:00,"Strong test",30m,"Zzz Unknown Thing",1,20.0,8.0,0,0.0,8',
 ].join("\n");
-const STRONG_NAMES = ["Overhead Press", "Bench Press (Barbell)", "Triceps Pushdown (Cable - Straight Bar)", "Hip Abductor (Machine)", "Zzz Unknown Thing"];
+const STRONG_NAMES = ["Barbell Overhead Press", "Bench Press (Barbell)", "Triceps Pushdown (Cable - Straight Bar)", "Hip Abductor (Machine)", "Zzz Unknown Thing"];
 
 async function pickStrongFile(root, text = STRONG_CSV) {
   const input = await waitFor(() => field(root, "strong-file"), "the Strong file input");
@@ -2798,8 +2798,8 @@ async function readyStrongChoices(root) {
   click(await waitFor(() => $(root, '[data-region="strong-picker"] input[value="biceps"]'), "the muscle picker"));
   click(action(root, "strong-muscles-done"));
   await waitFor(() => /Muscles: Biceps/.test(rowAction(root, "Zzz Unknown Thing", "strong-choose-muscles")?.parentElement.textContent ?? ""), "the picked muscle");
-  click(strongChoice(root, "Overhead Press", "existing:seed-overhead-press"));
-  await waitFor(() => strongChoice(root, "Overhead Press", "existing:seed-overhead-press").checked, "the rule-a choice");
+  click(strongChoice(root, "Barbell Overhead Press", "existing:seed-overhead-press"));
+  await waitFor(() => strongChoice(root, "Barbell Overhead Press", "existing:seed-overhead-press").checked, "the rule-a choice");
   click($(root, '[data-action="strong-unit"][data-unit="lb"]'));
   await waitFor(() => $(root, '[data-action="strong-unit"][data-unit="lb"]').getAttribute("aria-pressed") === "true", "lb");
 }
@@ -2845,11 +2845,11 @@ rule("strong import: every name starts on Create custom, a rule-a name starts wi
       ctx.assert.ok(strongChoice(root, name, "custom").checked, name);
       ctx.assert.equal(strongRow(root, name).querySelectorAll('[data-action="strong-choice"]:checked').length, 1, name);
     }
-    const ruleA = strongRow(root, "Overhead Press");
+    const ruleA = strongRow(root, "Barbell Overhead Press");
     ctx.assert.equal(ruleA.querySelectorAll('[data-action="strong-choice"]:checked').length, 0);
-    ctx.assert.ok(strongChoice(root, "Overhead Press", "custom").disabled);
+    ctx.assert.ok(strongChoice(root, "Barbell Overhead Press", "custom").disabled);
     ctx.assert.ok(/a stored exercise already has this name/.test(ruleA.querySelector('[data-region="strong-rule-a"]').textContent));
-    ctx.assert.ok(/Overhead press/.test(ruleA.querySelector('[data-region="strong-match"]').textContent) && /Front delts/.test(ruleA.textContent));
+    ctx.assert.ok(/Barbell Overhead Press/.test(ruleA.querySelector('[data-region="strong-match"]').textContent) && /Front delts/.test(ruleA.textContent));
     // The only control that acts on many names fills muscles; none picks an exercise.
     const actions = new Set([...region(root, "strong-import").querySelectorAll("[data-action]")].map((el) => el.dataset.action));
     ctx.assert.deepEqual([...actions].sort(), ["strong-choice", "strong-choose-muscles", "strong-dry-run", "strong-fill-muscles", "strong-unit", "strong-use-suggested"]);
@@ -2895,7 +2895,7 @@ rule("strong import: an alias is shown first with its muscles and is not selecte
     await pickStrongFile(root);
     const name = "Triceps Pushdown (Cable - Straight Bar)";
     const row = strongRow(root, name);
-    ctx.assert.ok(/Most likely "Triceps pushdown" \(Triceps\), a known Strong name\./.test(row.querySelector('[data-region="strong-match"]').textContent));
+    ctx.assert.ok(/Most likely "Triceps Pushdown" \(Triceps\), a known Strong name\./.test(row.querySelector('[data-region="strong-match"]').textContent));
     const radios = [...row.querySelectorAll('[data-action="strong-choice"]')];
     ctx.assert.deepEqual(radios.map((r) => r.value), ["custom", "existing:seed-triceps-pushdown", "skip"]);
     ctx.assert.equal(radios[1].checked, false);
@@ -3451,8 +3451,10 @@ rule("tabs: after each switch the indicator sits under the active tab (left edge
 
 // Workouts for the Body tab rules, placed relative to the real clock (the app's logger reads it):
 //   2 days ago   leg press, 22 sets and 1 warm-up     quads 22 (above the target of 20); glutes, adductors 11 (0.5 a set);
-//                                                     hamstrings 5.5 (0.25 a set, src/catalog/secondary-weights.js)
+//                                                     hamstrings 5.5 (0.25 a set, its own weight)
 //   1 day ago    dumbbell curl, 4 sets                biceps 4; forearms 1 (secondary, 0.25 a set)
+// The leg press and the curl are custom exercises with their own secondary weights (the shipped seeds now count every
+// secondary at 0.5 and no longer list hamstrings or forearms), so the shades below stay as they were.
 //   1 day ago    a stored exercise worked on the neck, 9 sets     neck 9, folded into the traps
 //   10 days ago  standing calf raise, 5 sets          calves 0 in the last 7 days, but trained within 3 weeks
 //   25 days ago  bench press, 3 sets                  too old to count: the chest was not trained in 3 weeks
@@ -3460,6 +3462,14 @@ rule("tabs: after each switch the indicator sits under the active tab (left edge
 const DAY_MS = 24 * 60 * 60 * 1000;
 async function seedBodyWorkouts(store) {
   await store.saveExercise(createExercise({ id: "neck-test", name: "Neck test", primaryMuscles: ["neck"], secondaryMuscles: [], equipmentTags: ["bodyweight"], isCustom: true }));
+  await store.saveExercise(createExercise({
+    id: "bw-leg-press", name: "Leg press", primaryMuscles: ["quads"], secondaryMuscles: ["glutes", "adductors", "hamstrings"], equipmentTags: ["machine"],
+    isCustom: true, secondaryWeights: { glutes: 0.5, adductors: 0.5, hamstrings: 0.25 },
+  }));
+  await store.saveExercise(createExercise({
+    id: "bw-dumbbell-curl", name: "Dumbbell curl", primaryMuscles: ["biceps"], secondaryMuscles: ["forearms"], equipmentTags: ["dumbbell"],
+    isCustom: true, secondaryWeights: { forearms: 0.25 },
+  }));
   const at = (daysAgo) => new Date(Date.now() - daysAgo * DAY_MS).toISOString();
   const save = async (id, daysAgo, exerciseId, count, warmups = 0) => {
     const entry = { id: `${id}-e`, workoutId: id, exerciseId, order: 0 };
@@ -3468,8 +3478,8 @@ async function seedBodyWorkouts(store) {
     }));
     await store.saveWorkoutWithDetails({ id, startedAt: at(daysAgo + 0.02), endedAt: at(daysAgo) }, [entry], sets);
   };
-  await save("bw-legs", 2, "seed-leg-press", 22, 1);
-  await save("bw-curl", 1, "seed-dumbbell-curl", 4);
+  await save("bw-legs", 2, "bw-leg-press", 22, 1);
+  await save("bw-curl", 1, "bw-dumbbell-curl", 4);
   await save("bw-neck", 1, "neck-test", 9);
   await save("bw-calves", 10, "seed-standing-calf-raise", 5);
   await save("bw-bench", 25, "seed-barbell-bench-press", 3);
@@ -4042,7 +4052,7 @@ rule("body panel: the Top set row, the e1RM graph inside the panel, a single ses
     for (const row of rows) expectMotion(win, { element: row, seconds: motionSeconds(win, row) }, `panel row ${row.dataset.region ?? row.className}`);
     click(action(root, "muscle-close"));
     click($(root, '[data-action="muscle-open"][data-muscle="chest"]'));
-    ctx.assert.equal(region(panelOf(root), "muscle-top-set").textContent, "Top set: Barbell bench press, 5 reps · 50 kg", "one session: text only");
+    ctx.assert.equal(region(panelOf(root), "muscle-top-set").textContent, "Top set: Barbell Bench Press, 5 reps · 50 kg", "one session: text only");
     ctx.assert.equal(dots(root), 1, "one session: a dot");
     ctx.assert.equal(graphOf(root).querySelector("polyline"), null, "one session: no line");
     ctx.assert.ok(graphOf(root).textContent.includes("Not enough sessions"));
@@ -4061,7 +4071,7 @@ rule("body panel: the Top set row, the e1RM graph inside the panel, a single ses
       for (const days of [16, 12, 8]) {
         const id = `bw-curl-${days}`;
         const at = (d) => new Date(Date.now() - d * DAY_MS).toISOString();
-        await store.saveWorkoutWithDetails({ id, startedAt: at(days + 0.02), endedAt: at(days) }, [{ id: `${id}-e`, workoutId: id, exerciseId: "seed-dumbbell-curl", order: 0 }], [{ id: `${id}-s0`, entryId: `${id}-e`, order: 0, reps: 5, weightValue: 50, weightUnit: "kg", isWarmup: false, completedAt: at(days + 0.01) }]);
+        await store.saveWorkoutWithDetails({ id, startedAt: at(days + 0.02), endedAt: at(days) }, [{ id: `${id}-e`, workoutId: id, exerciseId: "bw-dumbbell-curl", order: 0 }], [{ id: `${id}-s0`, entryId: `${id}-e`, order: 0, reps: 5, weightValue: 50, weightUnit: "kg", isWarmup: false, completedAt: at(days + 0.01) }]);
       }
     },
   });
@@ -4103,7 +4113,7 @@ rule("body panel: the weekly and change tiles, the guide under the weekly number
       await store.saveExercise(createExercise({ id: "pushdown-test", name: "Pushdown test", primaryMuscles: ["triceps"], secondaryMuscles: [], equipmentTags: ["cable"], isCustom: true }));
       const at = (d) => new Date(Date.now() - d * DAY_MS).toISOString();
       const session = async (id, days, exerciseId) => store.saveWorkoutWithDetails({ id, startedAt: at(days + 0.02), endedAt: at(days) }, [{ id: `${id}-e`, workoutId: id, exerciseId, order: 0 }], [{ id: `${id}-s0`, entryId: `${id}-e`, order: 0, reps: 5, weightValue: 50, weightUnit: "kg", isWarmup: false, completedAt: at(days + 0.01) }]);
-      await session("bw-curl-2", 6, "seed-dumbbell-curl");
+      await session("bw-curl-2", 6, "bw-dumbbell-curl");
       for (const days of [9, 5, 3]) await session(`bw-push-${days}`, days, "pushdown-test");
     },
   });
