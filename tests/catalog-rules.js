@@ -5,6 +5,7 @@
 import { createStore } from "../src/storage/store.js";
 import { createCatalogStore } from "../src/storage/catalog-store.js";
 import { createLogger } from "../src/app/logger.js";
+import { createBackup } from "../src/backup/backup.js";
 import { createExercise } from "../src/domain/model.js";
 import { SEED_EXERCISES, SEED_VERSION } from "../src/domain/seed.js";
 import { CATALOG_VERSION_META_KEY } from "../src/storage/schema.js";
@@ -162,7 +163,7 @@ rule("records present but no flag (as after an import): the sync adds nothing an
   assert.equal(await catalog.catalogIsCurrent(INFO), true);
 });
 
-rule("a flag from a newer catalog: skipped, nothing written; from an older one: refused, nothing written", async (ctx) => {
+rule("a flag from a newer catalog: skipped, nothing written; from an older one: refreshed to the shipped catalog", async (ctx) => {
   const { assert } = ctx;
   const { adapter, catalog } = await setup(ctx);
   const newer = { key: CATALOG_VERSION_META_KEY, value: { version: CATALOG_VERSION + 1, conflicts: [], stored: 0 } };
@@ -173,9 +174,130 @@ rule("a flag from a newer catalog: skipped, nothing written; from an older one: 
 
   await putRaw(adapter, "meta", { key: CATALOG_VERSION_META_KEY, value: { version: CATALOG_VERSION, conflicts: [], stored: 0 } });
   const v2 = FEW.map((e) => ({ ...e, catalogVersion: CATALOG_VERSION + 1 }));
-  const older = await dump(adapter);
-  await assert.rejects(catalog.syncCatalog(v2, { version: CATALOG_VERSION + 1, count: v2.length }), /not supported yet/);
-  assert.deepEqual(await dump(adapter), older);
+  assert.equal((await catalog.syncCatalog(v2, { version: CATALOG_VERSION + 1, count: v2.length })).skipped, false);
+  assert.deepEqual((await dump(adapter)).flag, { version: CATALOG_VERSION + 1, conflicts: [], stored: 5 });
+});
+
+// ---- the refresh path: a newer shipped catalog rewrites only the catalog's fields ----
+
+const V2 = { version: CATALOG_VERSION + 1, count: FEW.length };
+// FEW as a later catalog: every entry renamed, the first with other muscles, the second with other equipment.
+const fewV2 = () => FEW.map((e, i) => ({
+  ...e,
+  catalogVersion: CATALOG_VERSION + 1,
+  name: `${e.name} v2`,
+  ...(i === 0 ? { primaryMuscles: ["obliques"], secondaryMuscles: ["abs"] } : {}),
+  ...(i === 1 ? { equipment: "cable", equipmentTags: ["cable"] } : {}),
+}));
+const FIELDS = ["name", "primaryMuscles", "secondaryMuscles", "equipment", "equipmentTags", "baseMovementId", "variations", "catalogVersion", "retired"];
+const shippedFields = (entry) => Object.fromEntries(FIELDS.map((field) => [field, entry[field]]));
+
+rule("refresh: an older install takes the newer catalog's names, muscles and equipment; rest time, notes and history stay, found by id", async (ctx) => {
+  const { assert } = ctx;
+  const { adapter, store, catalog } = await setup(ctx);
+  await catalog.syncCatalog(FEW, INFO);
+  const mine = await store.saveExercise({ ...(await store.getExercise(FEW[0].id)), defaultRestSeconds: 75, notes: "my cue" });
+  const details = makeDetails("w2", 1, 2);
+  const entries = details.entries.map((e) => ({ ...e, exerciseId: FEW[0].id }));
+  await store.saveWorkoutWithDetails({ ...details.workout, endedAt: "2026-10-23T11:00:00.000Z" }, entries, details.sets);
+  const before = await dump(adapter);
+  const v2 = fewV2();
+  const result = await catalog.syncCatalog(v2, V2);
+  assert.deepEqual([result.added, result.present, result.stored], [0, 5, 5]);
+  for (const entry of v2) {
+    const stored = await store.getExercise(entry.id);
+    assert.deepEqual(shippedFields(stored), shippedFields(entry), entry.id);
+  }
+  const first = await store.getExercise(FEW[0].id);
+  assert.deepEqual([first.defaultRestSeconds, first.notes, first.origin, first.upstreamId], [75, "my cue", mine.origin, mine.upstreamId]);
+  const after = await dump(adapter);
+  assert.deepEqual(notCatalog(after), notCatalog(before));
+  assert.deepEqual([after.workouts, after.entries, after.sets], [before.workouts, before.entries, before.sets]);
+  assert.deepEqual(after.flag, { version: CATALOG_VERSION + 1, conflicts: [], stored: 5 });
+  assert.equal((await store.getWorkoutWithDetails("w2")).entries[0].exerciseId, FEW[0].id);
+  assert.equal(await catalog.catalogIsCurrent(V2), true);
+});
+
+rule("refresh: a second run writes nothing", async (ctx) => {
+  const { assert } = ctx;
+  const { adapter, catalog } = await setup(ctx);
+  await catalog.syncCatalog(FEW, INFO);
+  await catalog.syncCatalog(fewV2(), V2);
+  const once = await dump(adapter);
+  let puts = 0;
+  const counting = {
+    transaction: (names, mode, fn) => adapter.transaction(names, mode, (tx) => fn({
+      get: (...args) => tx.get(...args),
+      getAll: (...args) => tx.getAll(...args),
+      put: (...args) => { puts += 1; return tx.put(...args); },
+    })),
+  };
+  await createCatalogStore(counting).syncCatalog(fewV2(), V2);
+  assert.equal(puts, 1); // the flag only
+  assert.deepEqual(await dump(adapter), once);
+});
+
+rule("refresh: an old backup imported (no flag) ends with the shipped names and muscles, seeds included", async (ctx) => {
+  const { assert } = ctx;
+  const { adapter, store, catalog } = await setup(ctx);
+  await catalog.syncCatalog(FEW, INFO);
+  const backup = createBackup(adapter);
+  const file = JSON.parse(await backup.exportToText({ now: "2026-10-24T12:00:00.000Z" }));
+  const OLD = { name: "Old name", primaryMuscles: ["chest"], secondaryMuscles: [] };
+  for (const e of file.data.exercises) if (e.id === FEW[2].id || e.id === "seed-pull-up") Object.assign(e, OLD);
+  await backup.importFromText(JSON.stringify(file), { confirmReplace: true });
+  assert.equal((await dump(adapter)).flag, null);
+  assert.equal((await store.getExercise(FEW[2].id)).name, "Old name");
+  await catalog.syncCatalog(FEW, INFO);
+  assert.deepEqual(shippedFields(await store.getExercise(FEW[2].id)), shippedFields(FEW[2]));
+  const seed = SEED_EXERCISES.find((s) => s.id === "seed-pull-up");
+  assert.deepEqual(await store.getExercise(seed.id), seed);
+  assert.equal(await catalog.catalogIsCurrent(INFO), true);
+});
+
+rule("refresh: seeds take name, muscles, equipment and tags from SEED_EXERCISES; rest time and notes stay; a missing seed is not added", async (ctx) => {
+  const { assert } = ctx;
+  const { adapter, store, catalog } = await setup(ctx);
+  const seed = SEED_EXERCISES[0];
+  await putRaw(adapter, "exercises", { ...seed, name: "Old seed name", primaryMuscles: ["triceps"], secondaryMuscles: [], equipment: "dumbbell", equipmentTags: ["dumbbell"], defaultRestSeconds: 120, notes: "pause" });
+  await deleteRaw(adapter, "exercises", SEED_EXERCISES[1].id);
+  await catalog.syncCatalog(FEW, INFO);
+  assert.deepEqual(await store.getExercise(seed.id), { ...seed, defaultRestSeconds: 120, notes: "pause" });
+  assert.equal(await store.getExercise(SEED_EXERCISES[1].id), null);
+});
+
+rule("refresh: a custom exercise named like a renamed entry is untouched, both are kept and the clash is reported", async (ctx) => {
+  const { assert } = ctx;
+  const { store, catalog } = await setup(ctx);
+  await catalog.syncCatalog(FEW, INFO);
+  const v2 = fewV2();
+  const mine = await store.saveExercise({ id: "custom-v2", name: v2[3].name, primaryMuscles: ["abs"], isCustom: true });
+  const result = await catalog.syncCatalog(v2, V2);
+  assert.deepEqual(result.nameClashes, [{ id: v2[3].id, existingId: "custom-v2" }]);
+  assert.deepEqual(await store.getExercise("custom-v2"), mine);
+  assert.equal((await store.getExercise(v2[3].id)).name, v2[3].name);
+});
+
+for (const [label, puts] of [["the first rewrite", 0], ["the flag (the last write)", 5]]) {
+  rule(`refresh: a failure at ${label} rolls back every rewrite and the flag`, async (ctx) => {
+    const { assert } = ctx;
+    const { adapter, catalog } = await setup(ctx);
+    await catalog.syncCatalog(FEW, INFO);
+    const before = await dump(adapter);
+    await assert.rejects(createCatalogStore(failAfter(adapter, { puts })).syncCatalog(fewV2(), V2), /injected failure/);
+    assert.deepEqual(await dump(adapter), before);
+    assert.equal(await catalog.catalogIsCurrent(V2), false);
+  });
+}
+
+rule("refresh: a stored record from a newer catalog is not rewritten by an older one", async (ctx) => {
+  const { assert } = ctx;
+  const { adapter, store, catalog } = await setup(ctx);
+  await catalog.syncCatalog(fewV2(), V2);
+  await deleteRaw(adapter, "meta", CATALOG_VERSION_META_KEY); // as after an import of a backup from a newer app
+  const newer = await store.getExercise(FEW[0].id);
+  await catalog.syncCatalog(FEW, INFO);
+  assert.deepEqual(await store.getExercise(FEW[0].id), newer);
 });
 
 rule("a bad catalog is refused before anything is written", async (ctx) => {

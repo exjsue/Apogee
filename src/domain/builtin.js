@@ -2,13 +2,24 @@
 // catalog entry becomes a stored record, and what a sync inserts. Pure functions, no storage and no DOM;
 // src/storage/catalog-store.js runs them around and inside its one transaction.
 //
-// A sync only inserts. A stored record is never overwritten, whoever owns it: seeds, the user's own
-// exercises and catalog records that are already there all stay exactly as they are.
+// A sync inserts missing catalog records and refreshes stored ones: on a catalog record it rewrites only the
+// catalog's fields (REFRESH_FIELDS), on a stored seed only SEED_REFRESH_FIELDS, from SEED_EXERCISES. id, notes and
+// defaultRestSeconds, the user's own exercises and all history are never touched, and nothing is deleted.
 
 import { createExercise } from "./model.js";
 
 const CATALOG_ORIGINS = Object.freeze(["upstream", "authored"]);
 const SEED_ID_PREFIX = "seed-";
+
+// What a refresh may rewrite on a stored catalog record, and on a stored seed (owner's decision 2026-12-15).
+const REFRESH_FIELDS = Object.freeze(["name", "primaryMuscles", "secondaryMuscles", "equipment", "equipmentTags", "baseMovementId", "variations", "catalogVersion", "retired"]);
+const SEED_REFRESH_FIELDS = Object.freeze(["name", "primaryMuscles", "secondaryMuscles", "equipment", "equipmentTags"]);
+
+// stored with the listed fields taken from shipped, or null when they already match.
+function refreshed(stored, shipped, fields) {
+  const changed = fields.filter((field) => JSON.stringify(stored[field]) !== JSON.stringify(shipped[field]));
+  return changed.length === 0 ? null : { ...stored, ...Object.fromEntries(changed.map((field) => [field, shipped[field]])) };
+}
 
 // A record the catalog owns. Decided by isCustom and origin only, NEVER by catalogVersion: a seed has
 // catalogVersion null, and in JavaScript null < 1 is true, so any version comparison would pick up seeds.
@@ -75,35 +86,52 @@ export function prepareCatalog(entries, info) {
 
 // What a sync does with each catalog record, given everything stored now:
 //   toInsert     records whose id is free
-//   present      ids already held by a catalog record (left as they are, even if their fields differ)
+//   present      ids already held by a catalog record
+//   toUpdate     stored catalog records whose REFRESH_FIELDS differ from the shipped entry (skipped when the stored
+//                record has a newer catalogVersion), and stored seeds (same id, isCustom false) whose
+//                SEED_REFRESH_FIELDS differ from `seeds`, each with those fields replaced. A missing seed is not added.
 //   conflicts    { id, reason } for ids held by a record that is not a catalog record: "custom" for the
 //                user's own exercise, "other" for anything else. That record is left as it is and the
 //                catalog entry is not stored.
-//   nameClashes  { id, existingId } for an inserted record whose name equals (nameKey) the name of a stored
-//                record that is not a catalog record. Both are kept (see DECISIONS.md).
-export function planCatalogInsert(existing, records) {
+//   nameClashes  { id, existingId } for an inserted or renamed catalog record whose name equals (nameKey) the name
+//                of a stored record that is not a catalog record. Both are kept (see DECISIONS.md).
+export function planCatalogInsert(existing, records, seeds = []) {
   const byId = new Map(existing.map((record) => [record.id, record]));
   const otherNames = new Map();
   for (const record of existing) {
     if (!isCatalogRecord(record) && !otherNames.has(nameKey(record.name))) otherNames.set(nameKey(record.name), record.id);
   }
-  const plan = { toInsert: [], present: [], conflicts: [], nameClashes: [] };
+  const plan = { toInsert: [], present: [], toUpdate: [], conflicts: [], nameClashes: [] };
+  const noteClash = (record) => {
+    const existingId = otherNames.get(nameKey(record.name));
+    if (existingId !== undefined) plan.nameClashes.push({ id: record.id, existingId });
+  };
   for (const record of records) {
     const stored = byId.get(record.id);
     if (stored === undefined) {
       plan.toInsert.push(record);
-      const existingId = otherNames.get(nameKey(record.name));
-      if (existingId !== undefined) plan.nameClashes.push({ id: record.id, existingId });
+      noteClash(record);
     } else if (isCatalogRecord(stored)) {
       plan.present.push(record.id);
+      const newer = Number.isInteger(stored.catalogVersion) && stored.catalogVersion > record.catalogVersion;
+      const update = newer ? null : refreshed(stored, record, REFRESH_FIELDS);
+      if (update !== null) {
+        plan.toUpdate.push(update);
+        if (update.name !== stored.name) noteClash(update);
+      }
     } else {
       plan.conflicts.push({ id: record.id, reason: stored.isCustom === true ? "custom" : "other" });
     }
   }
+  for (const seed of seeds) {
+    const stored = byId.get(seed.id);
+    const update = stored?.isCustom === false ? refreshed(stored, seed, SEED_REFRESH_FIELDS) : null;
+    if (update !== null) plan.toUpdate.push(update);
+  }
   return plan;
 }
 
-// Read back after the inserts, in the same transaction: every catalog id must now be held by a catalog
+// Read back after the writes, in the same transaction: every catalog id must now be held by a catalog
 // record, except the conflicts, which must still be held by the record that is not one. Returns the problems.
 export function checkCatalogIntegrity(storedAfter, records, conflicts) {
   const byId = new Map(storedAfter.map((record) => [record.id, record]));

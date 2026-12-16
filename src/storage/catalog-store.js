@@ -4,9 +4,11 @@
 //
 // syncCatalog is ONE readwrite transaction: the catalog records and the flag in meta commit together or not
 // at all. A failed, aborted or killed sync leaves the database as it was, and catalogIsCurrent stays false,
-// so the next launch simply runs it again. A sync only inserts, so running it again is always safe.
+// so the next launch simply runs it again. A sync inserts and refreshes (src/domain/builtin.js) and never deletes;
+// a second run finds nothing to change, so running it again is always safe.
 
 import { CATALOG_VERSION_META_KEY } from "./schema.js";
+import { SEED_EXERCISES } from "../domain/seed.js";
 import {
   prepareCatalog,
   planCatalogInsert,
@@ -32,10 +34,10 @@ export function createCatalogStore(adapter) {
     return flagSaysCurrent(flag, countCatalogRecords(exercises), info);
   }
 
-  // Inserts every catalog entry whose id is free and writes the flag last. Never overwrites a stored record.
-  // The catalog is validated before the transaction opens (prepareCatalog); a bad catalog writes nothing.
-  // A flag from a newer catalog: nothing is written (skipped "newer"). A flag from an older one: refused,
-  // because changing stored catalog records is the refresh path, which is not built.
+  // Inserts every catalog entry whose id is free, refreshes stored catalog records and seeds that differ from what
+  // ships (planCatalogInsert), and writes the flag last. With no flag (as after an import) or an older one it runs
+  // the same way. The catalog is validated before the transaction opens (prepareCatalog); a bad catalog writes
+  // nothing. A flag from a newer catalog: nothing is written (skipped "newer").
   // Resolves { added, present, conflicts, nameClashes, stored, skipped }.
   async function syncCatalog(entries, info) {
     const { version } = requireCatalogInfo(info);
@@ -46,11 +48,8 @@ export function createCatalogStore(adapter) {
       if (storedVersion !== null && storedVersion > version) {
         return { added: 0, present: 0, conflicts: [], nameClashes: [], stored: null, skipped: "newer" };
       }
-      if (storedVersion !== null && storedVersion < version) {
-        throw new Error(`The stored exercise library is version ${storedVersion}; updating it to ${version} is not supported yet.`);
-      }
-      const plan = planCatalogInsert(await tx.getAll("exercises"), records);
-      for (const record of plan.toInsert) await tx.put("exercises", record);
+      const plan = planCatalogInsert(await tx.getAll("exercises"), records, SEED_EXERCISES);
+      for (const record of [...plan.toInsert, ...plan.toUpdate]) await tx.put("exercises", record);
       const after = await tx.getAll("exercises");
       const problems = checkCatalogIntegrity(after, records, plan.conflicts);
       if (problems.length > 0) throw new Error(`The exercise library check failed: ${problems.slice(0, 5).join("; ")}`);
