@@ -1,3 +1,4 @@
+import { createStore } from "../src/storage/store.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { storeRules } from "./store-rules.js";
@@ -118,7 +119,34 @@ test("createIdbAdapter: the error says what to pass, and the check happens at cr
   assert.throws(() => createIdbAdapter(), /tests must pass a separate name/);
   // a named adapter is created without touching IndexedDB (Node has none)
   const adapter = createIdbAdapter({ name: "some-test-database" });
-  assert.deepEqual(Object.keys(adapter).sort(), ["close", "open", "transaction"]);
+  assert.deepEqual(Object.keys(adapter).sort(), ["close", "exerciseEdits", "open", "transaction"]);
+});
+
+test("listExercises: kept in memory until the adapter counts an edit; a list read while one happened is not kept; fresh reads again; without a count it is read every time", async () => {
+  let edits = 0;
+  let reads = 0;
+  let during = () => {};
+  let names = ["B", "A"];
+  const read = async () => {
+    reads += 1;
+    during();
+    return names.map((name) => ({ id: name.toLowerCase(), name }));
+  };
+  const store = createStore({ transaction: read, exerciseEdits: () => edits });
+  const list = async (options) => (await store.listExercises(options)).map((exercise) => exercise.name).join("");
+  assert.deepEqual([await list(), await list(), reads], ["AB", "AB", 1]);
+  names = ["C", "B"];
+  assert.deepEqual([await list({ fresh: true }), await list(), reads], ["BC", "BC", 2]);
+  edits += 1;
+  names = ["D"];
+  during = () => { edits += 1; };
+  assert.deepEqual([await list(), reads], ["D", 3]);
+  during = () => {};
+  assert.deepEqual([await list(), await list(), reads], ["D", "D", 4]);
+  const uncounted = createStore({ transaction: read });
+  await uncounted.listExercises();
+  await uncounted.listExercises();
+  assert.equal(reads, 6);
 });
 
 test("createIdbAdapter: a named adapter reports a missing IndexedDB when opened, not before", async () => {

@@ -36,12 +36,16 @@ function call(start) {
   }
 }
 
-function makeHandle(tx) {
+function makeHandle(tx, wrote = () => {}) {
+  const write = (store, start) => {
+    wrote(store);
+    return call(start).then(() => undefined);
+  };
   return {
     get: (store, key) => call(() => tx.objectStore(store).get(key)),
-    put: (store, record) => call(() => tx.objectStore(store).put(record)).then(() => undefined),
-    delete: (store, key) => call(() => tx.objectStore(store).delete(key)).then(() => undefined),
-    clear: (store) => call(() => tx.objectStore(store).clear()).then(() => undefined),
+    put: (store, record) => write(store, () => tx.objectStore(store).put(record)),
+    delete: (store, key) => write(store, () => tx.objectStore(store).delete(key)),
+    clear: (store) => write(store, () => tx.objectStore(store).clear()),
     getAll: (store) => call(() => tx.objectStore(store).getAll()),
     getAllByIndex: (store, index, value) => call(() => tx.objectStore(store).index(index).getAll(value)),
   };
@@ -67,6 +71,14 @@ export function createIdbAdapter({
   }
   let db = null;
   let opening = null;
+
+  // Counts whatever may have changed the exercises: a write through this connection (when it is asked for and when its
+  // transaction ends), a new connection, and the page coming back to the front, as another tab may have written meanwhile.
+  // store.js keeps its list of exercises only while this number stays the same.
+  let exerciseEdits = 0;
+  const edited = () => { exerciseEdits += 1; };
+  globalThis.document?.addEventListener("visibilitychange", edited);
+  globalThis.window?.addEventListener("focus", edited);
 
   function open() {
     if (db) return Promise.resolve();
@@ -142,6 +154,7 @@ export function createIdbAdapter({
           if (typeof onVersionChange === "function") onVersionChange();
         };
         db = opened;
+        edited();
         settled = true;
         resolve();
       };
@@ -170,12 +183,24 @@ export function createIdbAdapter({
       }
       let result;
       let failure = null;
-      tx.oncomplete = () => resolve(result);
-      tx.onabort = () => reject(failure ?? tx.error ?? new Error("transaction aborted"));
+      let touched = false;
+      const wrote = (store) => {
+        if (store !== "exercises") return;
+        touched = true;
+        edited();
+      };
+      tx.oncomplete = () => {
+        if (touched) edited();
+        resolve(result);
+      };
+      tx.onabort = () => {
+        if (touched) edited();
+        reject(failure ?? tx.error ?? new Error("transaction aborted"));
+      };
 
       let outcome;
       try {
-        outcome = Promise.resolve(fn(makeHandle(tx)));
+        outcome = Promise.resolve(fn(makeHandle(tx, wrote)));
       } catch (error) {
         outcome = Promise.reject(error);
       }
@@ -195,7 +220,7 @@ export function createIdbAdapter({
     });
   }
 
-  return { open, close, transaction };
+  return { open, close, transaction, exerciseEdits: () => exerciseEdits };
 }
 
 // Deletes a whole database. Rejects instead of hanging if a connection of

@@ -524,8 +524,8 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
   @keyframes disc-in { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
   @keyframes disc-out { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(0.6); } }
   @keyframes bar-in { from { transform: scaleX(0); } }
-  @keyframes menu-in { from { opacity: 0; transform: scale(0.95); } }
-  @keyframes box-in { from { opacity: 0.3; } to { opacity: 1; } }
+  @keyframes menu-in { 0% { opacity: 0; transform: scale(0.55); } 45% { opacity: 1; } }
+  @keyframes box-in { from { background-color: transparent; } }
   @keyframes check-pop { 0% { transform: scale(0.94); } 100% { transform: scale(1); } }
 
   /* checking and unchecking: the disc fills in or out, and the circle gives a slight pop */
@@ -534,7 +534,7 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
   button.check-toggle[data-anim="check"]::after { animation: disc-in var(--motion) ease-out; }
   button.check-toggle[data-anim="uncheck"]::after { animation: disc-out var(--motion) ease-out; }
 
-  /* unchecking: the weight and reps boxes fade back in (the row is marked, so the inputs animate once);
+  /* unchecking: the boxes come back behind the numbers, which stay as they are (the row is marked, so the inputs animate once);
      only the boxes in the cells match, not the rest time editor's field. Checking has no such fade. */
   li.set-row[data-anim="uncheck"] .cell input { animation: box-in var(--motion) ease-out; }
 
@@ -588,7 +588,7 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
   /* the three-dot menus rise as they open; closing has no animation, so nothing waits to be removed */
   .menu[data-anim="in"] { animation: rise-in var(--motion-form) var(--ease-motion); }
 
-  .entry-head > .menu[data-anim="in"] { animation: menu-in var(--motion-form) cubic-bezier(0.22, 1, 0.36, 1); }
+  .entry-head > .menu[data-anim="in"] { animation: menu-in 320ms cubic-bezier(0.32, 0.72, 0, 1); }
 
   /* the History detail's exercises (the Records line is inside) and the Records line itself */
   .entry[data-anim="in"], [data-region="records"][data-anim="in"] { animation: fade-in var(--motion-soft) var(--ease-motion); }
@@ -1285,7 +1285,7 @@ button.menu-item { width: 100%; text-align: left; background: transparent; borde
 
 /* reordering sets: a bar above the rows, and a line of two equal 44 px buttons under each row */
 /* the workout's menu: the same look as the filter menus, growing out of its three dots; a tap beside it closes it */
-.entry-head > .menu { z-index: 3; gap: 0; width: 214px; padding: 6px; border: 0; border-radius: 16px; background: #2c2e33; box-shadow: 0 12px 40px #000a, inset 0 0 0 1px #ffffff12; transform-origin: calc(100% - 22px) 0; }
+.entry-head > .menu { z-index: 3; gap: 0; width: 214px; padding: 6px; border: 0; border-radius: 16px; background: #2c2e33; box-shadow: 0 12px 40px #000a, inset 0 0 0 1px #ffffff12; transform-origin: calc(100% - 22px) -22px; }
 .entry-head > .menu button { width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none; text-align: left; font-size: 1rem; }
 .entry-head > .menu button:not(:disabled):active { background: #ffffff1c; transform: none; }
 .menu-guard { position: fixed; inset: 0; z-index: 3; }

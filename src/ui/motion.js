@@ -8,7 +8,7 @@ export const OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
 export const MOVE = "cubic-bezier(0.65, 0, 0.35, 1)";
 export const SHEET = "cubic-bezier(0.32, 0.72, 0, 1)";
 export const STAGGER_MS = 30;
-export const MS = Object.freeze({ sheet: 400, pane: 340, menu: 180, move: 220, fold: 280, flight: 360 });
+export const MS = Object.freeze({ sheet: 400, pane: 340, menu: 180, move: 220, fold: 280, flight: 360, flow: 380 });
 export const exitMs = (ms) => Math.round(ms * 0.8);
 
 const windowOf = (element) => element.ownerDocument.defaultView;
@@ -252,6 +252,10 @@ export function flow(host, before) {
       continue;
     }
     const by = was.top - now.top;
+    if (part.matches(".rest-line")) { // it lies partly over the boxes above it, so it never slides: it fades in where it goes
+      if (Math.abs(by - carried) >= 1 && part.dataset.anim === undefined && seenIn(now, win)) play(part, { opacity: [0, 1] }, 200, OUT, { delay: 80, fill: "backwards" });
+      continue;
+    }
     if (Math.abs(by - carried) < 1 || Math.abs(by) > win.innerHeight || !(seenIn(was, win) || seenIn(now, win))) continue;
     shift.set(part, by);
     moves.push({ part, was, now, by: by - carried });
@@ -262,7 +266,8 @@ export function flow(host, before) {
     const crosses = (other) => other.part.parentElement === part.parentElement && (other.was.top < was.top) !== (other.now.top < now.top);
     const open = (one) => one.querySelector(".menu") !== null;
     const passes = moves.some((other) => other.part !== part && crosses(other) && (open(part) || (by > 0 && !open(other.part))));
-    const moving = play(part, { transform: [`translateY(${by}px)`, "none"] }, MS.move, MOVE);
+    // Not MOVE: over a short way it covers nearly all of it in five frames, which looks like a low frame rate.
+    const moving = play(part, { transform: [`translateY(${by}px)`, "none"] }, MS.flow, SHEET);
     part.classList.add("is-flowing");
     if (passes) part.classList.add("is-passing");
     moving.onfinish = moving.oncancel = () => part.classList.remove("is-flowing", "is-passing");
@@ -280,7 +285,7 @@ function pathOf(part, root) {
 }
 function fadeAway(body, { part, rect, path }) {
   const menu = part.matches(".menu");
-  const ms = menu ? exitMs(MS.menu) : 110;
+  const ms = menu ? 220 : 160;
   strip(part);
   let picture = part;
   for (const [name, css] of path.reverse()) picture = h(name, { class: `${css} ghost-path` }, picture);
@@ -288,5 +293,5 @@ function fadeAway(body, { part, rect, path }) {
   body.append(ghost);
   part.classList.add("is-ghost");
   hold(part, { top: `${rect.top}px`, left: `${rect.left}px`, width: `${rect.width}px`, height: `${rect.height}px` });
-  play(part, menu ? { opacity: [1, 0], transform: ["none", "scale(0.95)"] } : { opacity: [1, 0] }, ms, OUT, { fill: "forwards" }).onfinish = () => ghost.remove();
+  play(part, menu ? { opacity: [1, 0], transform: ["none", "scale(0.7)"] } : { opacity: [1, 0] }, ms, menu ? SHEET : OUT, { fill: "forwards" }).onfinish = () => ghost.remove();
 }

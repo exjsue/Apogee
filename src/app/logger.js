@@ -132,9 +132,14 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     const details = status.kind === "none"
       ? { workout: null, entries: [], sets: [] }
       : splitDetails(await store.getWorkoutWithDetails(status.workout.id));
-    const exercises = await store.listExercises();
+    let exercises = await store.listExercises();
     const stored = normalizePlan(await store.getWorkoutPlan());
-    const plan = pruneOrphans(stored, new Set(exercises.map((exercise) => exercise.id)), details.entries.map((entry) => entry.exerciseId));
+    const prune = () => pruneOrphans(stored, new Set(exercises.map((exercise) => exercise.id)), details.entries.map((entry) => entry.exerciseId));
+    let plan = prune();
+    if (plan !== stored) { // never drop a row on the word of a list kept in memory: another tab may just have added the exercise
+      exercises = await store.listExercises({ fresh: true });
+      plan = prune();
+    }
     const storedTimer = await store.getRunningTimer();
     const timer = validTimer(storedTimer, details.sets);
     return {
@@ -173,8 +178,11 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     const wanted = new Set(exerciseIds);
     if (wanted.size === 0) return found;
     const workouts = (await store.listWorkouts()).filter((workout) => workout.id !== currentWorkoutId).slice(0, RECENT_WORKOUTS);
-    for (const workout of workouts) {
-      const details = await store.getWorkoutWithDetails(workout.id);
+    const READ_AT_ONCE = 6; // asked for together: one after another, a workout each, made every tap wait
+    let batch = [];
+    for (let i = 0; i < workouts.length; i += 1) {
+      if (i % READ_AT_ONCE === 0) batch = await Promise.all(workouts.slice(i, i + READ_AT_ONCE).map(({ id }) => store.getWorkoutWithDetails(id)));
+      const details = batch[i % READ_AT_ONCE];
       if (details === null) continue;
       const setsOf = new Map();
       for (const entry of details.entries) {

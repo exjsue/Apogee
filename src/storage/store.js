@@ -449,10 +449,17 @@ export function createStore(adapter) {
     return records;
   }
 
-  // All exercises, alphabetical by name.
-  async function listExercises() {
-    const exercises = await adapter.transaction(["exercises"], "readonly", (tx) => tx.getAll("exercises"));
-    return exercises.sort((a, b) => a.name.localeCompare(b.name) || compareIds(a, b));
+  // All exercises, alphabetical by name. Every tap on the New tab needs them, and reading and sorting 1,500 takes longer
+  // than the rest of the tap, so the list is kept in memory until the adapter says the exercises may have changed (an
+  // adapter that cannot say is read every time). `fresh` reads them again in any case. The list is shared: do not change it.
+  let kept = null; // { at: the adapter's count, exercises }
+  async function listExercises({ fresh = false } = {}) {
+    const at = adapter.exerciseEdits?.();
+    if (!fresh && kept !== null && kept.at === at) return kept.exercises;
+    const read = await adapter.transaction(["exercises"], "readonly", (tx) => tx.getAll("exercises"));
+    const exercises = Object.freeze(read.sort((a, b) => a.name.localeCompare(b.name) || compareIds(a, b)));
+    kept = at !== undefined && adapter.exerciseEdits() === at ? { at, exercises } : null;
+    return exercises;
   }
 
   // Adds built-in exercises. Runs only when the stored seedVersion is lower

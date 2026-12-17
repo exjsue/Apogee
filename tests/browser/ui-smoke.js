@@ -2550,6 +2550,58 @@ async function twoExercises(root, app) {
 
 const focusedAction = () => document.activeElement && document.activeElement.dataset.action;
 
+rule("new tab: the Rest line never slides or turns solid: it lies partly over the boxes above it and would cut them off", async (ctx) => {
+  await withApp(ctx, async ({ root, frame }) => {
+    await pickExercise(root, "bench", BENCH);
+    await logOneSet(root, "8", "100", "kg");
+    const line = () => $(root, "li.set-row .rest-line");
+    click($(root, '[data-action="toggle-set"]')); // uncheck: the line goes up again, towards the boxes
+    await waitFor(() => $(root, 'li.set-row[data-kind="planned"] [data-field="weight"]'), "the boxes back");
+    ctx.assert.equal(line().classList.contains("is-flowing"), false);
+    ctx.assert.equal(line().getAnimations().some((a) => a.effect.getKeyframes().some((k) => "transform" in k)), false);
+    ctx.assert.equal(frame.contentWindow.getComputedStyle(line()).backgroundColor, "rgba(0, 0, 0, 0)");
+  }, { width: 390 });
+});
+
+rule("new tab: taps do not read the library again, but a change to an exercise is seen at once, and one made in another tab when the page comes back; a set of an exercise another tab just added is not dropped", async (ctx) => {
+  await withApp(ctx, async ({ app, services, adapter }) => {
+    const { logger } = services;
+    let reads = 0;
+    const { getAll } = IDBObjectStore.prototype;
+    IDBObjectStore.prototype.getAll = function counted(...given) {
+      if (this.name === "exercises") reads += 1;
+      return getAll.apply(this, given);
+    };
+    const other = ctx.createAdapter();
+    try {
+      await logger.addSet(BENCH);
+      await app.render();
+      reads = 0;
+      await logger.addSet(BENCH);
+      await app.render();
+      ctx.assert.equal(reads, 0, "nothing changed the exercises");
+      const names = async () => (await logger.getSession()).blocks.map((block) => block.exerciseName);
+      const made = await logger.addCustomExercise({ name: "Mine", primaryMuscles: ["chest"], secondaryMuscles: [], equipmentTags: [] });
+      await logger.addSet(made.id);
+      await logger.updateCustomExercise(made.id, { name: "Mine too", primaryMuscles: ["chest"], secondaryMuscles: [], equipmentTags: [] });
+      ctx.assert.ok((await names()).includes("Mine too"), "renamed: seen at once");
+
+      await other.open(); // another tab adds an exercise and plans a set of it
+      const tab = createLogger(createStore(other));
+      const theirs = await tab.addCustomExercise({ name: "Theirs", primaryMuscles: ["chest"], secondaryMuscles: [], equipmentTags: [] });
+      await tab.addSet(theirs.id);
+      ctx.assert.ok((await names()).includes("Theirs"), "its set is kept and named");
+      await tab.updateCustomExercise(theirs.id, { name: "Theirs again", primaryMuscles: ["chest"], secondaryMuscles: [], equipmentTags: [] });
+      document.dispatchEvent(new Event("visibilitychange"));
+      ctx.assert.ok((await names()).includes("Theirs again"), "renamed there: seen when the page comes back");
+      ctx.assert.ok(adapter.exerciseEdits() > 0);
+    } finally {
+      IDBObjectStore.prototype.getAll = getAll;
+      other.close();
+    }
+  });
+});
+
 rule("new tab: a redraw carries its parts over: what is below a new set, a question or a moved exercise starts where it was, solid, and ends in place; nothing is left after", async (ctx) => {
   await withApp(ctx, async ({ root, app, frame }) => {
     const win = frame.contentWindow;
