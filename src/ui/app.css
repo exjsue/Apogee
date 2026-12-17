@@ -743,11 +743,8 @@ fieldset.chips { min-width: 0; margin: 0; padding: 0; border: 0; }
   .browse:has(+ .custom-form[data-anim="in"]) { animation: pane-away 340ms cubic-bezier(0.32, 0.72, 0, 1); }
   @keyframes pane-away { from { opacity: 1; transform: none; } }
   .browse.is-back { animation: pane-back 272ms cubic-bezier(0.32, 0.72, 0, 1); }
-  /* the form's parts settle one after another; they are there from the first frame, or an empty page would slide in */
-  @keyframes form-settle { from { transform: translateY(14px); } }
-  .custom-form[data-anim="in"] .form-body > * { animation: form-settle 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(80ms + var(--i, 8) * 30ms); }
-  .form-body > :nth-child(1) { --i: 0; } .form-body > :nth-child(3) { --i: 1; } .form-body > :nth-child(4) { --i: 2; } .form-body > :nth-child(5) { --i: 3; }
-  .form-body > :nth-child(6) { --i: 4; } .form-body > :nth-child(7) { --i: 5; } .form-body > :nth-child(8) { --i: 6; } .form-body > :nth-child(9) { --i: 7; }
+  /* The form slides in as one piece. Its parts must not move by themselves inside it: iPhone Safari leaves the text of a
+     field behind and snaps it into place at the end. */
 
   .swap > * { transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1), filter 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 180ms cubic-bezier(0.22, 1, 0.36, 1); }
   .filter-chip::after, .chip-face::after, .save-button::after { transition: clip-path 208ms cubic-bezier(0.22, 1, 0.36, 1); }

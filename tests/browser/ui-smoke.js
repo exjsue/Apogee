@@ -2672,7 +2672,7 @@ rule("new tab: the exercise menu goes back into its dots in sight: solid and cle
   }, { width: 390 });
 });
 
-rule("picker: no blank page between the list and the form: the form slides in with its parts showing, and on the way back the list is in sight beside the leaving form", async (ctx) => {
+rule("picker: no blank page between the list and the form: the form slides in as one piece, its parts showing and still, and on the way back the list is in sight beside the leaving form", async (ctx) => {
   await withApp(ctx, async ({ root, frame }) => {
     const [win, doc] = [frame.contentWindow, frame.contentDocument];
     const rests = () => waitFor(() => $(root, ".sheet").getAnimations({ subtree: true }).length === 0 && doc.querySelector(".is-leaving") === null, "the sheet at rest");
@@ -2683,6 +2683,7 @@ rule("picker: no blank page between the list and the form: the form slides in wi
     const form = await waitFor(() => $(root, ".custom-form"), "the form");
     heldAt(form.getAnimations({ subtree: true }), 0);
     for (const part of form.querySelectorAll(".form-body > *")) ctx.assert.equal(win.getComputedStyle(part).opacity, "1", "every part shows from the first frame");
+    ctx.assert.equal(form.querySelector(".form-body").getAnimations({ subtree: true }).length, 0, "nothing moves by itself inside it (Safari leaves a field's text behind)");
     for (const moving of form.getAnimations({ subtree: true })) moving.finish();
     await rests();
     click(action(root, "cancel-custom"));
@@ -2716,7 +2717,11 @@ rule("history: a workout slides in over the list from the top of the page, and B
       ctx.assert.ok(picture.querySelectorAll("li").length < 20, "only the rows that were on the screen");
       ctx.assert.ok(doc.documentElement.scrollWidth <= doc.documentElement.clientWidth, "nothing to scroll to sideways");
     }
-    click(action(root, "back-to-history")); // at once, while it still slides
+    click(action(root, "edit-workout")); // at once, while it still slides
+    const field = await waitFor(() => $(root, '[data-field="past-reps"]'), "the editor");
+    ctx.assert.equal(field.closest(".entry").getAnimations().filter((a) => a.animationName === undefined).length, 0, "no field moves by itself inside the sliding page");
+    click(action(root, "cancel-past-edit"));
+    click(await waitFor(() => action(root, "back-to-history"), "the detail again"));
     await waitFor(() => region(root, "history-list"), "the list again");
     ctx.assert.equal(win.scrollY, from, "where it was");
     await waitFor(() => noPictures(doc), "nothing left");

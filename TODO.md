@@ -122,7 +122,8 @@
   - [x] **Verify on iPhone (0.12):** the New tab in a real workout: check, uncheck, add, delete and edit a set, the three dots, moving an exercise, Finish; and that the keyboard and typing feel as before. Works; not smooth, the menu hardly animated, and the Rest line cut the boxes off when unchecking.
   - [x] **Verify on iPhone (0.12.1):** smoothness of check, uncheck, the three dots, moving an exercise and Finish. Good, except that the menu closed as if at once; fixed in 0.13.
   - [x] **Verify on iPhone (0.13):** the menu closing; History (open a workout, Back to the same place in the list, open and close exercises, Edit, Delete); Settings sections and kg/lb; Body (another muscle, Front and Back). Passed 2026-12-17, except a blank screen between the list and the create form; fixed in 0.13.1.
-  - [ ] **Verify on iPhone (0.13.1):** Create, then back, in the picker.
+  - [x] **Verify on iPhone (0.13.1):** Create, then back, in the picker. The blank screen is gone; the name text jumped, fixed in 0.13.2.
+  - [ ] **Verify on iPhone (0.13.2):** Create and back in the picker; Edit a workout in History.
   - [x] The same motion on History, Body and Settings (0.13).
   - [ ] The picker: the three-dot menu of an own exercise still closes at once.
   - [ ] The New tab, History, Body and Settings: buttons, menus, questions, notices and folding sections with the same rules.

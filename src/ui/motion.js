@@ -369,7 +369,8 @@ function turnPage(host, before, root) {
     ghost.remove();
     root.classList.remove("is-turning", "is-over");
   };
-  if (deeper) [...root.querySelectorAll(".entry")].slice(0, 8).forEach((part, i) => play(part, { opacity: [0, 1], transform: ["translateY(10px)", "none"] }, 260, OUT, { delay: 80 + i * STAGGER_MS, fill: "backwards" }));
+  // Not the editor's: a field that moves inside a sliding page loses its text until the end in iPhone Safari.
+  if (deeper) [...root.querySelectorAll(".entry:not(:has(input))")].slice(0, 8).forEach((part, i) => play(part, { opacity: [0, 1], transform: ["translateY(10px)", "none"] }, 260, OUT, { delay: 80 + i * STAGGER_MS, fill: "backwards" }));
 }
 function fadeAway(body, { part, rect, path }, css = "ghost") {
   const menu = part.matches(".menu");
