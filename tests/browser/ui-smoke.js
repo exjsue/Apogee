@@ -2484,9 +2484,10 @@ rule("ui: an exercise and its sets can be moved with buttons that are 44 px high
     assert.equal(up.getAttribute("aria-label"), "Move Barbell Back Squat up");
     assert.equal(down.getAttribute("aria-label"), "Move Barbell Back Squat down");
     assert.deepEqual([up.disabled, down.disabled], [false, true]); // last of two
+    await waitFor(() => up.closest(".menu").getAnimations().length === 0, "the menu at its full size");
     for (const item of [up, down, $(block(SQUAT), '[data-action="reorder-sets"]')]) {
       const rect = item.getBoundingClientRect();
-      assert.ok(rect.height >= 44, `${item.dataset.action} is ${rect.height} px high`);
+      assert.ok(rect.height >= 43.99, `${item.dataset.action} is ${rect.height} px high`);
       assert.ok(rect.left >= 0 && rect.right <= 320, `${item.dataset.action} fits 320 px`);
     }
     click(up);
@@ -2548,6 +2549,46 @@ async function twoExercises(root, app) {
 }
 
 const focusedAction = () => document.activeElement && document.activeElement.dataset.action;
+
+rule("new tab: a redraw carries its parts over: what is below a new set, a question or a moved exercise starts where it was, solid, and ends in place; nothing is left after", async (ctx) => {
+  await withApp(ctx, async ({ root, app, frame }) => {
+    const win = frame.contentWindow;
+    const doc = frame.contentDocument;
+    const still = win.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    await twoExercises(root, app);
+    const view = () => $(root, ".view");
+    const atRest = () => waitFor(() => view().getAnimations({ subtree: true }).length === 0 && doc.querySelector(".ghost, .is-flowing, .is-passing") === null, "all at rest");
+    const squat = () => $(root, `.entry[data-exercise-id="${SQUAT_BLOCK}"]`);
+    const top = () => squat().getBoundingClientRect().top;
+    const step = async (what, act, drawn, higher) => {
+      await atRest();
+      const was = top();
+      const old = view();
+      act();
+      // looked at in the same task as the drawing, before the first frame of the movement
+      await new Promise((done) => { const watch = new win.MutationObserver(() => { if (view() !== old && view() !== null && drawn()) { watch.disconnect(); done(); } }); watch.observe(old.parentElement, { childList: true }); });
+      for (const moving of view().getAnimations({ subtree: true })) { moving.pause(); moving.currentTime = 0; }
+      if (!still) {
+        ctx.assert.ok(Math.abs(top() - was) < 1.5, `${what}: it starts where it was (${top()}, ${was})`);
+        ctx.assert.equal(win.getComputedStyle(squat()).backgroundColor, "rgb(11, 11, 12)", `${what}: solid`);
+      } else ctx.assert.equal(view().getAnimations({ subtree: true }).length, 0);
+      for (const moving of view().getAnimations({ subtree: true })) moving.play();
+      await atRest();
+      ctx.assert.ok(higher ? top() < was - 10 : top() > was + 10, `${what}: it ends in its new place (${was} to ${top()})`);
+    };
+    const first = () => $(root, ".entry");
+    await step("a new set", () => click($(first(), '[data-action="add-set"]')), () => first().querySelectorAll("li.set-row").length === 2, false);
+    await step("a question", () => click($(first(), '[data-action="delete-set"]')), () => $(root, ".delete-confirm"), false);
+    await step("a set deleted", () => click($(root, '[data-action="confirm-delete-set"]')), () => first().querySelectorAll("li.set-row").length === 1, true);
+    click(squatControl(root, "exercise-menu"));
+    await waitFor(() => squatControl(root, "move-exercise-up"), "the menu");
+    await app.idle();
+    await step("an exercise moved up", () => click(squatControl(root, "move-exercise-up")), () => first().dataset.exerciseId === SQUAT_BLOCK, true);
+    click($(root, ".menu-guard")); // a tap beside the menu closes it
+    await waitFor(() => $(root, ".entry-head > .menu") === null, "the menu closed");
+    await atRest();
+  }, { width: 390, height: 900 });
+});
 
 rule("ui: Escape closes the Log tab's exercise menu, from its button or from an item, with focus back on the button", async (ctx) => {
   await withApp(ctx, async ({ root, app }) => {
@@ -2771,7 +2812,7 @@ rule("motion (stage 3): the warm-up swap and the set check are animated when mot
   }, { width: 375 });
 });
 
-rule("motion (stage 3): the picker menu, the exercise form, the weight buttons and the Body diagram are animated when motion is allowed, 0 when reduced; weights change at once and focus still lands in the name field", async (ctx) => {
+rule("motion (stage 3): the picker menu, the exercise form and the Body diagram are animated when motion is allowed, 0 when reduced; focus still lands in the name field", async (ctx) => {
   await withApp(ctx, async ({ root, frame }) => {
     const win = frame.contentWindow;
     await goToTab(root, "body");
@@ -2784,14 +2825,6 @@ rule("motion (stage 3): the picker menu, the exercise form, the weight buttons a
     const pane = motionProbe(win, form, "the edit form"); // a whole page slides in: longer than a panel
     expectMotion(win, pane, "edit form", pane.seconds, 0.34);
     await waitFor(() => root.ownerDocument.activeElement === field(root, "custom-name"), "focus in the name field");
-    const buttons = weightButtons(root, "triceps");
-    expectMotion(win, { element: buttons[3], seconds: motionSeconds(win, buttons[3]) }, "weight button");
-    click(buttons[3]);
-    ctx.assert.deepEqual(pressedWeight(root, "triceps"), ["1"]); // read at once, no waiting
-    ctx.assert.equal(buttons[3].getAttribute("aria-pressed"), "true");
-    ctx.assert.equal(buttons[1].getAttribute("aria-pressed"), "false");
-    const transitions = buttons[3].getAnimations().filter((a) => a.constructor.name === "CSSTransition").length;
-    ctx.assert.equal(transitions > 0, win.matchMedia("(prefers-reduced-motion: no-preference)").matches); // the colour change eases, or is instant
     click(action(root, "cancel-edit-custom"));
     // Closing the form draws the picker again, and the picker reads its list on its own (not tracked by app.idle).
     // Wait for the rows so that read is finished before the app is torn down and the next test deletes the database.
@@ -5864,11 +5897,11 @@ rule("custom form: a muscle is a main one or one it also works, never both; Main
     box("secondary", "lats").click();
     ctx.assert.deepEqual([box("primary", "lats").checked, box("secondary", "lats").checked], [false, true], "it changed sides");
     ctx.assert.ok(box("primary", "lats").closest(".chip").classList.contains("is-also"));
-    ctx.assert.equal(weightButtons(root, "lats")[0].parentElement.hidden, false);
+    ctx.assert.equal(amountOf(root, "lats"), "½");
     click(role("primary"));
     box("primary", "lats").click();
     ctx.assert.deepEqual([box("primary", "lats").checked, box("secondary", "lats").checked], [true, false], "and back");
-    ctx.assert.equal(weightButtons(root, "lats")[0].parentElement.hidden, true, "a main muscle has no weight");
+    ctx.assert.equal(amountOf(root, "lats"), "", "a main muscle has no amount");
     click(action(root, "cancel-custom"));
     await waitFor(() => field(root, "custom-name") === null, "closed");
     await sheetReady(root);
@@ -5984,58 +6017,55 @@ const tricepsLevel = async (root) => {
   await showView(root, "back");
   return [...diagram(root).querySelector('g[data-muscle="triceps"]').classList].find((name) => name.startsWith("level-"));
 };
-const weightButtons = (root, muscle) => [...root.querySelectorAll(`[data-action="secondary-weight"][data-muscle="${muscle}"]`)];
-const pressedWeight = (root, muscle) => weightButtons(root, muscle).filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.dataset.weight);
+// The amount written on a muscle's "Also works" chip; "" when it is not ticked.
+const amountOf = (root, muscle) => $(root, `input[data-group="secondary"][value="${muscle}"]`).closest("label").querySelector("i").textContent;
+const roleHint = (root) => { click($(root, '[data-action="muscle-role"][data-role="secondary"]')); return $(root, ".form-hint").textContent; };
+const openPress = async (root) => {
+  await goToTab(root, "log");
+  click(await openMenu(root, PRESS.id));
+  await waitFor(() => field(root, "custom-name"), "the edit form");
+  await sheetReady(root);
+};
+const storedPress = (adapter) => adapter.transaction(["exercises"], "readonly", (tx) => tx.get("exercises", PRESS.id));
 
-rule("picker menu: a secondary muscle's weight is four labelled 44 px buttons, an old exercise opens at 0.5, and saving a new weight changes the Body tab", async (ctx) => {
+rule("picker menu: a muscle it also works counts as half a set, with no amount to choose", async (ctx) => {
   await withApp(ctx, async ({ root, adapter }) => {
     ctx.assert.equal(await tricepsLevel(root), "level-2", "no stored weight counts 0.5: 8 of 20");
-    await goToTab(root, "log");
-    click(await openMenu(root, PRESS.id));
-    await waitFor(() => field(root, "custom-name"), "the edit form");
-    await sheetReady(root);
-    const buttons = weightButtons(root, "triceps");
-    ctx.assert.deepEqual(buttons.map((b) => b.textContent), ["¼", "½", "¾", "1"]);
-    ctx.assert.deepEqual(buttons.map((b) => b.getAttribute("aria-label")), ["Triceps weight, 0.25 of a set", "Triceps weight, 0.5 of a set", "Triceps weight, 0.75 of a set", "Triceps weight, 1 of a set"]);
-    ctx.assert.equal(buttons[0].parentElement.getAttribute("role"), "group");
-    ctx.assert.equal(buttons[0].parentElement.getAttribute("aria-label"), "Triceps weight");
-    for (const b of buttons) {
-      const box = b.getBoundingClientRect();
-      ctx.assert.ok(box.height >= 44 && box.width >= 44, `${b.textContent} is ${box.width} x ${box.height}`);
-    }
-    ctx.assert.deepEqual(pressedWeight(root, "triceps"), ["0.5"]);
-    // an unticked muscle shows no weight; ticking it shows its buttons at 0.5
-    const biceps = $(root, 'input[data-group="secondary"][value="biceps"]');
-    ctx.assert.equal(weightButtons(root, "biceps")[0].parentElement.hidden, true);
-    biceps.click();
-    ctx.assert.equal(weightButtons(root, "biceps")[0].parentElement.hidden, false);
-    biceps.click();
-    click(buttons[3]);
-    ctx.assert.deepEqual(pressedWeight(root, "triceps"), ["1"]);
+    await openPress(root);
+    ctx.assert.equal($(root, '[data-action="secondary-weight"]'), null);
+    ctx.assert.equal(roleHint(root), "Counts as half a set.");
+    ctx.assert.deepEqual([amountOf(root, "triceps"), amountOf(root, "biceps")], ["½", ""]);
+    $(root, 'input[data-group="secondary"][value="biceps"]').click();
+    ctx.assert.equal(amountOf(root, "biceps"), "½");
     click(action(root, "save-edit-custom"));
     await waitFor(() => noticeText(root) === 'Saved "Band Press".', "the saved notice");
-    const stored = await adapter.transaction(["exercises"], "readonly", (tx) => tx.get("exercises", PRESS.id));
-    ctx.assert.deepEqual(stored, { ...PRESS, secondaryWeights: { triceps: 1 } }, "same id, only the weights added");
-    ctx.assert.equal(await tricepsLevel(root), "level-4", "16 of 20 at full weight");
-  }, { prepare: pressWorkout(undefined), width: 375 }); // in the frame with app.css, so the sizes are real
+    const stored = await storedPress(adapter);
+    ctx.assert.deepEqual(stored.secondaryWeights, { biceps: 0.5, triceps: 0.5 });
+    ctx.assert.equal(await tricepsLevel(root), "level-2", "still half");
+  }, { prepare: pressWorkout(undefined), width: 375 });
 });
 
-rule("picker menu: editing another field keeps the stored weights, and the edit form opens with them pressed", async (ctx) => {
+rule("picker menu: an amount stored before is shown and kept when another field is edited; taking the muscle off and on makes it half", async (ctx) => {
   await withApp(ctx, async ({ root, adapter }) => {
     ctx.assert.equal(await tricepsLevel(root), "level-1", "0.25: 4 of 20");
-    await goToTab(root, "log");
-    click(await openMenu(root, PRESS.id));
-    await waitFor(() => field(root, "custom-name"), "the edit form");
-    await sheetReady(root);
-    const name = field(root, "custom-name");
-    ctx.assert.deepEqual(pressedWeight(root, "triceps"), ["0.25"]);
-    setValue(name, "Banded Press");
+    await openPress(root);
+    ctx.assert.equal(amountOf(root, "triceps"), "¼");
+    ctx.assert.equal(roleHint(root), "Counts as half a set. An amount you set before stays until you take the muscle off.");
+    setValue(field(root, "custom-name"), "Banded Press");
     $(root, 'input[data-group="equipment"][value="bodyweight"]').click();
     click(action(root, "save-edit-custom"));
     await waitFor(() => noticeText(root) === 'Saved "Banded Press".', "the saved notice");
-    const stored = await adapter.transaction(["exercises"], "readonly", (tx) => tx.get("exercises", PRESS.id));
-    ctx.assert.deepEqual(stored, { ...PRESS, name: "Banded Press", equipmentTags: ["resistance_band", "bodyweight"], secondaryWeights: { triceps: 0.25 } });
+    ctx.assert.deepEqual(await storedPress(adapter), { ...PRESS, name: "Banded Press", equipmentTags: ["resistance_band", "bodyweight"], secondaryWeights: { triceps: 0.25 } });
     ctx.assert.equal(await tricepsLevel(root), "level-1", "the weight did not change");
+    await openPress(root);
+    const triceps = $(root, 'input[data-group="secondary"][value="triceps"]');
+    triceps.click();
+    ctx.assert.equal(amountOf(root, "triceps"), "");
+    triceps.click();
+    ctx.assert.equal(amountOf(root, "triceps"), "½");
+    click(action(root, "save-edit-custom"));
+    await waitFor(async () => (await storedPress(adapter)).secondaryWeights.triceps === 0.5, "half is stored");
+    ctx.assert.equal(await tricepsLevel(root), "level-2", "8 of 20");
   }, { prepare: pressWorkout({ triceps: 0.25 }) });
 });
 

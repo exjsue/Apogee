@@ -328,7 +328,7 @@ function currentCard(ctx, session) {
   const log = ctx.state.log;
   const started = session.status.kind !== "none";
   const empty = !started && session.blocks.length === 0; // nothing open and nothing planned: the centred empty state
-  const card = h("section", { class: empty ? "card empty-state" : "card workout", "aria-label": "Current workout" });
+  const card = h("section", { class: empty ? "card empty-state" : "card workout", "aria-label": "Current workout", "data-enter": empty ? "empty" : null });
   if (empty) card.append(svgIcon("dumbbell", { size: 48, class: "empty-icon" })); // decoration only
   // The title row: with a workout open, the live elapsed time is at its right, an element of its own
   // with a reserved width, so a changing time cannot reflow the row.
@@ -386,6 +386,7 @@ function finishButton(ctx, session) {
   if (log.confirmDiscard || (log.confirmFinish && session.plannedCount > 0) || log.confirmFinishLogged) return null;
   return button("Finish", {
     class: "finish-button",
+    "data-enter": "finish",
     "data-action": "finish",
     "aria-label": "Finish workout",
     disabled: session.loggedCount === 0,
@@ -408,6 +409,7 @@ function discardButton(ctx) {
   return button("Discard workout", {
     class: "quiet-danger",
     "data-action": "discard",
+    "data-flow": "discard",
     onClick: () => {
       log.confirmDiscard = true;
       ctx.state.focus = '[data-action="keep-workout"]'; // which also scrolls the question into sight
@@ -630,39 +632,16 @@ function templateItem(ctx, template, isLast) {
 function templatesSection(ctx, templates) {
   return h(
     "section",
-    { class: "card", "aria-label": "Templates", "data-region": "templates" },
+    { class: "card", "aria-label": "Templates", "data-region": "templates", "data-flow": "templates" },
     h("h2", { tabindex: "-1", "data-region": "templates-heading" }, "Templates"),
     h("ul", { class: "history-list" }, templates.map((template) => templateItem(ctx, template, templates.length === 1))),
   );
 }
 
-// How much of a set a secondary muscle counts for, in the words the weight buttons show.
-const WEIGHT_WORDS = [[0.25, "¼"], [0.5, "½"], [0.75, "¾"], [1, "1"]];
-const weightWord = (weight) => WEIGHT_WORDS.find(([value]) => value === weight)?.[1] ?? String(weight);
-
-// Four buttons for how much of a working set one muscle counts for; chosen holds the pick for every muscle. The knob
-// behind them rests where data-at says (app.css).
-function weightChoice(value, label, chosen, changed) {
-  const place = () => WEIGHT_WORDS.findIndex(([weight]) => weight === chosen.get(value));
-  const knob = h("span", { class: "knob", "aria-hidden": "true" });
-  const buttons = WEIGHT_WORDS.map(([weight, words], index) => button(words, {
-    class: "weight-button",
-    "data-action": "secondary-weight",
-    "data-muscle": value,
-    "data-weight": String(weight),
-    "aria-pressed": String(chosen.get(value) === weight),
-    "aria-label": `${label} weight, ${weight} of a set`,
-    onClick: () => {
-      slideKnob(knob, place(), index);
-      chosen.set(value, weight);
-      group.dataset.at = String(index);
-      for (const other of buttons) other.setAttribute("aria-pressed", String(other.dataset.weight === String(weight)));
-      changed();
-    },
-  }));
-  const group = h("div", { class: "weight-choice", role: "group", "aria-label": `${label} weight`, "data-at": String(place()) }, buttons, knob);
-  return group;
-}
+// A muscle a custom exercise "also works" counts as half a set. An exercise made while the amount could be chosen may hold
+// another one; the mark on the muscle's chip says which.
+const HALF = 0.5;
+const weightWord = (weight) => ({ 0.25: "¼", 0.5: "½", 0.75: "¾" })[weight] ?? String(weight);
 
 // The muscles by area of the body, for the form: 20 in one block are hard to scan.
 const MUSCLE_AREAS = [
@@ -679,32 +658,25 @@ const GEAR_SHOWN = ["barbell", "dumbbell", "machine", "cable", "bodyweight", "sm
 
 // A group of checkboxes drawn as chips, `checked` ticked to begin with; selected() returns the ticked values. Muscles are
 // laid out by area; equipment has icons and the less common behind More. With `weights` (the stored secondaryWeights, {}
-// for none) each ticked value also has a weight choice in weightRows, starting at 0.5 where there is no stored weight, and
-// weights() returns { value: weight } for the ticked values. chips: value -> { input, label, badge }.
+// for none) each ticked value also has an amount: the stored one, or half where there is none. Unticking a value forgets
+// its stored amount. weights() returns { value: weight } for the ticked values. chips: value -> { input, label, badge }.
 function checkboxGroup(legend, values, group, checked = [], weights = null) {
   const gear = group === "equipment";
-  const chosen = new Map(values.map((value) => [value, weights?.[value] ?? 0.5]));
+  const chosen = new Map(values.map((value) => [value, weights?.[value] ?? HALF]));
   const chips = new Map(values.map((value) => {
     const input = h("input", { type: "checkbox", class: "visually-hidden", value, "data-group": group, checked: checked.includes(value) });
     const badge = h("i", { "aria-hidden": "true" });
     const label = h("label", { class: "chip" }, input, h("span", { class: "chip-face" }, gear ? svgIcon(equipmentIcon(value), { size: 18 }) : null, formatLabel(value), badge));
     return [value, { input, label, badge }];
   }));
-  const weightRows = h("div", { class: "weight-rows" });
   if (weights !== null) {
     for (const [value, { input, badge }] of chips) {
-      const choice = weightChoice(value, formatLabel(value), chosen, () => show());
-      const row = h("div", { class: "weight-row" }, h("span", {}, formatLabel(value)), choice);
       const show = () => {
-        const appears = input.checked && row.hidden;
-        row.hidden = !input.checked;
-        choice.hidden = !input.checked;
+        if (!input.checked) chosen.set(value, HALF);
         badge.textContent = input.checked ? weightWord(chosen.get(value)) : "";
-        if (appears && row.isConnected) play(row, { opacity: [0, 1], transform: ["translateY(-6px)", "none"] }, MS.move);
       };
       show();
       input.addEventListener("change", show);
-      weightRows.append(row);
     }
   }
   const labels = (ids) => ids.map((id) => chips.get(id).label);
@@ -733,7 +705,7 @@ function checkboxGroup(legend, values, group, checked = [], weights = null) {
   const element = h("fieldset", { class: "chips", "data-chips": group }, h("legend", { class: "visually-hidden" }, legend), body);
   trackTouch(element, ".chip-face");
   const selected = () => values.filter((value) => chips.get(value).input.checked);
-  return { element, selected, weightRows, chips, weights: () => Object.fromEntries(selected().map((value) => [value, chosen.get(value)])) };
+  return { element, selected, chips, weights: () => Object.fromEntries(selected().map((value) => [value, chosen.get(value)])) };
 }
 
 // The two muscle groups as one picture: Main or Also works says which one a tap changes, and each chip shows both. A
@@ -741,7 +713,7 @@ function checkboxGroup(legend, values, group, checked = [], weights = null) {
 function muscleRoles(primary, secondary) {
   const hint = h("p", { class: "form-hint" });
   const knob = h("span", { class: "knob", "aria-hidden": "true" });
-  const roles = [["primary", "Main", "Counts as a full set."], ["secondary", "Also works", "Counts as half a set, unless you change it below."]];
+  const roles = [["primary", "Main", "Counts as a full set."], ["secondary", "Also works", Object.values(secondary.weights()).every((weight) => weight === HALF) ? "Counts as half a set." : "Counts as half a set. An amount you set before stays until you take the muscle off."]];
   const buttons = roles.map(([role, label], index) => button(label, { "data-action": "muscle-role", "data-role": role, onClick: () => choose(index) }));
   const control = h("div", { class: "segments", role: "group", "aria-label": "Which muscles to choose", "data-at": "0" }, buttons, knob);
   function choose(index, first = false) {
@@ -775,10 +747,9 @@ function muscleRoles(primary, secondary) {
       });
     }
   }
-  secondary.weightRows.addEventListener("click", mark);
   choose(0, true);
   mark();
-  return [control, hint, primary.element, secondary.element, secondary.weightRows];
+  return [control, hint, primary.element, secondary.element];
 }
 
 // The ids the form offers, plus any the record already has that it does not offer (an id a later model adds and
@@ -1599,6 +1570,7 @@ function addExerciseArea(ctx, session, lines) {
   const opener = button(session.blocks.length === 0 ? "Choose exercise" : "Add exercise", {
     class: session.status.kind === "none" && session.blocks.length === 0 ? "primary wide choose-empty" : "primary wide",
     "data-action": "choose-exercise",
+    "data-flow": "choose-exercise",
     onClick: () => {
       Object.assign(log, { pickerOpen: true, pickerEntering: true });
       askPickerFocus(ctx, '[data-field="search"]'); // not in the list, so refreshList falls back to the search field
@@ -1652,7 +1624,7 @@ export async function renderLogView(ctx) {
   // The unchecked-sets question is dropped the same way once nothing is left unchecked.
   if (!open || session.plannedCount === 0) log.confirmFinish = false;
   const templates = await ctx.services.logger.listTemplates();
-  const view = h("section", { class: "view", "aria-label": "New" });
+  const view = h("section", { class: "view", "aria-label": "New", "data-flows": "" });
   // The notice and the error line: drawn inside the picker sheet while it is open (the page behind it is inert, and
   // "Show it again" must stay reachable), otherwise at the top of the view.
   const inSheet = log.pickerOpen && session.status.kind !== "stale";

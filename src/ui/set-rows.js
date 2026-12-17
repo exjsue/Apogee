@@ -9,6 +9,7 @@ import { formatSetWeightParts, formatWeight, parseDecimal, formatSetDuration, is
 import {
   formatRest, parseRestEntry, previewRestEntry, restToDigits, pieGeometry, isRunning, remainingSeconds, fractionRemaining,
 } from "../domain/rest-timer.js";
+import { pulse } from "./motion.js";
 
 // Runs an action; a failure becomes the message shown at the top of the view.
 export async function perform(ctx, action) {
@@ -179,7 +180,7 @@ function restLine(ctx, row, index, exerciseName) {
   paintIcon(icon, row.phase, row.fraction);
   let time;
   if (ctx.state.log.editingRestId === row.id && row.phase !== "done") {
-    return h("div", { class: "rest-line editing", "data-timer-for": row.id }, restEditor(ctx, row));
+    return h("div", { class: "rest-line editing", "data-flow": `rest:${row.id}`, "data-timer-for": row.id }, restEditor(ctx, row));
   }
   if (row.phase === "done") {
     time = h("span", { class: "rest-time", "data-region": "rest-time" }, "0:00");
@@ -196,7 +197,7 @@ function restLine(ctx, row, index, exerciseName) {
   }
   // The running rest also shows as a bar (decoration: the time beside it says the same).
   const bar = row.phase === "resting" ? h("progress", { class: "rest-bar", max: "1", value: row.fraction, "aria-hidden": "true" }) : null;
-  return h("div", { class: "rest-line", "data-timer-for": row.id }, time, icon, bar);
+  return h("div", { class: "rest-line", "data-flow": `rest:${row.id}`, "data-timer-for": row.id }, time, icon, bar);
 }
 
 // ---- the cells of a row ----
@@ -377,7 +378,7 @@ function moveLine(ctx, rows, index, exerciseName) {
       return perform(ctx, () => ctx.services.logger.moveSet(row.id, name, rows[to].id));
     },
   });
-  return h("div", { class: "move-line" }, direction("up", "Up", "▲", index - 1), direction("down", "Down", "▼", index + 1));
+  return h("div", { class: "move-line", "data-enter": `move:${row.id}` }, direction("up", "Up", "▲", index - 1), direction("down", "Down", "▼", index + 1));
 }
 
 function setRow(ctx, row, index, exerciseName, rows, reordering, active) {
@@ -404,12 +405,13 @@ function setRow(ctx, row, index, exerciseName, rows, reordering, active) {
       else await logger.checkSet(row.id, { reps: planned.reps.value, weight: planned.weight.value, unit: planned.unit }, { shownGhost: row.ghost });
     }),
   });
+  if (toggled && logged) ctx.afterAttach(() => pulse(toggle));
   const line = restLine(ctx, row, index, exerciseName);
   if (line !== null && phaseChanged) line.dataset.anim = "phase";
   return h(
     "li",
     {
-      class: "set-row", "data-set-id": row.id, "data-phase": row.phase, "data-kind": row.kind,
+      class: "set-row", "data-flow": `set:${row.id}`, "data-set-id": row.id, "data-phase": row.phase, "data-kind": row.kind,
       "data-active": active ? "true" : null, onFocusin: (event) => { if (event.target.matches("label.cell input")) makeActive(ctx, event.target); },
       "data-warmup": row.isWarmup ? "true" : null, "data-anim": added ? "add" : toggled ? (logged ? "check" : "uncheck") : null,
     },
@@ -431,10 +433,10 @@ function setRow(ctx, row, index, exerciseName, rows, reordering, active) {
 
 // The column titles above an exercise's rows. They repeat what each field's own
 // label says, so a screen reader skips them.
-function setHead() {
+function setHead(exerciseId) {
   return h(
     "div",
-    { class: "set-head set-grid", "aria-hidden": "true" },
+    { class: "set-head set-grid", "data-flow": `head:${exerciseId}`, "aria-hidden": "true" },
     h("span", {}, "Set"),
     h("span", {}, "Weight"),
     h("span", {}, "Reps"),
@@ -539,7 +541,7 @@ function blockHeader(ctx, block, blocks, position) {
       },
     });
     const reordering = log.reorderExerciseId === block.exerciseId;
-    header.append(h(
+    const menu = h(
       "div",
       { class: "menu", role: "menu", "data-enter": `menu:${block.exerciseId}` },
       moveExercise("up", position - 1),
@@ -568,7 +570,17 @@ function blockHeader(ctx, block, blocks, position) {
           return ctx.rerender();
         },
       }),
-    ));
+    );
+    // A tap anywhere else closes it, and does nothing else.
+    const guard = h("div", {
+      class: "menu-guard", "aria-hidden": "true",
+      onClick: () => {
+        Object.assign(log, { menuExerciseId: null, menuFocusId: block.exerciseId });
+        return ctx.rerender();
+      },
+    });
+    header.append(guard, menu);
+    ctx.afterAttach(() => { if (menu.dataset.anim === "in") menu.scrollIntoView({ block: "nearest" }); }); // low on the screen it would open under the tab bar
   }
   return header;
 }
@@ -577,7 +589,7 @@ function blockHeader(ctx, block, blocks, position) {
 function reorderBar(ctx, block) {
   return h(
     "div",
-    { class: "reorder-bar" },
+    { class: "reorder-bar", "data-enter": `reorder:${block.exerciseId}` },
     h("span", {}, "Reordering sets"),
     button("Done", {
       "data-action": "done-reordering",
@@ -598,17 +610,18 @@ export function exerciseBlocks(ctx, blocks, lastExerciseId = null) {
     { class: "entries", "data-region": "exercise-blocks" },
     blocks.map((block, position) => h(
       "div",
-      { class: "entry", "data-exercise-id": block.exerciseId },
+      { class: "entry", "data-flow": `entry:${block.exerciseId}`, "data-exercise-id": block.exerciseId },
       blockHeader(ctx, block, blocks, position),
       ctx.state.log.editingDefaultFor === block.exerciseId ? defaultRestEditor(ctx, block) : null,
       ctx.state.log.reorderExerciseId === block.exerciseId ? reorderBar(ctx, block) : null,
-      setHead(),
+      setHead(block.exerciseId),
       h("ol", { class: "sets" }, block.rows.map((row, index) => setRow(
         ctx, row, index, block.exerciseName, block.rows, ctx.state.log.reorderExerciseId === block.exerciseId, row.id === active,
       ))),
       button("Add set", {
         class: "small",
         "data-action": "add-set",
+        "data-flow": `add:${block.exerciseId}`,
         "data-exercise-id": block.exerciseId,
         onClick: () => perform(ctx, () => ctx.services.logger.addSet(block.exerciseId)),
       }),

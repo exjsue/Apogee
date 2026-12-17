@@ -8,6 +8,7 @@
 // Options: `body3d` loads the Body tab's 3D figure (default: the real one,
 // src/ui/body-3d.js); null draws the 2D diagram instead.
 
+import { flow, measureFlow } from "./motion.js";
 import { h, button } from "./dom.js";
 import { renderLogView, freshLogState, releasePage } from "./workout-view.js";
 import { renderHistoryView, freshHistoryState } from "./history-view.js";
@@ -279,8 +280,10 @@ export async function mountApp(root, services, { body3d = loadBody3d } = {}) {
         if (!shown.has(element.dataset.enter)) element.dataset.anim = "in";
       }
     }
+    const before = content.dataset.anim === "tab" ? null : measureFlow(view);
     view.replaceChildren(content);
     attached.forEach((callback) => callback());
+    flow(view, before);
     // A failed read only hides the reminder; it never blocks the tab.
     await refreshReminder().catch(() => { reminder.hidden = true; });
     tabBar.dataset.active = state.tab; // converge on state.tab even if a tap was superseded
