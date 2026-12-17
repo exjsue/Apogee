@@ -2672,6 +2672,32 @@ rule("new tab: the exercise menu goes back into its dots in sight: solid and cle
   }, { width: 390 });
 });
 
+rule("picker: no blank page between the list and the form: the form slides in with its parts showing, and on the way back the list is in sight beside the leaving form", async (ctx) => {
+  await withApp(ctx, async ({ root, frame }) => {
+    const [win, doc] = [frame.contentWindow, frame.contentDocument];
+    const rests = () => waitFor(() => $(root, ".sheet").getAnimations({ subtree: true }).length === 0 && doc.querySelector(".is-leaving") === null, "the sheet at rest");
+    click(action(root, "choose-exercise"));
+    await waitFor(() => action(root, "pick-exercise"), "the list");
+    await rests();
+    click(action(root, "add-custom"));
+    const form = await waitFor(() => $(root, ".custom-form"), "the form");
+    heldAt(form.getAnimations({ subtree: true }), 0);
+    for (const part of form.querySelectorAll(".form-body > *")) ctx.assert.equal(win.getComputedStyle(part).opacity, "1", "every part shows from the first frame");
+    for (const moving of form.getAnimations({ subtree: true })) moving.finish();
+    await rests();
+    click(action(root, "cancel-custom"));
+    await waitFor(() => $(root, ".custom-form") === null, "the list again");
+    ctx.assert.ok(action(root, "pick-exercise") !== null, "the rows are there at once");
+    const picture = doc.querySelector(".is-leaving");
+    if (isReduced(win)) ctx.assert.equal(picture, null);
+    else {
+      ctx.assert.ok(picture.querySelector(".custom-form") !== null, "the form leaves");
+      ctx.assert.equal(win.getComputedStyle(picture.querySelector(".sheet-panel")).backgroundColor, "rgba(0, 0, 0, 0)", "what carries it hides nothing");
+    }
+    await rests();
+  }, { width: 390 });
+});
+
 rule("history: a workout slides in over the list from the top of the page, and Back returns to the row it was opened from; the page that leaves is only a picture, and a quick Back leaves nothing behind", async (ctx) => {
   await withApp(ctx, async ({ root, frame }) => {
     const [win, doc] = [frame.contentWindow, frame.contentDocument];
