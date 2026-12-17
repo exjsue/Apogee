@@ -1022,9 +1022,7 @@ const storedWorkout = (adapter) => adapter.transaction(["workouts", "entries", "
 async function pickWhenReady(root, query, id) {
   click(await waitFor(() => action(root, "choose-exercise"), "the Choose exercise button"));
   await sheetReady(root);
-  const oldRows = pickRows(root);
   setValue(field(root, "search"), query);
-  await waitFor(() => oldRows.every((row) => !row.isConnected), "the old rows to be replaced");
   await sheetReady(root);
   click(await waitFor(() => $(root, `[data-action="pick-exercise"][data-exercise-id="${id}"]`), "the exercise in the list"));
   await waitFor(() => $(root, `.entry[data-exercise-id="${id}"] li.set-row[data-kind="planned"]`), "the first unchecked row");
@@ -2030,9 +2028,7 @@ rule("ui: a search or either filter hides the Recent group, and clearing them br
   await withApp(ctx, async ({ root }) => {
     await openPicker(root);
     ctx.assert.equal(groupTexts(root).length, 2);
-    const oldRows = pickRows(root);
     setValue(field(root, "search"), "   ");
-    await waitFor(() => oldRows.every((row) => !row.isConnected), "the old rows to be replaced");
     await sheetReady(root);
     ctx.assert.equal(groupTexts(root).length, 2);
     setValue(field(root, "search"), "squat");
@@ -4650,6 +4646,22 @@ async function phoneScrollBar(frame) {
   await new Promise((resolve) => setTimeout(resolve, 100)); // the stage's new width reaches the viewer
 }
 
+for (const [width, height] of [[393, 852], [430, 932], [375, 667], [320, 568]]) {
+  rule(`body 3d, ${width} x ${height}: the tab is one screen: nothing to scroll, and the notes are above the tab bar`, async (ctx) => {
+    await with3d(ctx, async ({ root, frame, viewer }) => {
+      if (action(root, "reminder-dismiss") !== null) {
+        click(action(root, "reminder-dismiss"));
+        await waitFor(() => action(root, "reminder-dismiss") === null && stage3d(root)?.querySelector("canvas") === viewer.canvas, "the page without the reminder");
+      }
+      const page = frame.contentDocument.scrollingElement;
+      ctx.assert.equal(page.scrollHeight - page.clientHeight, 0, "nothing to scroll");
+      const bar = $(root, "nav.tabs").getBoundingClientRect().top;
+      for (const name of ["body-credit", "body-note"]) ctx.assert.ok(region(root, name).getBoundingClientRect().bottom <= bar, `${name} is above the tab bar`);
+      ctx.assert.ok(stage3d(root).offsetHeight >= 320, `the stage is ${stage3d(root).offsetHeight} px`);
+    }, { width, height });
+  });
+}
+
 rule("body 3d: at 393 x 852 the whole stage is on screen, and opening the sidebar (a tap or the list) keeps the page's scroll position and the stage's size", async (ctx) => {
   await with3d(ctx, async ({ root, frame, viewer }) => {
     await phoneScrollBar(frame);
@@ -4661,7 +4673,7 @@ rule("body 3d: at 393 x 852 the whole stage is on screen, and opening the sideba
     const stage = stage3d(root);
     const box = () => { const r = stage.getBoundingClientRect(); return [r.top, r.left, r.width, r.height]; };
     const [top, , width, height] = box();
-    ctx.assert.ok(height <= 577 && top >= 0 && top + height <= 852, `the stage fits the screen (top ${top}, height ${height})`);
+    ctx.assert.ok(height > 577 && top >= 0 && top + height <= 852 - 52, `the stage fits above the tab bar the screen (top ${top}, height ${height})`);
     ctx.assert.equal(width, 361);
     // (Closing after the list returns focus to the list, which may scroll to it: that is the keyboard path, checked elsewhere.)
     for (const [open, how] of [[() => tap3d(viewer, viewer.pointOn("quads")), "tap"], [() => click($(root, '[data-action="muscle-open"][data-muscle="chest"]')), "list"]]) {
@@ -5646,6 +5658,7 @@ rule("picker sheet: choosing is done at once and the leaving sheet is only a pic
     const still = frame.contentWindow.matchMedia("(prefers-reduced-motion: reduce)").matches;
     await openSheet(root);
     await sheetReady(root);
+    await nap(450); // the sheet has arrived
     click($(root, `[data-action="pick-exercise"][data-exercise-id="${BENCH}"]`));
     await waitFor(() => sheet(root) === null && lastPlanned(root), "the exercise in the workout");
     const left = doc.querySelector(".is-leaving");
@@ -5653,10 +5666,70 @@ rule("picker sheet: choosing is done at once and the leaving sheet is only a pic
     else {
       ctx.assert.ok(left !== null && !root.contains(left) && left.inert && left.getAttribute("aria-hidden") === "true");
       ctx.assert.equal(left.querySelectorAll("[data-action], [data-region], [data-field], [id], [role]").length, 0);
+      const flyer = doc.querySelector(".flyer");
+      const old = left.querySelector(".is-picked .pick-name");
+      ctx.assert.equal(frame.contentWindow.getComputedStyle(old).visibility, "hidden", "the name is never seen twice");
+      for (const moving of [...flyer.getAnimations(), ...left.getAnimations({ subtree: true })]) { // back to the first frame
+        moving.pause();
+        moving.currentTime = moving.id === "hold" ? 1 : 0;
+      }
+      const middle = (element) => { const box = element.getBoundingClientRect(); return (box.top + box.bottom) / 2; };
+      ctx.assert.ok(Math.abs(flyer.getBoundingClientRect().left - old.getBoundingClientRect().left) < 1.5 && Math.abs(middle(flyer) - middle(old)) < 1.5, `it sets off from exactly where it was (${middle(flyer)} and ${middle(old)})`);
+      for (const moving of [...flyer.getAnimations(), ...left.getAnimations({ subtree: true })]) if (moving.id !== "hold") moving.play();
     }
     await waitFor(() => doc.querySelector(".is-leaving, .flyer") === null, "all of it gone");
     ctx.assert.equal($(root, ".entry h3").textContent, "Barbell Bench Press");
   }, { width: 390, height: 700 });
+});
+
+rule("picker search: typing keeps the rows that still match, the very same elements, and nothing in the list is animated, not even when the list was still arriving", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    await openSheet(root);
+    await sheetReady(root);
+    setValue(field(root, "search"), "pre");
+    await sheetReady(root);
+    const list = region(root, "exercise-list");
+    const bench = () => $(root, `[data-action="pick-exercise"][data-exercise-id="${BENCH}"]`);
+    const was = bench();
+    for (const query of ["pres", "press", "press b", "press be", "press bench"]) {
+      setValue(field(root, "search"), query);
+      await sheetReady(root);
+      ctx.assert.ok(bench() === was, `"${query}": the same row`);
+      const moving = [...list.querySelectorAll("li")].filter((row) => row.getAnimations().length > 0);
+      ctx.assert.equal(moving.length, 0, `"${query}": nothing moves or fades`);
+    }
+    ctx.assert.deepEqual([...was.querySelectorAll("b")].map((b) => b.textContent), ["Bench", "Press"], "its letters follow the search");
+  }, { width: 390, height: 700 });
+});
+
+rule("picker variations: opening pushes the rows below, the same elements, to the edge of the list while the block is uncovered at the same pace; closing brings them back and leaves nothing", async (ctx) => {
+  await withApp(ctx, async ({ root, frame }) => {
+    const still = frame.contentWindow.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    await openSheet(root);
+    await sheetReady(root);
+    const list = region(root, "exercise-list");
+    const toggle = () => $(root, '[data-action="pick-variations"]');
+    const button = toggle();
+    const below = [...list.children].slice([...list.children].indexOf(button.closest("li")) + 1);
+    ctx.assert.ok(below.length > 2, `${below.length} rows below`);
+    await waitFor(() => list.getAnimations({ subtree: true }).length === 0, "the list has arrived");
+    const ease = (element) => element.getAnimations().map((a) => [a.effect.getTiming().duration, a.effect.getKeyframes()[0].easing]);
+    click(button);
+    const block = region(root, "pick-open");
+    ctx.assert.ok(toggle() === button && button.getAttribute("aria-expanded") === "true" && below.every((row) => row.isConnected), "every row is the element it was");
+    if (still) ctx.assert.equal(list.getAnimations({ subtree: true }).length, 0);
+    else {
+      ctx.assert.equal(ease(below[0]).length, 1, "the next row is pushed, not dropped");
+      ctx.assert.deepEqual(ease(below[0]), ease(block), "at the pace the block is uncovered");
+    }
+    click(button);
+    ctx.assert.equal(region(root, "pick-open"), null, "closed at once for the app");
+    ctx.assert.equal(button.getAttribute("aria-expanded"), "false");
+    await waitFor(() => list.querySelector(".is-folding") === null, "its picture gone");
+    for (let i = 0; i < 5; i += 1) click(button); // quick taps end open, with one block
+    await waitFor(() => list.getAnimations({ subtree: true }).length === 0, "all at rest");
+    ctx.assert.equal(list.querySelectorAll(".pick-open").length, 1);
+  }, { width: 390, height: 700, prepare: addCurls });
 });
 
 rule("picker filters: the chip opens a menu under it, Escape closes only the menu, a choice fills the chip and filters, and its X clears it", async (ctx) => {
@@ -5774,7 +5847,7 @@ rule("picker sheet: a redraw while the sheet is open and a rest timer runs keeps
   });
 });
 
-rule("picker sheet: a fresh list read that replaces the row holding focus keeps focus in the sheet (0, 50 and 200 ms), and Escape right then closes the sheet", async (ctx) => {
+rule("picker sheet: a fresh list read keeps the row holding focus, the very same element (0, 50 and 200 ms), and Escape right then closes the sheet", async (ctx) => {
   await withApp(ctx, async ({ root }) => {
     await openSheet(root);
     const doc = root.ownerDocument;
@@ -5782,21 +5855,13 @@ rule("picker sheet: a fresh list read that replaces the row holding focus keeps 
     const old = pick();
     old.focus();
     ctx.assert.equal(doc.activeElement === old, true, "the row has focus before the read");
-    const list = region(root, "exercise-list");
-    let first = null; // sampled in the microtask right after the rows are replaced
-    const observer = new MutationObserver(() => { first ??= doc.activeElement; });
-    observer.observe(list, { childList: true });
-    setValue(field(root, "search"), field(root, "search").value); // the same query: a fresh read that redraws the rows
-    await waitFor(() => !old.isConnected && list.dataset.state === "ready", "the rows replaced by the fresh read");
-    observer.disconnect();
-    const inSheet = (element) => element !== null && sheet(root).contains(element);
-    const at0 = first;
-    await nap(50);
-    const at50 = doc.activeElement;
-    await nap(150);
-    const at200 = doc.activeElement;
-    ctx.assert.deepEqual([at0, at50, at200].map(inSheet), [true, true, true], `focus in the sheet at 0, 50 and 200 ms (got ${[at0, at50, at200].map((el) => el?.nodeName).join(", ")})`);
-    ctx.assert.equal(doc.activeElement === pick(), true, "focus on the same row in the new list");
+    setValue(field(root, "search"), field(root, "search").value); // the same query: a fresh read
+    ctx.assert.equal(region(root, "exercise-list").dataset.state, "loading");
+    await sheetReady(root);
+    for (const ms of [0, 50, 150]) {
+      await nap(ms);
+      ctx.assert.ok(old.isConnected && pick() === old && doc.activeElement === old, `the same row, still focused (after ${ms} ms more)`);
+    }
     keyOn(doc.activeElement, "Escape"); // a real key goes to whatever has focus
     await waitFor(() => sheet(root) === null, "the sheet closed by Escape", 1000);
   });

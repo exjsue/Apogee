@@ -8,7 +8,7 @@ export const OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
 export const MOVE = "cubic-bezier(0.65, 0, 0.35, 1)";
 export const SHEET = "cubic-bezier(0.32, 0.72, 0, 1)";
 export const STAGGER_MS = 30;
-export const MS = Object.freeze({ sheet: 400, pane: 340, menu: 180, move: 220, flight: 360 });
+export const MS = Object.freeze({ sheet: 400, pane: 340, menu: 180, move: 220, fold: 280, flight: 360 });
 export const exitMs = (ms) => Math.round(ms * 0.8);
 
 const windowOf = (element) => element.ownerDocument.defaultView;
@@ -56,43 +56,85 @@ export function trackTouch(root, controls) {
   }, { capture: true, passive: true });
 }
 
-// Rows that stay slide to their new place; new ones come in. Call measureRows before the rows are replaced and moveRows
-// after. Rows are matched by data-row, and only those on screen are touched.
-const onScreen = (list) => {
-  const box = list.getBoundingClientRect();
-  return (element) => {
-    const row = element.getBoundingClientRect();
-    return row.bottom > box.top && row.top < box.bottom ? row : null;
-  };
-};
-export function measureRows(list) {
-  const seen = onScreen(list);
-  return new Map([...list.querySelectorAll("[data-row]")].map((row) => [row.dataset.row, seen(row)?.top]).filter(([, top]) => top !== undefined));
+// Puts `nodes` in `list` in this order, touching only what changed: a node that stays keeps its focus, its paint and its
+// running motion.
+export function syncChildren(list, nodes) {
+  const wanted = new Set(nodes);
+  for (const child of [...list.children]) if (!wanted.has(child)) child.remove();
+  nodes.forEach((node, i) => { if (list.children[i] !== node) list.insertBefore(node, list.children[i] ?? null); });
 }
-// why: "open" (the list arrives), "filter", "fold" (variations open or close) or "type". While typing nothing is
-// staggered: a wait on every letter would make the search feel slow.
-export function moveRows(list, before, why) {
+
+// Where every row of a list is now, to hand to foldRows or arriveRows after the change.
+export const measureRows = (list) => new Map([...list.children].map((row) => [row, row.getBoundingClientRect()]));
+
+// New rows arrive one after another, and the ones that stay slide to their new place. why: "open" (the whole list arrives)
+// or "filter". Typing has none of this: at that speed any motion reads as flicker.
+export function arriveRows(list, before, why) {
   if (isStill(list)) return;
-  const seen = onScreen(list);
+  for (const row of list.children) stopMotion(row); // measured where they will rest
+  const box = list.getBoundingClientRect();
   let count = 0;
-  for (const row of list.querySelectorAll("[data-row]")) {
-    const box = seen(row);
-    if (box === null) {
-      if (row.getBoundingClientRect().top > list.getBoundingClientRect().bottom) break;
+  for (const row of list.children) {
+    const now = row.getBoundingClientRect();
+    if (now.top > box.bottom || count >= 12) break;
+    if (now.bottom < box.top) continue;
+    const was = before.get(row);
+    if (why !== "open" && was !== undefined && was.bottom > box.top && was.top < box.bottom) {
+      if (Math.abs(was.top - now.top) > 1) play(row, { transform: [`translateY(${was.top - now.top}px)`, "none"] }, MS.move, MOVE);
       continue;
     }
-    const was = before.get(row.dataset.row);
-    if (was !== undefined && why !== "open") {
-      if (Math.abs(was - box.top) > 1) play(row, { transform: [`translateY(${was - box.top}px)`, "none"] }, why === "type" ? 160 : MS.move, MOVE);
-      continue;
-    }
-    if (count >= 12) break;
-    const options = { delay: why === "type" ? 0 : (why === "open" ? 90 : 0) + count * STAGGER_MS, fill: "backwards" };
+    play(row, { opacity: [0, 1], transform: ["translateY(10px)", "none"] }, 260, OUT, { delay: (why === "open" ? 90 : 0) + count * STAGGER_MS, fill: "backwards" });
     count += 1;
-    if (why === "type") play(row, { opacity: [0, 1] }, 120, OUT, options);
-    else if (why === "fold") play(row, { opacity: [0, 1], clipPath: ["inset(0 0 100% 0)", "inset(0)"] }, 200, OUT, options);
-    else play(row, { opacity: [0, 1], transform: ["translateY(10px)", "none"] }, 260, OUT, options);
   }
+}
+
+// Variations open or close under a row: one movement. The block is uncovered (or covered) at exactly the pace the rows
+// under it are pushed down (or come back up), and only as far as the bottom of the list, so nothing races past.
+// opened: the block that was added, or null; closed: the one that was removed, or null; before: measureRows from before.
+export function foldRows(list, before, opened, closed) {
+  if (isStill(list)) return;
+  for (const row of list.children) stopMotion(row);
+  const bottom = list.getBoundingClientRect().bottom;
+  const rows = [...list.children].filter((row) => before.has(row)).map((row) => {
+    const [was, now] = [before.get(row).top, row.getBoundingClientRect().top];
+    return { row, was, now, by: now - was };
+  });
+  for (const by of new Set(rows.map((item) => item.by))) {
+    if (Math.abs(by) < 1) continue;
+    const group = rows.filter((item) => item.by === by);
+    // how far they move on screen: to the edge (pushed down) or from it (coming up)
+    const seen = Math.min(Math.abs(by), bottom - Math.min(...group.map((item) => (by > 0 ? item.was : item.now))));
+    if (seen <= 0) continue;
+    const frames = by > 0 ? [-by, seen - by] : [seen, 0];
+    for (const { row, was, now } of group) {
+      if (Math.min(was, now) < bottom) play(row, { transform: frames.map((y) => `translateY(${y}px)`) }, MS.fold, MOVE);
+    }
+  }
+  if (opened !== null) {
+    const { top, height } = opened.getBoundingClientRect();
+    play(opened, { clipPath: [`inset(0 0 ${height}px)`, `inset(0 0 ${Math.max(0, height - Math.max(0, bottom - top))}px)`] }, MS.fold, MOVE);
+    [...opened.querySelectorAll("[data-row]")].slice(0, 12).forEach((row, i) => play(row, { opacity: [0, 1] }, 200, OUT, { delay: i * STAGGER_MS, fill: "backwards" }));
+  }
+  if (closed !== null) {
+    const { top, height } = before.get(closed);
+    strip(closed);
+    closed.classList.add("is-folding");
+    hold(closed, { top: `${top - list.getBoundingClientRect().top + list.scrollTop}px` });
+    list.append(closed);
+    play(closed, { clipPath: [`inset(0 0 ${Math.max(0, height - Math.max(0, bottom - top))}px)`, `inset(0 0 ${height}px)`] }, MS.fold, MOVE, { fill: "forwards" }).onfinish = () => closed.remove();
+  }
+}
+
+// Makes a part a picture only: inert, hidden from assistive tech, without ids, regions or actions.
+function strip(part) {
+  for (const element of [part, ...part.querySelectorAll("*")]) {
+    for (const name of element.getAttributeNames()) {
+      if (name === "data-row") element.setAttribute(name, ""); // still styled as a row, but no row
+      else if (name === "id" || name === "role" || name === "aria-modal" || (name.startsWith("data-") && name !== "data-at" && name !== "data-chips")) element.removeAttribute(name);
+    }
+  }
+  part.inert = true;
+  part.setAttribute("aria-hidden", "true");
 }
 
 // A part of the page that a redraw has already removed, shown once more while it leaves. It is a picture only: inert,
@@ -100,13 +142,7 @@ export function moveRows(list, before, why) {
 // animations; it is gone after `ms`.
 export function leaveBehind(part, scrolls, host, ms, move) {
   if (part.isConnected || isStill(host)) return;
-  for (const element of [part, ...part.querySelectorAll("*")]) {
-    for (const name of element.getAttributeNames()) {
-      if (name === "id" || name === "role" || name === "aria-modal" || (name.startsWith("data-") && name !== "data-at" && name !== "data-chips")) element.removeAttribute(name);
-    }
-  }
-  part.inert = true;
-  part.setAttribute("aria-hidden", "true");
+  strip(part);
   part.classList.add("is-leaving");
   host.append(part);
   for (const [element, top] of scrolls) element.scrollTop = top; // leaving the page reset them
@@ -115,19 +151,31 @@ export function leaveBehind(part, scrolls, host, ms, move) {
 }
 export const scrollsIn = (part) => [...part.querySelectorAll("*")].filter((element) => element.scrollTop > 0).map((element) => [element, element.scrollTop]);
 
-// One name, in two places: it travels from `from` (a rectangle and a font size) to `goal` instead of fading twice.
+// One name, in two places: it travels from `from` (placeOf, taken before the redraw) to `goal` instead of fading twice.
+// The first lines' middles are lined up, as the two places have their own line heights. Returns whether it travels: then the
+// caller hides the name where it was, or it would be seen twice.
 export function travel(name, from, goal, delay = 0) {
   const win = windowOf(goal);
   const to = goal.getBoundingClientRect();
-  if (isStill(goal) || to.bottom < 0 || to.top > win.innerHeight || from.rect.bottom < 0 || from.rect.top > win.innerHeight) return;
+  if (isStill(goal) || to.bottom < 0 || to.top > win.innerHeight || from.rect.bottom < 0 || from.rect.top > win.innerHeight) return false;
   const style = win.getComputedStyle(goal);
   const flyer = h("span", { class: "flyer", "aria-hidden": "true" }, name);
   goal.ownerDocument.body.append(flyer);
   const type = Object.fromEntries(["fontSize", "fontWeight", "lineHeight", "letterSpacing"].map((name) => [name, style[name]]));
   hold(flyer, { ...type, left: `${to.left}px`, top: `${to.top}px`, width: `${to.width}px` });
   const options = { delay, fill: "backwards" };
+  const scale = from.size / parseFloat(style.fontSize);
+  const x = from.rect.left - to.left;
+  const y = from.rect.top + from.line / 2 - to.top - (scale * lineOf(style)) / 2;
   play(goal, { opacity: [0, 0] }, MS.flight, "linear", options);
-  play(flyer, { transform: [`translate(${from.rect.left - to.left}px, ${from.rect.top - to.top}px) scale(${from.size / parseFloat(style.fontSize)})`, "none"] }, MS.flight, MOVE, options);
+  play(flyer, { transform: [`translate(${x}px, ${y}px) scale(${scale})`, "none"] }, MS.flight, MOVE, options);
   win.setTimeout(() => flyer.remove(), delay + MS.flight);
+  return true;
 }
-export const placeOf = (element) => ({ rect: element.getBoundingClientRect(), size: parseFloat(windowOf(element).getComputedStyle(element).fontSize) });
+const lineOf = (style) => parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2;
+// line: the height of its first line; a text field shows its text in the middle of the whole field.
+export function placeOf(element) {
+  const style = windowOf(element).getComputedStyle(element);
+  const rect = element.getBoundingClientRect();
+  return { rect, size: parseFloat(style.fontSize), line: element.matches("input") ? rect.height : lineOf(style) };
+}

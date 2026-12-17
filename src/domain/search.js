@@ -65,13 +65,18 @@ function nearly(word, other) {
 }
 
 // Each exercise's words, kept between searches (about 1,500 exercises are compared on every key press).
-const prepared = new Map(); // id -> { name, info, names, all }
+const prepared = new Map(); // id -> { record, name, info, names, all }
 function wordsOf(exercise, info) {
   const known = prepared.get(exercise.id);
-  if (known?.name === exercise.name && known.info === info && known.exercise === JSON.stringify([exercise.primaryMuscles, exercise.secondaryMuscles, exercise.equipmentTags])) return known;
+  if (known?.record === exercise && known.info === info) return known; // the very same record: nothing to compare
+  if (known?.name === exercise.name && known.info === info && known.exercise === JSON.stringify([exercise.primaryMuscles, exercise.secondaryMuscles, exercise.equipmentTags])) {
+    known.record = exercise;
+    return known;
+  }
   const muscles = (ids) => ids.flatMap((id) => searchWords(`${formatLabel(id)} ${MUSCLE_WORDS[id] ?? ""}`));
   const gear = exercise.equipmentTags.flatMap((id) => searchWords(formatLabel(id)));
   const entry = {
+    record: exercise,
     name: exercise.name,
     info,
     exercise: JSON.stringify([exercise.primaryMuscles, exercise.secondaryMuscles, exercise.equipmentTags]),

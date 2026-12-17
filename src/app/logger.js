@@ -740,8 +740,9 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
 
   // The same search for the picker: one row per kind of exercise, with the variation logged last first (groupExercises).
   // lastUsed: what findLastUsed returned (the Map or its promise), so the picker reads the history once per opening and not on every key press.
-  async function findExerciseGroups(query, filters, lastUsed) {
-    const [exercises, info, used] = await Promise.all([store.listExercises(), exerciseInfo(), lastUsed]);
+  // exercises: what readExercises returned, for the same reason: reading 1,500 records on every key press made typing lag.
+  async function findExerciseGroups(query, filters, lastUsed, read = store.listExercises()) {
+    const [exercises, info, used] = await Promise.all([read, exerciseInfo(), lastUsed]);
     return groupExercises(exercises, query, filters, info, used);
   }
 
@@ -946,6 +947,7 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     restoreCustomExercise: (id) => store.restoreCustomExercise(id),
     listHiddenCustomExercises,
     findExercises,
+    readExercises: () => store.listExercises(),
     findExerciseGroups,
     findLastUsed,
     findRecentExercises,

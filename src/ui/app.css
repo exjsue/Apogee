@@ -644,6 +644,7 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 .swap > :last-child, :is(.is-on, .is-picked, .is-done) .swap > :first-child { opacity: 0; filter: blur(4px); transform: scale(0.7); }
 :is(.is-on, .is-picked, .is-done) .swap > :last-child { opacity: 1; filter: none; transform: none; }
 .pulse-ring { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 2px var(--text); pointer-events: none; }
+.has-left { visibility: hidden; } /* the name that is travelling: never in two places */
 .flyer { position: fixed; z-index: 6; color: #fff; mix-blend-mode: difference; overflow-wrap: anywhere; transform-origin: 0 0; pointer-events: none; }
 
 /* search and filters */
@@ -669,7 +670,7 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 .filter-menu button:active { background: #ffffff1c; }
 
 /* the list */
-.pick-list--rows { flex: 1; min-height: 0; max-height: none; margin: 0; padding: 0 16px calc(40px + env(safe-area-inset-bottom, 0px)); scrollbar-width: none; }
+.pick-list--rows { position: relative; flex: 1; min-height: 0; max-height: none; margin: 0; padding: 0 16px calc(40px + env(safe-area-inset-bottom, 0px)); scrollbar-width: none; }
 .pick-list--rows li { margin: 0; }
 .pick-list--rows li[data-row]:not(.pick-group), .pick-list--rows .pick-more { border-bottom: 1px solid var(--divider); }
 .pick-list--rows li.pick-group { margin: 0; padding: 16px 0 6px; font-size: 0.8125rem; color: var(--muted); }
@@ -689,6 +690,7 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 .pick-list--rows button.pick-variations[aria-expanded="true"] { color: var(--text); }
 .pick-variations[aria-expanded="true"] .icon { transform: rotate(180deg); }
 .pick-open ul { margin: 0; padding: 0; }
+.pick-list--rows > li.is-folding { position: absolute; right: 16px; left: 16px; pointer-events: none; } /* variations being covered again (foldRows) */
 .pick-open button.pick { min-height: 56px; padding-left: 38px; }
 .pick-open .pick-name { font-size: 1rem; }
 .pick-list--rows .pick-more { display: block; padding: 16px 0; text-align: center; font-size: 0.8125rem; }
@@ -837,6 +839,15 @@ fieldset.chips { min-width: 0; margin: 0; padding: 0; border: 0; }
   font-variant-numeric: tabular-nums;
 }
 @media (max-width: 359px) { .body-3d { margin-inline: -4px; } } /* 12 px page margins at 320 */
+/* The Body tab is one screen: the stage takes exactly the room that the header, the heading, the notes, the tab bar and the
+   phone's safe areas leave, so the page has nothing to scroll and does not bounce. Only where the stage would get too
+   small (a phone on its side, or a banner at the top of a short screen) does the page scroll as before. */
+@media (min-height: 520px) {
+  html:has(.body-3d) { overscroll-behavior-y: none; }
+  #app:has(.body-3d) { display: flex; flex-direction: column; min-height: 100svh; padding-bottom: calc(var(--tab-bar) + 8px + env(safe-area-inset-bottom, 0px)); }
+  #app:has(.body-3d) > #view, #view > .view:has(> .body-3d) { display: flex; flex: 1; flex-direction: column; }
+  .view > .body-3d { flex: 1 1 320px; height: auto; max-height: 720px; }
+}
 .body-3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 /* The body area: where the figure is framed; it takes no taps (they reach the canvas), Front and Back excepted. */
 .body-area { position: absolute; top: 0; left: 0; bottom: 0; width: 100%; pointer-events: none; }
@@ -1272,7 +1283,7 @@ button.menu-item { width: 100%; text-align: left; background: transparent; borde
 
 /* pull-to-refresh: a small label that slides in as the pull grows (steps, not inline styles) */
 
-html { overscroll-behavior-y: contain; }
+html { overscroll-behavior-y: contain; } /* the Body tab: none, above */
 
 .pull-indicator {
   position: fixed;

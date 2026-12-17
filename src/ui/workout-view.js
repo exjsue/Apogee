@@ -10,7 +10,7 @@ import { formatLabel, formatSetWeight, formatDateTime, formatCount, formatSetLin
 import { NAME_TAKEN } from "../domain/exercise-names.js";
 import { isRunning } from "../domain/rest-timer.js";
 import { exerciseBlocks, startTicker, stopTicker, perform } from "./set-rows.js";
-import { swap, slideKnob, pulse, trackTouch, measureRows, moveRows, leaveBehind, scrollsIn, travel, placeOf, play, hold, letGo, stopMotion, isStill, exitMs, MS, OUT, SHEET } from "./motion.js";
+import { swap, slideKnob, pulse, trackTouch, syncChildren, measureRows, arriveRows, foldRows, leaveBehind, scrollsIn, travel, placeOf, play, hold, letGo, stopMotion, isStill, exitMs, MS, OUT, SHEET } from "./motion.js";
 import { elapsedElement, startElapsed, stopElapsed } from "./elapsed.js";
 
 // How many rows the picker draws at a time. With the whole exercise library the list has hundreds of rows, and
@@ -33,7 +33,7 @@ export const freshLogState = () => ({
   pickerScroll: null, // the list's scrollTop remembered by the last cache-eligible tap, drawn once by the next picker (memory only)
   pickerEntering: false, // the sheet is being opened: the first rows drawn come in one after another
   customName: "", // what the create form starts with: the search that found nothing
-  leaving: null, // { part, form, scrolls, offset, travels }: what the next drawing removes, shown once more as it leaves
+  leaving: null, // { part, form, at, scrolls, travels }: what the next drawing removes, shown once more as it leaves
   paneBack: false, // the form was closed: the list slides back in
   pickerRemember: null, // set by the live picker: stores its list's scrollTop in pickerScroll
   pickerEpoch: 0, // raised whenever an exercise changes, so a read that started before it cannot fill the cache
@@ -877,7 +877,7 @@ function customForm(ctx, existing = null) {
             dropPickerCache(log);
             await logger.addSet(saved.id);
             save.classList.add("is-done");
-            leaveNext(log, form, { travels: { id: saved.id, name: saved.name, from: placeOf(name) } });
+            leaveNext(log, form, { travels: { id: saved.id, name: saved.name, from: placeOf(name), was: ".form-name" } });
             Object.assign(log, { pickerOpen: false, addingCustom: false, customName: "", notice: `Added "${saved.name}".`, error: null });
           }
           await ctx.rerender();
@@ -1137,10 +1137,13 @@ function filterMenu() {
 }
 
 // What the next drawing removes (the sheet, or with form: true only the form) is shown once more as it leaves, see
-// showLeaving. `inside` is anything in the sheet. offset: how far a finger has already pulled it down.
-function leaveNext(log, inside, { form = false, offset = 0, travels = null } = {}) {
+// showLeaving. `inside` is anything in the sheet.
+function leaveNext(log, inside, { form = false, travels = null } = {}) {
   const part = form ? inside : inside.closest(".sheet");
-  log.leaving = { part, form, offset, travels, scrolls: scrollsIn(part) };
+  // Where it is now: a tap can come while the sheet is still sliding up, and it leaves from there.
+  const look = (css) => part.ownerDocument.defaultView.getComputedStyle(part.querySelector(css));
+  const at = form ? null : { y: new DOMMatrix(look(".sheet-panel").transform).m42, dim: look(".sheet-backdrop").opacity };
+  log.leaving = { part, form, at, travels, scrolls: scrollsIn(part) };
   if (form) log.paneBack = true;
 }
 function showLeaving(log, view) {
@@ -1148,7 +1151,7 @@ function showLeaving(log, view) {
   log.leaving = null;
   // Nothing left: the step failed and the same sheet, or form, was drawn again.
   if (leaving === null || view.querySelector(leaving.form ? ".custom-form" : ".sheet") !== null) return;
-  const { part, form, offset, travels } = leaving;
+  const { part, form, at, travels } = leaving;
   const host = view.ownerDocument.body;
   const wait = travels === null ? 0 : 140; // the tick is seen before the sheet goes
   if (form) {
@@ -1158,12 +1161,12 @@ function showLeaving(log, view) {
   }
   const ms = exitMs(MS.sheet);
   leaveBehind(part, leaving.scrolls, host, wait + ms, () => {
-    play(part.querySelector(".sheet-panel"), { transform: [`translateY(${offset}px)`, "translateY(105%)"] }, ms, SHEET, { delay: wait, fill: "both" });
-    play(part.querySelector(".sheet-backdrop"), { opacity: [0.8, 0] }, ms, SHEET, { delay: wait, fill: "both" });
+    play(part.querySelector(".sheet-panel"), { transform: [`translateY(${at.y}px)`, "translateY(105%)"] }, ms, SHEET, { delay: wait, fill: "both" });
+    play(part.querySelector(".sheet-backdrop"), { opacity: [at.dim, 0] }, ms, SHEET, { delay: wait, fill: "both" });
   });
   if (travels === null) return;
   const goal = view.querySelector(`.entry[data-exercise-id="${CSS.escape(travels.id)}"] h3`);
-  if (goal !== null) travel(travels.name, travels.from, goal, wait);
+  if (goal !== null && travel(travels.name, travels.from, goal, wait)) part.querySelector(travels.was)?.classList.add("has-left");
 }
 
 // The top of the sheet follows the finger: down closes it, up gives less and less, like a rubber band. While it is held
@@ -1175,6 +1178,16 @@ function pullToClose(bar, panel, close) {
   const place = (y) => {
     hold(panel, { transform: `translateY(${y}px)` });
     hold(backdrop(), { opacity: String(0.8 * Math.min(1, Math.max(0, 1 - y / panel.offsetHeight))) });
+  };
+  // The sheet goes on from the finger at the finger's pace, the backdrop with it, and only then is the app drawn again:
+  // drawing first made it stop for a moment and the backdrop jump.
+  const leave = (y, speed) => {
+    const size = panel.offsetHeight;
+    const ms = Math.min(280, Math.max(140, (size - y) / Math.max(speed, 1.5)));
+    const going = play(panel, { transform: [`translateY(${y}px)`, `translateY(${size + 20}px)`] }, ms, "cubic-bezier(0.3, 0.6, 0.6, 1)", { fill: "forwards" });
+    if (going === null) return close();
+    play(backdrop(), { opacity: [0.8 * Math.max(0, 1 - y / size), 0] }, ms, "linear", { fill: "forwards" });
+    going.onfinish = close;
   };
   bar.addEventListener("pointerdown", (event) => {
     if (event.button !== 0 || event.target.closest("button") !== null) return;
@@ -1196,7 +1209,7 @@ function pullToClose(bar, panel, close) {
     if (held === null || event.pointerId !== held.id) return;
     const { y, speed } = held;
     held = null;
-    if (event.type === "pointerup" && (y > PULL_CLOSES_PX || (speed > 0.5 && y > 20))) return close(y);
+    if (event.type === "pointerup" && (y > PULL_CLOSES_PX || (speed > 0.5 && y > 20))) return leave(y, speed);
     letGo(panel);
     letGo(backdrop());
     if (y !== 0) play(panel, { transform: [`translateY(${y}px)`, "none"] }, 260, SHEET);
@@ -1295,7 +1308,7 @@ function picker(ctx, lines) {
       onClick: ({ currentTarget: picked }) => perform(ctx, async () => {
         picked.classList.add("is-picked");
         pulse(picked.querySelector(".pick-icon"));
-        leaveNext(log, picked, { travels: { id: exercise.id, name: exercise.name, from: placeOf(picked.querySelector(".pick-name")) } });
+        leaveNext(log, picked, { travels: { id: exercise.id, name: exercise.name, from: placeOf(picked.querySelector(".pick-name")), was: ".is-picked .pick-name" } });
         await logger.addSet(exercise.id); // the exercise joins the session with one unchecked row
         Object.assign(log, { ...closedPicker(), query: "", muscle: "", equipment: "", limit: PICKER_PAGE });
         ctx.askPickerFocus(null);
@@ -1305,17 +1318,15 @@ function picker(ctx, lines) {
 
   // "+12" beside a row: the other variations of the same kind of exercise, opened under it.
   const variationsButton = ({ group, more }) => {
-    const open = log.pickerGroup === group;
     const count = `${more.length} more ${more.length === 1 ? "variation" : "variations"}`;
     return button([h("span", { class: "pick-count", "aria-hidden": "true" }, `+${more.length}`), svgIcon("chevron", { size: 16 })], {
       class: "pick-variations",
       "data-action": "pick-variations",
       "data-exercise-id": group,
-      "aria-label": `${open ? "Hide" : "Show"} ${count} of ${group}`,
-      "aria-expanded": String(open),
+      "data-count": count, // aria-label and aria-expanded: showOpen
       onClick: () => {
-        log.pickerGroup = open ? null : group;
-        return redrawRows();
+        log.pickerGroup = log.pickerGroup === group ? null : group;
+        redrawRows();
       },
     });
   };
@@ -1353,6 +1364,10 @@ function picker(ctx, lines) {
   let lastRead = null;
   const readLastUsed = () => (lastRead ??= logger.findLastUsed().catch(() => new Map()));
 
+  // All exercises, read once per drawing of the picker: any change to one draws a new picker (dropPickerCache).
+  let allRead = null;
+  const readExercises = () => (allRead ??= logger.readExercises());
+
   // The library note and the cache key both depend on this, so it is read before the first drawing.
   const libraryStatus = ctx.services.catalog ? ctx.services.catalog.getStatus() : "ready";
   // The cached rows are drawn only for the same query, filters, page size and library state.
@@ -1361,39 +1376,78 @@ function picker(ctx, lines) {
   // results: one entry per kind of exercise (groupExercises). Recent is its own group above the list, not part of the
   // 50-row page. Below it, a row that would only repeat a recent exercise is left out; one with more variations stays.
   let drawn = { results: [], recent: [], lastUsed: new Map() };
+  // A row in the same state as before is the same element: it stays on screen untouched and only its marked letters change.
+  // So typing never rebuilds, repaints or blinks the rows that still match. key -> { item, state, words }.
+  let kept = new Map();
+  let fresh = new Map();
+  const keep = (key, state, make) => {
+    const words = search.value.trim();
+    const known = kept.get(key);
+    const entry = known !== undefined && known.state === state ? known : { item: make(), state, words };
+    if (entry.words !== words) {
+      for (const name of entry.item.querySelectorAll(".pick-name")) name.replaceChildren(...[markMatches(name.textContent, words)].flat());
+      entry.words = words;
+    }
+    fresh.set(key, entry);
+    return entry.item;
+  };
+  // A row with its three-dot menu or a question open is always made anew.
+  const keepRow = (exercise, group = null, place = "x") => {
+    const busy = log.pickerMenuId === exercise.id || log.confirmRemove?.exercise.id === exercise.id;
+    const state = busy ? Symbol("busy") : JSON.stringify([exercise.name, exercise.primaryMuscles, exercise.equipment, exercise.isCustom, exercise.id === lastShown, group?.group, group?.more.length]);
+    return keep(`${place}:${exercise.id}`, state, () => row(exercise, group, place));
+  };
   const groupRows = ({ group, shown, more }) => {
     const open = more.length > 0 && log.pickerGroup === group;
     lastShown = more.length + shown.length > 1 && drawn.lastUsed.has(shown[0].id) ? shown[0].id : null;
-    const rows = shown.map((exercise, i) => row(exercise, more.length > 0 && i === shown.length - 1 ? { group, more } : null));
+    const rows = shown.map((exercise, i) => keepRow(exercise, more.length > 0 && i === shown.length - 1 ? { group, more } : null));
     lastShown = null;
-    if (open) rows.push(h("li", { class: "pick-open", "data-region": "pick-open" }, h("ul", { "aria-label": `More of ${group}` }, more.map((exercise) => row(exercise, null, "v")))));
+    if (open) {
+      rows.push(keep(`open:${group}`, more.map((exercise) => exercise.id).join(), () =>
+        h("li", { class: "pick-open", "data-region": "pick-open" }, h("ul", { "aria-label": `More of ${group}` }, more.map((exercise) => row(exercise, null, "v"))))));
+    }
     return rows;
   };
+  const showOpen = () => {
+    for (const item of list.querySelectorAll(".pick-variations")) {
+      const open = item.dataset.exerciseId === log.pickerGroup;
+      item.setAttribute("aria-expanded", String(open));
+      item.setAttribute("aria-label", `${open ? "Hide" : "Show"} ${item.dataset.count} of ${item.dataset.exerciseId}`);
+    }
+  };
   const drawRows = (results, recent, lastUsed, why = null) => {
-    const before = why === null ? null : measureRows(list);
+    const before = why === "open" || why === "filter" ? measureRows(list) : null; // typing has no motion: it would flicker
+    fresh = new Map();
     drawn = { results, recent, lastUsed };
     const recentIds = new Set(recent.map((exercise) => exercise.id));
     const rest = recent.length === 0 ? results : results.filter(({ shown, more }) => more.length > 0 || !shown.every((exercise) => recentIds.has(exercise.id)));
     const shown = rest.slice(0, log.limit);
-    list.replaceChildren(...(results.length === 0
+    const left = recent.length + rest.length;
+    syncChildren(list, results.length === 0
       ? [nothingFound()]
       : [
-        ...(recent.length === 0 ? [] : [groupHeading("Recent"), ...recent.map((exercise) => row(exercise, null, "r")), ...(rest.length === 0 ? [] : [groupHeading("All exercises")])]),
+        ...(recent.length === 0 ? [] : [
+          keep("h:Recent", "", () => groupHeading("Recent")),
+          ...recent.map((exercise) => keepRow(exercise, null, "r")),
+          ...(rest.length === 0 ? [] : [keep("h:All", "", () => groupHeading("All exercises"))]),
+        ]),
         ...shown.flatMap(groupRows),
-        ...(rest.length > shown.length ? [moreRow(recent.length + shown.length, recent.length + rest.length)] : []),
-      ]));
-    if (why !== null && list.isConnected) moveRows(list, before, why);
+        ...(rest.length > shown.length ? [moreRow(recent.length + shown.length, left)] : []),
+      ]);
+    kept = fresh;
+    showOpen();
+    if (before !== null && list.isConnected) arriveRows(list, before, why);
+    if (why === "type") for (const item of list.children) stopMotion(item); // typed before the list had arrived
   };
-  // Opening or closing the variations changes no result: the same rows again, with focus back on the button.
+  // Opening or closing the variations changes no result: the rows stay, and one block comes or goes between them.
   const redrawRows = () => {
-    const active = list.ownerDocument.activeElement;
-    const held = list.contains(active) ? controlKey(active) : null;
-    const top = list.scrollTop;
     const before = measureRows(list);
+    const was = list.querySelector(".pick-open:not(.is-folding)");
+    const top = list.scrollTop;
     drawRows(drawn.results, drawn.recent, drawn.lastUsed);
     list.scrollTop = top;
-    moveRows(list, before, "fold");
-    if (held) list.querySelector(held)?.focus({ preventScroll: true });
+    const now = list.querySelector(".pick-open:not(.is-folding)");
+    foldRows(list, before, now === was ? null : now, was !== null && !was.isConnected ? was : null);
     // Variations opened low on the screen glide up to where they can be seen.
     const head = list.querySelector('.pick-variations[aria-expanded="true"]')?.closest("li");
     const box = list.getBoundingClientRect();
@@ -1424,7 +1478,7 @@ function picker(ctx, lines) {
     const epoch = log.pickerEpoch;
     const filters = { muscle: muscle.value(), equipment: equipment.value() };
     const plain = search.value.trim() === "" && !filters.muscle && !filters.equipment; // Recent only for the unfiltered list
-    const [results, recent, lastUsed] = await Promise.all([logger.findExerciseGroups(search.value, filters, readLastUsed()), plain ? readRecent() : [], readLastUsed()]);
+    const [results, recent, lastUsed] = await Promise.all([logger.findExerciseGroups(search.value, filters, readLastUsed(), readExercises()), plain ? readRecent() : [], readLastUsed()]);
     if (mine !== latest) return; // a newer search is already on its way
     // A newer render has started (its picker does not exist yet): this one is about to be replaced, and must
     // not draw, cache, or take the focus request that the newer render now owns (ctx.takePickerFocus).
@@ -1469,8 +1523,9 @@ function picker(ctx, lines) {
       ? h("p", { class: "muted", "data-region": "catalog-status" }, "Loading the exercise library…")
       : null;
 
-  const closeSheet = (offset = 0) => {
-    leaveNext(log, list, { offset });
+  // gone: the sheet has already left the screen under a finger (pullToClose), so there is nothing to show leaving.
+  const closeSheet = (gone = false) => {
+    if (!gone) leaveNext(log, list);
     Object.assign(log, closedPicker());
     ctx.askPickerFocus(null);
     ctx.state.focus = '[data-action="choose-exercise"]'; // back to the button that opened the sheet
@@ -1508,7 +1563,7 @@ function picker(ctx, lines) {
   log.paneBack = false;
   trackTouch(browse, ".filter-chip");
   const panel = h("section", { class: "card sheet-panel picker", role: "dialog", "aria-modal": "true", "aria-label": "Choose exercise" }, browse, form);
-  pullToClose(bar, panel, closeSheet);
+  pullToClose(bar, panel, () => closeSheet(true));
   return panel;
 }
 
