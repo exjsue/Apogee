@@ -5702,34 +5702,100 @@ rule("picker search: typing keeps the rows that still match, the very same eleme
   }, { width: 390, height: 700 });
 });
 
-rule("picker variations: opening pushes the rows below, the same elements, to the edge of the list while the block is uncovered at the same pace; closing brings them back and leaves nothing", async (ctx) => {
+// Every moving part of the list, stopped at `share` of its way.
+const stopAt = (list, share) => {
+  for (const moving of list.getAnimations({ subtree: true })) {
+    if (moving.id === "hold") continue;
+    moving.pause();
+    moving.currentTime = share * moving.effect.getComputedTiming().endTime;
+  }
+};
+const goOn = (list) => { for (const moving of list.getAnimations({ subtree: true })) if (moving.playState === "paused") moving.play(); };
+
+rule("picker variations: the rows below slide off the block and back over it, opaque, by transforms alone, so on no frame is one row seen through another; nothing is left after", async (ctx) => {
   await withApp(ctx, async ({ root, frame }) => {
-    const still = frame.contentWindow.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const win = frame.contentWindow;
+    const still = win.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const atRest = (list) => waitFor(() => list.getAnimations({ subtree: true }).length === 0, "all at rest");
+    for (const query of ["", "curl"]) { // many rows below the block, then two
+      await openSheet(root);
+      await sheetReady(root);
+      setValue(field(root, "search"), query);
+      await sheetReady(root);
+      const list = region(root, "exercise-list");
+      await waitFor(() => $(root, '[data-action="pick-variations"]'), "a group");
+      await atRest(list);
+      const button = $(root, '[data-action="pick-variations"]');
+      const head = button.closest("li");
+      const below = [...list.children].slice([...list.children].indexOf(head) + 1);
+      ctx.assert.ok(below.length >= 2, `${below.length} rows below`);
+      for (const opening of [true, false]) {
+        click(button);
+        ctx.assert.ok($(root, '[data-action="pick-variations"]') === button && button.getAttribute("aria-expanded") === String(opening) && below.every((row) => row.isConnected), "every row is the element it was");
+        ctx.assert.equal(region(root, "pick-open") !== null, opening, "for the app it is done at once");
+        if (still) {
+          ctx.assert.equal(list.getAnimations({ subtree: true }).length, 0);
+          continue;
+        }
+        for (const share of [0, 0.3, 0.6, 0.9]) {
+          stopAt(list, share);
+          const box = list.getBoundingClientRect();
+          let edge = head.getBoundingClientRect().bottom;
+          const first = below[0].getBoundingClientRect();
+          ctx.assert.ok(first.top > edge - 1.5, "the row below never covers the row that was tapped");
+          for (const row of below) {
+            const at = row.getBoundingClientRect();
+            if (at.top >= box.bottom || at.bottom > box.bottom) break;
+            ctx.assert.equal(win.getComputedStyle(row).backgroundColor, "rgb(22, 22, 24)", "opaque while it moves");
+            ctx.assert.ok(row.contains(frame.contentDocument.elementFromPoint(at.left + 60, (at.top + at.bottom) / 2)), `${query || "all"}, ${opening ? "opening" : "closing"}, ${share}: the row is on top of the block`);
+            edge = at.bottom;
+          }
+          const kinds = new Set(list.getAnimations({ subtree: true }).filter((a) => a.id !== "hold").flatMap((a) => a.effect.getKeyframes().flatMap(Object.keys)));
+          ctx.assert.equal(["clipPath", "height", "top"].some((name) => kinds.has(name)), false, "only transforms and opacity");
+          const under = list.querySelector(".fold-plate")?.getBoundingClientRect();
+          if (query === "curl") ctx.assert.ok(under !== undefined && Math.abs(under.top - below.at(-1).getBoundingClientRect().bottom) < 1.5, `${opening ? "opening" : "closing"}, ${share}: the plate follows the last row (${under?.top}, ${below.at(-1).getBoundingClientRect().bottom})`);
+        }
+        goOn(list);
+        await atRest(list);
+        await waitFor(() => list.querySelector(".is-folding, .is-moving, .fold-plate") === null, "nothing left");
+      }
+      for (let i = 0; i < 5; i += 1) click(button); // quick taps end open, with one block
+      await waitFor(() => list.querySelector(".is-folding, .is-moving, .fold-plate") === null, "nothing left after quick taps");
+      ctx.assert.equal(list.querySelectorAll(".pick-open").length, 1);
+      click(action(root, "cancel-picker"));
+      await waitFor(() => sheet(root) === null, "closed");
+    }
+  }, { width: 390, height: 900, prepare: addCurls });
+});
+
+rule("picker sheet: the button that opens it stays in the page under the sheet, inert, at the same place before, during and after", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    const top = () => action(root, "choose-exercise").getBoundingClientRect().top;
+    const was = top();
+    await openSheet(root);
+    ctx.assert.deepEqual([top(), action(root, "choose-exercise").inert], [was, true]);
+    await sheetReady(root);
+    click(action(root, "cancel-picker"));
+    await waitFor(() => sheet(root) === null, "closed");
+    ctx.assert.deepEqual([top(), action(root, "choose-exercise").inert], [was, false]);
+  }, { width: 390, height: 700 });
+});
+
+rule("picker search: a letter after a pause moves the rows that stay to their new place; the next ones, typed at speed, do not", async (ctx) => {
+  await withApp(ctx, async ({ root, frame }) => {
+    if (frame.contentWindow.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     await openSheet(root);
     await sheetReady(root);
     const list = region(root, "exercise-list");
-    const toggle = () => $(root, '[data-action="pick-variations"]');
-    const button = toggle();
-    const below = [...list.children].slice([...list.children].indexOf(button.closest("li")) + 1);
-    ctx.assert.ok(below.length > 2, `${below.length} rows below`);
-    await waitFor(() => list.getAnimations({ subtree: true }).length === 0, "the list has arrived");
-    const ease = (element) => element.getAnimations().map((a) => [a.effect.getTiming().duration, a.effect.getKeyframes()[0].easing]);
-    click(button);
-    const block = region(root, "pick-open");
-    ctx.assert.ok(toggle() === button && button.getAttribute("aria-expanded") === "true" && below.every((row) => row.isConnected), "every row is the element it was");
-    if (still) ctx.assert.equal(list.getAnimations({ subtree: true }).length, 0);
-    else {
-      ctx.assert.equal(ease(below[0]).length, 1, "the next row is pushed, not dropped");
-      ctx.assert.deepEqual(ease(below[0]), ease(block), "at the pace the block is uncovered");
-    }
-    click(button);
-    ctx.assert.equal(region(root, "pick-open"), null, "closed at once for the app");
-    ctx.assert.equal(button.getAttribute("aria-expanded"), "false");
-    await waitFor(() => list.querySelector(".is-folding") === null, "its picture gone");
-    for (let i = 0; i < 5; i += 1) click(button); // quick taps end open, with one block
-    await waitFor(() => list.getAnimations({ subtree: true }).length === 0, "all at rest");
-    ctx.assert.equal(list.querySelectorAll(".pick-open").length, 1);
-  }, { width: 390, height: 700, prepare: addCurls });
+    const moving = () => list.getAnimations({ subtree: true }).length;
+    await waitFor(() => moving() === 0, "the list has arrived");
+    setValue(field(root, "search"), "p");
+    await sheetReady(root);
+    ctx.assert.ok(moving() > 0, "the first letter");
+    setValue(field(root, "search"), "pr");
+    await sheetReady(root);
+    ctx.assert.equal(moving(), 0, "at speed");
+  }, { width: 390, height: 700 });
 });
 
 rule("picker filters: the chip opens a menu under it, Escape closes only the menu, a choice fills the chip and filters, and its X clears it", async (ctx) => {

@@ -17,6 +17,8 @@ import { elapsedElement, startElapsed, stopElapsed } from "./elapsed.js";
 // drawing all of them on every keystroke is slow; the screen says how many more there are.
 const PICKER_PAGE = 50;
 
+const TYPING_PAUSE_MS = 400;
+
 export const freshLogState = () => ({
   pickerOpen: false,
   addingCustom: false,
@@ -1245,7 +1247,7 @@ function picker(ctx, lines) {
     onClick: () => {
       search.value = "";
       search.focus();
-      return narrow("type");
+      return narrow("filter");
     },
   });
   const menu = filterMenu();
@@ -1416,7 +1418,7 @@ function picker(ctx, lines) {
     }
   };
   const drawRows = (results, recent, lastUsed, why = null) => {
-    const before = why === "open" || why === "filter" ? measureRows(list) : null; // typing has no motion: it would flicker
+    const before = why !== null && why !== "fast" ? measureRows(list) : null;
     fresh = new Map();
     drawn = { results, recent, lastUsed };
     const recentIds = new Set(recent.map((exercise) => exercise.id));
@@ -1437,7 +1439,7 @@ function picker(ctx, lines) {
     kept = fresh;
     showOpen();
     if (before !== null && list.isConnected) arriveRows(list, before, why);
-    if (why === "type") for (const item of list.children) stopMotion(item); // typed before the list had arrived
+    if (why === "fast") for (const item of list.children) stopMotion(item); // at speed nothing moves: it would flicker
   };
   // Opening or closing the variations changes no result: the rows stay, and one block comes or goes between them.
   const redrawRows = () => {
@@ -1508,7 +1510,14 @@ function picker(ctx, lines) {
       ((held && list.querySelector(held)) || search).focus({ preventScroll: true }); // gone from the new rows: the search field
     }
   }
-  search.addEventListener("input", () => narrow("type"));
+  // A letter after a pause moves the rows; letters typed at speed change them in place.
+  let typedAt = -Infinity;
+  search.addEventListener("input", () => {
+    const now = performance.now();
+    const fast = now - typedAt < TYPING_PAUSE_MS;
+    typedAt = now;
+    return narrow(fast ? "fast" : "type");
+  });
   // A redraw caused by a tap inside the picker draws the rows it already had at once, so the page does not shrink
   // (and scroll back up) while the fresh read is under way. Any other redraw reads first, as before.
   const cached = log.pickerReuse && log.pickerCache?.key === cacheKey() ? log.pickerCache : null;
@@ -1586,27 +1595,8 @@ function addExerciseArea(ctx, session, lines) {
   // The picker is a modal bottom sheet. Its X, Escape, a tap on the backdrop and pulling its top down close it; with the form
   // open the backdrop does nothing, so a stray tap never loses what was typed. The sheet
   // and its key handler are built again with every drawing, so the trap is always on the sheet that is on screen.
-  if (log.pickerOpen) {
-    const panel = picker(ctx, lines);
-    return h(
-      "div",
-      {
-        class: "sheet",
-        "data-region": "picker-sheet",
-        "data-no-pull": "",
-        "data-enter": "picker-sheet",
-        onKeydown: (event) => {
-          if (event.key === "Tab") trapTab(panel, event);
-          if (event.key !== "Escape" || event.target.closest('[role="menu"]')) return; // the menu's own Escape closes it
-          event.preventDefault();
-          closeInnermost(ctx, panel);
-        },
-      },
-      h("div", { class: "sheet-backdrop", "aria-hidden": "true", onClick: () => { if (panel.querySelector(".custom-form") === null) panel.querySelector('[data-action="cancel-picker"]').click(); } }),
-      panel,
-    );
-  }
-  return button(session.blocks.length === 0 ? "Choose exercise" : "Add exercise", {
+  // The button that opens it stays in the page under it, so the page is whole when the sheet is pulled away.
+  const opener = button(session.blocks.length === 0 ? "Choose exercise" : "Add exercise", {
     class: session.status.kind === "none" && session.blocks.length === 0 ? "primary wide choose-empty" : "primary wide",
     "data-action": "choose-exercise",
     onClick: () => {
@@ -1615,6 +1605,26 @@ function addExerciseArea(ctx, session, lines) {
       return ctx.rerender();
     },
   });
+  if (!log.pickerOpen) return { opener, sheet: null };
+  const panel = picker(ctx, lines);
+  const sheet = h(
+    "div",
+    {
+      class: "sheet",
+      "data-region": "picker-sheet",
+      "data-no-pull": "",
+      "data-enter": "picker-sheet",
+      onKeydown: (event) => {
+        if (event.key === "Tab") trapTab(panel, event);
+        if (event.key !== "Escape" || event.target.closest('[role="menu"]')) return; // the menu's own Escape closes it
+        event.preventDefault();
+        closeInnermost(ctx, panel);
+      },
+    },
+    h("div", { class: "sheet-backdrop", "aria-hidden": "true", onClick: () => { if (panel.querySelector(".custom-form") === null) panel.querySelector('[data-action="cancel-picker"]').click(); } }),
+    panel,
+  );
+  return { opener, sheet };
 }
 
 export async function renderLogView(ctx) {
@@ -1686,12 +1696,15 @@ export async function renderLogView(ctx) {
   const card = currentCard(ctx, session);
   view.append(card);
   const area = addExerciseArea(ctx, session, inSheet ? lines : []);
-  if (log.pickerOpen) sheet = area;
-  view.append(area);
+  view.append(area.opener);
   if (session.status.kind === "none") {
     if (templates.length > 0) view.append(templatesSection(ctx, templates));
   } else if (log.confirmDiscard) view.append(discardConfirm(ctx, session.loggedCount));
   else if (!log.confirmFinish && !log.confirmFinishLogged) view.append(discardButton(ctx));
+  if (area.sheet !== null) {
+    sheet = area.sheet;
+    view.append(sheet);
+  }
   if (card.elapsed) startElapsed(ctx, card.elapsed, session.workout.startedAt);
   // Only a timer that is still running gets a ticker; an expired one is already done.
   if (session.timer !== null && isRunning(session.timer, session.nowMs)) startTicker(ctx, view, session.timer);

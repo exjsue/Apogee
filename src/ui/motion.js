@@ -68,7 +68,8 @@ export function syncChildren(list, nodes) {
 export const measureRows = (list) => new Map([...list.children].map((row) => [row, row.getBoundingClientRect()]));
 
 // New rows arrive one after another, and the ones that stay slide to their new place. why: "open" (the whole list arrives)
-// or "filter". Typing has none of this: at that speed any motion reads as flicker.
+// "filter" or "type" (one letter after a pause: quicker, and not one by one). Typing at speed has none of this: any motion
+// there reads as flicker.
 export function arriveRows(list, before, why) {
   if (isStill(list)) return;
   for (const row of list.children) stopMotion(row); // measured where they will rest
@@ -80,7 +81,11 @@ export function arriveRows(list, before, why) {
     if (now.bottom < box.top) continue;
     const was = before.get(row);
     if (why !== "open" && was !== undefined && was.bottom > box.top && was.top < box.bottom) {
-      if (Math.abs(was.top - now.top) > 1) play(row, { transform: [`translateY(${was.top - now.top}px)`, "none"] }, MS.move, MOVE);
+      if (Math.abs(was.top - now.top) > 1) play(row, { transform: [`translateY(${was.top - now.top}px)`, "none"] }, why === "type" ? 160 : MS.move, why === "type" ? OUT : MOVE);
+      continue;
+    }
+    if (why === "type") {
+      play(row, { opacity: [0, 1] }, 140);
       continue;
     }
     play(row, { opacity: [0, 1], transform: ["translateY(10px)", "none"] }, 260, OUT, { delay: (why === "open" ? 90 : 0) + count * STAGGER_MS, fill: "backwards" });
@@ -88,40 +93,60 @@ export function arriveRows(list, before, why) {
   }
 }
 
-// Variations open or close under a row: one movement. The block is uncovered (or covered) at exactly the pace the rows
-// under it are pushed down (or come back up), and only as far as the bottom of the list, so nothing races past.
+// Variations open or close under a row. The block itself never moves: the rows below it, and a plate under the last of
+// them, are opaque and slide off it or back over it, as far as the bottom of the list. They all move by transforms alone,
+// which a phone keeps in step. (Uncovering the block with a mask drifted: Safari runs masks and transforms on two clocks.)
 // opened: the block that was added, or null; closed: the one that was removed, or null; before: measureRows from before.
 export function foldRows(list, before, opened, closed) {
   if (isStill(list)) return;
+  for (const old of list.querySelectorAll(":scope > .fold-plate")) old.remove();
   for (const row of list.children) stopMotion(row);
-  const bottom = list.getBoundingClientRect().bottom;
+  const box = list.getBoundingClientRect();
+  const { bottom } = box;
+  const inList = (y) => `${y - box.top + list.scrollTop}px`;
   const rows = [...list.children].filter((row) => before.has(row)).map((row) => {
-    const [was, now] = [before.get(row).top, row.getBoundingClientRect().top];
-    return { row, was, now, by: now - was };
+    const now = row.getBoundingClientRect();
+    return { row, was: before.get(row).top, now: now.top, end: now.bottom, by: now.top - before.get(row).top };
   });
-  for (const by of new Set(rows.map((item) => item.by))) {
-    if (Math.abs(by) < 1) continue;
-    const group = rows.filter((item) => item.by === by);
-    // how far they move on screen: to the edge (pushed down) or from it (coming up)
+  let slide = null; // any one of them: they all end together
+  // by > 0: pushed down, uncovering `opened`; by < 0: coming up, covering `closed`.
+  const move = (element, by, seen) => {
+    element.classList.add("is-moving");
+    const moving = play(element, { transform: (by > 0 ? [-by, seen - by] : [seen, 0]).map((y) => `translateY(${y}px)`) }, MS.fold, MOVE);
+    slide = moving;
+    moving.onfinish = moving.oncancel = () => { if (element.classList.contains("fold-plate")) element.remove(); else if (element.getAnimations().length === 0) element.classList.remove("is-moving"); };
+  };
+  const groups = new Map();
+  for (const item of rows) if (Math.abs(item.by) >= 1) groups.set(item.by, [...(groups.get(item.by) ?? []), item]);
+  const plate = (by, top, height, seen) => { // what is under the last row: as tall as the part of the block it has to hide
+    const cover = h("li", { class: "fold-plate", role: "presentation", "aria-hidden": "true" });
+    list.append(cover);
+    hold(cover, { top: inList(top), height: `${height}px` });
+    move(cover, by, seen);
+  };
+  for (const [by, group] of groups) {
     const seen = Math.min(Math.abs(by), bottom - Math.min(...group.map((item) => (by > 0 ? item.was : item.now))));
     if (seen <= 0) continue;
-    const frames = by > 0 ? [-by, seen - by] : [seen, 0];
-    for (const { row, was, now } of group) {
-      if (Math.min(was, now) < bottom) play(row, { transform: frames.map((y) => `translateY(${y}px)`) }, MS.fold, MOVE);
-    }
+    for (const { row, was, now } of group) if (Math.min(was, now) < bottom) move(row, by, seen);
+    const end = Math.max(...group.map((item) => item.end));
+    if ((by > 0 ? end - by : end) < bottom) plate(by, end, seen, seen);
   }
   if (opened !== null) {
-    const { top, height } = opened.getBoundingClientRect();
-    play(opened, { clipPath: [`inset(0 0 ${height}px)`, `inset(0 0 ${Math.max(0, height - Math.max(0, bottom - top))}px)`] }, MS.fold, MOVE);
+    const { top, bottom: end, height } = opened.getBoundingClientRect();
+    const head = rows.find((item) => item.row === opened.previousElementSibling); // it moves when another group above closed
+    if (head !== undefined && head.row.classList.contains("is-moving") && head.by < 0) move(opened, head.by, Math.min(-head.by, bottom - head.now));
+    if (groups.size === 0 && top < bottom) plate(height, end, height, Math.min(height, bottom - top)); // the last row of the list
     [...opened.querySelectorAll("[data-row]")].slice(0, 12).forEach((row, i) => play(row, { opacity: [0, 1] }, 200, OUT, { delay: i * STAGGER_MS, fill: "backwards" }));
   }
   if (closed !== null) {
     const { top, height } = before.get(closed);
     strip(closed);
     closed.classList.add("is-folding");
-    hold(closed, { top: `${top - list.getBoundingClientRect().top + list.scrollTop}px` });
     list.append(closed);
-    play(closed, { clipPath: [`inset(0 0 ${Math.max(0, height - Math.max(0, bottom - top))}px)`, `inset(0 0 ${height}px)`] }, MS.fold, MOVE, { fill: "forwards" }).onfinish = () => closed.remove();
+    hold(closed, { top: inList(top) });
+    if (groups.size === 0 && top < bottom) plate(-height, top, height, Math.min(height, bottom - top));
+    if (slide === null) closed.remove();
+    else for (const end of ["finish", "cancel"]) slide.addEventListener(end, () => closed.remove()); // not a timer: a slow phone would drop it early
   }
 }
 

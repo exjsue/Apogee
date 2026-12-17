@@ -690,7 +690,10 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 .pick-list--rows button.pick-variations[aria-expanded="true"] { color: var(--text); }
 .pick-variations[aria-expanded="true"] .icon { transform: rotate(180deg); }
 .pick-open ul { margin: 0; padding: 0; }
-.pick-list--rows > li.is-folding { position: absolute; right: 16px; left: 16px; pointer-events: none; } /* variations being covered again (foldRows) */
+/* variations opening and closing (foldRows): the block lies still under rows that slide, opaque, off it or over it */
+.pick-list--rows > li.is-moving { position: relative; z-index: 1; background: #161618; }
+.pick-list--rows > li.is-folding { position: absolute; z-index: 0; right: 16px; left: 16px; pointer-events: none; }
+.pick-list--rows > li.fold-plate { position: absolute; right: 0; left: 0; pointer-events: none; }
 .pick-open button.pick { min-height: 56px; padding-left: 38px; }
 .pick-open .pick-name { font-size: 1rem; }
 .pick-list--rows .pick-more { display: block; padding: 16px 0; text-align: center; font-size: 0.8125rem; }
@@ -1351,7 +1354,6 @@ html { overscroll-behavior-y: contain; } /* the Body tab: none, above */
 .workout .started-line { margin: 0; font-size: 0.8125rem; }
 .workout > .confirm { position: sticky; top: calc(60px + env(safe-area-inset-top, 0px)); z-index: 2; margin: 8px 0; background: var(--bg); } /* in sight wherever the page is scrolled */
 button.quiet-danger { display: block; margin: 20px auto 0; border-color: transparent; background: none; color: var(--danger); }
-[data-region="picker-sheet"] + button.quiet-danger { margin-top: 8px; }
 
 .workout .entry { margin-top: 12px; }
 .workout .entry + .entry { margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--divider); }
