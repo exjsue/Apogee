@@ -7,6 +7,7 @@
 // custom" (a name a stored exercise already has starts with no choice), and there is no accept-all.
 
 import { h, button } from "./dom.js";
+import { segments } from "./fold.js";
 import { WEIGHT_UNITS } from "../domain/model.js";
 import { nameKey } from "../domain/exercise-names.js";
 import { formatLabel, formatCount } from "../domain/format.js";
@@ -327,7 +328,6 @@ export function renderStrongImport(ctx) {
   if (s.parsed === null) return section(...children);
 
   const unitButtons = WEIGHT_UNITS.map((unit) => button(unit, {
-    class: "unit-button",
     "aria-pressed": String(s.unit === unit),
     "data-action": "strong-unit",
     "data-unit": unit,
@@ -348,7 +348,7 @@ export function renderStrongImport(ctx) {
     );
     const item = h(
       "li",
-      { "data-row": String(i), "data-name": row.name },
+      { "data-row": String(i), "data-name": row.name, "data-flow": `strong-row:${row.key}` },
       h("p", { class: "strong-name" }, h("strong", {}, row.name), ` · ${formatCount(row.sets, "set")} in ${formatCount(row.workouts, "workout")}`),
       h("p", { class: "muted", "data-region": "strong-match" }, describeMatch(row)),
       row.ruleA
@@ -425,7 +425,7 @@ export function renderStrongImport(ctx) {
       { class: "strong-unit" },
       h("h3", {}, "Weight unit of the file"),
       h("p", { class: "muted" }, "Strong's file does not say which unit its weights are in. Choose the one your Strong app used."),
-      h("div", { class: "units", role: "group", "aria-label": "Weight unit of the file" }, unitButtons),
+      segments("strong-unit", "Weight unit of the file", unitButtons, WEIGHT_UNITS.indexOf(s.unit)),
     ),
     h("h3", {}, `Exercise names (${s.rows.length})`),
     h("p", { class: "muted" }, "Each name becomes a custom exercise unless you pick a stored one or skip it. Suggestions are never taken unless you pick them."),

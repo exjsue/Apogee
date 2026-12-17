@@ -3,13 +3,15 @@
 // never what is stored), the user's hidden exercises, the Strong import (strong-view.js), then the Backup section
 // (backup-view.js).
 
-import { h, button, fold } from "./dom.js";
+import { h, button } from "./dom.js";
+import { fold, segments } from "./fold.js";
+import { flowKeys } from "./motion.js";
 import { WEIGHT_UNITS } from "../domain/model.js";
 import { renderBackupView } from "./backup-view.js";
 import { renderStrongImport } from "./strong-view.js";
 
 // Shown at the bottom of Settings. Change it with each release, to match the tag.
-export const APP_VERSION = "0.12.1";
+export const APP_VERSION = "0.13";
 
 const HEADING = '[data-region="hidden-exercises-heading"]';
 
@@ -36,7 +38,7 @@ async function hiddenExercisesSection(ctx) {
 
   const item = (exercise, usage) => {
     const forId = (name) => `[data-action="${name}"][data-exercise-id="${exercise.id}"]`;
-    const row = h("li", { "data-exercise-id": exercise.id }, h("span", { class: "pick-name" }, exercise.name));
+    const row = h("li", { "data-exercise-id": exercise.id, "data-flow": `hidden:${exercise.id}` }, h("span", { class: "pick-name" }, exercise.name));
     if (view.confirmDeleteId === exercise.id) {
       row.append(h(
         "div",
@@ -111,7 +113,6 @@ async function hiddenExercisesSection(ctx) {
 export async function renderSettingsView(ctx) {
   const { state, services } = ctx;
   const unitButtons = WEIGHT_UNITS.map((unit) => button(unit, {
-    class: "unit-button",
     "aria-pressed": String(unit === ctx.unit),
     "data-action": "set-unit",
     "data-unit": unit,
@@ -143,16 +144,16 @@ export async function renderSettingsView(ctx) {
   } catch (error) {
     strongSection = h("p", { class: "error", role: "alert" }, `The Strong import could not be shown: ${error.message}`);
   }
-  return h(
+  const view = h(
     "section",
-    { class: "view", "aria-label": "Settings" },
+    { class: "view", "aria-label": "Settings", "data-flows": "" },
     h("h2", { class: "page-title" }, "Settings"),
     h(
       "div",
       { class: "card", "aria-label": "Weight unit" },
       h("h2", {}, "Weight unit"),
       h("p", { class: "muted" }, "Sets how weights are shown. Weights are stored as you entered them and never change."),
-      h("div", { class: "units", role: "group", "aria-label": "Display unit" }, unitButtons),
+      segments("unit", "Display unit", unitButtons, WEIGHT_UNITS.indexOf(ctx.unit)),
     ),
     hiddenSection,
     strongSection,
@@ -160,4 +161,7 @@ export async function renderSettingsView(ctx) {
     backupSection,
     h("p", { class: "muted", "data-region": "app-version" }, `Apogee ${APP_VERSION}`),
   );
+  flowKeys(backupSection, "backup");
+  flowKeys(view, "settings");
+  return view;
 }

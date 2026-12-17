@@ -6,11 +6,24 @@ import { isWarmupSet, setNumbers } from "../domain/workout-plan.js";
 import { draftFromWorkout, localDate } from "../domain/workout-edit.js";
 import { WEIGHT_UNITS, NAME_MAX_LENGTH } from "../domain/model.js";
 import { bestSet } from "../domain/best-set.js";
+import { flowing, flowKeys, isStill } from "./motion.js";
 
 // editing: null, or { original, draft, error } while a finished workout is edited (Cancel sets it back to null).
 // expanded: the "<workout id>:<exercise id>" of every exercise card in the detail whose sets are open (cards start
 // collapsed; a redraw, such as opening the delete question, keeps what was opened).
-export const freshHistoryState = () => ({ detailId: null, confirmDelete: false, savingTemplate: false, editing: null, notice: null, error: null, expanded: new Set() });
+export const freshHistoryState = () => ({ detailId: null, confirmDelete: false, savingTemplate: false, editing: null, notice: null, error: null, expanded: new Set(), listScroll: 0, scrollTo: null });
+
+// Where the page is scrolled to once the next drawing is in it: the top of a workout that opens, and the row it was opened
+// from on the way back.
+const scroller = (view) => view.ownerDocument.scrollingElement;
+
+// The key of a set in the edit draft, the same for as long as the draft lives (a new set has no id yet).
+const draftKeys = new WeakMap();
+let lastDraftKey = 0;
+function draftKey(set) {
+  if (!draftKeys.has(set)) draftKeys.set(set, ++lastDraftKey);
+  return draftKeys.get(set);
+}
 
 const EXERCISE_RESULTS = 8; // how many matches the Add exercise search shows
 
@@ -25,7 +38,7 @@ function editView(ctx) {
   const blankSet = (unit) => ({ id: null, reps: "", weight: "", unit, isWarmup: false });
   const view = h(
     "section",
-    { class: "view", "aria-label": "Workout detail" },
+    { class: "view", "aria-label": "Workout detail", "data-flows": "", "data-page": "edit", "data-depth": "2" },
     h("h2", {}, "Edit workout"),
     h("label", { class: "field" }, h("span", {}, "Name (optional)"), h("input", {
       type: "text", "data-field": "past-name", value: draft.name, maxlength: NAME_MAX_LENGTH, autocomplete: "off",
@@ -40,12 +53,12 @@ function editView(ctx) {
     const numbers = setNumbers(entry.sets);
     view.append(h(
       "div",
-      { class: "card entry", "data-exercise-id": entry.exerciseId, "data-entry-index": entryIndex },
+      { class: "card entry", "data-exercise-id": entry.exerciseId, "data-entry-index": entryIndex, "data-flow": `past:${entry.exerciseId}` },
       exerciseHeading(entry.exerciseName, entry.markCustom),
       entry.sets.length === 0 ? h("p", { class: "muted" }, "No sets: this exercise is removed on Save.") : null,
       h("ol", { class: "sets" }, entry.sets.map((set, setIndex) => h(
         "li",
-        { class: "past-set", "data-warmup": set.isWarmup ? "true" : null },
+        { class: "past-set", "data-flow": `past-set:${draftKey(set)}`, "data-warmup": set.isWarmup ? "true" : null },
         h("span", { class: "set-text" }, setMark(numbers[setIndex])),
         h("input", {
           type: "text", inputmode: "numeric", autocomplete: "off", "aria-label": "Reps", placeholder: "reps", "data-field": "past-reps", value: set.reps,
@@ -74,6 +87,7 @@ function editView(ctx) {
       button("Add set", {
         class: "small",
         "data-action": "past-add-set",
+        "data-flow": `past-add:${entry.exerciseId}`,
         onClick: () => {
           entry.sets.push(blankSet(entry.sets.at(-1)?.unit ?? ctx.unit));
           ctx.state.focus = `[data-entry-index="${entryIndex}"] li:last-child [data-field="past-reps"]`;
@@ -118,6 +132,7 @@ function editView(ctx) {
         try {
           await ctx.services.logger.saveWorkoutEdit(editing.original, draft);
           history.editing = null;
+          history.scrollTo = 0;
           history.notice = "Workout saved.";
           ctx.state.focus = '[data-action="edit-workout"]';
         } catch (error) {
@@ -130,6 +145,7 @@ function editView(ctx) {
       "data-action": "cancel-past-edit",
       onClick: () => {
         history.editing = null;
+        history.scrollTo = 0;
         ctx.state.focus = '[data-action="edit-workout"]';
         return redraw();
       },
@@ -235,6 +251,7 @@ function deleteSection(ctx, workout) {
       onClick: async () => {
         try {
           await ctx.services.logger.deleteFinishedWorkout(workout.id);
+          history.scrollTo = 0; // the notice is at the top
           history.detailId = null;
           history.notice = "Workout deleted.";
         } catch (error) {
@@ -282,12 +299,12 @@ function entryCard(ctx, workout, entry, index, rec, prSets) {
   const best = bestSet(entry.sets, ctx.unit);
   const summary = best === null ? null : h(
     "p",
-    { class: "muted best-set", "data-region": "best-set", hidden: open },
+    { class: "muted best-set", "data-region": "best-set", "data-flow": `best:${key}`, hidden: open },
     `Best set: ${formatSetLine(best.set, weightText(best.set, ctx.unit))}`,
   );
   const sets = h(
     "div",
-    { class: "entry-sets", id: `entry-sets-${index}`, hidden: !open },
+    { class: "entry-sets", id: `entry-sets-${index}`, hidden: !open, "data-fold": `sets:${key}` },
     h(
       "ol",
       { class: "sets" },
@@ -314,8 +331,10 @@ function entryCard(ctx, workout, entry, index, rec, prSets) {
     onClick: () => {
       const opening = toggle.getAttribute("aria-expanded") !== "true";
       toggle.setAttribute("aria-expanded", String(opening));
-      sets.hidden = !opening;
-      if (summary) summary.hidden = opening;
+      flowing(toggle, () => {
+        sets.hidden = !opening;
+        if (summary) summary.hidden = opening;
+      });
       if (opening) history.expanded.add(key);
       else history.expanded.delete(key);
     },
@@ -362,6 +381,7 @@ async function detail(ctx, id) {
     onClick: () => {
       history.editing = { original: workout, draft: draftFromWorkout(workout), error: null };
       history.confirmDelete = false;
+      history.scrollTo = 0;
       ctx.state.focus = '[data-field="past-date"]';
       return ctx.rerender();
     },
@@ -375,7 +395,7 @@ async function detail(ctx, id) {
   const template = workout.endedAt ? templateSection(ctx, workout) : null;
   const view = h(
     "section",
-    { class: "view", "aria-label": "Workout detail" },
+    { class: "view", "aria-label": "Workout detail", "data-flows": "", "data-page": "detail", "data-depth": "1" },
     h(
       "div",
       { class: "actions detail-bar" },
@@ -383,6 +403,7 @@ async function detail(ctx, id) {
         class: "small back-button",
         "data-action": "back-to-history",
         onClick: () => {
+          history.scrollTo = history.listScroll;
           history.detailId = null;
           history.confirmDelete = false;
           history.savingTemplate = false;
@@ -405,14 +426,18 @@ async function detail(ctx, id) {
     view.append(h("p", { class: "muted", "data-region": "records-ignored" }, `${formatCount(rec.ignored, "set")} ${rec.ignored === 1 ? "was" : "were"} left out of records: missing exercise or unit`));
   }
   const question = deleteSection(ctx, workout);
-  if (question !== null) view.append(question); // append(null) would write the word "null"
+  if (question !== null) { // append(null) would write the word "null"
+    view.append(question);
+    // It is under the last exercise, and the button that asks it is at the top.
+    ctx.afterAttach(() => { if (question.dataset.anim === "in") question.scrollIntoView({ block: "nearest", behavior: isStill(question) ? "auto" : "smooth" }); });
+  }
   return view;
 }
 
 async function list(ctx) {
   const history = ctx.state.history;
   const workouts = await ctx.services.logger.getHistory();
-  const view = h("section", { class: "view", "aria-label": "History" }, h("h2", {}, "History"));
+  const view = h("section", { class: "view", "aria-label": "History", "data-flows": "", "data-page": "list", "data-depth": "0" }, h("h2", {}, "History"));
   if (workouts.length === 0) {
     view.append(h("p", { class: "muted" }, "No finished workouts yet. Finish a workout on the New tab and it appears here."));
     return view;
@@ -443,6 +468,8 @@ async function list(ctx) {
           "data-action": "open-workout",
           "data-workout-id": workout.id,
           onClick: () => {
+            history.listScroll = scroller(view).scrollTop;
+            history.scrollTo = 0;
             history.detailId = workout.id;
             history.confirmDelete = false;
             history.savingTemplate = false;
@@ -473,5 +500,11 @@ export async function renderHistoryView(ctx) {
     history.error = null;
   }
   view.prepend(...messages);
+  flowKeys(view, "history");
+  ctx.afterAttach(() => {
+    if (history.scrollTo === null) return;
+    scroller(view).scrollTop = history.scrollTo;
+    history.scrollTo = null;
+  });
   return view;
 }

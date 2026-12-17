@@ -2642,6 +2642,130 @@ rule("new tab: a redraw carries its parts over: what is below a new set, a quest
   }, { width: 390, height: 900 });
 });
 
+// ---- motion on every tab: the menu's way back, pages of History, sections and cards that open in place, sliding knobs ----
+
+const isReduced = (win) => win.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const noPictures = (doc) => doc.querySelector(".ghost, .is-flowing, .is-turning, .is-over") === null;
+const heldAt = (animations, ms) => { for (const moving of animations) { moving.pause(); moving.currentTime = ms; } };
+
+rule("new tab: the exercise menu goes back into its dots in sight: solid and clearly smaller after 90 ms, not gone after a few frames; with reduced motion it is gone at once", async (ctx) => {
+  await withApp(ctx, async ({ root, frame }) => {
+    const [win, doc] = [frame.contentWindow, frame.contentDocument];
+    await pickExercise(root, "bench", BENCH);
+    click(action(root, "exercise-menu"));
+    const open = await waitFor(() => $(root, ".entry-head > .menu"), "the menu");
+    await waitFor(() => open.getAnimations().length === 0, "the menu at rest");
+    const width = open.getBoundingClientRect().width;
+    click($(root, ".menu-guard"));
+    await waitFor(() => $(root, ".entry-head > .menu") === null, "the menu closed");
+    const picture = doc.querySelector(".ghost .menu");
+    if (isReduced(win)) {
+      ctx.assert.equal(picture, null);
+      return;
+    }
+    heldAt(picture.getAnimations().filter((a) => a.id !== "hold"), 90);
+    ctx.assert.ok(Number(win.getComputedStyle(picture).opacity) > 0.95, "still solid");
+    const now = picture.getBoundingClientRect().width / width;
+    ctx.assert.ok(now < 0.95 && now > 0.6, `on its way (${now})`);
+    for (const moving of picture.getAnimations()) moving.play();
+    await waitFor(() => noPictures(doc), "nothing left");
+  }, { width: 390 });
+});
+
+rule("history: a workout slides in over the list from the top of the page, and Back returns to the row it was opened from; the page that leaves is only a picture, and a quick Back leaves nothing behind", async (ctx) => {
+  await withApp(ctx, async ({ root, frame }) => {
+    const [win, doc] = [frame.contentWindow, frame.contentDocument];
+    await goToTab(root, "history");
+    await waitFor(() => region(root, "history-list"), "the list");
+    win.scrollTo(0, 400);
+    const from = win.scrollY;
+    ctx.assert.ok(from > 300, "precondition: the list is scrolled");
+    click(root.querySelectorAll('[data-action="open-workout"]')[8]);
+    await waitFor(() => action(root, "back-to-history"), "the detail");
+    ctx.assert.equal(win.scrollY, 0, "it opens at its top");
+    const picture = doc.querySelector(".ghost-page");
+    if (isReduced(win)) ctx.assert.equal(picture, null);
+    else {
+      ctx.assert.ok(!root.contains(picture) && picture.firstElementChild.inert && picture.querySelector("[data-action], [data-region], [id]") === null, "a picture only");
+      ctx.assert.ok(picture.querySelectorAll("li").length < 20, "only the rows that were on the screen");
+      ctx.assert.ok(doc.documentElement.scrollWidth <= doc.documentElement.clientWidth, "nothing to scroll to sideways");
+    }
+    click(action(root, "back-to-history")); // at once, while it still slides
+    await waitFor(() => region(root, "history-list"), "the list again");
+    ctx.assert.equal(win.scrollY, from, "where it was");
+    await waitFor(() => noPictures(doc), "nothing left");
+    ctx.assert.equal(root.querySelectorAll("#view > *").length, 1);
+  }, { prepare: finishedWorkouts(Array.from({ length: 25 }, () => [["5", "100"]])), width: 390, height: 700 });
+});
+
+rule("history detail: the delete question is brought into sight (its button is at the top, the question under the last exercise)", async (ctx) => {
+  await withApp(ctx, async ({ root, frame }) => {
+    await openWorkout(root, 0);
+    click(action(root, "delete-workout"));
+    const question = await waitFor(() => region(root, "confirm-delete"), "the question");
+    await waitFor(() => { const box = question.getBoundingClientRect(); return box.top >= 0 && box.bottom <= frame.contentWindow.innerHeight; }, "the question in sight");
+  }, { prepare: finishedWorkouts([[["5", "100"], ["3", "110"]]]), width: 390, height: 360 });
+});
+
+rule("in place: what is under a card or a section that opens or closes starts where it was, solid, and nothing is left after; a closed section stays closed to the keyboard", async (ctx) => {
+  await withApp(ctx, async ({ root, frame }) => {
+    const [win, doc] = [frame.contentWindow, frame.contentDocument];
+    const step = async (what, act, below, down) => {
+      await waitFor(() => noPictures(doc) && $(root, ".view").getAnimations({ subtree: true }).length === 0, "at rest");
+      const was = below().getBoundingClientRect().top;
+      act();
+      const moving = $(root, ".view").getAnimations({ subtree: true });
+      if (isReduced(win)) ctx.assert.ok(noPictures(doc), `${what}: at once`);
+      else {
+        heldAt(moving, 0);
+        ctx.assert.ok(Math.abs(below().getBoundingClientRect().top - was) < 1.5, `${what}: it starts where it was`);
+        ctx.assert.equal(win.getComputedStyle(below()).backgroundColor, "rgb(11, 11, 12)", `${what}: solid`);
+        for (const one of moving) one.play();
+      }
+      await waitFor(() => noPictures(doc), `${what}: nothing left`);
+      const now = below().getBoundingClientRect().top;
+      ctx.assert.ok(down ? now > was + 10 : now < was - 10, `${what}: from ${was} to ${now}`);
+    };
+    await openWorkout(root, 0);
+    const toggle = () => click($(root, ".entry-toggle"));
+    const second = () => root.querySelectorAll(".entry-card")[1];
+    await step("a card opens", toggle, second, true);
+    await step("a card closes", toggle, second, false);
+    await goToTab(root, "settings");
+    const section = () => region(root, "hidden-exercises").querySelector("details");
+    const heading = () => region(root, "backup-heading");
+    await waitFor(heading, "Settings");
+    await step("a section opens", () => click(section().querySelector("summary")), heading, true);
+    ctx.assert.equal(section().open, true);
+    await step("a section closes", () => click(section().querySelector("summary")), heading, false);
+    ctx.assert.equal(section().open, false);
+  }, {
+    prepare: async (store) => {
+      const logger = createLogger(store);
+      for (const exerciseId of [BENCH, SQUAT_BLOCK]) await logger.logSet({ exerciseId, reps: "5", weight: "100", weightUnit: "kg" });
+      await logger.finishWorkout();
+    },
+    width: 390, height: 900,
+  });
+});
+
+rule("settings: the kg/lb knob rests on the stored unit and slides there across the redraw; with reduced motion it is there at once", async (ctx) => {
+  await withApp(ctx, async ({ root, frame }) => {
+    await goToTab(root, "settings");
+    const unit = (name) => $(root, `[data-action="set-unit"][data-unit="${name}"]`);
+    await waitFor(() => unit("kg"), "the units");
+    const knob = () => $(root, '[data-knob="unit"] > .knob');
+    const isUnder = (name) => Math.abs(knob().getBoundingClientRect().left - unit(name).getBoundingClientRect().left) < 1.5;
+    const other = unit("kg").getAttribute("aria-pressed") === "true" ? "lb" : "kg";
+    const was = other === "kg" ? "lb" : "kg";
+    ctx.assert.ok(isUnder(was), "it starts on the stored unit");
+    click(unit(other));
+    await waitFor(() => unit(other)?.getAttribute("aria-pressed") === "true", "the other unit");
+    ctx.assert.equal(knob().getAnimations().length > 0, !isReduced(frame.contentWindow));
+    await waitFor(() => isUnder(other), "the knob under it");
+  }, { width: 390 });
+});
+
 rule("ui: Escape closes the Log tab's exercise menu, from its button or from an item, with focus back on the button", async (ctx) => {
   await withApp(ctx, async ({ root, app }) => {
     await twoExercises(root, app);
@@ -3522,7 +3646,7 @@ rule("motion: the Backup panels inside Settings fade in once (not on a redraw), 
     const redrawn = region(root, "confirm-reset-offline");
     ctx.assert.ok(redrawn !== opened && !opened.isConnected);
     ctx.assert.equal(redrawn.dataset.anim, undefined, "a redrawn confirm is not marked");
-    ctx.assert.equal(redrawn.getAnimations().length, 0, "a redraw does not replay the fade");
+    ctx.assert.equal(fades(redrawn).includes("fade-in"), false, "a redraw does not replay the fade"); // it may still slide to its place
     click(action(root, "cancel-reset-offline"));
     await waitFor(() => !region(root, "confirm-reset-offline"), "the confirm to close");
     click(action(root, "download-export"));
@@ -6536,6 +6660,7 @@ rule("history detail: a tap on the name, the Records line or the Best set line t
   await withApp(ctx, async ({ root, frame }) => {
     await openWorkout(root, 0);
     const doc = frame.contentDocument;
+    await waitFor(() => noPictures(doc), "the page to have slid in");
     const card = () => root.querySelector(".entry");
     const toggle = () => card().querySelector(".entry-toggle");
     const open = () => toggle().getAttribute("aria-expanded") === "true";

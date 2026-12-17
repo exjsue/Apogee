@@ -10,7 +10,7 @@ import { formatLabel, formatSetWeight, formatDateTime, formatCount, formatSetLin
 import { NAME_TAKEN } from "../domain/exercise-names.js";
 import { isRunning } from "../domain/rest-timer.js";
 import { exerciseBlocks, startTicker, stopTicker, perform } from "./set-rows.js";
-import { swap, slideKnob, pulse, trackTouch, syncChildren, measureRows, arriveRows, foldRows, leaveBehind, scrollsIn, travel, placeOf, play, hold, letGo, stopMotion, isStill, exitMs, MS, OUT, SHEET } from "./motion.js";
+import { swap, slideKnob, pulse, trackTouch, syncChildren, measureRows, arriveRows, foldRows, leaveBehind, scrollsIn, travel, placeOf, play, flowing, hold, letGo, stopMotion, isStill, exitMs, MS, OUT, SHEET } from "./motion.js";
 import { elapsedElement, startElapsed, stopElapsed } from "./elapsed.js";
 
 // How many rows the picker draws at a time. With the whole exercise library the list has hundreds of rows, and
@@ -554,7 +554,7 @@ function templateItem(ctx, template, isLast) {
   const label = `"${template.name}" (${count})`; // the name plus the count tells two templates with one name apart
   const item = h(
     "li",
-    {},
+    { "data-flow": `template:${template.id}` },
     h("span", { class: "pick-name" }, template.name),
     h("span", { class: "pick-meta" }, h("span", { class: "visually-hidden" }, " · "), count),
   );
@@ -570,7 +570,7 @@ function templateItem(ctx, template, isLast) {
   const menuOpen = log.templateMenuId === template.id;
   const menu = h(
     "div",
-    { class: "actions template-menu", hidden: !menuOpen },
+    { class: "actions template-menu", hidden: !menuOpen, "data-fold": `template-menu:${template.id}` },
     button("Rename", {
         class: "small",
         "data-action": "rename-template",
@@ -618,7 +618,7 @@ function templateItem(ctx, template, isLast) {
       onClick: (event) => {
         const opening = log.templateMenuId !== template.id;
         log.templateMenuId = opening ? template.id : null;
-        for (const other of event.currentTarget.closest("ul").querySelectorAll(".template-menu")) other.hidden = other !== menu || !opening;
+        flowing(item, () => { for (const other of item.closest("ul").querySelectorAll(".template-menu")) other.hidden = other !== menu || !opening; });
         for (const other of event.currentTarget.closest("ul").querySelectorAll('[data-action="template-menu"]')) other.setAttribute("aria-expanded", String(opening && other === event.currentTarget));
       },
     }),

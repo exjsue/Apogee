@@ -24,6 +24,7 @@
 import { h, button } from "./dom.js";
 import { renderBodyDiagram, intensityLines, markSelected } from "./body-diagram.js";
 import { svgIcon } from "./svg-icon.js";
+import { play, slideKnob, MS, OUT, STAGGER_MS } from "./motion.js";
 import { BODY_REGIONS } from "./body-regions.js";
 import { resolveTap } from "./body-hit.js";
 import { statusFromDetails, STATUS_OF_POSITION } from "./body-3d.js";
@@ -325,8 +326,10 @@ function graphAndRows(detail, body, compact = false) {
         "data-action": "muscle-exercise",
         "data-exercise-id": row.exerciseId,
         onClick: () => {
+          const other = graph.dataset.exercise !== row.exerciseId;
           body.exercise = row.exerciseId;
           show(row.exerciseId);
+          if (other) for (const part of graph.children) play(part, { opacity: [0, 1], filter: ["blur(3px)", "blur(0)"] }, MS.menu);
         },
       });
       item.replaceChildren(
@@ -452,13 +455,18 @@ export async function renderBodyView(ctx) {
         await ctx.rerender();
       },
     })),
+    load3d === null ? null : h("span", { class: "knob", "aria-hidden": "true" }),
   );
 
   // Front and Back show the side facing the viewer (3D), after any turn. quiet (the idle spin): the look changes
   // (data-side, app.css) but not aria-pressed, so a screen reader is not told every half turn.
   function showSide(view, quiet = false) {
     body.view = view;
-    toggle.dataset.side = view;
+    if (toggle.dataset.side !== view) {
+      toggle.dataset.side = view;
+      const at = Object.keys(VIEW_LABELS).indexOf(view);
+      if (toggle.isConnected) slideKnob(toggle.querySelector(".knob"), 1 - at, at);
+    }
     if (quiet) return;
     for (const item of toggle.querySelectorAll("button")) item.setAttribute("aria-pressed", String(item.dataset.view === view));
   }
@@ -598,12 +606,17 @@ export async function renderBodyView(ctx) {
   // so its accent colour can fade and its scroll starts at the top. On close the old one slides out without its id
   // and regions, and is removed.
   function showSheet(panel, entering) {
+    const switched = sheet !== null;
     if (sheet === null) {
       sheet = h("div", { class: `muscle-sheet${entering ? " is-entering" : ""}` });
       stage.append(sheet);
     }
     sheet.dataset.status = STATUS_OF_POSITION[details[body.selected].position] ?? "none";
     sheet.replaceChildren(panel);
+    if (switched) { // another muscle: its details settle in one after another
+      play(panel.querySelector(".muscle-pick"), { opacity: [0, 1], filter: ["blur(3px)", "blur(0)"] }, MS.menu);
+      [...panel.querySelector(".sheet-scroll").children].forEach((part, i) => play(part, { opacity: [0, 1], transform: ["translateY(8px)", "none"] }, 220, OUT, { delay: i * STAGGER_MS, fill: "backwards" }));
+    }
     stage.classList.add("is-open");
   }
   // Stores a target (muscle null: every muscle's), then updates what depends on it in place: no read and no redraw, so

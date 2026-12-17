@@ -1,7 +1,8 @@
 // The Backup section of the Settings tab: export, import and storage. Builds elements and calls the
 // backup module; file parsing, validation and the replace itself happen there.
 
-import { h, button, fold } from "./dom.js";
+import { h, button } from "./dom.js";
+import { fold } from "./fold.js";
 import { inspectBackup } from "../backup/backup.js";
 import { describePersistence } from "../app/persistence.js";
 import { formatDateTime, formatCount } from "../domain/format.js";
@@ -118,7 +119,7 @@ export async function renderBackupView(ctx) {
   if (b.pendingExport !== null) {
     exportCard.append(h(
       "div",
-      { class: "confirm-saved", "data-region": "export-confirm" },
+      { class: "confirm-saved", "data-region": "export-confirm", "data-enter": "export-confirm" },
       h("p", {}, "Once you have saved the file (or kept the copied text), tap this:"),
       button("I saved the file", {
         class: "primary wide",
