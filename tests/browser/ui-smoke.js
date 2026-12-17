@@ -580,7 +580,7 @@ async function addPastExercise(root, query, id) {
   click(await waitFor(() => $(root, `[data-action="past-add-exercise"][data-exercise-id="${id}"]`), "the exercise in the matches"));
 }
 
-rule("ui: Edit in History: Cancel discards every change, stores nothing and returns focus to Edit", async (ctx) => {
+rule("ui: Edit in History: Back with changes asks first; Keep editing keeps them, Discard drops every one, stores nothing and returns focus to Edit; Back without changes does not ask", async (ctx) => {
   await withApp(ctx, async ({ root, store }) => {
     const before = await storedTree(store);
     await openEdit(root);
@@ -591,11 +591,19 @@ rule("ui: Edit in History: Cancel discards every change, stores nothing and retu
     await addPastExercise(root, "squat", "seed-barbell-squat");
     await waitFor(() => pastSets(root).length === 2, "the new exercise's blank set");
     click(action(root, "cancel-past-edit"));
+    await waitFor(() => region(root, "confirm-discard") && document.activeElement === action(root, "keep-past-edit"), "the question, with focus on Keep editing");
+    click(action(root, "keep-past-edit"));
+    await waitFor(() => region(root, "confirm-discard") === null, "the question closed");
+    ctx.assert.equal(pastField(pastSets(root)[0], "reps").value, "1", "the changes are still there");
+    click(action(root, "cancel-past-edit"));
+    click(await waitFor(() => action(root, "discard-past-edit"), "the question again"));
     await waitFor(() => document.activeElement === action(root, "edit-workout"), "focus back on Edit");
     ctx.assert.ok(root.textContent.includes("8 reps · 100 kg") && root.textContent.includes("5 reps · 110 kg"));
     ctx.assert.deepEqual(await storedTree(store), before);
     click(action(root, "edit-workout")); // opens again from the stored workout, not the discarded draft
     await waitFor(() => pastSets(root).length === 2 && pastField(pastSets(root)[0], "reps").value === "8", "a fresh draft");
+    click(action(root, "cancel-past-edit"));
+    await waitFor(() => action(root, "edit-workout"), "back at once: nothing was changed");
   }, { prepare: async (store) => { await store.setPreferredUnit("kg"); await finishedWorkouts([[["8", "100"], ["5", "110"]]])(store); } });
 });
 
@@ -2711,22 +2719,35 @@ rule("history: a workout slides in over the list from the top of the page, and B
     await waitFor(() => action(root, "back-to-history"), "the detail");
     ctx.assert.equal(win.scrollY, 0, "it opens at its top");
     const picture = doc.querySelector(".ghost-page");
+    const byThemselves = () => $(root, ".view").getAnimations({ subtree: true }).map((a) => a.effect.target).filter((part) => !part.matches(".view")).map((part) => part.className);
     if (isReduced(win)) ctx.assert.equal(picture, null);
     else {
       ctx.assert.ok(!root.contains(picture) && picture.firstElementChild.inert && picture.querySelector("[data-action], [data-region], [id]") === null, "a picture only");
       ctx.assert.ok(picture.querySelectorAll("li").length < 20, "only the rows that were on the screen");
       ctx.assert.ok(doc.documentElement.scrollWidth <= doc.documentElement.clientWidth, "nothing to scroll to sideways");
+      ctx.assert.deepEqual(byThemselves(), [], "the page slides in as one piece: no exercise fades or moves by itself");
     }
     click(action(root, "edit-workout")); // at once, while it still slides
-    const field = await waitFor(() => $(root, '[data-field="past-reps"]'), "the editor");
-    ctx.assert.equal(field.closest(".entry").getAnimations().filter((a) => a.animationName === undefined).length, 0, "no field moves by itself inside the sliding page");
+    await waitFor(() => $(root, '[data-field="past-reps"]'), "the editor");
+    if (!isReduced(win)) ctx.assert.deepEqual(byThemselves(), [], "nothing moves or fades by itself inside the editor");
+    await waitFor(() => noPictures(doc), "the editor at rest"); // a page is at least a screen tall while it slides
+    win.scrollTo(0, 9999);
+    const bar = $(root, ".edit-bar").getBoundingClientRect();
+    ctx.assert.ok(win.scrollY > 0 && Math.abs(bar.top) < 1.5, `Back and Save stay at the top (${bar.top})`);
+    const place = win.scrollY;
+    setValue(field(root, "past-name"), "Changed");
+    click(action(root, "cancel-past-edit"));
+    click(await waitFor(() => action(root, "keep-past-edit"), "the question"));
+    await waitFor(() => doc.activeElement === action(root, "cancel-past-edit"), "the question closed");
+    ctx.assert.ok(Math.abs(win.scrollY - place) < 150, `Keep editing keeps the place (${place}, ${win.scrollY})`);
+    setValue(field(root, "past-name"), "");
     click(action(root, "cancel-past-edit"));
     click(await waitFor(() => action(root, "back-to-history"), "the detail again"));
     await waitFor(() => region(root, "history-list"), "the list again");
     ctx.assert.equal(win.scrollY, from, "where it was");
     await waitFor(() => noPictures(doc), "nothing left");
     ctx.assert.equal(root.querySelectorAll("#view > *").length, 1);
-  }, { prepare: finishedWorkouts(Array.from({ length: 25 }, () => [["5", "100"]])), width: 390, height: 700 });
+  }, { prepare: finishedWorkouts(Array.from({ length: 25 }, () => [["5", "100"]])), width: 390, height: 420 });
 });
 
 rule("history detail: the delete question is brought into sight (its button is at the top, the question under the last exercise)", async (ctx) => {

@@ -302,7 +302,7 @@ export async function mountApp(root, services, { body3d = loadBody3d } = {}) {
     }
     if (wanted !== null) {
       const target = view.querySelector(wanted);
-      if (target) target.focus({ preventScroll: content.classList.contains("is-turning") }); // sliding in from the side: nothing to scroll to yet
+      if (target) target.focus({ preventScroll: content.classList.contains("is-turning") || target.closest(".edit-bar") !== null }); // sliding in from the side, or always in sight: nothing to scroll to
     }
     markTyping();
   }

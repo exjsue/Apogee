@@ -7,8 +7,10 @@ import { draftFromWorkout, localDate } from "../domain/workout-edit.js";
 import { WEIGHT_UNITS, NAME_MAX_LENGTH } from "../domain/model.js";
 import { bestSet } from "../domain/best-set.js";
 import { flowing, flowKeys, isStill } from "./motion.js";
+import { svgIcon } from "./svg-icon.js";
 
-// editing: null, or { original, draft, error } while a finished workout is edited (Cancel sets it back to null).
+// editing: null, or { original, draft, start, error, leaving } while a finished workout is edited (Back sets it to null).
+// start is the draft as it was opened, to tell whether anything changed; leaving: the question about unsaved changes is open.
 // expanded: the "<workout id>:<exercise id>" of every exercise card in the detail whose sets are open (cards start
 // collapsed; a redraw, such as opening the delete question, keeps what was opened).
 export const freshHistoryState = () => ({ detailId: null, confirmDelete: false, savingTemplate: false, editing: null, notice: null, error: null, expanded: new Set(), listScroll: 0, scrollTo: null });
@@ -35,11 +37,66 @@ function editView(ctx) {
   const editing = history.editing;
   const { draft } = editing;
   const redraw = () => ctx.rerender();
+  const leave = () => {
+    history.editing = null;
+    history.scrollTo = 0;
+    ctx.state.focus = '[data-action="edit-workout"]';
+    return redraw();
+  };
+  const back = button(svgIcon("back", { size: 20 }), {
+    class: "round-button",
+    "aria-label": "Back without saving",
+    "data-action": "cancel-past-edit",
+    onClick: () => {
+      if (JSON.stringify(draft) === editing.start) return leave();
+      Object.assign(editing, { leaving: true, error: null });
+      ctx.state.focus = '[data-action="keep-past-edit"]';
+      return redraw();
+    },
+  });
+  const save = button("Save", {
+    class: "pill-button",
+    "data-action": "save-past-edit",
+    onClick: async () => {
+      editing.leaving = false;
+      try {
+        await ctx.services.logger.saveWorkoutEdit(editing.original, draft);
+        history.editing = null;
+        history.scrollTo = 0;
+        history.notice = "Workout saved.";
+        ctx.state.focus = '[data-action="edit-workout"]';
+      } catch (error) {
+        editing.error = error.message; // the draft is kept, so the value can be fixed
+      }
+      return redraw();
+    },
+  });
+  const question = !editing.leaving ? null : h(
+    "div",
+    { class: "confirm", role: "alertdialog", "aria-label": "Unsaved changes", "data-region": "confirm-discard", "data-enter": "confirm-discard" },
+    h("p", {}, "Leave without saving your changes?"),
+    button("Discard changes", { class: "danger-outline", "data-action": "discard-past-edit", onClick: leave }),
+    button("Keep editing", {
+      "data-action": "keep-past-edit",
+      onClick: () => {
+        editing.leaving = false;
+        ctx.state.focus = '[data-action="cancel-past-edit"]';
+        return redraw();
+      },
+    }),
+  );
   const blankSet = (unit) => ({ id: null, reps: "", weight: "", unit, isWarmup: false });
   const view = h(
     "section",
-    { class: "view", "aria-label": "Workout detail", "data-flows": "", "data-page": "edit", "data-depth": "2" },
-    h("h2", {}, "Edit workout"),
+    { class: "view edit-page", "aria-label": "Workout detail", "data-flows": "", "data-page": "edit", "data-depth": "2" },
+    // Stays at the top while the page scrolls, with what a tap on it has to say.
+    h(
+      "div",
+      { class: "edit-bar" },
+      h("div", { class: "edit-bar-row" }, back, h("h2", {}, "Edit workout"), save),
+      question,
+      editing.error ? h("p", { class: "error", role: "alert", "data-region": "past-edit-error" }, editing.error) : null,
+    ),
     h("label", { class: "field" }, h("span", {}, "Name (optional)"), h("input", {
       type: "text", "data-field": "past-name", value: draft.name, maxlength: NAME_MAX_LENGTH, autocomplete: "off",
       onInput: (event) => { draft.name = event.target.value; },
@@ -121,36 +178,7 @@ function editView(ctx) {
   });
   view.append(h("div", { class: "card" }, h("h3", {}, "Add exercise"), search, results));
 
-  if (editing.error) view.append(h("p", { class: "error", role: "alert", "data-region": "past-edit-error" }, editing.error));
-  view.append(h(
-    "div",
-    { class: "actions" },
-    button("Save", {
-      class: "primary",
-      "data-action": "save-past-edit",
-      onClick: async () => {
-        try {
-          await ctx.services.logger.saveWorkoutEdit(editing.original, draft);
-          history.editing = null;
-          history.scrollTo = 0;
-          history.notice = "Workout saved.";
-          ctx.state.focus = '[data-action="edit-workout"]';
-        } catch (error) {
-          editing.error = error.message; // the draft is kept, so the value can be fixed
-        }
-        return redraw();
-      },
-    }),
-    button("Cancel", {
-      "data-action": "cancel-past-edit",
-      onClick: () => {
-        history.editing = null;
-        history.scrollTo = 0;
-        ctx.state.focus = '[data-action="edit-workout"]';
-        return redraw();
-      },
-    }),
-  ));
+  flowKeys(view, "edit");
   return view;
 }
 
@@ -379,7 +407,8 @@ async function detail(ctx, id) {
   const edit = workout.endedAt && !history.savingTemplate ? button("Edit", {
     "data-action": "edit-workout",
     onClick: () => {
-      history.editing = { original: workout, draft: draftFromWorkout(workout), error: null };
+      const draft = draftFromWorkout(workout);
+      history.editing = { original: workout, draft, start: JSON.stringify(draft), error: null, leaving: false };
       history.confirmDelete = false;
       history.scrollTo = 0;
       ctx.state.focus = '[data-field="past-date"]';

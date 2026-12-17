@@ -345,8 +345,11 @@ function turnPage(host, before, root) {
   const deeper = Number(root.dataset.depth) > Number(old.dataset.depth);
   const ms = deeper ? MS.pane : exitMs(MS.pane);
   strip(old);
+  // The page moves as one piece: nothing on it fades or moves by itself. (Exercises that appeared one after another on a page
+  // already in sight looked as if it was drawn twice, and Safari leaves the text of a field that moves inside it behind.)
+  for (const part of root.querySelectorAll('[data-anim="in"]')) delete part.dataset.anim;
   // Only what was on the screen goes into the picture: a long history would be a very large thing for a phone to move.
-  const first = parts.find(({ part, rect: at }) => seenIn(at, win) && !part.matches("ul, ol"));
+  const first = parts.find(({ part, rect: at }) => seenIn(at, win) && !part.matches("ul, ol, .edit-bar"));
   for (const { part, rect: at } of parts) if (at.bottom <= 0 || at.top >= win.innerHeight) part.remove();
   const ghost = h("div", { class: `ghost ghost-page${deeper ? " is-under" : ""}`, "aria-hidden": "true" }, old);
   old.classList.add("is-ghost");
@@ -355,6 +358,8 @@ function turnPage(host, before, root) {
   const place = (top) => hold(old, { top: `${top}px`, left: `${rect.left}px`, width: `${rect.width}px` });
   place(rect.top);
   if (first !== undefined) place(rect.top + first.rect.top - first.part.getBoundingClientRect().top);
+  const bar = parts.find(({ part }) => part.matches(".edit-bar")); // it stuck to the top of the screen; the picture has no scrolling to stick to
+  if (bar !== undefined) hold(bar.part, { transform: `translateY(${bar.rect.top - bar.part.getBoundingClientRect().top}px)` });
   const top = root.getBoundingClientRect().top;
   if (deeper && top > 0) hold(ghost, { clipPath: `inset(${top}px 0px 0px 0px)` }); // not behind the app's own title, which is back on the screen
   const [over, under] = deeper ? [root, old] : [old, root];
@@ -369,8 +374,6 @@ function turnPage(host, before, root) {
     ghost.remove();
     root.classList.remove("is-turning", "is-over");
   };
-  // Not the editor's: a field that moves inside a sliding page loses its text until the end in iPhone Safari.
-  if (deeper) [...root.querySelectorAll(".entry:not(:has(input))")].slice(0, 8).forEach((part, i) => play(part, { opacity: [0, 1], transform: ["translateY(10px)", "none"] }, 260, OUT, { delay: 80 + i * STAGGER_MS, fill: "backwards" }));
 }
 function fadeAway(body, { part, rect, path }, css = "ghost") {
   const menu = part.matches(".menu");

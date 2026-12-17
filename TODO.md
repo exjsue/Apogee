@@ -123,7 +123,8 @@
   - [x] **Verify on iPhone (0.12.1):** smoothness of check, uncheck, the three dots, moving an exercise and Finish. Good, except that the menu closed as if at once; fixed in 0.13.
   - [x] **Verify on iPhone (0.13):** the menu closing; History (open a workout, Back to the same place in the list, open and close exercises, Edit, Delete); Settings sections and kg/lb; Body (another muscle, Front and Back). Passed 2026-12-17, except a blank screen between the list and the create form; fixed in 0.13.1.
   - [x] **Verify on iPhone (0.13.1):** Create, then back, in the picker. The blank screen is gone; the name text jumped, fixed in 0.13.2.
-  - [ ] **Verify on iPhone (0.13.2):** Create and back in the picker; Edit a workout in History.
+  - [x] **Verify on iPhone (0.13.2):** Create and back in the picker; Edit a workout in History. The exercises in History looked drawn twice, and the editor had no way back at its top; both in 0.13.3.
+  - [ ] **Verify on iPhone (0.13.3):** opening a workout in History; Edit: the bar at the top, Back with and without a change, the width of the Date box.
   - [x] The same motion on History, Body and Settings (0.13).
   - [ ] The picker: the three-dot menu of an own exercise still closes at once.
   - [ ] The New tab, History, Body and Settings: buttons, menus, questions, notices and folding sections with the same rules.

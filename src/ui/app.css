@@ -231,6 +231,9 @@ textarea { min-height: 120px; font-family: ui-monospace, Menlo, Consolas, monosp
    that fields use; opacity 1 because Firefox fades placeholders by default. */
 input::placeholder { color: var(--muted); opacity: 1; }
 input[type="file"] { padding: 8px; }
+/* iPhone Safari gives a date field its own width and centres its text */
+input[type="date"] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; min-height: 44px; text-align: left; }
+input[type="date"]::-webkit-date-and-time-value { margin: 0; text-align: left; }
 
 .check { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; margin: 4px 0; }
 .check input { width: 20px; height: 20px; accent-color: var(--accent); }
@@ -617,9 +620,9 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 .browse > [data-region="catalog-status"] { margin: 4px 16px; font-size: 0.8125rem; }
 
 /* round and pill buttons: 44 px to touch, less to look at */
-.sheet button.round-button, .sheet button.pill-button { position: relative; flex: none; display: grid; place-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text); isolation: isolate; }
-.sheet button.round-button { width: 44px; }
-.sheet button.pill-button { padding: 0 14px; font-size: 0.9375rem; font-weight: 600; }
+:is(.sheet, .edit-bar) button.round-button, :is(.sheet, .edit-bar) button.pill-button { position: relative; flex: none; display: grid; place-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text); isolation: isolate; }
+:is(.sheet, .edit-bar) button.round-button { width: 44px; }
+:is(.sheet, .edit-bar) button.pill-button { padding: 0 14px; font-size: 0.9375rem; font-weight: 600; }
 .round-button::before, .pill-button::before { content: ""; position: absolute; z-index: -1; inset: 6px; border-radius: 50%; background: #ffffff14; }
 .pill-button::before { inset: 6px 0; border-radius: 16px; }
 .round-button:active::before, .pill-button:active::before { background: #ffffff38; }
@@ -1459,8 +1462,17 @@ section.card[data-region="templates"] { margin-top: 28px; padding: 0; border: 0;
 .detail-bar ~ .card.entry-card:not(.card.entry-card ~ .card.entry-card) { margin-top: 16px; }
 .pr-label { padding: 1px 8px; border-color: var(--text-secondary); color: var(--text); }
 
+/* The editor's bar: back, the title, Save. */
+.edit-bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 2; margin: 0 calc(var(--gutter) * -1); padding: 0 var(--gutter) 4px; background: var(--bg); }
+.is-ghost > .edit-bar { position: relative; top: 0; }
+.edit-bar-row { display: flex; align-items: center; gap: 4px; margin: 0 -8px; }
+.edit-bar h2 { flex: 1; min-width: 0; margin: 0; font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
+.edit-bar button.pill-button { color: var(--accent-text); }
+.edit-bar button.pill-button::before { background: var(--accent); }
+.edit-bar > .confirm, .edit-bar > .error { margin: 4px 0 8px; }
+
 /* Editing a workout: lines between the exercises here too, no boxes. */
-[data-page="edit"] > .card { margin: 16px 0 0; padding-inline: 0; border: 0; border-top: 1px solid var(--divider); border-radius: 0; background: none; }
+.edit-page > .card { margin: 16px 0 0; padding-inline: 0; border: 0; border-top: 1px solid var(--divider); border-radius: 0; background: none; }
 
 /* Settings: sections under lines; a folded one is a single row. */
 .view[aria-label="Settings"] .card:not(.warning) { margin: 0; padding: 16px 0; border: 0; border-top: 1px solid var(--divider); border-radius: 0; background: none; }
