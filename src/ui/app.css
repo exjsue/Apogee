@@ -810,7 +810,7 @@ fieldset.chips { min-width: 0; margin: 0; padding: 0; border: 0; }
 /* The 3D figure (src/ui/body-3d.js), sized per the Alloy README: the stage is the column's width and as tall as the
    screen leaves under the header, tabs and heading (150 px with the 14 px below it), at most 577 px, so on a 393 x 852
    screen all of it shows. It is there before the model has loaded, so the page does not jump; the CSS gradient only
-   stands in until the canvas draws the real one. A one-finger drag turns and tilts the figure and two fingers tilt it;
+   stands in until the canvas draws the real one. A one-finger drag turns and tilts the figure and two fingers zoom it;
    the Body view stops the page from scrolling under them (body-view.js), except that on a screen with less than 80 px
    left outside the stage a vertical swipe scrolls the page, which pan-y allows. The sidebar is inside the stage,
    so opening it never scrolls or moves the page. --sheet-w: 201 px at a 361 px stage, 178 px at 296 px, in proportion
@@ -866,6 +866,20 @@ fieldset.chips { min-width: 0; margin: 0; padding: 0; border: 0; }
   border: 0; border-radius: 11px; background: #0b0b0ce0; box-shadow: inset 0 0 0 1px #ffffff14; color: var(--text); pointer-events: auto;
 }
 .body-back-icon { width: 22px; height: 22px; }
+/* The arrows to the muscle before and after the open one: over Front/Back, or at the side where the stage is wide and low. */
+.muscle-steps {
+  position: absolute; bottom: 61px; left: 50%; transform: translateX(-50%); display: flex; padding: 2px;
+  border-radius: 11px; background: #0b0b0ce0; box-shadow: inset 0 0 0 1px #ffffff14; pointer-events: auto;
+}
+.muscle-steps button { display: grid; place-items: center; width: 68px; min-height: 44px; padding: 0; border: 0; border-radius: 9px; background: none; color: var(--text); }
+.muscle-steps button:active { background: #ffffff26; }
+.body-3d:not(.is-open) .muscle-steps { display: none; }
+@media (max-width: 359px) { .muscle-steps button { width: 52px; } }
+@media (min-width: 600px) and (max-height: 520px) {
+  .body-3d.is-open .body-area .view-toggle { left: 6px; transform: none; }
+  .body-3d.is-open .muscle-steps { bottom: 7px; left: auto; right: 6px; transform: none; }
+  .body-3d.is-open .body-area button:is([data-view], [data-action^="muscle-"]):not(.body-back) { width: 56px; }
+}
 .body-3d:not(.is-open) .body-back, .body-3d.is-open .muscle-pick-wrap--stage { display: none; }
 /* The muscle select: a native select (16 px or more, so iOS does not zoom in), drawn as a title with a small chevron. */
 .muscle-pick-wrap { position: relative; display: block; flex: 1; min-width: 0; }

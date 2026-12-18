@@ -5,6 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import zlib from "node:zlib";
 import { statusFromDetails, meshesOf, muscleOfMesh, parseGlb, decodePng, joinParts } from "../src/ui/body-3d.js";
+import { MUSCLE_ROUTE } from "../src/ui/body-view.js";
 import { BODY_GLB_BASE64 } from "../assets/body/body-alloy-glb.js";
 import { LIGHTING_PNG_BASE64 } from "../assets/body/body-alloy-lighting.js";
 
@@ -71,4 +72,19 @@ test("body 3d: traps and neck are joined: no pale edge or groove where they meet
     assert.deepEqual([is.position, is.normal, is.ao, is.index], [was.position, was.normal, was.ao, was.index]);
   }
   for (const part of after) if (!["traps", "neck"].includes(part.id)) assert.deepEqual(part, find(before, part.id));
+});
+
+test("body 3d: the arrows' route has every muscle of the model once, and each step, also the last back to the first, goes to a muscle close by", () => {
+  const parts = parseGlb(new Uint8Array(Buffer.from(BODY_GLB_BASE64, "base64"))).filter(({ id }) => !id.startsWith("ctx_") && id !== "neck");
+  assert.deepEqual([...MUSCLE_ROUTE].sort(), parts.map(({ id }) => id).sort());
+  const middles = Object.fromEntries(parts.map(({ id, position }) => { // of the figure's one half
+    const sums = [0, 0, 0, 0];
+    for (let i = 0; i < position.length; i += 3) if (position[i] >= 0) { for (const k of [0, 1, 2]) sums[k] += position[i + k]; sums[3] += 1; }
+    return [id, sums.slice(0, 3).map((sum) => sum / sums[3])];
+  }));
+  MUSCLE_ROUTE.forEach((id, i) => {
+    const next = MUSCLE_ROUTE[(i + 1) % MUSCLE_ROUTE.length];
+    const apart = Math.hypot(...middles[id].map((v, k) => v - middles[next][k]));
+    assert.ok(apart < 0.4, `${id} to ${next}: ${apart.toFixed(2)} of a figure 2 tall`);
+  });
 });

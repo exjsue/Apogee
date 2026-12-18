@@ -41,6 +41,12 @@ const VIEW_LABELS = { front: "Front", back: "Back" };
 const INSIDE = ".body-diagram, .body-3d, .muscle-panel, .body-list, .view-toggle";
 
 // The 3D list: every muscle once (the front's, then the back's not already listed), and the status in words.
+// The order the arrows under an open muscle go through: a closed loop in which every next muscle is close by, down the front
+// and up the back. From the middles of the model's muscles (shortest loop, 2026-12-17); a test keeps the steps short.
+export const MUSCLE_ROUTE = Object.freeze([
+  "chest", "abs", "obliques", "forearms", "abductors", "quads", "calves", "hamstrings", "adductors", "glutes",
+  "lower_back", "lats", "triceps", "biceps", "front_delts", "side_delts", "rear_delts", "upper_back", "traps",
+]);
 const LISTED_MUSCLES = [...new Set([...BODY_REGIONS.front.regions, ...BODY_REGIONS.back.regions].map(({ muscle }) => muscle))];
 const STATUS_WORDS = { below: "below target", within: "in target range", above: "above target" };
 const statusWords = (position) => STATUS_WORDS[position] ?? `no sets in the last ${WINDOW_DAYS} days`;
@@ -525,8 +531,18 @@ export async function renderBodyView(ctx) {
   // 3D: the way back to the full body while a muscle is open (app.css hides it otherwise); the sidebar has no Close.
   const arrow = svgElement("svg", { class: "body-back-icon", viewBox: "0 0 24 24", "aria-hidden": "true", focusable: "false" });
   arrow?.append(svgElement("path", { d: "M15 5l-7 7 7 7", fill: "none", stroke: "currentColor", "stroke-width": 2.2, "stroke-linecap": "round", "stroke-linejoin": "round" }));
+  // 3D: the arrows to the previous and the next muscle of the route, while one is open.
+  const route = MUSCLE_ROUTE.filter((muscle) => details[muscle] !== undefined);
+  const beside = (by) => route[(route.indexOf(body.selected) + by + route.length) % route.length];
+  const steps = load3d === null ? null : h("div", { class: "muscle-steps", role: "group", "aria-label": "Other muscles" }, [[-1, "previous", "back"], [1, "next", "forward"]].map(([by, name, icon]) => button(
+    svgIcon(icon, { size: 20 }), { "data-action": `muscle-${name}`, onClick: () => { viaList = false; select(beside(by)); } },
+  )));
+  function nameSteps() {
+    if (steps === null || body.selected === null) return;
+    [...steps.children].forEach((item, i) => item.setAttribute("aria-label", `${i === 0 ? "Previous" : "Next"} muscle: ${details[beside(i === 0 ? -1 : 1)].label}`));
+  }
   const stage = load3d === null ? null : h("div", { class: `body-3d${body.selected !== null ? " is-open" : ""}`, "data-region": "body-3d", "data-no-pull": "" },
-    h("div", { class: "body-area" }, stagePick, button(arrow ?? "‹", { class: "body-back", "data-action": "muscle-close", "aria-label": "Back to full body", onClick: () => close() }), toggle));
+    h("div", { class: "body-area" }, stagePick, button(arrow ?? "‹", { class: "body-back", "data-action": "muscle-close", "aria-label": "Back to full body", onClick: () => close() }), steps, toggle));
   let sheet = null; // the open sidebar (3D)
 
   // A drag on the stage never scrolls the page and never starts pull-to-refresh (data-no-pull): on the figure it turns
@@ -607,6 +623,7 @@ export async function renderBodyView(ctx) {
   // and regions, and is removed.
   function showSheet(panel, entering) {
     const switched = sheet !== null;
+    nameSteps();
     if (sheet === null) {
       sheet = h("div", { class: `muscle-sheet${entering ? " is-entering" : ""}` });
       stage.append(sheet);
@@ -741,6 +758,7 @@ export async function renderBodyView(ctx) {
           },
           onLost: useFlat,
           areaWidth: () => stage.clientWidth - (sheet?.offsetWidth ?? 0),
+          reserveBelow: () => stage.clientHeight - Math.min(steps.offsetTop, toggle.offsetTop) + 1,
           onSide: showSide,
         });
         viewer.setStatus(statusFromDetails(details));

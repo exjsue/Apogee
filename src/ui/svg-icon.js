@@ -24,6 +24,7 @@ const SHAPES = {
   minus: "M5 12h14",
   chevron: "M6 9l6 6 6-6",
   back: "M15 5l-7 7 7 7",
+  forward: "M9 5l7 7-7 7",
   up: "M12 19V6M6 11.5L12 5.5l6 6",
   close: "M6 6l12 12M18 6L6 18",
   check: "M5 12.5l4.5 4.5L19 7.5",

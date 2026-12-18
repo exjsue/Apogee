@@ -24,7 +24,7 @@ import { prepareStrongUndo, checkStrongUndo, applyStrongUndo } from "../../src/i
 import { nameKey } from "../../src/domain/exercise-names.js";
 import { iconShape } from "../../src/ui/svg-icon.js";
 import { loadBody3d } from "../../src/ui/body-3d.js";
-import { graphDates } from "../../src/ui/body-view.js";
+import { graphDates, MUSCLE_ROUTE } from "../../src/ui/body-view.js";
 
 export const uiRules = [];
 const rule = (name, run) => uiRules.push({ name, run });
@@ -2731,6 +2731,7 @@ rule("history: a workout slides in over the list from the top of the page, and B
     await waitFor(() => $(root, '[data-field="past-reps"]'), "the editor");
     if (!isReduced(win)) ctx.assert.deepEqual(byThemselves(), [], "nothing moves or fades by itself inside the editor");
     await waitFor(() => noPictures(doc), "the editor at rest"); // a page is at least a screen tall while it slides
+    await waitFor(() => doc.activeElement === field(root, "past-date"), "the focus on the date"); // it comes last, and scrolls to the field
     win.scrollTo(0, 9999);
     const bar = $(root, ".edit-bar").getBoundingClientRect();
     ctx.assert.ok(win.scrollY > 0 && Math.abs(bar.top) < 1.5, `Back and Save stay at the top (${bar.top})`);
@@ -5024,7 +5025,7 @@ function drag3d(viewer, target, from, dx, dy) {
 }
 const middleOf = (element) => { const r = element.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
 
-rule("body 3d: a vertical drag on the figure tilts it (gently, at most 30 degrees) and stops the page scroll, never starting pull-to-refresh; nor does a drag in the sidebar; Front levels the tilt; with under 80 px outside the stage the page scroll is left alone", async (ctx) => {
+rule("body 3d: a vertical drag on the figure tilts it (gently, to 85 degrees each way, 60 with a muscle open) and stops the page scroll, never starting pull-to-refresh; nor does a drag in the sidebar; Front levels the tilt; with under 80 px outside the stage the page scroll is left alone", async (ctx) => {
   await with3d(ctx, async ({ root, frame, services, viewer }) => {
     const win = frame.contentWindow;
     let checks = 0;
@@ -5036,11 +5037,13 @@ rule("body 3d: a vertical drag on the figure tilts it (gently, at most 30 degree
       const scroll = [win.scrollX, win.scrollY];
       const turn = viewer.state().turn;
       ctx.assert.equal(drag3d(viewer, viewer.canvas, centre, 0, 60), "all", "every touchmove on the figure is cancelled");
-      ctx.assert.ok(Math.abs(viewer.state().tilt - 60 * 0.006 / (Math.PI / 180)) < 0.01, `60 px down tilts by 0.006 rad a px (${viewer.state().tilt})`);
+      ctx.assert.ok(Math.abs(viewer.state().tilt - 60 * 0.008 / (Math.PI / 180)) < 0.01, `60 px down tilts by 0.008 rad a px (${viewer.state().tilt})`);
       ctx.assert.equal(viewer.state().turn, turn, "and does not turn");
       ctx.assert.equal(indicator.hidden, true, "no pull-to-refresh message");
       drag3d(viewer, viewer.canvas, centre, 0, 300);
-      ctx.assert.ok(Math.abs(viewer.state().tilt - 30) < 1e-9, `at most 30 degrees (${viewer.state().tilt})`);
+      ctx.assert.ok(Math.abs(viewer.state().tilt - 85) < 1e-9, `almost straight above, no further (${viewer.state().tilt})`);
+      drag3d(viewer, viewer.canvas, centre, 0, -600);
+      ctx.assert.ok(Math.abs(viewer.state().tilt + 85) < 1e-9, `and below (${viewer.state().tilt})`);
       const tilt = viewer.state().tilt;
       drag3d(viewer, viewer.canvas, centre, 100, -30); // mostly sideways
       ctx.assert.ok(viewer.state().tilt === tilt && viewer.state().turn !== turn, "a mostly sideways drag turns without tilting");
@@ -5050,8 +5053,10 @@ rule("body 3d: a vertical drag on the figure tilts it (gently, at most 30 degree
       viewer.step(400);
       ctx.assert.equal(viewer.state().tilt, 0, "Front levels the tilt");
 
+      drag3d(viewer, viewer.canvas, centre, 0, 600);
       click($(root, '[data-action="muscle-open"][data-muscle="chest"]'));
       viewer.step(400);
+      ctx.assert.ok(Math.abs(viewer.state().tilt - 60) < 1e-9, `with a muscle open at most 60 degrees (${viewer.state().tilt})`);
       for (const part of [panelOf(root).querySelector("h3"), region(panelOf(root), "muscle-scroll")]) {
         ctx.assert.equal(drag3d(viewer, part, middleOf(part), 0, 200), "all", `a drag down on ${part.tagName} in the sidebar (nothing above to scroll to) does not reach the page`);
       }
@@ -5257,7 +5262,7 @@ rule("body 3d: with a muscle open, a head that shows is at most 24 px below the 
         const meshes = muscle === "traps" ? ["traps", "neck"] : [muscle];
         const m = viewer.boundsOf(meshes);
         const area = stage.clientWidth - sheetOf(root).offsetWidth;
-        ctx.assert.ok(m !== null && m.left >= 8 && m.top >= 8 && m.right <= area - 8 && m.bottom <= stage.clientHeight - 55 - 8, `${muscle} whole, clear of Front/Back (${when}, ${width} px): ${JSON.stringify(m)}`);
+        ctx.assert.ok(m !== null && m.left >= 8 && m.top >= 8 && m.right <= area - 8 && m.bottom <= stage.querySelector(".muscle-steps").getBoundingClientRect().top - stage.getBoundingClientRect().top - 8, `${muscle} whole, clear of the arrows and Front/Back (${when}, ${width} px): ${JSON.stringify(m)}`);
         const head = viewer.boundsOf(["ctx_head"]);
         if (head !== null && head.top > 0.5) ctx.assert.ok(head.top <= 24.5 || m.top <= 9.5, `${muscle}: the head ${head.top} px down (${when}, ${width} px)`);
         return head;
@@ -5266,13 +5271,77 @@ rule("body 3d: with a muscle open, a head that shows is at most 24 px below the 
         click($(root, `[data-action="muscle-open"][data-muscle="${muscle}"]`));
         viewer.step(400);
         const head = check(muscle, "opened");
-        if (muscle === "chest") ctx.assert.ok(head !== null && Math.abs(head.top - 24) <= 1, `the chest leaves 24 px over the head (${head?.top}, ${width} px)`);
+        if (muscle === "chest") ctx.assert.ok(head !== null && head.top <= 25 && head.top >= 8, `the chest leaves at most 24 px over the head (${head?.top}, ${width} px)`);
         drag3d(viewer, viewer.canvas, viewer.pointOn(muscle === "traps" ? "neck" : muscle), 40, 25); // turns and tilts
         viewer.step(400);
         check(muscle, "turned and tilted");
       }
     }, { width, height: 852 });
   }
+});
+
+rule("body 3d: two fingers zoom and do nothing else: the point between them stays there, from 1 to 4 times, back to 1 with Front or another muscle; a tap still picks what is under it, and the figure does not spin while zoomed", async (ctx) => {
+  await with3d(ctx, async ({ root, viewer }) => {
+    const send = (type, id, x, y) => viewer.canvas.dispatchEvent(new PointerEvent(type, { pointerId: id, isPrimary: id === 21, clientX: x, clientY: y, bubbles: true }));
+    const pinch = ({ x, y }, from, to) => {
+      send("pointerdown", 21, x - from, y); send("pointerdown", 22, x + from, y);
+      send("pointermove", 21, x - to, y); send("pointermove", 22, x + to, y);
+      send("pointerup", 21, x - to, y); send("pointerup", 22, x + to, y);
+    };
+    const box = viewer.canvas.getBoundingClientRect();
+    const middle = (ids) => { const b = viewer.boundsOf(ids); return { x: box.left + (b.left + b.right) / 2, y: box.top + (b.top + b.bottom) / 2 }; };
+    const core = middle(["ctx_core"]); // small and in the middle of the stage: no part of it leaves the screen when it is twice as large
+    const [tilt, turn] = [viewer.state().tilt, viewer.state().turn];
+    pinch({ x: core.x, y: core.y + 40 }, 30, 60);
+    viewer.step(16);
+    ctx.assert.deepEqual([viewer.state().pinch[0], viewer.state().tilt, viewer.state().turn], [2, tilt, turn], "twice as large, not turned or tilted");
+    const now = middle(["ctx_core"]);
+    ctx.assert.ok(Math.abs(now.x - core.x) < 2 && Math.abs(now.y - (core.y - 40)) < 2, `what was between the fingers still is (${JSON.stringify([core, now])})`);
+    viewer.step(6000);
+    viewer.step(1000);
+    ctx.assert.equal(viewer.state().idle, 0, "no spin while zoomed");
+    tap3d(viewer, viewer.pointOn("chest"));
+    ctx.assert.equal(viewer.state().selected, "chest", "a tap picks what is drawn there");
+    viewer.step(400);
+    ctx.assert.deepEqual(viewer.state().pinch, [1, 0, 0], "a muscle opens at its own size");
+    pinch(middle(["chest"]), 10, 300);
+    ctx.assert.equal(viewer.state().pinch[0], 4, "at most 4 times");
+    click(action(root, "muscle-next"));
+    viewer.step(400);
+    ctx.assert.deepEqual(viewer.state().pinch, [1, 0, 0], "another muscle starts at its own size too");
+    click(action(root, "muscle-close"));
+    viewer.step(400);
+    pinch({ x: box.left + box.width / 2, y: box.top + box.height / 2 }, 60, 20);
+    ctx.assert.deepEqual(viewer.state().pinch, [1, 0, 0], "never smaller than the whole figure");
+    pinch({ x: box.left + 20, y: box.top + box.height / 2 }, 30, 60);
+    click($(root, '[data-action="body-view"][data-view="front"]'));
+    viewer.step(400);
+    ctx.assert.deepEqual(viewer.state().pinch, [1, 0, 0], "Front ends the zoom");
+  }, { width: 393, height: 852 });
+});
+
+rule("body 3d: the arrows go to the next and the previous muscle, each one close by, through every muscle and back to the first; their names say where they go; gone with nothing open", async (ctx) => {
+  await with3d(ctx, async ({ root, viewer }) => {
+    const steps = () => $(root, ".muscle-steps");
+    ctx.assert.equal(steps().getBoundingClientRect().height, 0, "no arrows with nothing open");
+    const listed = [...root.querySelectorAll('[data-action="muscle-open"]')].map((item) => item.dataset.muscle);
+    ctx.assert.deepEqual([...MUSCLE_ROUTE].sort(), [...listed].sort(), "every muscle once");
+    click($(root, '[data-action="muscle-open"][data-muscle="chest"]'));
+    viewer.step(400);
+    for (const item of steps().children) { const b = item.getBoundingClientRect(); ctx.assert.ok(b.width >= 44 && b.height >= 44, "large enough to touch"); }
+    const seen = [];
+    for (let i = 0; i < listed.length; i++) {
+      const says = action(root, "muscle-next").getAttribute("aria-label");
+      click(action(root, "muscle-next"));
+      viewer.step(400);
+      seen.push(viewer.state().selected);
+      ctx.assert.equal(says, `Next muscle: ${panelOf(root).querySelector("h3").textContent}`);
+    }
+    ctx.assert.deepEqual(seen, [...MUSCLE_ROUTE.slice(1), MUSCLE_ROUTE[0]]);
+    click(action(root, "muscle-previous"));
+    viewer.step(400);
+    ctx.assert.equal(viewer.state().selected, MUSCLE_ROUTE.at(-1), "the other way round");
+  }, { width: 320, height: 852 });
 });
 
 rule("body 3d: the sidebar's graph dates are short (\"Nov 20\"), with the year only when the first and last differ", async (ctx) => {

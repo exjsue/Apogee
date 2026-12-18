@@ -24,14 +24,14 @@
 // Layout: the canvas fills the stage. The "body area" is the part of the stage the figure is framed in: all of it with
 // nothing selected, the part left of the caller's sidebar with a muscle selected (attach's areaWidth). With a
 // selection the camera is solved so the whole selected muscle (every mesh of it, both sides) fits the body area with
-// FIT_MARGIN on each side and RESERVE_BELOW kept for the Front/Back buttons, at any turn and tilt.
+// FIT_MARGIN on each side and room kept for the buttons under it (attach's reserveBelow), at any turn and tilt.
 //
 // Motion (Alloy README): enter 380 ms focus (yaw -8 degrees to 0, scale 0.97 to 1) with the 620 ms status spread from
 // the first frame; open 340 ms focus, switch 210 ms focus, close 260 ms focus; selection and dimming 180 ms standard in,
 // 260 ms standard out; Front/Back 300 ms focus, shortest way; status change 200 ms, clear 180 ms standard; idle spin
 // 4 degrees a second at half the frame rate, with nothing selected, after 4 s without input, 250 ms smooth ramp;
-// a one-finger drag turns (sideways) and tilts (up and down, more gently), two fingers tilt, to +/-30 degrees, direct;
-// Front/Back also level the tilt. Every change starts from the current value. Reduced motion makes all of it
+// a one-finger drag turns (sideways) and tilts (up and down, more gently), almost to straight above and below; two
+// fingers zoom, and what is between them stays between them; Front/Back also level the tilt and end the zoom. Every change starts from the current value. Reduced motion makes all of it
 // immediate and turns the idle spin off.
 
 export const STATUS_OF_POSITION = Object.freeze({ below: "under", within: "in", above: "over" });
@@ -155,7 +155,9 @@ export async function decodePng(bytes) {
 // Alloy README colours, sRGB hex; the shader mixes in linear RGB and encodes to sRGB once at the end.
 const STATUS_COLOURS = { under: "467ED0", in: "22B6A0", over: "A55E88" };
 const SILVER = "D2D7DE";
-const LIGHT_CONTEXT = ["ctx_shins", "ctx_joints"]; // #BFC3CA; the other context meshes #8996A5
+// Everything that is not a muscle to train (head, hands, feet, shins, joints, core): clearly darker than an untrained
+// muscle, so that nobody expects a tap on it to do something.
+const CONTEXT = "3E444D";
 const STATUS_EDGE = 0.75; // the status share at a muscle's border; full from _FADE 1/6 in (the README's softer rim)
 const DIM = 0.855;
 const SILVER_FADE = 0.8; // with a muscle selected, the others fade this far to silver (and back on close)
@@ -173,14 +175,13 @@ const REF_DISTANCE = 4.64; // the closed view puts the feet where this distance,
 const TOP_CLEAR = 56; // CSS px kept above the closed view's head for "Choose a muscle" (6 + 44 px) and a 6 px gap
 const REACH = 0.4637; // the model's largest horizontal distance from the turning axis
 const FIT_MARGIN = 9; // CSS px around a selected muscle
-const RESERVE_BELOW = 55; // CSS px under the figure for the Front/Back buttons
 const HEAD_GAP = 24; // CSS px: with a muscle selected, the most room left above the head
 const PICK_REACH = 22; // CSS px: a tap that misses takes the nearest visible muscle this close
 const TAP_SLOP_PX = 6;
 const DRAG_RADIANS_PER_PX = 0.012;
-// One-finger tilt: half the turning rate, and up-and-down movement up to TILT_DEAD times the sideways movement is
+// One-finger tilt: gentler than turning, and up-and-down movement up to TILT_DEAD times the sideways movement is
 // ignored, so a mostly sideways drag turns without wobbling.
-const DRAG_TILT_PER_PX = DRAG_RADIANS_PER_PX / 2;
+const DRAG_TILT_PER_PX = 0.008;
 const TILT_DEAD = 0.4;
 const ENTER_MS = 380, ENTER_YAW = -8 * DEG, ENTER_SCALE = 0.97;
 const SPREAD_MS = 620;
@@ -190,8 +191,9 @@ const STATUS_MS = 200, CLEAR_MS = 180;
 const IDLE_SPEED = 4 * DEG; // per second
 const IDLE_AFTER_MS = 4000, IDLE_RAMP_MS = 250;
 const MAX_ZOOM = 2.8;
-const TILT_MAX = 30 * DEG;
-const TILT_GAIN = 3; // 1 is half the screen height to 30 degrees at zoom 1; divided by the zoom
+const TILT_MAX = 85 * DEG; // almost straight above and below; past that the figure would turn over
+const TILT_MAX_OPEN = 60 * DEG; // with a muscle open: steeper, the camera this close would be inside the head or the feet
+const PINCH_MAX = 4, PINCH_MIN_OPEN = 0.6; // how far two fingers zoom, against the view the camera solved; no smaller than 1 with nothing open
 // Muscle on screen: "already visible" if its id-pass area at this yaw is at least VISIBLE_SHARE of its best yaw's;
 // otherwise turn the shortest way to the nearest yaw with at least SHOW_SHARE.
 const VISIBLE_SHARE = 0.5, SHOW_SHARE = 0.8;
@@ -260,7 +262,7 @@ function createViewer(THREE, parts, lookup) {
   };
   setTaps();
 
-  // One mesh. kind: 0 muscle, 1 light context (shins, joints), 2 other context. Its code in the id target is its index + 1.
+  // One mesh. kind: 0 muscle, 1 context. Its code in the id target is its index + 1.
   const material = (code, kind, group) => new THREE.ShaderMaterial({
     uniforms: {
       ...shared, code: { value: code }, kind: { value: kind }, group: { value: new THREE.Vector2(...group) },
@@ -294,8 +296,7 @@ function createViewer(THREE, parts, lookup) {
         if (idPass > 0.5) { gl_FragColor = vec4(code / 255.0, 0.0, 0.0, 1.0); return; }
         vec3 L = texture2D(lut, 0.5 + 0.496 * normalize(vNormal).xy).rgb;
         vec3 base;
-        if (kind > 1.5) base = ${vec("8996A5")};
-        else if (kind > 0.5) base = ${vec("BFC3CA")};
+        if (kind > 0.5) base = ${vec(CONTEXT)};
         else {
           float spread = H((H(spreadU) - 0.74 * (1.0 - vFade)) / 0.26);
           base = mix(statusBase(fromColor, fromOn, spread), statusBase(toColor, toOn, spread), statusMix);
@@ -363,7 +364,7 @@ function createViewer(THREE, parts, lookup) {
     geometry.setAttribute("seam", new THREE.BufferAttribute(part.seam, 1));
     geometry.setIndex(new THREE.BufferAttribute(part.index, 1));
     const group = meshesOf(muscleOfMesh(part.id)).map((id) => codeOf.get(id) ?? -1);
-    const kind = LIGHT_CONTEXT.includes(part.id) ? 1 : part.id.startsWith("ctx_") ? 2 : 0;
+    const kind = part.id.startsWith("ctx_") ? 1 : 0;
     const mesh = new THREE.Mesh(geometry, material(index + 1, kind, [group[0], group[1] ?? group[0]]));
     mesh.name = part.id;
     mesh.userData.status = null; // the status shown: "under", "in", "over" or null
@@ -406,6 +407,20 @@ function createViewer(THREE, parts, lookup) {
 
   const turn = { value: 0 }; // yaw, radians: drag, Front/Back, idle spin, turning to show a muscle
   const lean = { value: 0 }; // tilt, radians: set directly by a drag, levelled by Front/Back
+  // The two-finger zoom, on top of the solved view: the picture enlarged by `zoom` and moved by x, y (in half-widths and
+  // half-heights of the body area). plain leaves it out, for what is measured on the solved view.
+  const pinch = { zoom: { value: 1 }, x: { value: 0 }, y: { value: 0 } };
+  let plain = false;
+  const setPinch = (zoom, x, y) => {
+    const z = Math.max(selected === null ? 1 : PINCH_MIN_OPEN, Math.min(PINCH_MAX, zoom));
+    const room = Math.max(0, z - 1); // the picture never leaves an empty edge
+    settle(pinch.zoom, z);
+    settle(pinch.x, Math.max(-room, Math.min(room, x)));
+    settle(pinch.y, Math.max(-room, Math.min(room, y)));
+  };
+  function endPinch(ms) {
+    for (const [v, to] of [[pinch.zoom, 1], [pinch.x, 0], [pinch.y, 0]]) if (v.value !== to || motion.has(v)) animate(v, to, ms, FOCUS);
+  }
   const loadIn = { value: 0 }; // 0 to 1: yaw ENTER_YAW to 0 and scale ENTER_SCALE to 1
   const area = { value: 1 }; // the body area's width, CSS px
   // The framing moves from where it was (origin: { t, d }) to the goal of the moment (the selection's fit at the current
@@ -419,7 +434,7 @@ function createViewer(THREE, parts, lookup) {
   let loaded = false;
   let reference = null; // for the reference renders: { position, target, shadow }
   let stageW = 1, stageH = 1; // CSS px
-  let areaWidth = () => stageW;
+  let areaWidth = () => stageW, reserveBelow = () => 0;
 
   const spreadAt = (t) => (reducedMotion.matches ? 1 : spreadStart === null ? 0 : clamp01((t - spreadStart) / SPREAD_MS));
 
@@ -447,7 +462,7 @@ function createViewer(THREE, parts, lookup) {
     return rect;
   }
   // The camera that fits the selected meshes in the body area: their projected rectangle centred in what is left after
-  // FIT_MARGIN on every side and RESERVE_BELOW, as large as fits, at most MAX_ZOOM times the closed view.
+  // FIT_MARGIN on every side and the caller's reserveBelow, as large as fits, at most MAX_ZOOM times the closed view.
   const selectionVertices = new Map(); // muscle -> Float32Array of all its meshes' positions
   function fitView(muscle, yaw, width) {
     if (!selectionVertices.has(muscle)) {
@@ -458,7 +473,7 @@ function createViewer(THREE, parts, lookup) {
     }
     const vertices = selectionVertices.get(muscle);
     const focal = stageH / 2 / tanHalf;
-    const allow = [FIT_MARGIN, FIT_MARGIN, width - FIT_MARGIN, stageH - RESERVE_BELOW - FIT_MARGIN];
+    const allow = [FIT_MARGIN, FIT_MARGIN, width - FIT_MARGIN, stageH - reserveBelow() - FIT_MARGIN];
     const nearest = closedView(stageW).d / MAX_ZOOM;
     const [cp, sp] = [Math.cos(lean.value), Math.sin(lean.value)];
     const box = new THREE.Box3().setFromArray(vertices);
@@ -518,9 +533,10 @@ function createViewer(THREE, parts, lookup) {
     const radius = Math.hypot(view.t[0], view.t[1] - 1, view.t[2]) + 1.1; // the figure lies within 1.1 of (0, 1, 0)
     Object.assign(camera, { aspect: width / stageH, near: Math.max(0.01, view.d - radius), far: view.d + radius });
     camera.updateProjectionMatrix();
-    const s = ENTER_SCALE + (1 - ENTER_SCALE) * loadIn.value;
+    const [zoom, x, y] = plain ? [1, 0, 0] : [pinch.zoom.value, pinch.x.value, pinch.y.value];
+    const s = (ENTER_SCALE + (1 - ENTER_SCALE) * loadIn.value) * zoom;
     const a = width / stageW;
-    camera.projectionMatrix.premultiply(place.set(s * a, 0, 0, a - 1, 0, s, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1));
+    camera.projectionMatrix.premultiply(place.set(s * a, 0, 0, a * (1 + x) - 1, 0, s, 0, y, 0, 0, 1, 0, 0, 0, 0, 1));
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     shown = view;
   }
@@ -547,22 +563,27 @@ function createViewer(THREE, parts, lookup) {
     const refX = (x) => (x - 0.5) * REF_ASPECT * stageH;
     if (soleOffsets === null) {
       const [yaw, was] = [body.rotation.y, shown];
+      const tilted = lean.value;
+      [plain, lean.value] = [true, 0];
       applyView(0, closedView(stageW), stageW);
       const [l, r] = soleScreen(stageW);
       const [big, left, right] = SHADOWS.level;
       soleOffsets = { big: [refX(big[0]) - (l.x + r.x) / 2, big[1] * stageH - (l.y + r.y) / 2], left: [refX(left[0]) - l.x, left[1] * stageH - l.y],
         right: [refX(right[0]) - r.x, right[1] * stageH - r.y], scale: (l.scale + r.scale) / 2 };
+      [plain, lean.value] = [false, tilted];
       applyView(yaw, was);
     }
     const feet = soleScreen(width).sort((a, b) => a.x - b.x);
-    const s = (feet[0].scale + feet[1].scale) / 2 / soleOffsets.scale;
+    const s = (feet[0].scale + feet[1].scale) / 2 / soleOffsets.scale * pinch.zoom.value;
+    // Seen from above the shadows open up from thin ellipses towards circles; from below there is no floor to see.
+    const above = Math.max(0, Math.sin(lean.value)), floor = clamp01(1 + lean.value / (20 * DEG));
     const t = clamp01(Math.abs(Math.sin(body.rotation.y)) / Math.sin(ANGLE_YAW * DEG));
     const set = SHADOWS.level.map((e, i) => e.map((x, j) => x + (SHADOWS.angle[i][j] - x) * t));
     const centres = [[(feet[0].x + feet[1].x) / 2, (feet[0].y + feet[1].y) / 2, soleOffsets.big], [feet[0].x, feet[0].y, soleOffsets.left], [feet[1].x, feet[1].y, soleOffsets.right]];
     const inside = feet.reduce((v, f) => Math.min(v, clamp01((stageH * 1.06 - f.y) / (stageH * 0.08)), clamp01((f.x + 0.56 * width) / (0.08 * width)), clamp01((0.56 * width - f.x) / (0.08 * width))), 1);
     centres.forEach(([x, y, offset], i) => {
-      shadow.value.set([(width / 2 + x + offset[0] * s) / width, (y + offset[1] * s) / stageH, (set[i][2] * REF_ASPECT * stageH * s) / width, set[i][3] * s], i * 4);
-      shadowStrength.value[i] = set[i][4] * inside;
+      shadow.value.set([(width / 2 + x + offset[0] * s) / width, (y + offset[1] * s) / stageH, (set[i][2] * REF_ASPECT * stageH * s) / width, (set[i][3] + (set[i][2] * REF_ASPECT - set[i][3]) * above) * s], i * 4);
+      shadowStrength.value[i] = set[i][4] * inside * floor;
     });
   }
 
@@ -577,7 +598,7 @@ function createViewer(THREE, parts, lookup) {
     requestAnimationFrame(() => { scheduled = false; tick(now()); });
   }
   const requestRender = () => { dirty = true; wake(); };
-  const canIdle = () => selected === null && pointers.size === 0 && !reducedMotion.matches && loadIn.value === 1;
+  const canIdle = () => selected === null && pointers.size === 0 && pinch.zoom.value === 1 && !reducedMotion.matches && loadIn.value === 1;
   const stopIdle = () => { lastInteraction = now(); settle(idle, 0); }; // any interaction: at once, no ramp down
   function tick(t) {
     if (!live()) { lastTick = null; clearTimeout(idleTimer); return; } // picked up again by attach or the page showing
@@ -659,7 +680,7 @@ function createViewer(THREE, parts, lookup) {
     const target = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     const pixels = new Uint8Array(w * h * 4);
     const [tilt, yaw, entered, was] = [lean.value, turn.value, loadIn.value, shown];
-    [lean.value, loadIn.value] = [0, 1];
+    [lean.value, loadIn.value, plain] = [0, 1, true];
     const counts = [];
     for (let step = 0; step < 36; step++) {
       applyView(step * 10 * DEG, closedView(stageW), stageW);
@@ -670,7 +691,7 @@ function createViewer(THREE, parts, lookup) {
       counts.push(row);
     }
     target.dispose();
-    [lean.value, loadIn.value] = [tilt, entered];
+    [lean.value, loadIn.value, plain] = [tilt, entered, false];
     applyView(yaw, was);
     return counts;
   }
@@ -750,7 +771,11 @@ function createViewer(THREE, parts, lookup) {
     }
     animate(shared.dim, muscle === null ? 0 : 1, muscle === null ? SELECT_OUT_MS : SELECT_IN_MS, STANDARD);
     const ms = muscle === null ? CLOSE_MS : was === null ? OPEN_MS : SWITCH_MS;
-    if (muscle !== null) turnToShow(muscle, ms);
+    endPinch(ms);
+    if (muscle !== null) {
+      if (Math.abs(lean.value) > TILT_MAX_OPEN) animate(lean, Math.sign(lean.value) * TILT_MAX_OPEN, ms, FOCUS);
+      turnToShow(muscle, ms);
+    }
     animate(area, muscle === null ? stageW : areaWidth(), ms, FOCUS);
     reframe(ms);
   }
@@ -761,6 +786,7 @@ function createViewer(THREE, parts, lookup) {
     const from = turnGoal();
     animate(turn, from + wrap((view === "back" ? Math.PI : 0) - from), TURN_MS, FOCUS);
     animate(lean, 0, TURN_MS, FOCUS);
+    endPinch(TURN_MS);
   }
 
   // Reads the id target around a point (client coordinates) and returns the code of the nearest muscle pixel within
@@ -796,29 +822,43 @@ function createViewer(THREE, parts, lookup) {
 
   // One finger: a sideways drag turns and an up-and-down drag tilts (DRAG_TILT_PER_PX, TILT_DEAD); a press that moves
   // less than TAP_SLOP_PX is a tap. The page does not scroll under it (the Body view stops the touch, except on a screen
-  // too short to scroll past the stage, where the browser takes a vertical swipe and cancels the pointer). Two fingers:
-  // vertical movement of their average tilts, TILT_GAIN times (half the screen height to 30 degrees) divided by the
-  // zoom. Tilt is clamped, no momentum. Any pointer stops the idle spin at once and ends the entrance where it is.
-  let press = null, tilt = null, onPick = () => {};
-  const averageY = () => [...pointers.values()].reduce((sum, y) => sum + y, 0) / pointers.size;
-  const zoomNow = () => closedView(stageW).d / shown.d;
-  const clampTilt = (x) => Math.max(-TILT_MAX, Math.min(TILT_MAX, x));
+  // too short to scroll past the stage, where the browser takes a vertical swipe and cancels the pointer). Two fingers
+  // zoom and nothing else: the point between them stays between them. Both are clamped, no momentum. Any pointer stops the idle spin at once and ends the entrance where it is.
+  let press = null, spread = null, onPick = () => {};
+  // The first two fingers: how far apart, and the point between them in the body area, -1 to 1 from its middle, up positive.
+  const fingers = () => {
+    const [a, b] = [...pointers.values()];
+    const box = canvas.getBoundingClientRect();
+    return { apart: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), x: ((a.x + b.x) / 2 - box.left) / area.value * 2 - 1, y: 1 - ((a.y + b.y) / 2 - box.top) / stageH * 2 };
+  };
+  const startSpread = () => {
+    const at = fingers(), zoom = pinch.zoom.value;
+    spread = { apart: at.apart, zoom, x: (at.x - pinch.x.value) / zoom, y: (at.y - pinch.y.value) / zoom }; // x, y: the point of the unzoomed picture under them
+  };
+  const clampTilt = (x) => {
+    const most = selected === null ? TILT_MAX : TILT_MAX_OPEN;
+    return Math.max(-most, Math.min(most, x));
+  };
   canvas.addEventListener("pointerdown", (event) => {
     stopIdle();
     if (loadIn.value < 1) { turn.value += ENTER_YAW * (1 - loadIn.value); settle(loadIn, 1); }
     motion.delete(turn); // a press takes the turn and the tilt over (Front/Back or turning to show a muscle)
     motion.delete(lean);
-    pointers.set(event.pointerId, event.clientY);
+    for (const v of Object.values(pinch)) motion.delete(v);
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     try { canvas.setPointerCapture(event.pointerId); } catch { /* a synthetic test pointer cannot be captured */ }
     if (pointers.size === 1) press = { x: event.clientX, y: event.clientY, angle: turn.value, pitch: lean.value, dragged: false, id: event.pointerId };
-    else { press = null; tilt = { y: averageY(), pitch: lean.value }; }
+    else { press = null; startSpread(); }
   });
   canvas.addEventListener("pointermove", (event) => {
     if (!pointers.has(event.pointerId)) return;
-    pointers.set(event.pointerId, event.clientY);
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     lastInteraction = now();
-    if (tilt !== null) {
-      settle(lean, clampTilt(tilt.pitch + (averageY() - tilt.y) / (innerHeight / 2) * TILT_MAX * TILT_GAIN / zoomNow()));
+    if (spread !== null) {
+      if (pointers.size < 2) return;
+      const at = fingers();
+      const zoom = Math.max(selected === null ? 1 : PINCH_MIN_OPEN, Math.min(PINCH_MAX, spread.zoom * at.apart / spread.apart));
+      setPinch(zoom, at.x - spread.x * zoom, at.y - spread.y * zoom);
       requestRender();
       return;
     }
@@ -834,7 +874,8 @@ function createViewer(THREE, parts, lookup) {
   const release = (event) => {
     pointers.delete(event.pointerId);
     lastInteraction = now();
-    if (pointers.size === 0) tilt = null; // one finger left after a tilt neither turns nor taps
+    if (pointers.size === 0) spread = null; // one finger left after a zoom neither turns nor taps
+    else if (spread !== null && pointers.size > 1) startSpread(); // a third finger went: on from here
     wake(); // the idle spin's 4 s wait starts now
   };
   canvas.addEventListener("pointerup", (event) => {
@@ -846,7 +887,7 @@ function createViewer(THREE, parts, lookup) {
     if (wasTap) onPick(pick(event.clientX, event.clientY));
   });
   canvas.addEventListener("pointercancel", (event) => { if (pointers.has(event.pointerId)) release(event); press = null; });
-  // Two fingers are the tilt, not a page scroll or zoom (one finger: see above).
+  // Two fingers zoom the figure, not the page, and never scroll it (one finger: see above).
   canvas.addEventListener("touchmove", (event) => { if (event.touches.length > 1) event.preventDefault(); }, { passive: false });
   canvas.addEventListener("gesturestart", (event) => event.preventDefault()); // older iOS Safari pinch-zooms the page otherwise
 
@@ -884,15 +925,16 @@ function createViewer(THREE, parts, lookup) {
     canvas,
     get gone() { return gone; },
     // Puts the canvas into `stage` (moving it from any earlier stage) and draws there. onPick(muscle or null) is
-    // called for a tap; onLost when the context is gone for good; areaWidth() gives the body area's width (CSS px) with
-    // a muscle selected; onSide(side, quiet) when the side facing the viewer changes (reportSide), and once at the next
+    // called for a tap; onLost when the context is gone for good; areaWidth() gives the body area's width and
+    // reserveBelow() the room for the buttons at its foot (CSS px) with a muscle selected; onSide(side, quiet) when the side facing the viewer changes (reportSide), and once at the next
     // frame. All replace the earlier attach's.
-    attach(stageElement, { label, onPick: pickHandler, onLost, areaWidth: width, onSide: sideHandler }) {
+    attach(stageElement, { label, onPick: pickHandler, onLost, areaWidth: width, reserveBelow: below, onSide: sideHandler }) {
       onPick = pickHandler;
       onGone = onLost;
       onSide = sideHandler ?? (() => {});
       sideShown = sideSaid = null;
       areaWidth = width ?? (() => stageW);
+      reserveBelow = below ?? (() => 0);
       canvas.setAttribute("aria-label", label);
       if (container !== stageElement) {
         observer.disconnect();
@@ -914,7 +956,7 @@ function createViewer(THREE, parts, lookup) {
     stats: () => ({ renderers, draws, drawing: scheduled, loaded, frameGap, drawMs }),
     // zoom: against the closed view, as of now; framed: the meshes the camera fits; status: [under, in range, over].
     state: () => ({
-      loadIn: loadIn.value, turn: turn.value / DEG, tilt: lean.value / DEG, area: area.value, idle: idle.value, selected, dim: shared.dim.value, spread: spreadAt(now()),
+      loadIn: loadIn.value, turn: turn.value / DEG, tilt: lean.value / DEG, pinch: [pinch.zoom.value, pinch.x.value, pinch.y.value], area: area.value, idle: idle.value, selected, dim: shared.dim.value, spread: spreadAt(now()),
       zoom: closedView(stageW).d / currentView(turn.value).d, zoomTarget: closedView(stageW).d / goal(turnGoal()).d,
       framed: selected === null ? null : meshesOf(selected).sort(),
       weights: Object.fromEntries(selectable.map((m) => [m.name, m.material.uniforms.selected.value]).filter(([, w]) => w > 0)),
