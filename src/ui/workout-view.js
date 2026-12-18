@@ -6,7 +6,7 @@ import { h, button, exerciseHeading, setMark } from "./dom.js";
 import { svgIcon, equipmentIcon } from "./svg-icon.js";
 import { setNumbers } from "../domain/workout-plan.js";
 import { ALL_MUSCLES, ALL_EQUIPMENT, NAME_MAX_LENGTH } from "../domain/model.js";
-import { formatLabel, formatSetWeight, formatDateTime, formatCount, formatSetLine } from "../domain/format.js";
+import { formatLabel, formatSetWeight, formatDateTime, formatDateParts, formatCount, formatSetLine } from "../domain/format.js";
 import { NAME_TAKEN } from "../domain/exercise-names.js";
 import { isRunning } from "../domain/rest-timer.js";
 import { exerciseBlocks, startTicker, stopTicker, perform } from "./set-rows.js";
@@ -639,6 +639,21 @@ function templatesSection(ctx, templates) {
     { class: "card", "aria-label": "Templates", "data-region": "templates", "data-flow": "templates" },
     h("h2", { tabindex: "-1", "data-region": "templates-heading" }, "Templates"),
     h("ul", { class: "history-list" }, templates.map((template) => templateItem(ctx, template, templates.length === 1))),
+  );
+}
+
+// This month at a glance: the days with a finished workout have a dumbbell under their number. Nothing in it can be
+// tapped. A screen reader gets one sentence instead of 31 numbers.
+function monthSection({ blanks, days, date }) {
+  const { month } = formatDateParts(date);
+  const trained = days.filter((day) => day.trained).map((day) => day.day);
+  const cell = ({ day, trained: done, when }) => h("div", { class: `month-day is-${when}${done ? " is-trained" : ""}` }, String(day), done ? svgIcon("dumbbell", { size: 16 }) : null);
+  return h(
+    "section",
+    { class: "month", "aria-label": "This month", "data-region": "month", "data-flow": "month" },
+    h("h2", {}, month),
+    h("p", { class: "visually-hidden", "data-region": "month-text" }, trained.length === 0 ? "No workouts yet this month." : `Workouts on ${formatCount(trained.length, "day")}: ${trained.join(", ")}.`),
+    h("div", { class: "month-days", "aria-hidden": "true" }, Array.from({ length: blanks }, () => h("span")), days.map(cell)),
   );
 }
 
@@ -1626,6 +1641,7 @@ export async function renderLogView(ctx) {
   // The unchecked-sets question is dropped the same way once nothing is left unchecked.
   if (!open || session.plannedCount === 0) log.confirmFinish = false;
   const templates = await ctx.services.logger.listTemplates();
+  const month = session.status.kind === "none" && session.blocks.length === 0 ? await ctx.services.logger.getMonth() : null;
   const view = h("section", { class: "view", "aria-label": "New", "data-flows": "" });
   // The notice and the error line: drawn inside the picker sheet while it is open (the page behind it is inert, and
   // "Show it again" must stay reachable), otherwise at the top of the view.
@@ -1673,6 +1689,8 @@ export async function renderLogView(ctx) {
   view.append(area.opener);
   if (session.status.kind === "none") {
     if (templates.length > 0) view.append(templatesSection(ctx, templates));
+    // Last, under what starts a workout; gone as soon as an exercise is chosen.
+    if (month !== null) view.append(monthSection(month));
   } else if (log.confirmDiscard) view.append(discardConfirm(ctx, session.loggedCount));
   else if (!log.confirmFinish && !log.confirmFinishLogged) view.append(discardButton(ctx));
   if (area.sheet !== null) {

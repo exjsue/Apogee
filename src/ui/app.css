@@ -1440,6 +1440,14 @@ button.quiet-danger { display: block; margin: 20px auto 0; border-color: transpa
 
 /* Templates: the name and Start on one line, the rest behind the three-dot button. */
 section.card:is([data-region="templates"], .was-templates) { margin-top: 28px; padding: 0; border: 0; background: none; }
+/* This month on the New tab: seven columns from Sunday; a day with a workout is a disc with a dumbbell under its number. */
+.month { margin-top: 28px; }
+.month-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 6px; justify-items: center; margin-top: 12px; }
+.month-day { display: flex; flex-direction: column; align-items: center; justify-content: center; width: min(44px, 100% - 4px); aspect-ratio: 1; border: 1px solid transparent; border-radius: 50%; color: var(--text-secondary); font-size: 1rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.month-day.is-future { color: var(--muted); }
+.month-day.is-today { border-color: var(--line-strong); color: var(--text); }
+.month-day.is-trained { background: var(--surface-active); color: var(--text); font-weight: 600; }
+.month-day .icon { margin: -2px 0 -4px; /* the drawing fills only the middle of its box: this puts as much room over the number as under the dumbbell */ stroke-width: 2.25; }
 .template-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 4px; align-items: center; padding: 10px 0; border-top: 1px solid var(--divider); }
 .history-list li.template-row { margin: 0; }
 .template-row .pick-name { grid-column: 1; font-size: 1.125rem; overflow-wrap: anywhere; }

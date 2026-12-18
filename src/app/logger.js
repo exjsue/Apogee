@@ -2,6 +2,7 @@
 // Everything that decides, validates or calculates for the logging screens
 // lives here or in the domain and storage modules, never in src/ui.
 
+import { monthDays } from "../domain/month-days.js";
 import { createWorkout, createWorkoutEntry, createWorkSet, createExercise, workoutNameFromText } from "../domain/model.js";
 import { parseDecimal, parseWholeNumber } from "../domain/format.js";
 import { searchExercises, groupExercises } from "../domain/search.js";
@@ -788,6 +789,12 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     return (await store.listWorkoutSummaries()).filter((workout) => workout.endedAt !== null);
   }
 
+  // This month's days, with the ones a finished workout started on (src/domain/month-days.js), and a date in that month.
+  async function getMonth() {
+    const now = nowDate();
+    return { ...monthDays(await store.listWorkouts(), now), date: now.toISOString() };
+  }
+
   // Deletes a FINISHED workout with its entries and sets, in one transaction.
   // An unfinished workout is refused (that is what Discard is for), and so is
   // an unknown id. Checking and deleting are two transactions, which is safe
@@ -960,6 +967,7 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     findLastUsed,
     findRecentExercises,
     getHistory,
+    getMonth,
     getMuscleStatus,
     getRecords,
     deleteFinishedWorkout,

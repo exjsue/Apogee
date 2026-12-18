@@ -286,6 +286,7 @@ export function flow(host, before) {
   const opened = [...root.querySelectorAll("[data-fold]")].filter((part) => before.folds.get(part.dataset.fold)?.rect.height === 0 && placeIn(part).height > 0);
   const shift = new Map(); // how far from its new place each part is drawn at the start, its parents' share included
   const moves = [];
+  const along = new Map(); // new parts that come up with the part above them, and from how far
   let arrived = 0;
   const far = new Set(); // keys of parts that went far below the screen
   const fresh = new Set(); // new parts; what is in them comes in with them
@@ -300,8 +301,11 @@ export function flow(host, before) {
       if (!part.matches(".entry, .past-set")) {
         if (part.dataset.anim === undefined) play(part, { opacity: [0, 1] }, 200, OUT, { delay: 60, fill: "backwards" });
         // What it stands under is coming up from below: it comes along, or that would slide over it.
-        const above = moves.find((move) => move.part === part.previousElementSibling);
-        if (above !== undefined && above.by > 0 && above.to === undefined) play(part, { transform: [`translateY(${above.by}px)`, "none"] }, MS.flow, SHEET);
+        const above = moves.find((move) => move.part === part.previousElementSibling && move.to === undefined)?.by ?? along.get(part.previousElementSibling) ?? 0;
+        if (above > 0) {
+          along.set(part, above); // and so does a new part under this one
+          play(part, { transform: [`translateY(${above}px)`, "none"] }, MS.flow, SHEET);
+        }
       } else play(part, { opacity: [0, 1], transform: ["translateY(10px)", "none"] }, 260, OUT, { delay: 60 + Math.min(arrived++, 10) * STAGGER_MS, fill: "backwards" });
       continue;
     }

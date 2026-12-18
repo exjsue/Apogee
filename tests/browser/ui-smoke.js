@@ -2748,6 +2748,50 @@ rule("new tab: the Discard question comes into sight above the tab bar; after it
   }, { width: 390, height: 800, prepare: async (store) => store.saveTemplate({ id: "t-a", name: "Push", exercises: [{ exerciseId: BENCH, setCount: 1 }] }) });
 });
 
+rule("new tab: this month's calendar comes last, with a dumbbell under the number of each day with a finished workout; it goes when an exercise is chosen and comes back after the workout with its day marked", async (ctx) => {
+  const now = new Date();
+  for (const width of [320, 390]) { // the workout made at 390 stays in the rule's database, so 390 comes last
+    await withApp(ctx, async ({ root, frame }) => {
+      const month = await waitFor(() => region(root, "month"), "the calendar");
+      const marked = (of) => [...of.querySelectorAll(".month-day.is-trained")];
+      ctx.assert.equal(month, $(root, ".view").lastElementChild, "under the templates");
+      ctx.assert.equal($(month, "h2").textContent, new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(now));
+      const days = [...month.querySelectorAll(".month-day")];
+      ctx.assert.deepEqual(days.map((day) => Number(day.textContent)), Array.from({ length: new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() }, (_, i) => i + 1));
+      ctx.assert.deepEqual(marked(month).map((day) => day.textContent), ["1"]);
+      ctx.assert.equal(region(root, "month-text").textContent, "Workouts on 1 day: 1.");
+      ctx.assert.equal($(month, ".month-days").getAttribute("aria-hidden"), "true");
+      ctx.assert.deepEqual([...month.querySelectorAll(".is-today")].map((day) => day.textContent), [String(now.getDate())]);
+      const column = (day) => Math.round((day.getBoundingClientRect().left + day.getBoundingClientRect().width / 2 - $(month, ".month-days").getBoundingClientRect().left) / ($(month, ".month-days").clientWidth / 7) - 0.5);
+      for (const day of [1, 2, days.length]) ctx.assert.equal(column(days[day - 1]), new Date(now.getFullYear(), now.getMonth(), day).getDay(), `the ${day} is under its weekday`);
+      const [disc, icon] = [marked(month)[0].getBoundingClientRect(), marked(month)[0].querySelector("svg").getBoundingClientRect()];
+      ctx.assert.ok(icon.top > disc.top + disc.height / 2 - 2 && icon.bottom < disc.bottom && Math.abs(icon.left + icon.width / 2 - disc.left - disc.width / 2) < 1, "the dumbbell is under the number, in the disc");
+      const box = month.getBoundingClientRect();
+      ctx.assert.ok(days.every((day) => day.getBoundingClientRect().left >= box.left - 0.5 && day.getBoundingClientRect().right <= box.right + 0.5), "nothing sticks out");
+      if (width === 320) return;
+      await pickExercise(root, "bench", BENCH);
+      ctx.assert.equal(region(root, "month"), null, "gone once an exercise is chosen");
+      await logOneSet(root, "8", "100", "kg");
+      ctx.assert.equal(region(root, "month"), null);
+      click(action(root, "finish"));
+      const again = await waitFor(() => { const yes = action(root, "confirm-finish-logged") ?? action(root, "confirm-finish"); if (yes) click(yes); return region(root, "month"); }, "the calendar again");
+      ctx.assert.deepEqual(marked(again).map((day) => day.textContent), [...new Set(["1", String(now.getDate())])]);
+      await waitFor(() => noPictures(frame.contentDocument), "nothing left");
+    }, {
+      width,
+      prepare: async (store) => {
+        const at = new Date(now.getFullYear(), now.getMonth(), 1, 0, 1);
+        let time = at.getTime();
+        const logger = createLogger(store, { now: () => new Date(time) });
+        await logger.logSet({ exerciseId: BENCH, reps: 5, weight: 100, weightUnit: "kg" });
+        time += 1000;
+        await logger.finishWorkout();
+        await store.saveTemplate({ id: "t-a", name: "Push", exercises: [{ exerciseId: BENCH, setCount: 1 }] });
+      },
+    });
+  }
+});
+
 rule("templates: the message about a missing name goes as soon as a name is typed, in History and in Rename", async (ctx) => {
   await withApp(ctx, async ({ root }) => {
     const check = async (save) => {
