@@ -24,7 +24,7 @@
 import { h, button } from "./dom.js";
 import { renderBodyDiagram, intensityLines, markSelected } from "./body-diagram.js";
 import { svgIcon } from "./svg-icon.js";
-import { play, slideKnob, MS, OUT, STAGGER_MS } from "./motion.js";
+import { fadeAway, pictureOf, play, showError, slideKnob, MS, OUT, STAGGER_MS } from "./motion.js";
 import { BODY_REGIONS } from "./body-regions.js";
 import { resolveTap } from "./body-hit.js";
 import { statusFromDetails, STATUS_OF_POSITION } from "./body-3d.js";
@@ -120,7 +120,10 @@ function slideUnder(part, change) {
   if (!part.isConnected || win.matchMedia("(prefers-reduced-motion: reduce)").matches) { change(); return; }
   const tops = below.map((element) => element.getBoundingClientRect().top); // with a slide still running, where it is now
   const was = card.offsetHeight;
+  const open = [...part.parentElement.querySelectorAll(".target-fold.is-open")].map((fold) => ({ fold, picture: pictureOf(fold) }));
   change();
+  const closed = open.filter(({ fold }) => !fold.classList.contains("is-open"));
+  for (const { fold, picture } of closed) if (!closed.some((other) => other.fold !== fold && other.fold.contains(fold))) fadeAway(part.ownerDocument.body, picture);
   for (const element of [card, ...below]) for (const running of element.getAnimations()) if (running.id === "slide") running.cancel();
   const now = card.offsetHeight;
   const moves = below.map((element, i) => tops[i] - element.getBoundingClientRect().top);
@@ -161,14 +164,14 @@ function targetEditor(detail, save, label) {
   const reset = button(`Reset to ${TARGET_RANGE.min}–${TARGET_RANGE.max}`, {
     class: "target-line", "data-action": "target-reset", onClick: () => { if (!isDefault()) change({ ...TARGET_RANGE }); },
   });
-  const everywhere = button("Use for every muscle", { class: "target-line", "data-action": "target-all", onClick: () => { slideUnder(editor, () => ask(true)); keep.focus({ preventScroll: true }); } });
+  const everywhere = button("Use for every muscle", { class: "target-line", "data-action": "target-all", onClick: () => { slideUnder(confirm, () => ask(true)); keep.focus({ preventScroll: true }); } });
   const question = h("p", {});
-  const keep = button("Cancel", { "data-action": "target-all-cancel", onClick: () => { slideUnder(editor, () => ask(false)); everywhere.focus({ preventScroll: true }); } });
+  const keep = button("Cancel", { "data-action": "target-all-cancel", onClick: () => { slideUnder(confirm, () => ask(false)); everywhere.focus({ preventScroll: true }); } });
   const confirm = folding({ role: "alertdialog", "aria-label": "Confirm use for every muscle", "data-region": "target-confirm" },
     h("div", { class: "target-confirm" },
       question,
       keep,
-      button("Apply", { class: "primary", "data-action": "target-all-confirm", onClick: () => { slideUnder(editor, () => ask(false)); store(null); everywhere.focus({ preventScroll: true }); } })));
+      button("Apply", { class: "primary", "data-action": "target-all-confirm", onClick: () => { slideUnder(confirm, () => ask(false)); store(null); everywhere.focus({ preventScroll: true }); } })));
   const everywhereRow = folding({}, everywhere);
   function ask(open) {
     if (open) question.textContent = `Use ${range.min}–${range.max} for all ${TARGET_MUSCLES.length} muscles? Your other targets are replaced.`;
@@ -193,15 +196,14 @@ function targetEditor(detail, save, label) {
   function change(next) {
     if (next === null) return;
     range = next;
-    if (!confirm.inert) slideUnder(editor, () => ask(false));
+    if (!confirm.inert) slideUnder(confirm, () => ask(false));
     draw();
     store(muscle);
   }
   function store(which) {
     const wanted = range;
     queue = queue.then(() => save(which, wanted)).then(() => { error.hidden = true; }, (problem) => {
-      error.textContent = `The target was not saved: ${problem.message}`;
-      error.hidden = false;
+      showError(error, `The target was not saved: ${problem.message}`);
       range = { min: detail.target.min, max: detail.target.max }; // what is stored
       draw();
     });

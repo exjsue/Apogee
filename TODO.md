@@ -124,8 +124,12 @@
   - [x] **Verify on iPhone (0.13):** the menu closing; History (open a workout, Back to the same place in the list, open and close exercises, Edit, Delete); Settings sections and kg/lb; Body (another muscle, Front and Back). Passed 2026-12-17, except a blank screen between the list and the create form; fixed in 0.13.1.
   - [x] **Verify on iPhone (0.13.1):** Create, then back, in the picker. The blank screen is gone; the name text jumped, fixed in 0.13.2.
   - [x] **Verify on iPhone (0.13.2):** Create and back in the picker; Edit a workout in History. The exercises in History looked drawn twice, and the editor had no way back at its top; both in 0.13.3.
-  - [ ] **Verify on iPhone (0.13.3):** opening a workout in History; Edit: the bar at the top, Back with and without a change, the width of the Date box.
+  - [x] **Verify on iPhone (0.13.3):** opening a workout in History; Edit: the bar at the top, Back with and without a change, the width of the Date box.
   - [x] The same motion on History, Body and Settings (0.13).
+  - [x] Motion in the whole app (0.15): tabs, reminder, errors, menus, templates, Settings.
+  - [ ] **Verify on iPhone (0.15):** changing tabs, also from Body; the tab bar when the keyboard opens and closes; the menu of an own exercise; a template's Rename and Delete; an error message; finishing a workout.
+- [ ] New tab: a calendar with this month's workouts so far (John, 2026-12-17; he has a reference photo). For later.
+- [ ] A notification or inbox button, where the backup warning and possible later notices live instead of a banner (John, 2026-12-17). For later.
   - [ ] The picker: the three-dot menu of an own exercise still closes at once.
   - [ ] The New tab, History, Body and Settings: buttons, menus, questions, notices and folding sections with the same rules.
 - [ ] Make existing animations smoother and more noticeable (currently 120-160 ms and very subtle). Must still turn off under Reduce Motion. NOTE: John's iPhone has Reduce Motion off, so animations show when testing. Phase 1 (done) covers the tab fade, panels, forms, notices, banners and button press at 200 ms (--motion). Phase 2: A (the set delete button's press dip), B and B2 (the set check's press dip, pop and disc at 200 ms), B3 (the boxes fade in on uncheck) and D1 (the new-row slide at 200 ms) are done. D2 (an exit animation for a deleted set) is dropped: the redraw destroys the old row, so it would be a ghost copy overlapping the row that moved up, which reads as a glitch. C (splash lines) is not started and optional.
@@ -195,7 +199,7 @@
   - [ ] The kneecaps are pointy.
   - [ ] The shoulders look like football pads; they should be clean, natural shoulders.
 - [x] Body 3D: no pale line between the traps and the neck (John, 2026-12-16). Done in code; the model file is unchanged.
-- [ ] **Verify on iPhone (0.14):** the 3D body: tilt to almost above and below, pinch zoom, the arrows, the dark head and hands.
+- [x] **Verify on iPhone (0.14):** the 3D body: tilt to almost above and below, pinch zoom, the arrows, the dark head and hands.
 - [x] Body 3D: more UI, including switching muscles while one is already selected (John, 2026-12-16). Today the sidebar's title is a select that switches (picker in src/ui/body-view.js); find out whether it is hard to notice or does not work on his phone before building more. Done 2026-12-17 (0.14): two arrows under the open muscle.
 - [x] Body 3D: pinch with two fingers to zoom in and out (John, 2026-12-16). Two fingers tilt the figure today (src/ui/body-3d.js), so decide what happens to that gesture; one finger already tilts too. Done 2026-12-17 (0.14).
 - [x] 3D body: the head, the hands and the other parts that cannot be trained should be clearly darker than a muscle that is only untrained. Users tapped the head and hands expecting something to happen (John, 2026-12-16). Done 2026-12-17 (0.14).

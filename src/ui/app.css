@@ -111,7 +111,7 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
 }
 /* On a touch screen the bar gives its room to the keyboard while something is typed. */
 @media (pointer: coarse) {
-  .tabs.is-typing { visibility: hidden; }
+  .tabs.is-typing { visibility: hidden; transform: translateY(110%); }
 }
 
 /* Icons only: the names are in the buttons for screen readers. The active one is white, the rest are grey. */
@@ -536,9 +536,17 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 
   /* switching tabs */
   .view[data-anim="tab"] { animation: fade-in var(--motion-tab) ease-out; }
+  .view[data-from="right"] { animation: from-right 280ms cubic-bezier(0.22, 1, 0.36, 1) 50ms backwards; }
+  .view[data-from="left"] { animation: from-left 280ms cubic-bezier(0.22, 1, 0.36, 1) 50ms backwards; }
+  @keyframes from-right { from { opacity: 0; transform: translateX(24px); } }
+  @keyframes from-left { from { opacity: 0; transform: translateX(-24px); } }
+  .tab { transition: color 180ms ease-out, transform var(--motion) ease-out; }
+  .tabs { transition: transform 220ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s; }
+  .tabs.is-typing { transition-delay: 0s, 220ms; } /* it stays to be seen going down */
 
   /* the three-dot menu, notices, and the questions and forms that open in place (marked by renderNow);
      banners appear when they stop being hidden, and the pull-to-refresh question is created once */
+  .finish-button[data-anim="in"] { animation-delay: 140ms !important; animation-fill-mode: backwards !important; } /* the clock moves out of its place first */
   [data-anim="in"], .banner, .pull-confirm { animation: fade-in var(--motion) ease-out; }
 
   /* a pressed button dips. The set delete button has no visible background, so its dip is deeper
@@ -966,8 +974,8 @@ fieldset.chips { min-width: 0; margin: 0; padding: 0; border: 0; }
 .target-step[aria-disabled="true"] .icon { opacity: 0.3; }
 .target-card button.target-line { display: block; width: 100%; min-height: 44px; padding: 8px 12px; border-top: 1px solid var(--line); border-radius: 0; text-align: left; }
 .target-card button.target-line:active { background: #ffffff14; }
-.target-card button[data-action="target-reset"] { color: var(--text-secondary); }
-.target-card button[data-action="target-reset"][aria-disabled="true"] { color: var(--line-strong); background: none; }
+.target-card button:is([data-action="target-reset"], .was-target-reset) { color: var(--text-secondary); }
+.target-card button:is([data-action="target-reset"], .was-target-reset)[aria-disabled="true"] { color: var(--line-strong); background: none; }
 .target-card button:focus-visible { outline-offset: -3px; }
 .target-confirm { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
 .muscle-panel .target-confirm p { grid-column: 1 / -1; margin: 0; font-size: 13px; line-height: 18px; }
@@ -1032,9 +1040,9 @@ fieldset.chips { min-width: 0; margin: 0; padding: 0; border: 0; }
 .muscle-panel--3d .graph-frame { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 5px; font-size: 13px; line-height: 17px; }
 .muscle-panel--3d .graph-y { display: contents; color: var(--text-secondary); white-space: nowrap; text-align: left; }
 .muscle-panel--3d .graph-y span { color: var(--text-secondary); }
-.muscle-panel--3d [data-region="graph-max"] { grid-row: 1; }
+.muscle-panel--3d :is([data-region="graph-max"], .was-graph-max) { grid-row: 1; }
 .muscle-panel--3d .e1rm-plot { grid-row: 2; }
-.muscle-panel--3d [data-region="graph-min"] { grid-row: 3; }
+.muscle-panel--3d :is([data-region="graph-min"], .was-graph-min) { grid-row: 3; }
 .muscle-panel--3d .graph-x { grid-row: 4; grid-column: 1; display: flex; justify-content: space-between; gap: 5px; color: var(--text-secondary); white-space: nowrap; overflow-wrap: normal; }
 .muscle-panel--3d .graph-x span { color: var(--text-secondary); }
 .muscle-panel--3d .e1rm-plot { display: block; width: 100%; height: 51px; overflow: visible; }
@@ -1254,8 +1262,8 @@ button.rest-time {
 .set-editor .edit-actions button { width: 100%; min-height: 44px; }
 .set-editor .error { margin: 8px 0 0; }
 .rest-preview { min-width: 3.25rem; font-variant-numeric: tabular-nums; color: var(--muted); }
-.entry > button[data-action="add-set"] { width: 100%; min-height: 44px; margin-top: 8px; border-color: transparent; background: var(--surface-active); }
-.entry > button[data-action="add-set"]::before { content: "+" / ""; margin-right: 8px; }
+.entry > button:is([data-action="add-set"], .was-add-set) { width: 100%; min-height: 44px; margin-top: 8px; border-color: transparent; background: var(--surface-active); }
+.entry > button:is([data-action="add-set"], .was-add-set)::before { content: "+" / ""; margin-right: 8px; }
 
 /* Done: the whole row is greyed with the muted colour (checked for contrast in
    tests/rest-timer.test.js), the time reads 0:00 and the outline is gone. */
@@ -1292,17 +1300,19 @@ button.menu-item { width: 100%; text-align: left; background: transparent; borde
 .menu-guard { position: fixed; inset: 0; z-index: 3; }
 
 /* the pictures of what a redraw removed, see fadeAway in motion.js */
-.ghost { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
+.ghost { position: fixed; inset: 0; z-index: 1; pointer-events: none; } /* under the bars; a part that looks different by its data-action or data-region has that as a was- class in its picture */
 .ghost .ghost-path { display: contents; }
-.ghost .is-ghost { position: fixed; margin: 0; box-sizing: border-box; }
+.ghost .is-ghost { position: fixed !important; margin: 0 !important; box-sizing: border-box; }
 /* a page of a tab sliding over the page it belongs to (turnPage); solid, out to the edges of the screen and below its end */
+.ghost-over { z-index: 5; } /* from the picker's sheet */
 .ghost-page { z-index: 2; overflow: hidden; }
 .ghost-page.is-under { z-index: -1; }
-#app:has(> #view > .is-turning) { overflow-x: clip; }
+#app:has(> #view > :is(.is-turning, [data-from])) { overflow-x: clip; }
 .is-turning.is-over { min-height: 100vh; background: var(--bg); box-shadow: calc(var(--gutter) * -1) 0 var(--bg), var(--gutter) 0 var(--bg); }
 #view > .is-turning.is-over { position: relative; z-index: 1; }
 .is-flowing:not(button, .notice, .error, .confirm) { background: var(--bg) !important; transition: none; } /* whatever it is at rest: what it slides over must not show */
 :is([data-page], [aria-label="Settings"]) > .is-flowing, [aria-label="Settings"] .fold-body > .is-flowing { box-shadow: 0 16px var(--bg); } /* the gap under it too */
+.pick-list--rows > .is-flowing { position: relative; z-index: 1; background: #161618 !important; } /* the sheet has its own ground */
 .ghost-fold { z-index: -1; } /* under the parts that close over it */
 .is-passing { position: relative; z-index: 1; }
 .check-toggle .pulse-ring { inset: 8px; }
@@ -1429,15 +1439,15 @@ button.quiet-danger { display: block; margin: 20px auto 0; border-color: transpa
 .rest-bar::-moz-progress-bar { border-radius: 3px; background: var(--timer); }
 
 /* Templates: the name and Start on one line, the rest behind the three-dot button. */
-section.card[data-region="templates"] { margin-top: 28px; padding: 0; border: 0; background: none; }
+section.card:is([data-region="templates"], .was-templates) { margin-top: 28px; padding: 0; border: 0; background: none; }
 .template-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 4px; align-items: center; padding: 10px 0; border-top: 1px solid var(--divider); }
 .history-list li.template-row { margin: 0; }
 .template-row .pick-name { grid-column: 1; font-size: 1.125rem; overflow-wrap: anywhere; }
 .template-row .pick-meta { grid-column: 1; grid-row: 2; }
 .template-row > button { grid-row: 1 / span 2; }
-.template-row > [data-action="start-template"] { grid-column: 2; min-width: 72px; border-color: transparent; background: var(--surface-active); font-weight: 600; }
+.template-row > :is([data-action="start-template"], .was-start-template) { grid-column: 2; min-width: 72px; border-color: transparent; background: var(--surface-active); font-weight: 600; }
 .template-row > button.menu-button { grid-column: 3; }
-.template-row > .template-menu { grid-column: 1 / -1; margin-top: 8px; }
+.template-row > :is(.template-menu, .name-form, .confirm) { grid-column: 1 / -1; margin-top: 8px; }
 .card.empty-state { padding: 20px 0 8px; }
 
 /* Lists of rows: a line between rows, no boxes. */

@@ -921,6 +921,16 @@ function createViewer(THREE, parts, lookup) {
     return { size, k: size.x / stageW, at: (x, y) => pixels[((size.y - 1 - y) * size.x + x) * 4], has: (x, y) => codes.includes(pixels[((size.y - 1 - y) * size.x + x) * 4]) };
   }
 
+  // What is drawn now, as a plain canvas: the picture of the Body tab that fades when another tab is opened.
+  canvas.picture = () => {
+    if (!loaded || contextLost || gone) return null;
+    renderer.render(scene, camera); // the drawing buffer can only be read right after a drawing
+    const copy = canvas.ownerDocument.createElement("canvas");
+    Object.assign(copy, { width: canvas.width, height: canvas.height });
+    copy.getContext("2d")?.drawImage(canvas, 0, 0);
+    return copy;
+  };
+
   return {
     canvas,
     get gone() { return gone; },

@@ -9,7 +9,7 @@ import { formatSetWeightParts, formatWeight, parseDecimal, formatSetDuration, is
 import {
   formatRest, parseRestEntry, previewRestEntry, restToDigits, pieGeometry, isRunning, remainingSeconds, fractionRemaining,
 } from "../domain/rest-timer.js";
-import { pulse } from "./motion.js";
+import { pulse, showError } from "./motion.js";
 
 // Runs an action; a failure becomes the message shown at the top of the view.
 export async function perform(ctx, action) {
@@ -152,8 +152,7 @@ function restEditor(ctx, row) {
           log.editingRestId = null;
           await ctx.rerender();
         } catch (caught) {
-          error.textContent = caught.message;
-          error.hidden = false;
+          showError(error, caught.message);
         }
       },
     },
@@ -321,8 +320,7 @@ function setEditor(ctx, row, index, exerciseName) {
           log.editingSetId = null;
           await ctx.rerender();
         } catch (caught) {
-          error.textContent = caught.message;
-          error.hidden = false;
+          showError(error, caught.message);
         }
       },
     },
@@ -465,8 +463,7 @@ function defaultRestEditor(ctx, block) {
           log.editingDefaultFor = null;
           await ctx.rerender();
         } catch (caught) {
-          error.textContent = caught.message;
-          error.hidden = false;
+          showError(error, caught.message);
         }
       },
     },

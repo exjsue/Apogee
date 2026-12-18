@@ -8,6 +8,7 @@
 
 import { h, button } from "./dom.js";
 import { segments } from "./fold.js";
+import { flowKeys } from "./motion.js";
 import { WEIGHT_UNITS } from "../domain/model.js";
 import { nameKey } from "../domain/exercise-names.js";
 import { formatLabel, formatCount } from "../domain/format.js";
@@ -406,6 +407,8 @@ export function renderStrongImport(ctx) {
         ),
       ));
     }
+    flowKeys(item, `strong:${row.key}`);
+    flowKeys(item.querySelector(".strong-muscles"), `strong-muscles:${row.key}`);
     return item;
   };
 

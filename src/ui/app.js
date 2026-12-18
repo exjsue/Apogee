@@ -8,7 +8,7 @@
 // Options: `body3d` loads the Body tab's 3D figure (default: the real one,
 // src/ui/body-3d.js); null draws the 2D diagram instead.
 
-import { flow, measureFlow } from "./motion.js";
+import { flow, leaveTab, making, measureFlow, measureTab } from "./motion.js";
 import { h, button } from "./dom.js";
 import { renderLogView, freshLogState, releasePage } from "./workout-view.js";
 import { renderHistoryView, freshHistoryState } from "./history-view.js";
@@ -44,6 +44,8 @@ export async function mountApp(root, services, { body3d = loadBody3d } = {}) {
   // The one way to change tab (the tab buttons and the reminder's button), so that every change fades in.
   async function selectTab(id) {
     if (state.tab !== id) {
+      const order = TABS.map((tab) => tab.id);
+      state.from = order.indexOf(id) > order.indexOf(state.tab) ? "right" : "left"; // the side the new tab comes in from
       state.log.seen = null; // a new screen: its rows do not animate one by one
       state.body.selected = null; // an open muscle panel is not kept when the Body tab is left
       state.enter = true; // the new tab fades in, once
@@ -120,15 +122,15 @@ export async function mountApp(root, services, { body3d = loadBody3d } = {}) {
   async function refreshReminder() {
     const inputs = await services.backup.getReminderInputs();
     const due = isReminderDue({ now: new Date(), ...inputs });
-    reminder.hidden = !due;
     if (!due) {
+      if (!reminder.hidden) making(reminder, () => { reminder.hidden = true; });
       reminder.replaceChildren();
       return;
     }
     const message = inputs.lastExportAt === null
       ? "You have logged workouts but never confirmed a backup. Export one and tap \"I saved the file\"."
       : "Your last confirmed backup is more than 14 days old. Export again and tap \"I saved the file\".";
-    reminder.replaceChildren(
+    const fill = () => reminder.replaceChildren(
       h("span", {}, message),
       button("Go to Backup", {
         class: "small primary",
@@ -147,6 +149,11 @@ export async function mountApp(root, services, { body3d = loadBody3d } = {}) {
         },
       }),
     );
+    if (!reminder.hidden) return fill();
+    return making(reminder, () => {
+      fill();
+      reminder.hidden = false;
+    });
   }
 
   root.replaceChildren(
@@ -200,6 +207,8 @@ export async function mountApp(root, services, { body3d = loadBody3d } = {}) {
     while (inFlight.size > 0) await Promise.allSettled([...inFlight]);
   }
 
+  const places = new Map(); // tab -> how far it was scrolled
+  let drawnTab = null;
   let latest = 0;
   let done = 0; // the newest render that has finished, focus and all
   // The request a superseded render handed back to state.focus, for a newer render still in flight: who handed it
@@ -271,6 +280,7 @@ export async function mountApp(root, services, { body3d = loadBody3d } = {}) {
     if (state.tab !== "log" && typeof state.log.stopElapsed === "function") state.log.stopElapsed(); // the clock runs only on the Log tab
     if (state.enter) {
       content.dataset.anim = "tab"; // see the motion block in app.css
+      if (state.from !== undefined && content.querySelector(".sheet") === null) content.dataset.from = state.from; // a sheet is fixed to the screen: its page must not move
       state.enter = false;
     } else {
       // A panel or form fades in only if it is new: its key (data-enter) was not on screen in the drawing
@@ -280,10 +290,17 @@ export async function mountApp(root, services, { body3d = loadBody3d } = {}) {
         if (!shown.has(element.dataset.enter)) element.dataset.anim = "in";
       }
     }
-    const before = content.dataset.anim === "tab" ? null : measureFlow(view);
+    const entering = content.dataset.anim === "tab";
+    const before = entering ? null : measureFlow(view);
+    const leaving = entering ? measureTab(view) : null;
+    const scroller = view.ownerDocument.scrollingElement;
+    if (drawnTab !== state.tab && drawnTab !== null) places.set(drawnTab, scroller.scrollTop); // each tab keeps its place
     view.replaceChildren(content);
+    if (drawnTab !== state.tab && drawnTab !== null) scroller.scrollTop = places.get(state.tab) ?? 0;
+    drawnTab = state.tab;
     attached.forEach((callback) => callback());
     flow(view, before);
+    leaveTab(view, leaving);
     // A failed read only hides the reminder; it never blocks the tab.
     await refreshReminder().catch(() => { reminder.hidden = true; });
     tabBar.dataset.active = state.tab; // converge on state.tab even if a tap was superseded

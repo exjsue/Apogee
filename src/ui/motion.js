@@ -157,6 +157,9 @@ export function foldRows(list, before, opened, closed) {
 const KEPT = new Set(["data-at", "data-chips", "data-kind", "data-phase", "data-active"]); // only the stylesheet reads these
 function strip(part) {
   for (const element of [part, ...part.querySelectorAll("*")]) {
+    if (element.localName === "canvas") continue; // the 3D body has one canvas, used again
+    const look = element.dataset.action ?? element.dataset.region;
+    if (look !== undefined && /^(add-set|start-template|target-reset|templates|graph-max|graph-min)$/.test(look)) element.classList.add(`was-${look}`); // app.css
     for (const name of element.getAttributeNames()) {
       if (name === "data-row") element.setAttribute(name, ""); // still styled as a row, but no row
       else if (name === "id" || name === "role" || name === "name" || name === "aria-modal" || (name.startsWith("data-") && !KEPT.has(name))) element.removeAttribute(name);
@@ -222,14 +225,23 @@ export function measureFlow(host) {
   if (root === null || isStill(host)) return null;
   const win = windowOf(host);
   const places = new Map([...root.querySelectorAll("[data-flow]")].map((part) => [part.dataset.flow, placeIn(part)]));
+  const texts = new Map([...root.querySelectorAll("[data-flow]")].filter(isText).map((part) => [part.dataset.flow, part.textContent]));
   const folds = new Map([...root.querySelectorAll("[data-fold]")].map((part) => [part.dataset.fold, { part, rect: placeIn(part), path: pathOf(part, root) }]));
+  const clock = clockAt(root);
   const knobs = new Map([...root.querySelectorAll("[data-knob]")].map((part) => [part.dataset.knob, part.dataset.at]));
-  const passing = [...root.querySelectorAll("li[data-flow], [data-enter]")]
-    .filter((part) => part.closest(".sheet") === null && !part.matches(".finish-button")) // the clock takes its place
+  const passing = [...root.querySelectorAll("[data-flow], [data-enter]")]
+    // In the picker only what opens under a row: its rows and the sheet have their own motion.
+    .filter((part) => (part.closest(".sheet") === null || part.matches(".pick-list--rows [data-enter]")) && !part.matches(".rest-line"))
     .map((part) => ({ part, key: part.dataset.flow ?? part.dataset.enter, rect: placeIn(part), path: pathOf(part, root) }))
     .filter(({ rect }) => seenIn(rect, win));
-  return { root, places, folds, knobs, passing, page: root.dataset.page === undefined ? null : { rect: root.getBoundingClientRect(), parts: pageParts(root) } };
+  return { root, places, texts, clock, folds, knobs, passing, page: root.dataset.page === undefined ? null : { rect: root.getBoundingClientRect(), parts: pageParts(root) } };
 }
+// The right edge of the workout's clock, from the page's own edge: the page itself may be on its way in.
+const clockAt = (root) => {
+  const clock = root.querySelector(".elapsed");
+  return clock === null ? null : clock.getBoundingClientRect().right - root.getBoundingClientRect().right;
+};
+const isText = (part) => part.childElementCount === 0 && part.matches("p, span, h3");
 const NOWHERE = { top: 0, bottom: 0, height: 0 };
 // A closed section keeps the size of what it hides in some browsers.
 const placeIn = (part) => (part.closest("details:not([open])") === null ? part.getBoundingClientRect() : NOWHERE);
@@ -247,7 +259,7 @@ export function flowing(part, change) {
 export function flowKeys(parent, prefix) {
   const seen = new Map();
   for (const child of parent.children) {
-    const name = child.dataset.region ?? child.getAttribute("aria-label") ?? `${child.localName}.${child.className}`;
+    const name = child.dataset.region ?? child.dataset.action ?? child.getAttribute("aria-label") ?? `${child.localName}.${child.className}`;
     const nth = (seen.get(name) ?? 0) + 1;
     seen.set(name, nth);
     child.dataset.flow ??= `${prefix}:${name}:${nth}`;
@@ -268,19 +280,26 @@ export function flow(host, before) {
   const shift = new Map(); // how far from its new place each part is drawn at the start, its parents' share included
   const moves = [];
   let arrived = 0;
+  const far = new Set(); // keys of parts that went far below the screen
+  const fresh = new Set(); // new parts; what is in them comes in with them
   for (const { part, was, now } of parts) { // parents come before their children
     const outer = part.parentElement.closest("[data-flow]");
     const carried = shift.get(outer) ?? 0;
     shift.set(part, carried);
     if (now.height === 0 || opened.some((fold) => fold.contains(part))) continue;
     if (was === undefined) {
-      if (part.matches(".entry, .past-set") && seenIn(now, win)) play(part, { opacity: [0, 1], transform: ["translateY(10px)", "none"] }, 260, OUT, { delay: 60 + Math.min(arrived++, 10) * STAGGER_MS, fill: "backwards" });
+      fresh.add(part);
+      if (fresh.has(outer) || !seenIn(now, win) || part.closest(".sheet") !== null || part.matches(".set-row, .rest-line")) continue;
+      if (!part.matches(".entry, .past-set")) {
+        if (part.dataset.anim === undefined) play(part, { opacity: [0, 1] }, 200, OUT, { delay: 60, fill: "backwards" });
+      } else play(part, { opacity: [0, 1], transform: ["translateY(10px)", "none"] }, 260, OUT, { delay: 60 + Math.min(arrived++, 10) * STAGGER_MS, fill: "backwards" });
       continue;
     }
     if (was.height === 0) { // it was there, but not shown
       if (seenIn(now, win)) play(part, { opacity: [0, 1] }, 160, OUT, { delay: 80, fill: "backwards" });
       continue;
     }
+    if (before.texts.has(part.dataset.flow) && isText(part) && before.texts.get(part.dataset.flow) !== part.textContent) play(part, { opacity: [0, 1], filter: ["blur(3px)", "blur(0)"] }, MS.menu);
     const by = was.top - now.top;
     if (part.matches(".rest-line")) { // it lies partly over the boxes above it, so it never slides: it fades in where it goes
       if (Math.abs(by - carried) >= 1 && part.dataset.anim === undefined && seenIn(now, win)) play(part, { opacity: [0, 1] }, 200, OUT, { delay: 80, fill: "backwards" });
@@ -289,7 +308,12 @@ export function flow(host, before) {
     if (Math.abs(by - carried) < 1 || !(seenIn(was, win) || seenIn(now, win))) continue;
     if (Math.abs(by) > win.innerHeight) {
       // What opened or closed above it is taller than the screen: it goes to, or comes from, just under the screen.
-      if (carried !== 0 || before.root !== root) continue;
+      if (carried !== 0) continue;
+      if (before.root !== root) { // after a redraw its picture fades where it was
+        if (by < 0) far.add(part.dataset.flow);
+        else if (seenIn(now, win) && part.dataset.anim === undefined) play(part, { opacity: [0, 1] }, 200, OUT, { delay: 60, fill: "backwards" });
+        continue;
+      }
       shift.set(part, by);
       if (by < 0 && seenIn(was, win)) moves.push({ part, was, now, by, to: by + win.innerHeight - was.top });
       else if (by > 0 && seenIn(now, win)) moves.push({ part, was, now, by: win.innerHeight - now.top });
@@ -310,6 +334,9 @@ export function flow(host, before) {
     if (passes) part.classList.add("is-passing");
     moving.onfinish = moving.oncancel = () => part.classList.remove("is-flowing", "is-passing");
   }
+  const clock = clockAt(root); // it takes Finish's place while a question is open, and gives it back
+  const across = clock === null || before.clock === null ? 0 : before.clock - clock;
+  if (Math.abs(across) >= 1) play(root.querySelector(".elapsed"), { transform: [`translateX(${across}px)`, "none"] }, MS.flow, SHEET);
   // What opened comes in while the parts under it slide off it; what closed fades under them.
   for (const part of opened) play(part, { opacity: [0, 1], transform: ["translateY(-8px)", "none"] }, MS.fold, OUT);
   for (const [key, { part, rect, path }] of before.folds) {
@@ -325,7 +352,7 @@ export function flow(host, before) {
     else if (was === "" && part.dataset.at !== "") play(knob, { opacity: [0, 1] }, MS.menu);
   }
   const here = new Set([...root.querySelectorAll("[data-flow], [data-enter]")].map((part) => part.dataset.flow ?? part.dataset.enter));
-  const gone = before.passing.filter(({ key }) => !here.has(key));
+  const gone = before.passing.filter(({ key }) => !here.has(key) || far.has(key));
   gone.filter(({ part }) => !gone.some((other) => other.part !== part && other.part.contains(part))).slice(0, 12).forEach((item) => fadeAway(host.ownerDocument.body, item));
 }
 
@@ -336,22 +363,14 @@ function pathOf(part, root) {
   return path;
 }
 
-// Two views of one tab that are pages of each other (data-page names the page, data-depth says how deep it is): the deeper
-// one slides in over the other, and back off it, as the exercise form does over the picker's list.
-const pageParts = (root) => [...root.children, ...root.querySelectorAll(".history-list--rows > li")].map((part) => ({ part, rect: part.getBoundingClientRect() }));
-function turnPage(host, before, root) {
+// A whole page that has left, as a picture where it was.
+function picturePage(host, { root: old, rect, parts }) {
   const win = windowOf(host);
-  const { root: old, page: { rect, parts } } = before;
-  const deeper = Number(root.dataset.depth) > Number(old.dataset.depth);
-  const ms = deeper ? MS.pane : exitMs(MS.pane);
   strip(old);
-  // The page moves as one piece: nothing on it fades or moves by itself. (Exercises that appeared one after another on a page
-  // already in sight looked as if it was drawn twice, and Safari leaves the text of a field that moves inside it behind.)
-  for (const part of root.querySelectorAll('[data-anim="in"]')) delete part.dataset.anim;
   // Only what was on the screen goes into the picture: a long history would be a very large thing for a phone to move.
   const first = parts.find(({ part, rect: at }) => seenIn(at, win) && !part.matches("ul, ol, .edit-bar"));
   for (const { part, rect: at } of parts) if (at.bottom <= 0 || at.top >= win.innerHeight) part.remove();
-  const ghost = h("div", { class: `ghost ghost-page${deeper ? " is-under" : ""}`, "aria-hidden": "true" }, old);
+  const ghost = h("div", { class: "ghost ghost-page", "aria-hidden": "true" }, old);
   old.classList.add("is-ghost");
   stopMotion(old);
   host.ownerDocument.body.append(ghost);
@@ -360,6 +379,21 @@ function turnPage(host, before, root) {
   if (first !== undefined) place(rect.top + first.rect.top - first.part.getBoundingClientRect().top);
   const bar = parts.find(({ part }) => part.matches(".edit-bar")); // it stuck to the top of the screen; the picture has no scrolling to stick to
   if (bar !== undefined) hold(bar.part, { transform: `translateY(${bar.rect.top - bar.part.getBoundingClientRect().top}px)` });
+  return ghost;
+}
+// Two views of one tab that are pages of each other (data-page names the page, data-depth says how deep it is): the deeper
+// one slides in over the other, and back off it, as the exercise form does over the picker's list.
+const pageParts = (root) => [...root.children, ...root.querySelectorAll(".history-list--rows > li")].map((part) => ({ part, rect: part.getBoundingClientRect() }));
+function turnPage(host, before, root) {
+  const win = windowOf(host);
+  const { root: old } = before;
+  const deeper = Number(root.dataset.depth) > Number(old.dataset.depth);
+  const ms = deeper ? MS.pane : exitMs(MS.pane);
+  // The page moves as one piece: nothing on it fades or moves by itself. (Exercises that appeared one after another on a page
+  // already in sight looked as if it was drawn twice, and Safari leaves the text of a field that moves inside it behind.)
+  for (const part of root.querySelectorAll('[data-anim="in"]')) delete part.dataset.anim;
+  const ghost = picturePage(host, { root: old, ...before.page });
+  if (deeper) ghost.classList.add("is-under");
   const top = root.getBoundingClientRect().top;
   if (deeper && top > 0) hold(ghost, { clipPath: `inset(${top}px 0px 0px 0px)` }); // not behind the app's own title, which is back on the screen
   const [over, under] = deeper ? [root, old] : [old, root];
@@ -375,12 +409,18 @@ function turnPage(host, before, root) {
     root.classList.remove("is-turning", "is-over");
   };
 }
-function fadeAway(body, { part, rect, path }, css = "ghost") {
-  const menu = part.matches(".menu");
+// A part that is about to be hidden, as a picture of its own, for fadeAway once it is gone.
+export function pictureOf(part) {
+  const picture = part.cloneNode(true);
+  return { part: picture, rect: part.getBoundingClientRect(), path: pathOf(part, part.ownerDocument.body.firstElementChild) };
+}
+export function fadeAway(body, { part, rect, path }, css = "ghost") {
+  const menu = part.dataset.enter?.startsWith("menu:"); // the one of an exercise in the workout
   strip(part);
   let picture = part;
   for (const [name, css] of path.reverse()) picture = h(name, { class: `${css} ghost-path` }, picture);
-  const ghost = h("div", { class: css, "aria-hidden": "true" }, picture);
+  const inSheet = path.some(([, css]) => css.split(" ").includes("sheet"));
+  const ghost = h("div", { class: `${css}${inSheet ? " ghost-over" : ""}`, "aria-hidden": "true" }, picture);
   body.append(ghost);
   part.classList.add("is-ghost");
   hold(part, { top: `${rect.top}px`, left: `${rect.left}px`, width: `${rect.width}px`, height: `${rect.height}px` });
@@ -391,4 +431,58 @@ function fadeAway(body, { part, rect, path }, css = "ghost") {
     ? play(part, { opacity: [1, 1, 0], offset: [0, 0.4, 1] }, MS.menuOut, "linear", { fill: "forwards" })
     : play(part, { opacity: [1, 0] }, 160, OUT, { fill: "forwards" });
   going.onfinish = () => ghost.remove();
+}
+
+// `change` shows, hides or fills `part` in place, without a redraw: what comes after it, up to `within`, slides from where
+// it was, and the part itself fades in or out.
+export function making(part, change, within = part.closest("[data-flows], .sheet-panel, #app")) {
+  if (!part.isConnected || isStill(part) || within === null) return change();
+  const win = windowOf(part);
+  const after = [];
+  for (let at = part; at !== null && at !== within; at = at.parentElement) {
+    for (let next = at.nextElementSibling; next !== null; next = next.nextElementSibling) after.push(next);
+  }
+  // A moving parent would carry what is fixed to the screen (the picker's sheet) with it.
+  const moving = after.filter((element) => element.querySelector(".sheet") === null).map((element) => ({ element, top: element.getBoundingClientRect().top }));
+  const was = part.getBoundingClientRect();
+  const picture = was.height > 0 ? pictureOf(part) : null;
+  change();
+  const now = part.isConnected ? part.getBoundingClientRect() : NOWHERE;
+  for (const { element, top } of moving) {
+    const rect = element.getBoundingClientRect();
+    if (rect.height > 0 && Math.abs(top - rect.top) >= 1 && rect.top < win.innerHeight) play(element, { transform: [`translateY(${top - rect.top}px)`, "none"] }, MS.flow, SHEET);
+  }
+  if (was.height === 0 && now.height > 0) play(part, { opacity: [0, 1] }, 200, OUT, { delay: 80, fill: "backwards" });
+  else if (picture !== null && now.height === 0 && seenIn(was, win)) fadeAway(part.ownerDocument.body ?? win.document.body, picture);
+}
+
+// A message under a field: it fades in as what is under it makes room. Said again, it blinks once.
+export function showError(error, ...text) {
+  const again = !error.hidden;
+  making(error, () => {
+    error.replaceChildren(...text);
+    error.hidden = false;
+  });
+  if (again) play(error, { opacity: [0.3, 1] }, 240);
+}
+
+// Changing tabs: the old one fades where it was while the new one comes in from its side (app.css).
+export const measureTab = (host) => {
+  const root = host.firstElementChild;
+  if (root === null || isStill(host)) return null;
+  for (const canvas of root.querySelectorAll("canvas")) { // the 3D body: the picture keeps it, the next visit needs it
+    const copy = canvas.picture?.() ?? null;
+    const stage = canvas.parentElement; // as tall as the page leaves room for, which its picture has no more
+    const height = stage.offsetHeight;
+    if (copy !== null) canvas.replaceWith(copy);
+    hold(stage, { height: `${height}px` });
+  }
+  return { root, rect: root.getBoundingClientRect(), parts: pageParts(root), scrolls: scrollsIn(root) };
+};
+export function leaveTab(host, before) {
+  if (before === null || before.root.isConnected || before.root.querySelector(".sheet") !== null) return;
+  const { root: old, scrolls } = before;
+  const ghost = picturePage(host, before);
+  for (const [element, top] of scrolls) element.scrollTop = top;
+  play(old, { opacity: [1, 0] }, 110, "ease-out", { fill: "forwards" }).onfinish = () => ghost.remove();
 }

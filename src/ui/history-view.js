@@ -6,7 +6,7 @@ import { isWarmupSet, setNumbers } from "../domain/workout-plan.js";
 import { draftFromWorkout, localDate } from "../domain/workout-edit.js";
 import { WEIGHT_UNITS, NAME_MAX_LENGTH } from "../domain/model.js";
 import { bestSet } from "../domain/best-set.js";
-import { flowing, flowKeys, isStill } from "./motion.js";
+import { flowing, flowKeys, isStill, showError } from "./motion.js";
 import { svgIcon } from "./svg-icon.js";
 
 // editing: null, or { original, draft, start, error, leaving } while a finished workout is edited (Back sets it to null).
@@ -208,8 +208,7 @@ function templateSection(ctx, workout) {
       onSubmit: async (event) => {
         event.preventDefault();
         if (!name.value.trim()) {
-          error.textContent = "Give the template a name.";
-          error.hidden = false;
+          showError(error, "Give the template a name.");
           return name.focus();
         }
         try {
@@ -219,8 +218,7 @@ function templateSection(ctx, workout) {
           ctx.state.focus = saveButton;
           await ctx.rerender();
         } catch (caught) {
-          error.textContent = caught.message;
-          error.hidden = false;
+          showError(error, caught.message);
         }
       },
     },
@@ -454,6 +452,7 @@ async function detail(ctx, id) {
   if (rec?.ignored > 0) {
     view.append(h("p", { class: "muted", "data-region": "records-ignored" }, `${formatCount(rec.ignored, "set")} ${rec.ignored === 1 ? "was" : "were"} left out of records: missing exercise or unit`));
   }
+  flowKeys(view.querySelector(".detail-bar"), "detail-bar");
   const question = deleteSection(ctx, workout);
   if (question !== null) { // append(null) would write the word "null"
     view.append(question);

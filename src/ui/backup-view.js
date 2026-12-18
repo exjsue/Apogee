@@ -3,6 +3,7 @@
 
 import { h, button } from "./dom.js";
 import { fold } from "./fold.js";
+import { flowKeys } from "./motion.js";
 import { inspectBackup } from "../backup/backup.js";
 import { describePersistence } from "../app/persistence.js";
 import { formatDateTime, formatCount } from "../domain/format.js";
@@ -167,6 +168,7 @@ export async function renderBackupView(ctx) {
       ),
     );
   }
+  flowKeys(exportCard, "export");
   view.append(exportCard);
 
   // ---- import ----

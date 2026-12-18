@@ -10,7 +10,7 @@ import { formatLabel, formatSetWeight, formatDateTime, formatCount, formatSetLin
 import { NAME_TAKEN } from "../domain/exercise-names.js";
 import { isRunning } from "../domain/rest-timer.js";
 import { exerciseBlocks, startTicker, stopTicker, perform } from "./set-rows.js";
-import { swap, slideKnob, pulse, trackTouch, syncChildren, measureRows, arriveRows, foldRows, leaveBehind, scrollsIn, travel, placeOf, play, flowing, hold, letGo, stopMotion, isStill, exitMs, MS, OUT, SHEET } from "./motion.js";
+import { swap, slideKnob, pulse, trackTouch, syncChildren, measureRows, arriveRows, foldRows, leaveBehind, scrollsIn, travel, placeOf, play, flowing, flowKeys, showError, hold, letGo, stopMotion, isStill, exitMs, MS, OUT, SHEET } from "./motion.js";
 import { elapsedElement, startElapsed, stopElapsed } from "./elapsed.js";
 
 // How many rows the picker draws at a time. With the whole exercise library the list has hundreds of rows, and
@@ -337,7 +337,7 @@ function currentCard(ctx, session) {
   const canName = !empty;
   card.append(h(
     "div",
-    { class: "card-head" },
+    { class: "card-head", "data-flow": empty ? null : "workout-head" },
     h(
       "h2",
       { tabindex: "-1", "data-region": "current-heading" }, // focus lands here after Start
@@ -347,13 +347,13 @@ function currentCard(ctx, session) {
     started ? finishButton(ctx, session) : null,
   ));
   if (!started) {
-    card.append(h("p", { class: "muted" }, "No workout in progress. Checking your first set starts one."));
+    card.append(h("p", { class: "muted", "data-flow": empty ? null : "workout-line" }, "No workout in progress. Checking your first set starts one."));
   } else {
     // Two nowrap pieces, the second with a reserved width, so the line wraps (or not) the same way
     // for "0 sets", "1 set" and "12 sets".
     card.append(h(
       "p",
-      { class: "muted started-line", "data-region": "started" },
+      { class: "muted started-line", "data-region": "started", "data-flow": "workout-line" },
       h("span", {}, `Started ${formatDateTime(session.workout.startedAt)}`),
       " ",
       h("span", { class: "started-count" }, `· ${formatCount(session.workingCount, "set")}`),
@@ -485,8 +485,7 @@ function renameForm(ctx, template, label) {
       onSubmit: async (event) => {
         event.preventDefault();
         if (!name.value.trim()) {
-          error.textContent = "Give the template a name.";
-          error.hidden = false;
+          showError(error, "Give the template a name.");
           return name.focus();
         }
         try {
@@ -496,8 +495,7 @@ function renameForm(ctx, template, label) {
           ctx.state.focus = back;
           await ctx.rerender();
         } catch (caught) {
-          error.textContent = caught.message;
-          error.hidden = false;
+          showError(error, caught.message);
         }
       },
     },
@@ -554,16 +552,18 @@ function templateItem(ctx, template, isLast) {
   const label = `"${template.name}" (${count})`; // the name plus the count tells two templates with one name apart
   const item = h(
     "li",
-    { "data-flow": `template:${template.id}` },
+    { class: "template-row", "data-flow": `template:${template.id}` },
     h("span", { class: "pick-name" }, template.name),
     h("span", { class: "pick-meta" }, h("span", { class: "visually-hidden" }, " · "), count),
   );
   if (log.renamingTemplateId === template.id) {
     item.append(renameForm(ctx, template, label));
+    flowKeys(item, `template-part:${template.id}`);
     return item;
   }
   if (log.confirmDeleteTemplateId === template.id) {
     item.append(deleteTemplateConfirm(ctx, template, isLast));
+    flowKeys(item, `template-part:${template.id}`);
     return item;
   }
   // Start beside the name; Rename and Delete behind the three-dot button, opened in place under the row.
@@ -624,7 +624,7 @@ function templateItem(ctx, template, isLast) {
     }),
     menu,
   );
-  item.classList.add("template-row");
+  flowKeys(item, `template-part:${template.id}`);
   return item;
 }
 
@@ -806,9 +806,8 @@ function customForm(ctx, existing = null) {
     const hidden = caught.code === NAME_TAKEN && caught.hiddenExerciseId
       ? (await logger.listHiddenCustomExercises().catch(() => [])).find((exercise) => exercise.id === caught.hiddenExerciseId)
       : undefined;
-    if (hidden === undefined) error.replaceChildren(caught.message);
-    else error.replaceChildren(`You have a hidden exercise named "${hidden.name}". `, showAgain(hidden));
-    error.hidden = false;
+    if (hidden === undefined) showError(error, caught.message);
+    else showError(error, `You have a hidden exercise named "${hidden.name}". `, showAgain(hidden));
     error.scrollIntoView({ block: "nearest" });
   }
 
@@ -833,8 +832,7 @@ function customForm(ctx, existing = null) {
       onSubmit: async (event) => {
         event.preventDefault();
         if (!name.value.trim()) {
-          error.replaceChildren("Give the exercise a name.");
-          error.hidden = false;
+          showError(error, "Give the exercise a name.");
           return name.focus();
         }
         try {
@@ -1233,9 +1231,9 @@ function picker(ctx, lines) {
   // place: "r", "x" or "v" (recent, in the list, a variation), so a row is told apart from the same exercise elsewhere.
   const row = (exercise, group = null, place = "x") => {
     const key = `${place}:${exercise.id}`;
-    if (!exercise.isCustom) return h("li", { "data-row": key }, group === null ? pickButton(exercise) : h("div", { class: "pick-row" }, pickButton(exercise), variationsButton(group)));
+    if (!exercise.isCustom) return h("li", { "data-row": key, "data-flow": `row:${key}` }, group === null ? pickButton(exercise) : h("div", { class: "pick-row" }, pickButton(exercise), variationsButton(group)));
     const open = log.pickerMenuId === exercise.id;
-    const item = h("li", { "data-row": key }, h(
+    const item = h("li", { "data-row": key, "data-flow": `row:${key}` }, h(
       "div",
       { class: "pick-row" },
       pickButton(exercise),

@@ -14,6 +14,7 @@
 //   - The only update action is offline.applyUpdate(), the one the Reload button uses.
 
 import { h, button } from "./dom.js";
+import { making } from "./motion.js";
 import { isRunning } from "../domain/rest-timer.js";
 import {
   isTextEntryElement, isBlocked, canStartPull, startPull, movePull, endPull, pullLevel,
@@ -131,7 +132,7 @@ export function installPullToRefresh({
         button("Not now", { class: "small", "data-action": "pull-cancel-reload", onClick: () => finish(false) }),
       );
       function finish(answer) {
-        box.remove();
+        making(box, () => box.remove(), host);
         resolve(answer);
       }
       host.prepend(box);
