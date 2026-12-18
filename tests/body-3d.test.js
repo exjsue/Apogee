@@ -20,11 +20,11 @@ test("body 3d: the status of each muscle is its detail's position alone (below, 
   assert.deepEqual([meshesOf("traps"), meshesOf("quads"), muscleOfMesh("neck"), muscleOfMesh("traps")], [["traps", "neck"], ["quads"], "traps", "traps"]);
 });
 
-// Triangles per mesh, from the release's own mesh inventory (README.md in Alloy-Torso.zip, outside the repo).
+// Triangles per mesh, from the release's own mesh inventory (README.md in Apogee-Alloy-Borders.zip, outside the repo).
 const TRIANGLES = {
   abductors: 2352, abs: 9000, adductors: 4168, biceps: 5124, calves: 8880, chest: 9998, ctx_core: 338, ctx_feet: 4882, ctx_hands: 5114,
-  ctx_head: 5490, ctx_joints: 708, ctx_shins: 6410, forearms: 7532, front_delts: 3512, glutes: 2258, hamstrings: 8262, lats: 3364,
-  lower_back: 908, neck: 1450, obliques: 7576, quads: 10066, rear_delts: 2168, side_delts: 1962, traps: 2258, triceps: 5088, upper_back: 1024,
+  ctx_head: 5490, ctx_joints: 708, ctx_shins: 6410, forearms: 7532, front_delts: 2212, glutes: 2258, hamstrings: 8262, lats: 3364,
+  lower_back: 908, neck: 1450, obliques: 7576, quads: 10066, rear_delts: 2168, side_delts: 1962, traps: 3558, triceps: 5088, upper_back: 1024,
 };
 
 test("body 3d: the viewer reads every Alloy mesh whole, with its _AO, _FADE and _SEAM per vertex in 0 to 1, and the lighting lookup decodes to exactly the PNG's bytes", async () => {
@@ -65,8 +65,12 @@ test("body 3d: traps and neck are joined: no pale edge or groove where they meet
     const shared = edge.filter(meets);
     const outer = edge.filter((i) => !meets(i));
     assert.ok(shared.length > 40 && outer.length > 40, `${id}: ${shared.length} shared, ${outer.length} outer`);
-    const full = shared.filter((i) => is.fade[i] >= 1 / 6).length; // a sixth is already the whole colour (the shader)
-    assert.ok(full > shared.length * 0.8, `${id}: ${full} of ${shared.length} shared points have their colour`);
+    // Away from the ends of the shared edge, where the outer edge begins, every point has its whole colour (a sixth is
+    // already that, in the shader).
+    const ends = (i) => outer.some((j) => Math.hypot(...[0, 1, 2].map((k) => was.position[3 * i + k] - was.position[3 * j + k])) < 0.02);
+    const inner = shared.filter((i) => !ends(i));
+    const full = inner.filter((i) => is.fade[i] >= 1 / 6).length;
+    assert.ok(inner.length > shared.length * 0.6 && full === inner.length, `${id}: ${full} of ${inner.length} inner points have their colour, ${shared.length} shared`);
     assert.ok(outer.every((i) => is.fade[i] < 0.02), `${id}: the outer edge still fades`);
     assert.ok(shared.filter((i) => is.seam[i] < 0.2).length > shared.length * 0.6, `${id}: the groove is gone`);
     assert.deepEqual([is.position, is.normal, is.ao, is.index], [was.position, was.normal, was.ao, was.index]);

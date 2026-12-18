@@ -5,7 +5,7 @@
 // content security policy has connect-src 'none') and the service worker list finds them. Dev tool only: nothing here
 // is loaded by the app. It makes no network call and runs nothing from the release.
 //
-// Usage: node tools/build-body-model.mjs --source alloy <folder unzipped from Alloy-Torso.zip plus lighting.png, kept OUTSIDE the repo>
+// Usage: node tools/build-body-model.mjs --source alloy <folder unzipped from Apogee-Alloy-Borders.zip plus lighting.png, kept OUTSIDE the repo>
 // Each input must match the size and SHA-256 in tools/body-model-map.json (alloySource). Needs the devDependencies
 // (npm install). The same input always gives the same bytes; the GLB and the PNG themselves are not kept in the repo.
 //

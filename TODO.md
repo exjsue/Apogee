@@ -128,7 +128,7 @@
   - [x] The same motion on History, Body and Settings (0.13).
   - [x] Motion in the whole app (0.15): tabs, reminder, errors, menus, templates, Settings.
   - [x] **Verify on iPhone (0.15):** all fine in two recordings but for six small things, fixed in 0.15.1. Not shown: finishing a workout, renaming a template, deleting one.
-  - [ ] **Verify on iPhone (0.15.1):** after making an exercise, its three-dot menu at once; Discard from low on the page; the message about a template's name; the bar behind the clock when a message at the top leaves; the tab icons after Discard (they were gone for one frame, cause not known); finishing a workout; a template's Rename and Delete.
+  - [x] **Verify on iPhone (0.15.1):** passed (John, 2026-12-18).
 - [ ] New tab: a calendar with this month's workouts so far (John, 2026-12-17; he has a reference photo). For later.
 - [ ] A notification or inbox button, where the backup warning and possible later notices live instead of a banner (John, 2026-12-17). For later.
   - [ ] The picker: the three-dot menu of an own exercise still closes at once.
@@ -191,14 +191,15 @@
 - [x] Body 3D: landscape is untested (passed on John's iPhone, Home Screen app, 2026-12-14).
 - [x] Body 3D: verify on the iPhone, in the Home Screen app, portrait and landscape: a drag on the figure turns and tilts it and never scrolls the page or starts pull-to-refresh; a drag in the sidebar scrolls only the sidebar; in landscape a vertical swipe on the figure scrolls the page; Front and Back follow drags and the idle spin; the credit's licence opens offline (added 2026-12-14) (passed on John's iPhone, Home Screen app, 2026-12-14).
 - [ ] Body 3D: check CC BY-SA 4.0 (the model's licence) against the App Store terms before any native app.
-- [ ] Body 3D model, proportions and shape (John, 2026-12-16). One new model for all seven, so they are judged together:
-  - [ ] The torso is too long.
-  - [ ] The arms are too short (John: a result of the long torso). Recheck once the torso and forearms are fixed.
-  - [ ] The forearms are too short.
-  - [ ] The calves are a bit too short.
-  - [ ] The chest is too puffed up, almost touching the neck.
-  - [ ] The kneecaps are pointy.
-  - [ ] The shoulders look like football pads; they should be clean, natural shoulders.
+- [x] Body 3D model, proportions and shape (John, 2026-12-16). One new model for all seven, so they are judged together: Done 2026-12-18 (0.16).
+  - [x] The torso is too long.
+  - [x] The arms are too short (John: a result of the long torso). Recheck once the torso and forearms are fixed.
+  - [x] The forearms are too short.
+  - [x] The calves are a bit too short.
+  - [x] The chest is too puffed up, almost touching the neck.
+  - [x] The kneecaps are pointy.
+  - [x] The shoulders look like football pads; they should be clean, natural shoulders.
+- [ ] **Verify on iPhone (0.16):** the new body from the front, the back and the sides; a few muscles up close (chest, front delts, traps, glutes, abs); tapping near the edges of the shoulders; pinch zoom and tilt.
 - [x] Body 3D: no pale line between the traps and the neck (John, 2026-12-16). Done in code; the model file is unchanged.
 - [x] **Verify on iPhone (0.14):** the 3D body: tilt to almost above and below, pinch zoom, the arrows, the dark head and hands.
 - [x] Body 3D: more UI, including switching muscles while one is already selected (John, 2026-12-16). Today the sidebar's title is a select that switches (picker in src/ui/body-view.js); find out whether it is hard to notice or does not work on his phone before building more. Done 2026-12-17 (0.14): two arrows under the open muscle.

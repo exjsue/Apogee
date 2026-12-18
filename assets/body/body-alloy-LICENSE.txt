@@ -35,3 +35,6 @@ recess shading. Reduced interior triangulation of the shins, hands
 and feet. Updated renders and documentation. The existing studio
 lookup was used for rendering and is not redistributed in this ZIP.
 No new external sources. This adaptation is licensed under CC BY-SA 4.0.
+
+Apogee Alloy proportion revision 3, December 2026. Revised proportions, glute folds, lower torso and outer thighs. Recalculated normals, occlusion, feathering and seam shading. Original credits and CC BY-SA 4.0 retained.
+Border refinement, December 2026. Smoothed shared curves, transferred inner front deltoid faces to the trapezius, and restored abdominal groove shading.

@@ -1,10 +1,10 @@
 {
   "alloySource": {
-    "name": "Apogee Alloy front torso revision, from Alloy-Torso.zip (CC BY-SA 4.0, modified from Z-Anatomy, derived from BodyParts3D); lighting.png unchanged from Apogee-Alloy-Final.zip",
-    "zip": { "size": 10128749, "sha256": "71e5146007aef847d9b46ed6c65b667c67589721afe998c9a59dbc2be1f9871d" },
-    "glb": { "file": "body.glb", "size": 3067764, "sha256": "2c32507621b5653d59541da6c8b9f376f4b13daa1518a34cadef6874244c060e" },
+    "name": "Apogee Alloy proportion revision 3 with refined borders, from Apogee-Alloy-Borders.zip (CC BY-SA 4.0, modified from Z-Anatomy, derived from BodyParts3D); lighting.png unchanged from the first release",
+    "zip": { "size": 2144064, "sha256": "da92493096cc3f1044aecfc928131d76e457b2d5119be703a578df7098d07da3" },
+    "glb": { "file": "body.glb", "size": 3067248, "sha256": "bf801c3451f381065c27cc27bc439b6f8f4cde459d34a9914b5e410ee06ad7e0" },
     "lighting": { "file": "lighting.png", "size": 67560, "sha256": "b43b04ebac4792bec11edd239c1f369d43d673cbedd6d47b048b910ad098e3b6" },
-    "license": { "file": "LICENSE", "size": 2074, "sha256": "9d09f41fef4b51e0e9f043675c6c8c98fa023460e9bddfaa6c2905bcc8d8b3a2" },
+    "license": { "file": "LICENSE", "size": 2412, "sha256": "5e6cc4287327c83b4d1c0b262ae9e1db58da79b4416afad48ecb1bbf18080903" },
     "midline": ["abs", "adductors", "chest", "glutes", "lower_back", "neck", "traps"],
     "attributes": ["_AO", "_FADE", "_SEAM"]
   },

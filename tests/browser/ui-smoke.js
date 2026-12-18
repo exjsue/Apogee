@@ -5422,7 +5422,7 @@ rule("body 3d: with a muscle open, a head that shows is at most 24 px below the 
         click($(root, `[data-action="muscle-open"][data-muscle="${muscle}"]`));
         viewer.step(400);
         const head = check(muscle, "opened");
-        if (muscle === "chest") ctx.assert.ok(head !== null && head.top <= 25 && head.top >= 8, `the chest leaves at most 24 px over the head (${head?.top}, ${width} px)`);
+        if (muscle === "chest") ctx.assert.ok(head !== null && head.top <= 25 && head.top >= 4, `the chest leaves 4 to 24 px over the head (${head?.top}, ${width} px)`);
         drag3d(viewer, viewer.canvas, viewer.pointOn(muscle === "traps" ? "neck" : muscle), 40, 25); // turns and tilts
         viewer.step(400);
         check(muscle, "turned and tilted");

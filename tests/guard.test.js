@@ -477,7 +477,7 @@ test("guard: the page's policy allows the manifest and the worker from this orig
 
 const BODY_FILES = {
   "vendor/three-bundle.min.js": "9fd44fb128efff4855a7c223a39e3a79b5fae795e1bb18f6d9c9bdb725343ba7",
-  "assets/body/body-alloy-glb.js": "153bc4a253578d8c7d8a8a30f1253fa223567c7d279b51e9c9a13032630d954f",
+  "assets/body/body-alloy-glb.js": "e502653bb9263f4fef5bbe6ff716425927e0a287f4996ffed2a791e68f7ee02f",
   "assets/body/body-alloy-lighting.js": "61eb80bfd2c0aec3fc56ca1626261f70c8caa559bb72f09516c4493334b6842f",
 };
 
