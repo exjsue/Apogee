@@ -10,7 +10,7 @@ import { formatLabel, formatSetWeight, formatDateTime, formatCount, formatSetLin
 import { NAME_TAKEN } from "../domain/exercise-names.js";
 import { isRunning } from "../domain/rest-timer.js";
 import { exerciseBlocks, startTicker, stopTicker, perform } from "./set-rows.js";
-import { swap, slideKnob, pulse, trackTouch, syncChildren, measureRows, arriveRows, foldRows, leaveBehind, scrollsIn, travel, placeOf, play, flowing, flowKeys, showError, hold, letGo, stopMotion, isStill, exitMs, MS, OUT, SHEET } from "./motion.js";
+import { swap, slideKnob, pulse, trackTouch, syncChildren, measureRows, arriveRows, foldRows, leaveBehind, scrollsIn, travel, placeOf, play, flowing, flowKeys, showError, clearsError, hold, letGo, stopMotion, isStill, exitMs, MS, OUT, SHEET } from "./motion.js";
 import { elapsedElement, startElapsed, stopElapsed } from "./elapsed.js";
 
 // How many rows the picker draws at a time. With the whole exercise library the list has hundreds of rows, and
@@ -35,7 +35,7 @@ export const freshLogState = () => ({
   pickerScroll: null, // the list's scrollTop remembered by the last cache-eligible tap, drawn once by the next picker (memory only)
   pickerEntering: false, // the sheet is being opened: the first rows drawn come in one after another
   customName: "", // what the create form starts with: the search that found nothing
-  leaving: null, // { part, form, at, scrolls, travels }: what the next drawing removes, shown once more as it leaves
+  leaving: null, // { part, form, at, scrolls, travels, ticked }: what the next drawing removes, shown once more as it leaves
   paneBack: false, // the form was closed: the list slides back in
   pickerRemember: null, // set by the live picker: stores its list's scrollTop in pickerScroll
   pickerEpoch: 0, // raised whenever an exercise changes, so a read that started before it cannot fill the cache
@@ -168,7 +168,7 @@ function loggedList(ctx, entries) {
 
 function discardConfirm(ctx, setCount) {
   const log = ctx.state.log;
-  return h(
+  const question = h(
     "div",
     { class: "confirm", role: "alertdialog", "aria-label": "Confirm discard", "data-enter": "confirm-discard" },
     h("p", {}, `Discard this workout and its ${formatCount(setCount, "set")}? This cannot be undone.`),
@@ -188,6 +188,9 @@ function discardConfirm(ctx, setCount) {
       },
     }),
   );
+  // It is taller than the button it replaces, so at the end of the page its buttons would open under the tab bar.
+  ctx.afterAttach(() => { if (question.dataset.anim === "in") question.scrollIntoView({ block: "nearest", behavior: isStill(question) ? "auto" : "smooth" }); });
+  return question;
 }
 
 function finishConfirm(ctx, plannedCount) {
@@ -476,6 +479,7 @@ function renameForm(ctx, template, label) {
     value: template.name, "aria-label": `New name for ${label}`,
   });
   const error = h("p", { class: "error", role: "alert", hidden: true, "data-region": "template-error" });
+  clearsError(name, error);
   const back = selectorFor("rename-template", template.id);
   return h(
     "form",
@@ -848,7 +852,7 @@ function customForm(ctx, existing = null) {
             dropPickerCache(log);
             await logger.addSet(saved.id);
             save.classList.add("is-done");
-            leaveNext(log, form, { travels: { id: saved.id, name: saved.name, from: placeOf(name), was: ".form-name" } });
+            leaveNext(log, form, { ticked: true }); // its name does not travel: from up here it would cross the workout's title
             Object.assign(log, { pickerOpen: false, addingCustom: false, customName: "", notice: `Added "${saved.name}".`, error: null });
           }
           await ctx.rerender();
@@ -1109,12 +1113,12 @@ function filterMenu() {
 
 // What the next drawing removes (the sheet, or with form: true only the form) is shown once more as it leaves, see
 // showLeaving. `inside` is anything in the sheet.
-function leaveNext(log, inside, { form = false, travels = null } = {}) {
+function leaveNext(log, inside, { form = false, travels = null, ticked = travels !== null } = {}) {
   const part = form ? inside : inside.closest(".sheet");
   // Where it is now: a tap can come while the sheet is still sliding up, and it leaves from there.
   const look = (css) => part.ownerDocument.defaultView.getComputedStyle(part.querySelector(css));
   const at = form ? null : { y: new DOMMatrix(look(".sheet-panel").transform).m42, dim: look(".sheet-backdrop").opacity };
-  log.leaving = { part, form, at, travels, scrolls: scrollsIn(part) };
+  log.leaving = { part, form, at, travels, ticked, scrolls: scrollsIn(part) };
   if (form) log.paneBack = true;
 }
 function showLeaving(log, view) {
@@ -1122,9 +1126,9 @@ function showLeaving(log, view) {
   log.leaving = null;
   // Nothing left: the step failed and the same sheet, or form, was drawn again.
   if (leaving === null || view.querySelector(leaving.form ? ".custom-form" : ".sheet") !== null) return;
-  const { part, form, at, travels } = leaving;
+  const { part, form, at, travels, ticked } = leaving;
   const host = view.ownerDocument.body;
-  const wait = travels === null ? 0 : 140; // the tick is seen before the sheet goes
+  const wait = ticked ? 140 : 0; // the tick is seen before the sheet goes
   if (form) {
     const frame = h("div", { class: "sheet" }, h("div", { class: "sheet-panel picker" }, part));
     leaveBehind(frame, leaving.scrolls, host, exitMs(MS.pane), () => play(part, { transform: ["none", "translateX(100%)"] }, exitMs(MS.pane), SHEET, { fill: "forwards" }));

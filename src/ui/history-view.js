@@ -6,7 +6,7 @@ import { isWarmupSet, setNumbers } from "../domain/workout-plan.js";
 import { draftFromWorkout, localDate } from "../domain/workout-edit.js";
 import { WEIGHT_UNITS, NAME_MAX_LENGTH } from "../domain/model.js";
 import { bestSet } from "../domain/best-set.js";
-import { flowing, flowKeys, isStill, showError } from "./motion.js";
+import { flowing, flowKeys, isStill, showError, clearsError } from "./motion.js";
 import { svgIcon } from "./svg-icon.js";
 
 // editing: null, or { original, draft, start, error, leaving } while a finished workout is edited (Back sets it to null).
@@ -199,6 +199,7 @@ function templateSection(ctx, workout) {
   }
   const name = h("input", { type: "text", "data-field": "template-name", "data-saved": "", autocomplete: "off" });
   const error = h("p", { class: "error", role: "alert", hidden: true, "data-region": "template-error" });
+  clearsError(name, error);
   return h(
     "form",
     {

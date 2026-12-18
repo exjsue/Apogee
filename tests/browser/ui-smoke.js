@@ -2680,6 +2680,100 @@ rule("new tab: the exercise menu goes back into its dots in sight: solid and cle
   }, { width: 390 });
 });
 
+// Makes an own exercise in the picker: its message is then at the top, and leaves with the next drawing.
+async function makeOwn(root, name) {
+  click(action(root, "choose-exercise"));
+  click(await waitFor(() => action(root, "add-custom"), "the Create button"));
+  setValue(await waitFor(() => field(root, "custom-name"), "the name field"), name);
+  click($(root, 'input[data-group="primary"][value="chest"]'));
+  click(action(root, "save-custom"));
+  await waitFor(() => sheet(root) === null && $(root, ".entry"), "the exercise in the workout");
+}
+
+rule("new tab: a new exercise's name does not fly over the title; its menu, opened while the message leaves, is above Add exercise from the first frame", async (ctx) => {
+  await withApp(ctx, async ({ root, frame }) => {
+    const [win, doc] = [frame.contentWindow, frame.contentDocument];
+    await makeOwn(root, "Hello");
+    ctx.assert.equal(doc.querySelector(".flyer"), null, "no flying name");
+    await waitFor(() => doc.querySelector(".is-leaving") === null && $(root, ".view").getAnimations({ subtree: true }).length === 0, "at rest");
+    click(action(root, "exercise-menu"));
+    const menu = await waitFor(() => $(root, ".entry-head > .menu"), "the menu");
+    if (isReduced(win)) return;
+    heldAt($(root, ".view").getAnimations({ subtree: true }).filter((a) => a.id !== "hold"), 200);
+    const [over, under] = [menu.getBoundingClientRect(), action(root, "choose-exercise").getBoundingClientRect()];
+    ctx.assert.ok(over.bottom > under.top + 4, "the menu hangs over the button");
+    const stack = doc.elementsFromPoint(over.right - 20, (under.top + over.bottom) / 2);
+    const place = (element) => stack.findIndex((one) => element.contains(one));
+    ctx.assert.ok(place(menu) >= 0 && place(menu) < place(action(root, "choose-exercise")), "the menu is on top");
+    for (const moving of $(root, ".view").getAnimations({ subtree: true })) moving.play();
+    await waitFor(() => noPictures(doc), "nothing left");
+  }, { width: 390, height: 800 });
+});
+
+rule("new tab: the Discard question comes into sight above the tab bar; after it the templates come up with the button above them, never under it; no picture is fixed to the screen", async (ctx) => {
+  await withApp(ctx, async ({ root, frame }) => {
+    const [win, doc] = [frame.contentWindow, frame.contentDocument];
+    await pickExercise(root, "bench", BENCH);
+    await logOneSet(root, "8", "100", "kg");
+    for (let i = 2; i <= 16; i += 1) {
+      click(action(root, "add-set"));
+      await waitFor(() => root.querySelectorAll(".set-row").length === i, "another set");
+    }
+    const bar = () => $(root, ".tabs").getBoundingClientRect().top;
+    win.scrollBy(0, action(root, "discard").getBoundingClientRect().bottom - bar() + 4); // just in sight, with more page under it
+    click(action(root, "discard"));
+    const yes = await waitFor(() => action(root, "confirm-discard"), "the question");
+    let last = null; // a smooth scroll has ended when two looks agree
+    await waitFor(() => { const at = yes.getBoundingClientRect().bottom; const same = at === last; last = at; return same && noPictures(doc) && at <= bar(); }, "its buttons above the tab bar");
+    ctx.assert.ok(win.scrollY > 0, "a page that is scrolled");
+    const was = yes.getBoundingClientRect().top;
+    click(yes);
+    const section = await waitFor(() => region(root, "templates"), "the templates");
+    if (isReduced(win)) return;
+    heldAt($(root, ".view").getAnimations({ subtree: true }).filter((a) => a.id !== "hold"), 0);
+    const gap = () => section.getBoundingClientRect().top - action(root, "choose-exercise").getBoundingClientRect().bottom;
+    const atFirst = gap();
+    const pictures = [...doc.querySelectorAll(".ghost")];
+    ctx.assert.ok(pictures.length > 0, "what was there fades");
+    for (const picture of pictures) {
+      ctx.assert.ok([picture, ...picture.querySelectorAll("*")].every((part) => win.getComputedStyle(part).position !== "fixed"), "Safari colours the bar behind the clock from what is fixed");
+      ctx.assert.ok(Math.abs(picture.getBoundingClientRect().top) < 1, "and it still lies over the screen");
+    }
+    const old = pictures.flatMap((picture) => [...picture.querySelectorAll("button.danger")]).find((button) => button.textContent === "Discard workout");
+    ctx.assert.ok(old !== undefined && Math.abs(old.getBoundingClientRect().top - was) < 1.5, "in the place it had");
+    for (const moving of $(root, ".view").getAnimations({ subtree: true })) moving.play();
+    await waitFor(() => noPictures(doc), "nothing left");
+    await waitFor(() => $(root, ".view").getAnimations({ subtree: true }).length === 0, "at rest again");
+    ctx.assert.ok(Math.abs(gap() - atFirst) < 1.5, `the templates kept their distance from the button (${atFirst} and ${gap()})`);
+  }, { width: 390, height: 800, prepare: async (store) => store.saveTemplate({ id: "t-a", name: "Push", exercises: [{ exerciseId: BENCH, setCount: 1 }] }) });
+});
+
+rule("templates: the message about a missing name goes as soon as a name is typed, in History and in Rename", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    const check = async (save) => {
+      const name = await waitFor(() => field(root, "template-name"), "the name field");
+      setValue(name, "");
+      click(action(root, save));
+      const error = await waitFor(() => { const at = region(root, "template-error"); return at.hidden ? null : at; }, "the message");
+      setValue(name, "H");
+      ctx.assert.equal(error.hidden, true, "gone");
+      ctx.assert.equal(name.value, "H");
+    };
+    click(await waitFor(() => action(root, "template-menu"), "the template"));
+    click(action(root, "rename-template"));
+    await check("save-rename-template");
+    await openWorkout(root, 0);
+    click(action(root, "save-template"));
+    await check("confirm-save-template");
+  }, {
+    prepare: async (store) => {
+      await finishedWorkouts([[["5", "100"]]])(store);
+      await store.saveTemplate({ id: "t-a", name: "Push", exercises: [{ exerciseId: BENCH, setCount: 1 }] });
+    },
+    width: 390,
+  });
+});
+
 rule("picker: no blank page between the list and the form: the form slides in as one piece, its parts showing and still, and on the way back the list is in sight beside the leaving form", async (ctx) => {
   await withApp(ctx, async ({ root, frame }) => {
     const [win, doc] = [frame.contentWindow, frame.contentDocument];

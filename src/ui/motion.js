@@ -241,6 +241,13 @@ const clockAt = (root) => {
   const clock = root.querySelector(".elapsed");
   return clock === null ? null : clock.getBoundingClientRect().right - root.getBoundingClientRect().right;
 };
+// A picture lies over the screen as it is now, but in the page, not fixed to the screen: Safari takes the colour of the bar
+// behind the phone's clock from whatever is fixed at the top, so a fixed picture of a message made that bar flash grey.
+function layOver(ghost) {
+  const win = windowOf(ghost);
+  const { top, left } = ghost.getBoundingClientRect(); // it rests at the top of the page
+  hold(ghost, { top: `${-top}px`, left: `${-left}px`, height: `${win.innerHeight}px` });
+}
 const isText = (part) => part.childElementCount === 0 && part.matches("p, span, h3");
 const NOWHERE = { top: 0, bottom: 0, height: 0 };
 // A closed section keeps the size of what it hides in some browsers.
@@ -292,6 +299,9 @@ export function flow(host, before) {
       if (fresh.has(outer) || !seenIn(now, win) || part.closest(".sheet") !== null || part.matches(".set-row, .rest-line")) continue;
       if (!part.matches(".entry, .past-set")) {
         if (part.dataset.anim === undefined) play(part, { opacity: [0, 1] }, 200, OUT, { delay: 60, fill: "backwards" });
+        // What it stands under is coming up from below: it comes along, or that would slide over it.
+        const above = moves.find((move) => move.part === part.previousElementSibling);
+        if (above !== undefined && above.by > 0 && above.to === undefined) play(part, { transform: [`translateY(${above.by}px)`, "none"] }, MS.flow, SHEET);
       } else play(part, { opacity: [0, 1], transform: ["translateY(10px)", "none"] }, 260, OUT, { delay: 60 + Math.min(arrived++, 10) * STAGGER_MS, fill: "backwards" });
       continue;
     }
@@ -324,14 +334,15 @@ export function flow(host, before) {
   }
   for (const { part, was, now, by, to = 0 } of moves) {
     // Opaque, so what opens between two parts is uncovered by the lower one and nothing is seen through another. Of two that
-    // change places, the one with its menu open is on top, or else the one going up.
+    // change places, the one with its menu open is on top, or else the one going up. An open menu hangs over what comes after
+    // its exercise, and each moving part is a layer of its own: without is-passing the next one would cover the menu.
     const crosses = (other) => other.part.parentElement === part.parentElement && (other.was.top < was.top) !== (other.now.top < now.top);
     const open = (one) => one.querySelector(".menu") !== null;
     const passes = moves.some((other) => other.part !== part && crosses(other) && (open(part) || (by > 0 && !open(other.part))));
     // Not MOVE: over a short way it covers nearly all of it in five frames, which looks like a low frame rate.
     const moving = play(part, { transform: [`translateY(${by}px)`, to === 0 ? "none" : `translateY(${to}px)`] }, MS.flow, SHEET);
     part.classList.add("is-flowing");
-    if (passes) part.classList.add("is-passing");
+    if (passes || open(part)) part.classList.add("is-passing");
     moving.onfinish = moving.oncancel = () => part.classList.remove("is-flowing", "is-passing");
   }
   const clock = clockAt(root); // it takes Finish's place while a question is open, and gives it back
@@ -374,6 +385,7 @@ function picturePage(host, { root: old, rect, parts }) {
   old.classList.add("is-ghost");
   stopMotion(old);
   host.ownerDocument.body.append(ghost);
+  layOver(ghost);
   const place = (top) => hold(old, { top: `${top}px`, left: `${rect.left}px`, width: `${rect.width}px` });
   place(rect.top);
   if (first !== undefined) place(rect.top + first.rect.top - first.part.getBoundingClientRect().top);
@@ -395,7 +407,7 @@ function turnPage(host, before, root) {
   const ghost = picturePage(host, { root: old, ...before.page });
   if (deeper) ghost.classList.add("is-under");
   const top = root.getBoundingClientRect().top;
-  if (deeper && top > 0) hold(ghost, { clipPath: `inset(${top}px 0px 0px 0px)` }); // not behind the app's own title, which is back on the screen
+  if (deeper && top > 0) play(ghost, { clipPath: [`inset(${top}px 0px 0px 0px)`, `inset(${top}px 0px 0px 0px)`] }, ms, "linear", { fill: "forwards" }); // not behind the app's own title, which is back on the screen
   const [over, under] = deeper ? [root, old] : [old, root];
   const away = { opacity: 0, transform: "translateX(-28%)" };
   const here = { opacity: 1, transform: "none" };
@@ -422,6 +434,7 @@ export function fadeAway(body, { part, rect, path }, css = "ghost") {
   const inSheet = path.some(([, css]) => css.split(" ").includes("sheet"));
   const ghost = h("div", { class: `${css}${inSheet ? " ghost-over" : ""}`, "aria-hidden": "true" }, picture);
   body.append(ghost);
+  layOver(ghost);
   part.classList.add("is-ghost");
   hold(part, { top: `${rect.top}px`, left: `${rect.left}px`, width: `${rect.width}px`, height: `${rect.height}px` });
   // The menu goes back into its dots. It stays solid until it is well on its way: fading from the first frame on the sheet's
@@ -464,6 +477,11 @@ export function showError(error, ...text) {
     error.hidden = false;
   });
   if (again) play(error, { opacity: [0.3, 1] }, 240);
+}
+
+// The message goes as soon as the field it is about is typed in.
+export function clearsError(field, error) {
+  field.addEventListener("input", () => { if (!error.hidden) making(error, () => { error.hidden = true; }); });
 }
 
 // Changing tabs: the old one fades where it was while the new one comes in from its side (app.css).

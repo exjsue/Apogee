@@ -127,7 +127,8 @@
   - [x] **Verify on iPhone (0.13.3):** opening a workout in History; Edit: the bar at the top, Back with and without a change, the width of the Date box.
   - [x] The same motion on History, Body and Settings (0.13).
   - [x] Motion in the whole app (0.15): tabs, reminder, errors, menus, templates, Settings.
-  - [ ] **Verify on iPhone (0.15):** changing tabs, also from Body; the tab bar when the keyboard opens and closes; the menu of an own exercise; a template's Rename and Delete; an error message; finishing a workout.
+  - [x] **Verify on iPhone (0.15):** all fine in two recordings but for six small things, fixed in 0.15.1. Not shown: finishing a workout, renaming a template, deleting one.
+  - [ ] **Verify on iPhone (0.15.1):** after making an exercise, its three-dot menu at once; Discard from low on the page; the message about a template's name; the bar behind the clock when a message at the top leaves; the tab icons after Discard (they were gone for one frame, cause not known); finishing a workout; a template's Rename and Delete.
 - [ ] New tab: a calendar with this month's workouts so far (John, 2026-12-17; he has a reference photo). For later.
 - [ ] A notification or inbox button, where the backup warning and possible later notices live instead of a banner (John, 2026-12-17). For later.
   - [ ] The picker: the three-dot menu of an own exercise still closes at once.

@@ -1300,9 +1300,9 @@ button.menu-item { width: 100%; text-align: left; background: transparent; borde
 .menu-guard { position: fixed; inset: 0; z-index: 3; }
 
 /* the pictures of what a redraw removed, see fadeAway in motion.js */
-.ghost { position: fixed; inset: 0; z-index: 1; pointer-events: none; } /* under the bars; a part that looks different by its data-action or data-region has that as a was- class in its picture */
+.ghost { position: absolute; top: 0; left: 0; width: 100%; overflow: hidden; z-index: 1; pointer-events: none; } /* under the bars; a part that looks different by its data-action or data-region has that as a was- class in its picture */
 .ghost .ghost-path { display: contents; }
-.ghost .is-ghost { position: fixed !important; margin: 0 !important; box-sizing: border-box; }
+.ghost .is-ghost { position: absolute !important; margin: 0 !important; box-sizing: border-box; }
 /* a page of a tab sliding over the page it belongs to (turnPage); solid, out to the edges of the screen and below its end */
 .ghost-over { z-index: 5; } /* from the picker's sheet */
 .ghost-page { z-index: 2; overflow: hidden; }
