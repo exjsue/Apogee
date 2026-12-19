@@ -265,7 +265,7 @@ const catalogBrowserRules = [
       if (observer !== null) observer.disconnect();
       assert.equal(finished[0], "sync"); // both waited for the commit
       assert.equal(synced.result.added, CATALOG_COUNT);
-      assert.equal(found.list.length, SEED_EXERCISES.length + CATALOG_COUNT); // it read the committed library
+      assert.equal(found.list.length, SEED_EXERCISES.length + CATALOG.filter((e) => e.retired !== true).length); // it read the committed library (search hides retired entries)
       const session = await logger.getSession();
       assert.deepEqual(session.blocks.map((b) => b.exerciseId), ["seed-barbell-bench-press"]);
       assert.equal(session.blocks[0].rows.length, 1);

@@ -52,8 +52,8 @@ test("catalog: all 1496 entries are accepted by createExercise as stored built-i
   assert.deepEqual(refused, []);
 });
 
-test("catalog-info.js says version 2 and 1496 entries, and matches catalog.js", () => {
-  assert.equal(CATALOG_VERSION, 2);
+test("catalog-info.js says version 3 and 1496 entries, and matches catalog.js", () => {
+  assert.equal(CATALOG_VERSION, 3);
   assert.equal(CATALOG_COUNT, 1496);
   assert.equal(CATALOG_JS_VERSION, CATALOG_VERSION);
   assert.equal(CATALOG.length, CATALOG_COUNT);
@@ -108,16 +108,16 @@ test("catalog: three entries, compared as full stored records", () => {
   assert.deepEqual(byId("3_4_Sit-Up"), {
     id: "3_4_Sit-Up", name: "3/4 Sit-Up", primaryMuscles: ["abs"], secondaryMuscles: ["obliques"], equipmentTags: ["bodyweight"], notes: "", isCustom: false,
     defaultRestSeconds: null, baseMovementId: "sit-up", equipment: "bodyweight", variations: [], origin: "upstream", upstreamId: "3_4_Sit-Up",
-    catalogVersion: 2, retired: false,
+    catalogVersion: 3, retired: false,
   });
   assert.deepEqual(byId("Cat_Stretch"), {
     id: "Cat_Stretch", name: "Cat Stretch", primaryMuscles: ["lower_back"], secondaryMuscles: [], equipmentTags: ["bodyweight"],
     notes: "", isCustom: false, defaultRestSeconds: null, baseMovementId: "stretch", equipment: "bodyweight", variations: ["target-lower-back"],
-    origin: "upstream", upstreamId: "Cat_Stretch", catalogVersion: 2, retired: false,
+    origin: "upstream", upstreamId: "Cat_Stretch", catalogVersion: 3, retired: false,
   });
   assert.deepEqual(byId("Seated_Front_Deltoid"), {
     id: "Seated_Front_Deltoid", name: "Seated Front Deltoid", primaryMuscles: ["front_delts"], secondaryMuscles: [], equipmentTags: ["bodyweight"],
     notes: "", isCustom: false, defaultRestSeconds: null, baseMovementId: "stretch", equipment: "bodyweight", variations: ["front", "seated", "target-front-delts"],
-    origin: "upstream", upstreamId: "Seated_Front_Deltoid", catalogVersion: 2, retired: false,
+    origin: "upstream", upstreamId: "Seated_Front_Deltoid", catalogVersion: 3, retired: false,
   });
 });
