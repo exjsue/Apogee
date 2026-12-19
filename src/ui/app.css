@@ -34,6 +34,8 @@
   --menu: #2c2e33; /* three-dot and filter menus */
   --knob: #4a4d54; /* a sliding choice's knob */
   --knob-quiet: #2e2e33; /* the Body tab's Front/Back knob */
+  --tab-on: #ecebe4; /* the active tab's icon: the accent in a seasonal or holiday theme */
+  --knob-text: #ecebe4; /* the chosen label on a knob; in a seasonal or holiday theme the knobs are the accent */
   --grip: #4a4c52; /* the sheet's pull handle */
   --to-top: #3a3c42; /* the back-to-top button */
   --field-focus: #303238; /* the picker's search field while typing */
@@ -100,6 +102,8 @@
   --menu: #393a3c;
   --knob: #575758;
   --knob-quiet: #393a3c;
+  --tab-on: #eeede8;
+  --knob-text: #eeede8;
   --grip: #565757;
   --to-top: #474749;
   --field-focus: #3d3e40;
@@ -138,8 +142,10 @@
   --figure-pelvis-fill: #151917;
   --figure-pelvis-line: #61625f;
   --menu: #303330;
-  --knob: #4f514e;
-  --knob-quiet: #303330;
+  --knob: #f2a7c0;
+  --knob-quiet: #f2a7c0;
+  --tab-on: #f2a7c0;
+  --knob-text: #1c0c13;
   --grip: #4e504d;
   --to-top: #3e413e;
   --field-focus: #343734;
@@ -178,8 +184,10 @@
   --figure-pelvis-fill: #101a1d;
   --figure-pelvis-line: #5d6566;
   --menu: #2b3437;
-  --knob: #4b5455;
-  --knob-quiet: #2b3437;
+  --knob: #5fcac3;
+  --knob-quiet: #5fcac3;
+  --tab-on: #5fcac3;
+  --knob-text: #04201e;
   --grip: #4a5354;
   --to-top: #3a4245;
   --field-focus: #2f383b;
@@ -218,8 +226,10 @@
   --figure-pelvis-fill: #1a1613;
   --figure-pelvis-line: #645f5a;
   --menu: #34302c;
-  --knob: #534e4a;
-  --knob-quiet: #34302c;
+  --knob: #dba653;
+  --knob-quiet: #dba653;
+  --tab-on: #dba653;
+  --knob-text: #1a1105;
   --grip: #524d49;
   --to-top: #423e39;
   --field-focus: #383430;
@@ -258,8 +268,10 @@
   --figure-pelvis-fill: #12161b;
   --figure-pelvis-line: #5e6266;
   --menu: #2d3136;
-  --knob: #4c5055;
-  --knob-quiet: #2d3136;
+  --knob: #b9d5f0;
+  --knob-quiet: #b9d5f0;
+  --tab-on: #b9d5f0;
+  --knob-text: #0b1622;
   --grip: #4b4f54;
   --to-top: #3b3f44;
   --field-focus: #31353a;
@@ -298,8 +310,10 @@
   --figure-pelvis-fill: #131316;
   --figure-pelvis-line: #5f5e5d;
   --menu: #2e2d2f;
-  --knob: #4d4d4d;
-  --knob-quiet: #2e2d2f;
+  --knob: #e6d1a0;
+  --knob-quiet: #e6d1a0;
+  --tab-on: #e6d1a0;
+  --knob-text: #15110a;
   --grip: #4c4c4c;
   --to-top: #3c3c3c;
   --field-focus: #323233;
@@ -338,8 +352,10 @@
   --figure-pelvis-fill: #1a1313;
   --figure-pelvis-line: #655e5b;
   --menu: #342d2c;
-  --knob: #544d4a;
-  --knob-quiet: #342d2c;
+  --knob: #e2b95c;
+  --knob-quiet: #e2b95c;
+  --tab-on: #e2b95c;
+  --knob-text: #1a1105;
   --grip: #534c49;
   --to-top: #423b3a;
   --field-focus: #383130;
@@ -378,8 +394,10 @@
   --figure-pelvis-fill: #1b1316;
   --figure-pelvis-line: #665e60;
   --menu: #352d30;
-  --knob: #554d4f;
-  --knob-quiet: #352d30;
+  --knob: #f4a9c1;
+  --knob-quiet: #f4a9c1;
+  --tab-on: #f4a9c1;
+  --knob-text: #1f0b13;
   --grip: #544c4e;
   --to-top: #433b3e;
   --field-focus: #393134;
@@ -418,8 +436,10 @@
   --figure-pelvis-fill: #171418;
   --figure-pelvis-line: #615d5d;
   --menu: #312e31;
-  --knob: #504c4e;
-  --knob-quiet: #312e31;
+  --knob: #e8843c;
+  --knob-quiet: #e8843c;
+  --tab-on: #e8843c;
+  --knob-text: #140c06;
   --grip: #4f4b4d;
   --to-top: #3f3b3e;
   --field-focus: #353134;
@@ -458,8 +478,10 @@
   --figure-pelvis-fill: #141b17;
   --figure-pelvis-line: #61635d;
   --menu: #2f3430;
-  --knob: #4f534d;
-  --knob-quiet: #2f3430;
+  --knob: #d8b46a;
+  --knob-quiet: #d8b46a;
+  --tab-on: #d8b46a;
+  --knob-text: #0b120f;
   --grip: #4e524c;
   --to-top: #3e423d;
   --field-focus: #333834;
@@ -632,7 +654,7 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
 .tabs[data-active="log"] [data-tab="log"],
 .tabs[data-active="history"] [data-tab="history"],
 .tabs[data-active="body"] [data-tab="body"],
-.tabs[data-active="settings"] [data-tab="settings"] { color: var(--text); }
+.tabs[data-active="settings"] [data-tab="settings"] { color: var(--tab-on); }
 
 /* cards and layout */
 
@@ -1221,7 +1243,7 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 [data-at="1"] > .knob { transform: translateX(100%); }
 [data-at="2"] > .knob { transform: translateX(200%); }
 .segments button { min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 9px; background: none; color: var(--muted); font-size: 0.9375rem; font-weight: 600; }
-.segments button[aria-pressed="true"] { color: var(--text); }
+.segments button[aria-pressed="true"] { color: var(--knob-text); }
 
 /* chips: a checkbox each. White is a main muscle or a chosen tag, an outline is a muscle it also works. */
 fieldset.chips { min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -1360,7 +1382,7 @@ fieldset.chips { min-width: 0; margin: 0; padding: 0; border: 0; }
 }
 /* The side facing the viewer, also while the idle spin turns it (data-side changes then, aria-pressed does not). */
 .body-area .view-toggle[data-side="front"] button[data-view="front"],
-.body-area .view-toggle[data-side="back"] button[data-view="back"] { color: var(--text); font-weight: 600; }
+.body-area .view-toggle[data-side="back"] button[data-view="back"] { color: var(--knob-text); font-weight: 600; }
 .body-area .view-toggle { isolation: isolate; }
 .body-area .view-toggle .knob { top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / 2); background: var(--knob-quiet); }
 .body-area .view-toggle[data-side="back"] .knob { transform: translateX(100%); }

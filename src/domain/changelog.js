@@ -8,6 +8,7 @@ export const CHANGELOG = [
     date: "2026-12-19",
     lines: [
       "In the seasonal and holiday themes, checked sets and the rest timer take the theme's third colour.",
+      "Sliding choices (kg/lb, True black, Front/Back on the Body tab) and the active tab take the theme's accent.",
     ],
   },
   {
