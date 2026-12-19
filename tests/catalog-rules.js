@@ -437,3 +437,47 @@ rule("library v2: a backup from a version 1 install, imported, ends on version 2
   await expectShipped(assert, adapter);
   assert.equal(await createCatalogStore(adapter).catalogIsCurrent(FULL), true);
 });
+
+// ---- library version 3 over a version 2 install ----
+
+// The seven one-arm iso-lateral exercises retired in library version 3 (owner's decision, 2026-12-15).
+export const RETIRED_IN_V3 = [
+  "apogee-one-arm-incline-machine-press", "apogee-one-arm-iso-lateral-chest-press", "apogee-one-arm-iso-lateral-low-row",
+  "apogee-one-arm-iso-lateral-pulldown", "apogee-one-arm-iso-lateral-row", "apogee-one-arm-plate-loaded-high-row",
+  "apogee-one-arm-plate-loaded-shoulder-press",
+];
+
+rule("library v3: a version 2 install keeps the seven retired exercises, with their history, template, rest time and notes, and they stay usable by id", async (ctx) => {
+  const { assert } = ctx;
+  const adapter = ctx.createAdapter();
+  const store = createStore(adapter);
+  await store.open();
+  await store.seedExercises(SEED_EXERCISES, SEED_VERSION);
+  // Version 2 as it shipped: the same entries, none retired, catalogVersion 2.
+  await adapter.transaction(["exercises", "meta"], "readwrite", async (tx) => {
+    for (const entry of CATALOG) await tx.put("exercises", { ...catalogEntryToRecord(entry), catalogVersion: 2, retired: false });
+    await tx.put("meta", { key: CATALOG_VERSION_META_KEY, value: { version: 2, conflicts: [], stored: CATALOG_COUNT } });
+  });
+  const logged = RETIRED_IN_V3[4];
+  await store.saveExercise({ ...(await store.getExercise(logged)), defaultRestSeconds: 90, notes: "seat 4" });
+  const details = makeDetails("w3", 1, 2);
+  await store.saveWorkoutWithDetails({ ...details.workout, endedAt: "2026-12-10T11:00:00.000Z" }, details.entries.map((e) => ({ ...e, exerciseId: logged })), details.sets);
+  await store.saveTemplate({ id: "t3", name: "Pull", exercises: [{ exerciseId: logged, setCount: 3 }] });
+  const before = await dump(adapter);
+
+  const result = await createCatalogStore(adapter).syncCatalog(CATALOG, FULL);
+  assert.deepEqual([result.added, result.present, result.stored, result.conflicts.length, result.nameClashes.length], [0, CATALOG_COUNT, CATALOG_COUNT, 0, 0]);
+  const after = await expectShipped(assert, adapter);
+  const byId = new Map(after.exercises.map((e) => [e.id, e]));
+  assert.deepEqual(after.exercises.filter((e) => e.retired === true).map((e) => e.id).sort(), [...RETIRED_IN_V3].sort());
+  for (const id of RETIRED_IN_V3) {
+    const was = before.exercises.find((e) => e.id === id);
+    assert.deepEqual([byId.get(id).name, byId.get(id).primaryMuscles, byId.get(id).secondaryMuscles], [was.name, was.primaryMuscles, was.secondaryMuscles], id);
+  }
+  assert.deepEqual([byId.get(logged).defaultRestSeconds, byId.get(logged).notes], [90, "seat 4"]);
+  assert.deepEqual([after.workouts, after.entries, after.sets], [before.workouts, before.entries, before.sets]);
+  const workout = await store.getWorkoutWithDetails("w3");
+  assert.equal(workout.entries[0].exerciseId, logged);
+  assert.deepEqual((await store.getTemplate("t3")).exercises, [{ exerciseId: logged, setCount: 3 }]);
+  assert.equal(await createCatalogStore(adapter).catalogIsCurrent(FULL), true);
+});

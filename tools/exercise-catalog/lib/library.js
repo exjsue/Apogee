@@ -4,11 +4,13 @@
 // equipment tags follow it. Entries marked new become authored catalog entries. Seeds are not changed here: their
 // names and muscles live in src/domain/seed.js and must equal the library's, which is checked.
 // It also gives, by id, what the app's search needs and does not store: group, aliases and count: false.
+// retired: true on a catalog entry (never a seed) keeps its id, name and muscles, so history still shows it, and
+// hides it from the picker and search; its search names belong on the exercises that replace it.
 
 import { equipmentTagsFor } from "./rules-equipment.js";
 import { ADDITION_ID_PATTERN, ORIGIN_AUTHORED } from "./additions.js";
 
-const KNOWN = new Set(["id", "name", "group", "primary", "secondary", "aliases", "count", "new", "base", "equipment"]);
+const KNOWN = new Set(["id", "name", "group", "primary", "secondary", "aliases", "count", "new", "base", "equipment", "retired"]);
 const isStrings = (value) => Array.isArray(value) && value.every((v) => typeof v === "string" && v !== "");
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -40,6 +42,7 @@ export function applyLibrary({ library, entries, seeds, vocabulary }) {
     if (typeof x.group !== "string" || x.group.trim() === "") problems.push(`${where}: no group`);
     if (!isStrings(x.aliases)) problems.push(`${where}: aliases must be a list of words`);
     if (x.count !== undefined && x.count !== false) problems.push(`${where}: count may only be false`);
+    if (x.retired !== undefined && x.retired !== true) problems.push(`${where}: retired may only be true`);
     if (!isStrings(x.primary) || x.primary.length === 0) problems.push(`${where}: no primary muscle`);
     if (!isStrings(x.secondary)) problems.push(`${where}: secondary must be a list`);
     const muscles = [...(x.primary ?? []), ...(x.secondary ?? [])];
@@ -59,6 +62,7 @@ export function applyLibrary({ library, entries, seeds, vocabulary }) {
       if (!existing.has(x.id) && seed === undefined) problems.push(`${where}: not a catalog or seed id; mark it new or fix the id`);
     }
     if (seed !== undefined) {
+      if (x.retired !== undefined) problems.push(`${where}: a seed cannot be retired here`);
       if (x.equipment !== undefined) problems.push(`${where}: a seed's equipment is set in seed-grouping, not here`);
       if (seed.name !== x.name || !same(seed.primaryMuscles, x.primary) || !same(seed.secondaryMuscles, x.secondary)) {
         problems.push(`${where}: src/domain/seed.js must have the same name, primary and secondary muscles`);
@@ -70,13 +74,13 @@ export function applyLibrary({ library, entries, seeds, vocabulary }) {
       out.set(x.id, {
         id: x.id, name: x.name, baseMovementId: x.base, equipment: x.equipment, equipmentTags: equipmentTagsFor(x.equipment, x.base),
         variations: [], primaryMuscles: x.primary, secondaryMuscles: x.secondary, category: null, level: null, mechanic: null, force: null,
-        source: "builtin", origin: ORIGIN_AUTHORED, retired: false,
+        source: "builtin", origin: ORIGIN_AUTHORED, retired: x.retired === true,
       });
     } else if (existing.has(x.id)) {
       const e = existing.get(x.id);
       const equipment = x.equipment ?? e.equipment;
       out.set(x.id, {
-        ...e, name: x.name, primaryMuscles: x.primary, secondaryMuscles: x.secondary,
+        ...e, name: x.name, primaryMuscles: x.primary, secondaryMuscles: x.secondary, retired: x.retired === true || e.retired === true,
         ...(x.equipment !== undefined ? { equipment, equipmentTags: equipmentTagsFor(equipment, e.baseMovementId) } : {}),
       });
     }

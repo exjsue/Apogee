@@ -7,7 +7,7 @@
 // one that is not (dropped, excluded or newly paired with a seed) stops the emit unless retired.json lists it,
 // and then it is kept, with its previous record, marked retired.
 
-export const CATALOG_VERSION = 2;
+export const CATALOG_VERSION = 3;
 
 export const ORIGINS = Object.freeze(["upstream", "authored"]);
 
