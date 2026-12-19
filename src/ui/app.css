@@ -27,12 +27,15 @@
   /* Theme colours below the ones above: each theme block after :root sets its own (src/ui/themes.js lists them). */
   --icon: #9a9aa2; /* the exercise picker's equipment icons: muted here, the accent in a seasonal theme */
   --icon-strong: #c6c6cc; /* the large dumbbell of an empty workout */
+  --mark: #ecebe4; /* a checked set's disc (with --bg as its tick); in a seasonal or holiday theme its detail colour, also the rest timer */
   --flair: #6b6b72; /* today's ring on the month calendar: a seasonal theme's one small detail */
   --sheet: #161618; /* the exercise picker's sheet */
   --sheet-edge: #161618; /* its top edge: the sheet itself, or a line where the sheet is as black as the page */
   --menu: #2c2e33; /* three-dot and filter menus */
   --knob: #4a4d54; /* a sliding choice's knob */
   --knob-quiet: #2e2e33; /* the Body tab's Front/Back knob */
+  --tab-on: #ecebe4; /* the active tab's icon: the accent in a seasonal or holiday theme */
+  --knob-text: #ecebe4; /* the chosen label on a knob; in a seasonal or holiday theme the knobs are the accent */
   --grip: #4a4c52; /* the sheet's pull handle */
   --to-top: #3a3c42; /* the back-to-top button */
   --field-focus: #303238; /* the picker's search field while typing */
@@ -99,6 +102,8 @@
   --menu: #393a3c;
   --knob: #575758;
   --knob-quiet: #393a3c;
+  --tab-on: #eeede8;
+  --knob-text: #eeede8;
   --grip: #565757;
   --to-top: #474749;
   --field-focus: #3d3e40;
@@ -110,6 +115,7 @@
   --sheet-edge: #212327;
   --icon: #a7a9b1;
   --icon-strong: #cbcac6;
+  --mark: #eeede8;
   --flair: #747473;
   --glass: #18191ce0;
 }
@@ -123,7 +129,7 @@
   --accent: #f2a7c0;
   --accent-text: #1c0c13;
   --danger: #ff6a5c;
-  --timer: #8cc4ff;
+  --timer: #8fd1a6;
   --warmup-bg: #16324a;
   --warmup-text: #b0d6ff;
   --text-secondary: #cbc9c4;
@@ -136,8 +142,10 @@
   --figure-pelvis-fill: #151917;
   --figure-pelvis-line: #61625f;
   --menu: #303330;
-  --knob: #4f514e;
-  --knob-quiet: #303330;
+  --knob: #f2a7c0;
+  --knob-quiet: #f2a7c0;
+  --tab-on: #f2a7c0;
+  --knob-text: #1c0c13;
   --grip: #4e504d;
   --to-top: #3e413e;
   --field-focus: #343734;
@@ -149,6 +157,7 @@
   --sheet-edge: #131915;
   --icon: #f2a7c0;
   --icon-strong: #f2a7c0;
+  --mark: #8fd1a6;
   --flair: #8fd1a6;
   --glass: #0c100ee0;
 }
@@ -162,7 +171,7 @@
   --accent: #5fcac3;
   --accent-text: #04201e;
   --danger: #ff6b66;
-  --timer: #9cc3ff;
+  --timer: #f0c46d;
   --warmup-bg: #14314f;
   --warmup-text: #b3d4ff;
   --text-secondary: #c8cecd;
@@ -175,8 +184,10 @@
   --figure-pelvis-fill: #101a1d;
   --figure-pelvis-line: #5d6566;
   --menu: #2b3437;
-  --knob: #4b5455;
-  --knob-quiet: #2b3437;
+  --knob: #5fcac3;
+  --knob-quiet: #5fcac3;
+  --tab-on: #5fcac3;
+  --knob-text: #04201e;
   --grip: #4a5354;
   --to-top: #3a4245;
   --field-focus: #2f383b;
@@ -188,6 +199,7 @@
   --sheet-edge: #0d1a1e;
   --icon: #5fcac3;
   --icon-strong: #5fcac3;
+  --mark: #f0c46d;
   --flair: #f0c46d;
   --glass: #071114e0;
 }
@@ -201,7 +213,7 @@
   --accent: #dba653;
   --accent-text: #1a1105;
   --danger: #ff6b6b;
-  --timer: #93bfff;
+  --timer: #e8a066;
   --warmup-bg: #1a2f48;
   --warmup-text: #b3d4ff;
   --text-secondary: #cdc6be;
@@ -214,8 +226,10 @@
   --figure-pelvis-fill: #1a1613;
   --figure-pelvis-line: #645f5a;
   --menu: #34302c;
-  --knob: #534e4a;
-  --knob-quiet: #34302c;
+  --knob: #dba653;
+  --knob-quiet: #dba653;
+  --tab-on: #dba653;
+  --knob-text: #1a1105;
   --grip: #524d49;
   --to-top: #423e39;
   --field-focus: #383430;
@@ -227,6 +241,7 @@
   --sheet-edge: #19140f;
   --icon: #dba653;
   --icon-strong: #dba653;
+  --mark: #e8a066;
   --flair: #c0582e;
   --glass: #110d0ae0;
 }
@@ -240,7 +255,7 @@
   --accent: #b9d5f0;
   --accent-text: #0b1622;
   --danger: #ff6b70;
-  --timer: #c7b3ff;
+  --timer: #ffffff;
   --warmup-bg: #2a2148;
   --warmup-text: #d4c6ff;
   --text-secondary: #c8ccd0;
@@ -253,8 +268,10 @@
   --figure-pelvis-fill: #12161b;
   --figure-pelvis-line: #5e6266;
   --menu: #2d3136;
-  --knob: #4c5055;
-  --knob-quiet: #2d3136;
+  --knob: #b9d5f0;
+  --knob-quiet: #b9d5f0;
+  --tab-on: #b9d5f0;
+  --knob-text: #0b1622;
   --grip: #4b4f54;
   --to-top: #3b3f44;
   --field-focus: #31353a;
@@ -266,6 +283,7 @@
   --sheet-edge: #0f151d;
   --icon: #b9d5f0;
   --icon-strong: #b9d5f0;
+  --mark: #ffffff;
   --flair: #ffffff;
   --glass: #090d12e0;
 }
@@ -279,7 +297,7 @@
   --accent: #e6d1a0;
   --accent-text: #15110a;
   --danger: #ff6168;
-  --timer: #8cb8ff;
+  --timer: #c9c9d6;
   --warmup-bg: #15304d;
   --warmup-text: #b0d2ff;
   --text-secondary: #c9c8c2;
@@ -292,8 +310,10 @@
   --figure-pelvis-fill: #131316;
   --figure-pelvis-line: #5f5e5d;
   --menu: #2e2d2f;
-  --knob: #4d4d4d;
-  --knob-quiet: #2e2d2f;
+  --knob: #e6d1a0;
+  --knob-quiet: #e6d1a0;
+  --tab-on: #e6d1a0;
+  --knob-text: #15110a;
   --grip: #4c4c4c;
   --to-top: #3c3c3c;
   --field-focus: #323233;
@@ -305,6 +325,7 @@
   --sheet-edge: #121217;
   --icon: #e6d1a0;
   --icon-strong: #e6d1a0;
+  --mark: #c9c9d6;
   --flair: #c9c9d6;
   --glass: #0a0a0de0;
 }
@@ -318,7 +339,7 @@
   --accent: #e2b95c;
   --accent-text: #1a1105;
   --danger: #ff7a6e;
-  --timer: #93bfff;
+  --timer: #6cc3a0;
   --warmup-bg: #1a2f48;
   --warmup-text: #b3d4ff;
   --text-secondary: #cec7c0;
@@ -331,8 +352,10 @@
   --figure-pelvis-fill: #1a1313;
   --figure-pelvis-line: #655e5b;
   --menu: #342d2c;
-  --knob: #544d4a;
-  --knob-quiet: #342d2c;
+  --knob: #e2b95c;
+  --knob-quiet: #e2b95c;
+  --tab-on: #e2b95c;
+  --knob-text: #1a1105;
   --grip: #534c49;
   --to-top: #423b3a;
   --field-focus: #383130;
@@ -344,6 +367,7 @@
   --sheet-edge: #1a0f0f;
   --icon: #e2b95c;
   --icon-strong: #e2b95c;
+  --mark: #6cc3a0;
   --flair: #d8402f;
   --glass: #110a0ae0;
 }
@@ -357,7 +381,7 @@
   --accent: #f4a9c1;
   --accent-text: #1f0b13;
   --danger: #ff7a52;
-  --timer: #9cc3ff;
+  --timer: #e6c48f;
   --warmup-bg: #14314f;
   --warmup-text: #b3d4ff;
   --text-secondary: #cfc7c9;
@@ -370,8 +394,10 @@
   --figure-pelvis-fill: #1b1316;
   --figure-pelvis-line: #665e60;
   --menu: #352d30;
-  --knob: #554d4f;
-  --knob-quiet: #352d30;
+  --knob: #f4a9c1;
+  --knob-quiet: #f4a9c1;
+  --tab-on: #f4a9c1;
+  --knob-text: #1f0b13;
   --grip: #544c4e;
   --to-top: #433b3e;
   --field-focus: #393134;
@@ -383,6 +409,7 @@
   --sheet-edge: #1b1014;
   --icon: #f4a9c1;
   --icon-strong: #f4a9c1;
+  --mark: #e6c48f;
   --flair: #c2314f;
   --glass: #120a0de0;
 }
@@ -409,8 +436,10 @@
   --figure-pelvis-fill: #171418;
   --figure-pelvis-line: #615d5d;
   --menu: #312e31;
-  --knob: #504c4e;
-  --knob-quiet: #312e31;
+  --knob: #e8843c;
+  --knob-quiet: #e8843c;
+  --tab-on: #e8843c;
+  --knob-text: #140c06;
   --grip: #4f4b4d;
   --to-top: #3f3b3e;
   --field-focus: #353134;
@@ -422,6 +451,7 @@
   --sheet-edge: #16121a;
   --icon: #e8843c;
   --icon-strong: #e8843c;
+  --mark: #c4a5ff;
   --flair: #e8843c;
   --glass: #0e0b10e0;
 }
@@ -448,8 +478,10 @@
   --figure-pelvis-fill: #141b17;
   --figure-pelvis-line: #61635d;
   --menu: #2f3430;
-  --knob: #4f534d;
-  --knob-quiet: #2f3430;
+  --knob: #d8b46a;
+  --knob-quiet: #d8b46a;
+  --tab-on: #d8b46a;
+  --knob-text: #0b120f;
   --grip: #4e524c;
   --to-top: #3e423d;
   --field-focus: #333834;
@@ -461,6 +493,7 @@
   --sheet-edge: #111a16;
   --icon: #d8b46a;
   --icon-strong: #d8b46a;
+  --mark: #8fc7b0;
   --flair: #b8333b;
   --glass: #0b120fe0;
 }
@@ -621,7 +654,7 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
 .tabs[data-active="log"] [data-tab="log"],
 .tabs[data-active="history"] [data-tab="history"],
 .tabs[data-active="body"] [data-tab="body"],
-.tabs[data-active="settings"] [data-tab="settings"] { color: var(--text); }
+.tabs[data-active="settings"] [data-tab="settings"] { color: var(--tab-on); }
 
 /* cards and layout */
 
@@ -985,7 +1018,7 @@ button.check-toggle::after {
   border-radius: 50%;
 }
 button.check-toggle::before { border: 2px solid var(--check-ring, var(--muted)); }
-button.check-toggle::after { background: var(--check-fill, var(--text)); opacity: 0; }
+button.check-toggle::after { background: var(--check-fill, var(--mark)); opacity: 0; }
 button.check-toggle[aria-pressed="true"]::before { border-color: transparent; }
 button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 
@@ -1210,7 +1243,7 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 [data-at="1"] > .knob { transform: translateX(100%); }
 [data-at="2"] > .knob { transform: translateX(200%); }
 .segments button { min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 9px; background: none; color: var(--muted); font-size: 0.9375rem; font-weight: 600; }
-.segments button[aria-pressed="true"] { color: var(--text); }
+.segments button[aria-pressed="true"] { color: var(--knob-text); }
 
 /* chips: a checkbox each. White is a main muscle or a chosen tag, an outline is a muscle it also works. */
 fieldset.chips { min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -1349,7 +1382,7 @@ fieldset.chips { min-width: 0; margin: 0; padding: 0; border: 0; }
 }
 /* The side facing the viewer, also while the idle spin turns it (data-side changes then, aria-pressed does not). */
 .body-area .view-toggle[data-side="front"] button[data-view="front"],
-.body-area .view-toggle[data-side="back"] button[data-view="back"] { color: var(--text); font-weight: 600; }
+.body-area .view-toggle[data-side="back"] button[data-view="back"] { color: var(--knob-text); font-weight: 600; }
 .body-area .view-toggle { isolation: isolate; }
 .body-area .view-toggle .knob { top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / 2); background: var(--knob-quiet); }
 .body-area .view-toggle[data-side="back"] .knob { transform: translateX(100%); }
@@ -1900,7 +1933,7 @@ html { overscroll-behavior-y: contain; } /* the Body tab: none, above */
 .workout .sets .cell-text { font-weight: 600; }
 .set-row .rest-icon { display: none; }
 .set-row:is([data-phase="done"], [data-phase="template"]):not([data-active]) .rest-line:not(.editing) { display: none; }
-.set-row[data-phase="done"] button.check-toggle { --check-ring: var(--text); --check-fill: var(--text); }
+.set-row[data-phase="done"] button.check-toggle { --check-ring: var(--mark); --check-fill: var(--mark); }
 .workout .cell input { padding: 0 6px; border-color: transparent; background: transparent; font-size: 1.1875rem; font-weight: 600; }
 .workout .cell input::placeholder { color: var(--muted); font-weight: 500; }
 .workout .cell input:focus-visible { outline: 0; background: var(--surface-active); box-shadow: inset 0 -2px var(--focus, var(--timer)); } /* typed in: a quiet fill with a blue line under it */
@@ -2016,8 +2049,8 @@ section.card:is([data-region="templates"], .was-templates) { margin-top: 28px; p
 [data-region="app-version"] { margin: 20px 0 0; padding-top: 16px; border-top: 1px solid var(--divider); font-size: 0.8125rem; }
 
 /* Settings, Theme: a row per theme with three swatches in that theme's own colours (page with a row, accent and
-   detail). [data-preview] picks up the theme's block above; Apogee's is here, since its colours live in :root. */
-[data-preview="original"] { --bg: #0b0b0c; --surface-raised: #1d1d20; --accent: #ffffff; --flair: #6b6b72; }
+   checked-set colour). [data-preview] picks up the theme's block above; Apogee's is here, since its colours live in :root. */
+[data-preview="original"] { --bg: #0b0b0c; --surface-raised: #1d1d20; --accent: #ffffff; --flair: #6b6b72; --mark: #ecebe4; }
 .theme-black { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .theme-black + .muted { margin-top: 4px; }
 .theme-list { margin: 12px 0 0; }
@@ -2031,4 +2064,4 @@ button.theme-row[aria-pressed="true"] { border-color: var(--accent); }
 .theme-swatch i { width: 10px; height: 10px; border-radius: 50%; }
 .theme-swatch i:nth-child(1) { background: var(--surface-raised); }
 .theme-swatch i:nth-child(2) { background: var(--accent); }
-.theme-swatch i:nth-child(3) { background: var(--flair); }
+.theme-swatch i:nth-child(3) { background: var(--mark); }
