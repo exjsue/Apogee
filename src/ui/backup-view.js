@@ -7,6 +7,7 @@ import { flowKeys } from "./motion.js";
 import { inspectBackup } from "../backup/backup.js";
 import { describePersistence } from "../app/persistence.js";
 import { formatDateTime, formatCount } from "../domain/format.js";
+import { TARGET_RANGE } from "../domain/body-status.js";
 
 export const freshBackupState = () => ({
   exportText: null,
@@ -42,6 +43,26 @@ function countsTable(file, current) {
       {},
       SECTIONS.map(([key, label]) => h("tr", {}, h("th", { scope: "row" }, label), h("td", {}, String(file[key])), h("td", {}, String(current[key])))),
     ),
+  );
+}
+
+// What the import does to the two settings a backup carries (src/backup/backup.js, settings section).
+function settingsLine(settings) {
+  if (settings === null) {
+    return h(
+      "p",
+      { class: "muted", "data-region": "import-settings" },
+      "This file is from before version 0.24 and has no settings: your kg/lb choice and weekly set targets on this device stay as they are.",
+    );
+  }
+  const custom = Object.keys(settings.muscleTargets).length;
+  const targets = custom === 0
+    ? `no custom weekly set targets (every muscle ${TARGET_RANGE.min}–${TARGET_RANGE.max})`
+    : formatCount(custom, "custom weekly set target");
+  return h(
+    "p",
+    { class: "muted", "data-region": "import-settings" },
+    `Your settings are replaced too: weights in ${settings.preferredUnit}, and ${targets}.`,
   );
 }
 
@@ -228,7 +249,7 @@ export async function renderBackupView(ctx) {
           b.importText = "";
           b.previewText = null;
           b.preview = null;
-          ctx.resetAfterImport();
+          await ctx.resetAfterImport();
         } catch (error) {
           b.error = error.message;
         }
@@ -242,6 +263,7 @@ export async function renderBackupView(ctx) {
       h("h3", {}, "This file will replace your data"),
       h("p", { class: "muted" }, `Exported ${formatDateTime(summary.exportedAt)}. Nothing is merged: everything on this device is replaced by the file.`),
       countsTable(summary.counts, current),
+      settingsLine(summary.settings),
       summary.schemaVersion < 4
         ? h(
           "p",

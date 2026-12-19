@@ -1692,6 +1692,34 @@ rule("ui: import preview has a Templates row, and a file from before schema 4 wa
   }, { prepare });
 });
 
+rule("ui: the import preview says what happens to kg/lb and the targets, and an imported kg choice shows at once", async (ctx) => {
+  const withSettings = (settings) => JSON.stringify({ ...JSON.parse(incomingFile()), settings });
+  await withApp(ctx, async ({ root, store }) => {
+    await goToTab(root, "settings");
+    const pressedUnit = () => [...root.querySelectorAll('[data-action="set-unit"]')].find((b) => b.getAttribute("aria-pressed") === "true")?.dataset.unit;
+    const check = async (text) => {
+      setValue(await waitFor(() => field(root, "import-text"), "the paste box"), text);
+      click(action(root, "check-import"));
+      return (await waitFor(() => region(root, "import-settings"), "the settings line")).textContent;
+    };
+    await waitFor(() => pressedUnit() === "lb", "lb to start");
+    ctx.assert.equal(await check(incomingFile()), "This file is from before version 0.24 and has no settings: your kg/lb choice and weekly set targets on this device stay as they are.");
+    ctx.assert.equal(await check(withSettings({ preferredUnit: "lb", muscleTargets: {} })), "Your settings are replaced too: weights in lb, and no custom weekly set targets (every muscle 10–20).");
+    ctx.assert.equal(
+      await check(withSettings({ preferredUnit: "kg", muscleTargets: { chest: { min: 8, max: 16 }, abs: { min: 2, max: 6 } } })),
+      "Your settings are replaced too: weights in kg, and 2 custom weekly set targets.",
+    );
+    const tick = field(root, "confirm-replace");
+    tick.checked = true;
+    tick.dispatchEvent(new Event("change", { bubbles: true }));
+    click(action(root, "confirm-import"));
+    await waitForText(root, "Imported 1 workout and 2 logged sets. Everything else was replaced.");
+    ctx.assert.equal(pressedUnit(), "kg", "the toggle shows the imported unit without a restart");
+    ctx.assert.equal(await store.getPreferredUnit(), "kg");
+    ctx.assert.deepEqual(await store.getMuscleTargets(), { abs: { min: 2, max: 6 }, chest: { min: 8, max: 16 } });
+  });
+});
+
 rule("inbox: the bell's dot shows unread notes, the inbox lists What's new with the newer versions marked, and Back returns to the tab it came from", async (ctx) => {
   const notes = memoryNotes("0.20");
   await withApp(ctx, async ({ root }) => {

@@ -137,7 +137,8 @@ rule("export: the document has the specified shape", async (ctx) => {
   const { store, backup } = await openBackup(ctx);
   await seedFull(store);
   const doc = parse(await backup.exportToText({ now: NOW }));
-  assert.deepEqual(Object.keys(doc), ["app", "exportFormat", "schemaVersion", "exportedAt", "data"]);
+  assert.deepEqual(Object.keys(doc), ["app", "exportFormat", "schemaVersion", "exportedAt", "data", "settings"]);
+  assert.deepEqual(doc.settings, { muscleTargets: {}, preferredUnit: "lb" });
   assert.equal(doc.app, "apogee-export");
   assert.equal(doc.exportFormat, 1);
   assert.equal(doc.schemaVersion, SCHEMA_VERSION);
@@ -422,6 +423,7 @@ rule("import: inspectBackup reports what a file holds without reading any databa
   const summary = inspectBackup(incomingFile());
   assert.deepEqual(summary, {
     exportedAt: NOW, schemaVersion: SCHEMA_VERSION, counts: { exercises: 1, workouts: 1, entries: 1, sets: 2, templates: 0 },
+    settings: null,
   });
 });
 
@@ -435,7 +437,7 @@ rule("import: leaves the schema version and lastExportAt in meta alone", async (
   assert.deepEqual(stored, { key: "schemaVersion", value: SCHEMA_VERSION });
 });
 
-rule("weekly targets stay on the device: the export is the same with and without them, and an import leaves them alone", async (ctx) => {
+rule("weekly targets travel only in the settings section: the data section is the same with and without them, and a file without settings leaves them alone", async (ctx) => {
   const { assert } = ctx;
   const { store, backup } = await openBackup(ctx);
   await seedFull(store);
@@ -443,9 +445,118 @@ rule("weekly targets stay on the device: the export is the same with and without
   await store.setMuscleTarget("chest", { min: 8, max: 16 });
   const text = await backup.exportToText();
   assert.deepEqual(parse(text).data, before);
-  assert.ok(!text.includes("muscleTargets"));
+  assert.deepEqual(parse(text).settings.muscleTargets, { chest: { max: 16, min: 8 } });
   await backup.importFromText(incomingFile(), { confirmReplace: true });
   assert.deepEqual(await store.getMuscleTargets(), { chest: { min: 8, max: 16 } });
+});
+
+// ---- settings (kg/lb and weekly targets, since 0.24) ----
+
+const withSettings = (text, settings) => JSON.stringify({ ...parse(text), settings });
+
+rule("settings: kg/lb and weekly targets round-trip, and the second export is identical", async (ctx) => {
+  const { assert } = ctx;
+  const { adapter, store, backup } = await openBackup(ctx);
+  await seedFull(store);
+  await store.setPreferredUnit("kg");
+  await store.setMuscleTarget("quads", { min: 6, max: 12 });
+  await store.setMuscleTarget("chest", { min: 0, max: 30 });
+  const first = await backup.exportToText({ now: NOW });
+  assert.equal(
+    JSON.stringify(parse(first).settings),
+    '{"muscleTargets":{"chest":{"max":30,"min":0},"quads":{"max":12,"min":6}},"preferredUnit":"kg"}',
+    "muscles sorted, min after max, so equal settings serialize equally",
+  );
+  await wipe(adapter);
+  await store.setPreferredUnit("lb");
+  await store.setMuscleTarget(null, { min: 10, max: 20 });
+  await store.setMuscleTarget("lats", { min: 5, max: 9 });
+  await backup.importFromText(first, { confirmReplace: true });
+  assert.equal(await store.getPreferredUnit(), "kg");
+  assert.deepEqual(await store.getMuscleTargets(), { chest: { min: 0, max: 30 }, quads: { min: 6, max: 12 } }, "lats is gone: replaced, not merged");
+  assert.equal(await backup.exportToText({ now: NOW }), first);
+});
+
+rule("settings: a file with no custom targets clears this device's targets; a file without settings changes neither", async (ctx) => {
+  const { assert } = ctx;
+  const { store, backup } = await openBackup(ctx);
+  await store.setPreferredUnit("kg");
+  await store.setMuscleTarget("chest", { min: 8, max: 16 });
+  await backup.importFromText(incomingFile(), { confirmReplace: true });
+  assert.equal(await store.getPreferredUnit(), "kg");
+  assert.deepEqual(await store.getMuscleTargets(), { chest: { min: 8, max: 16 } });
+  await backup.importFromText(withSettings(incomingFile(), { preferredUnit: "lb", muscleTargets: {} }), { confirmReplace: true });
+  assert.equal(await store.getPreferredUnit(), "lb");
+  assert.deepEqual(await store.getMuscleTargets(), {});
+});
+
+rule("settings: inspectBackup reports them, and an export of damaged or never-set settings carries what the app shows", async (ctx) => {
+  const { assert } = ctx;
+  const { adapter, backup } = await openBackup(ctx);
+  const text = withSettings(incomingFile(), { preferredUnit: "kg", muscleTargets: { abs: { min: 4, max: 8 } } });
+  assert.deepEqual(inspectBackup(text).settings, { preferredUnit: "kg", muscleTargets: { abs: { min: 4, max: 8 } } });
+  assert.deepEqual(parse(await backup.exportToText()).settings, { muscleTargets: {}, preferredUnit: "lb" }, "never chosen");
+  await adapter.transaction(["meta"], "readwrite", async (tx) => {
+    await tx.put("meta", { key: "preferredUnit", value: "stone" });
+    await tx.put("meta", { key: "muscleTargets", value: { chest: { min: 9, max: 3 }, neck: { min: 1, max: 2 }, abs: { min: 4, max: 8 }, bogus: 1 } });
+  });
+  assert.deepEqual(parse(await backup.exportToText()).settings, { muscleTargets: { abs: { max: 8, min: 4 } }, preferredUnit: "lb" });
+});
+
+rule("settings: a bad settings section is refused and nothing is written, settings included", async (ctx) => {
+  const { assert } = ctx;
+  const env = { assert, ...(await openBackup(ctx)) };
+  await seedFull(env.store);
+  await env.store.setPreferredUnit("kg");
+  await env.store.setMuscleTarget("chest", { min: 8, max: 16 });
+  const good = incomingFile();
+  const targets = (muscleTargets) => withSettings(good, { preferredUnit: "lb", muscleTargets });
+  const bad = [
+    [withSettings(good, null), /settings: not an object/],
+    [withSettings(good, []), /settings: not an object/],
+    [withSettings(good, { preferredUnit: "lb" }), /settings: required field "muscleTargets" is missing/],
+    [withSettings(good, { muscleTargets: {} }), /settings: required field "preferredUnit" is missing/],
+    [withSettings(good, { preferredUnit: "lb", muscleTargets: {}, theme: "x" }), /settings: unknown field "theme"/],
+    [withSettings(good, { preferredUnit: "KG", muscleTargets: {} }), /preferredUnit must be "kg" or "lb"/],
+    [targets([]), /muscleTargets must be an object/],
+    [targets({ neck: { min: 1, max: 2 } }), /settings.muscleTargets: unknown field "neck"/],
+    [targets({ biceps: { min: 1, max: 2 }, wings: { min: 1, max: 2 } }), /settings.muscleTargets: unknown field "wings"/],
+    [targets({ chest: { min: 10, max: 20 } }), /chest must be whole sets/],
+    [targets({ chest: { min: 9, max: 3 } }), /chest must be whole sets/],
+    [targets({ chest: { min: 0, max: 51 } }), /chest must be whole sets/],
+    [targets({ chest: { min: 0, max: 0 } }), /chest must be whole sets/],
+    [targets({ chest: { min: 1.5, max: 3 } }), /chest must be whole sets/],
+    [targets({ chest: { min: "1", max: 3 } }), /chest must be whole sets/],
+    [targets({ chest: { min: 1, max: 3, note: "x" } }), /chest must be whole sets/],
+    [targets({ chest: { min: 1 } }), /chest must be whole sets/],
+  ];
+  for (const [text, pattern] of bad) await expectRejected(env, text, pattern);
+  for (const key of ["__proto__", "constructor"]) {
+    const payload = { polluted: "yes" };
+    const outer = { preferredUnit: "lb", muscleTargets: {} };
+    withOwn(outer, key, payload);
+    await expectRejected(env, JSON.stringify({ ...parse(good), settings: outer }), new RegExp(`settings: unknown field "${key}"`));
+    const inner = {};
+    withOwn(inner, key, payload);
+    await expectRejected(env, JSON.stringify({ ...parse(good), settings: { preferredUnit: "lb", muscleTargets: inner } }), new RegExp(`settings.muscleTargets: unknown field "${key}"`));
+  }
+  expectNotPolluted(assert);
+  assert.equal(await env.store.getPreferredUnit(), "kg");
+  assert.deepEqual(await env.store.getMuscleTargets(), { chest: { min: 8, max: 16 } });
+});
+
+rule("settings: a failing import leaves the kg/lb choice and the targets as they were", async (ctx) => {
+  const { assert } = ctx;
+  const { adapter, store, backup } = await openBackup(ctx);
+  await store.setPreferredUnit("kg");
+  await store.setMuscleTarget("chest", { min: 8, max: 16 });
+  const incoming = withSettings(incomingFile(), { preferredUnit: "lb", muscleTargets: { abs: { min: 1, max: 2 } } });
+  for (const fault of [{ puts: 4 }, { puts: 5 }, { puts: 6 }]) {
+    const failing = createBackup(failAfter(adapter, fault));
+    await assert.rejects(failing.importFromText(incoming, { confirmReplace: true }), /injected failure/);
+    assert.equal(await store.getPreferredUnit(), "kg");
+    assert.deepEqual(await store.getMuscleTargets(), { chest: { min: 8, max: 16 } });
+  }
 });
 
 rule("import: a workout with 50 sets round-trips", async (ctx) => {

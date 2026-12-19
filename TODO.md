@@ -54,7 +54,7 @@
 - [x] [A] Unchecked-sets question doesn't take focus when it opens, so Escape works only after focus is inside it (Finish, not Body). Done 2026-12-13: Keep going takes focus on open, with a browser rule.
 - [ ] Show the app version more widely if it helps support (today the first 8 characters of the cache version are in Settings, Backup, Offline only)
 - [ ] Custom domain for the app: removes the shared-origin risk and allows real response headers (frame-ancestors, nosniff) if the host supports them
-- [ ] Decide whether preferredUnit, seedVersion and the unfinished-workout choice should be part of exports (they live in meta and are not exported; a restored backup starts on lb)
+- [ ] Decide whether seedVersion and the unfinished-workout choice should be part of exports (they live in meta and are not exported). preferredUnit travels in a backup since 0.24.
 - [ ] Decide how a seeded exercise removed by an import comes back (it does not: seeding runs once per SEED_VERSION)
 - [ ] Notes in the UI (exercise, workout and entry notes exist in the model; they are single-line and limited to 500 characters)
 - [ ] Profile model (age bracket, height, body weight)
@@ -140,12 +140,12 @@
   - [x] (passed, John, 2026-12-19) **Verify on iPhone (0.21.1):** in Evergreen and Nocturne, the picker's equipment icons and the empty workout's dumbbell are gold and orange; in Apogee they look as before. The picker's background is the theme's own: pure black in AMOLED with a thin line along its top edge, tinted in Evergreen and Nocturne.
   - [x] (passed, John, 2026-12-19) **Verify on iPhone (0.22):** Settings, Theme: the groups, each new theme (Bloom, Tide, Maple, Glacier, Midnight, Lacquer, Rosewood), and True black On with two or three of them (page and picker pure black, cards tinted). If you had AMOLED, it opens as Apogee with True black on.
   - [ ] **Verify on iPhone (0.23.1):** in a seasonal or holiday theme, check two sets: both discs and the rest timer take the theme's third colour; Apogee stays white and blue.
-  - [x] Themes, step 2: light versions of the nine seasonal and holiday themes (0.23.2; Apogee and Graphite dark only).
-  - [ ] **Verify on iPhone (0.23.2):** Settings, Theme, Appearance: Light with a few themes. The status bar text turns dark on a light page (also after closing and opening the app), the picker, menus and the Body tab read well, and Dark comes back for Apogee and Graphite.
+  - [x] Themes, step 2: light versions of the nine seasonal and holiday themes (0.25; Apogee and Graphite dark only).
+  - [ ] **Verify on iPhone (0.25):** Settings, Theme, Appearance: Light with a few themes. The status bar text turns dark on a light page (also after closing and opening the app), the picker, menus and the Body tab read well, and Dark comes back for Apogee and Graphite.
   - [ ] Maybe: a light stage for the Body tab's 3D figure in Light (its gradient is drawn in the figure's shader in src/ui/body-3d.js).
   - [ ] Themes, later: maybe Diwali; maybe an Automatic choice that follows the season and holiday by date (proposed in round 2, not chosen); full customization (John's goal: a user's own copy of a token set, stored on the device).
 - [x] Inbox behind a bell at the top (John, 2026-12-19; 0.23): the backup reminder and the new-version notice moved there from their banners, and What's new lists each version from 0.10 (src/domain/changelog.js). Every release adds its entry at the top (tests/changelog.test.js fails otherwise).
-  - [ ] **Verify on iPhone (0.23):** the bell sits at the right of the Apogee title with a grey dot; tapping it slides the inbox in; 0.23 is marked New; Back returns to the tab you were on and the dot is gone (also after closing and opening the app). Nothing below the title moved down. With a workout logged and no backup confirmed for 14 days, the dot is white and the reminder is in the inbox.
+  - [x] **Verify on iPhone (0.23):** passed (John, 2026-12-19). the bell sits at the right of the Apogee title with a grey dot; tapping it slides the inbox in; 0.23 is marked New; Back returns to the tab you were on and the dot is gone (also after closing and opening the app). Nothing below the title moved down. With a workout logged and no backup confirmed for 14 days, the dot is white and the reminder is in the inbox.
 - [ ] Make existing animations smoother and more noticeable (currently 120-160 ms and very subtle). Must still turn off under Reduce Motion. NOTE: John's iPhone has Reduce Motion off, so animations show when testing. Phase 1 (done) covers the tab fade, panels, forms, notices, banners and button press at 200 ms (--motion). Phase 2: A (the set delete button's press dip), B and B2 (the set check's press dip, pop and disc at 200 ms), B3 (the boxes fade in on uncheck) and D1 (the new-row slide at 200 ms) are done. D2 (an exit animation for a deleted set) is dropped: the redraw destroys the old row, so it would be a ghost copy overlapping the row that moved up, which reads as a glitch. C (splash lines) is not started and optional.
   - [ ] The picker: the three-dot menu of an own exercise still closes at once.
   - [ ] The New tab, History, Body and Settings: buttons, menus, questions, notices and folding sections with the same rules.
@@ -176,7 +176,8 @@
 - [x] 6. Editable targets. Done 2026-12-16 (DECISIONS.md): per muscle, from the guide line in the Body sidebar.
   - [x] Check on the iPhone: the plus and minus buttons, the colour change, and that the targets are there after closing the app (passed 2026-12-16; the animation was slightly laggy).
   - [x] Check on the iPhone that the target card now opens and the numbers change without lag (passed 2026-12-16).
-  - [ ] Put the targets and the kg/lb setting in backups, as one backup-format step (John, 2026-12-16: not now).
+  - [x] Put the targets and the kg/lb setting in backups, as one backup-format step (John approved the plan 2026-12-19; 0.24, DECISIONS.md).
+  - [ ] **Verify on iPhone (0.24):** Settings, Backup: export, then switch kg/lb and change one muscle's target; paste the export into Import and Check: the preview says "Your settings are replaced too: weights in ..."; Replace everything: the kg/lb switch and the target are back to what they were at export, without closing the app. An export from before 0.24 says the settings on this device stay as they are.
 - [ ] 7. "Resting" muscle flag. Stored-data step: same process, run on Opus.
 - Rule for step 7: the Resting flag never changes history or totals (workouts, sets, volume and exports stay as logged). Turning it on or off shows an inline notice in the panel, not a modal.
 - [ ] Body, optional setting to show the neck separately instead of folded into the traps (added 2026-10-25). A stored setting, so a stored-data step: plan with diffs first, run on Opus.

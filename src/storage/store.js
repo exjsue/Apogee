@@ -33,16 +33,15 @@ import {
   createTemplate,
 } from "../domain/model.js";
 import { normalizeTargets, withTarget } from "../domain/body-status.js";
-import { WORKOUT_META_KEYS, SESSION_CONFLICT, WORKOUT_CHANGED, CATALOG_VERSION_META_KEY, CONTINUED_WORKOUT_KEY, UPDATE_STEPS } from "./schema.js";
+import { WORKOUT_META_KEYS, SESSION_CONFLICT, WORKOUT_CHANGED, CATALOG_VERSION_META_KEY, CONTINUED_WORKOUT_KEY, UPDATE_STEPS, SETTINGS_META_KEYS, DEFAULT_PREFERRED_UNIT } from "./schema.js";
 import { normalizePlan, emptyPlan } from "../domain/workout-plan.js";
 import { requireFreeName } from "../domain/exercise-names.js";
 
 const SCHEMA_KEY = "schemaVersion";
-// Settings kept in meta. Meta is not part of exports or imports.
-const PREFERRED_UNIT_KEY = "preferredUnit";
-// The user's weekly set targets (src/domain/body-status.js). On this device only: meta is not in a backup, and an import leaves it.
-const MUSCLE_TARGETS_KEY = "muscleTargets";
-const DEFAULT_PREFERRED_UNIT = "lb";
+// Settings kept in meta. Meta is not part of exports, except these two: a backup carries them in its settings section.
+const PREFERRED_UNIT_KEY = SETTINGS_META_KEYS.unit;
+// The user's weekly set targets (src/domain/body-status.js).
+const MUSCLE_TARGETS_KEY = SETTINGS_META_KEYS.targets;
 const SEED_VERSION_KEY = "seedVersion";
 const PERSIST_STATUS_KEY = "persistStatus";
 // The unchecked sets of the session and the one running rest timer live in meta
