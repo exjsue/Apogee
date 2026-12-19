@@ -35,6 +35,12 @@ export const WORKOUT_META_KEYS = { plan: "workoutPlan", timer: "runningTimer" };
 // plan and the timer, so a restored unfinished workout is judged stale or not afresh.
 export const CONTINUED_WORKOUT_KEY = "continuedWorkoutId";
 
+// The two settings in meta that travel in a backup (its settings section, src/backup/backup.js): the kg/lb display
+// unit and the weekly set targets (src/domain/body-status.js). An import of a file with that section replaces both;
+// a file without it (made before 0.24) leaves both as they are. Defined here so the store and the backup agree.
+export const SETTINGS_META_KEYS = { unit: "preferredUnit", targets: "muscleTargets" };
+export const DEFAULT_PREFERRED_UNIT = "lb";
+
 // The key in meta where a later catalog sync records which catalog version it applied. Meta only, never
 // exported. Nothing writes it yet; an import deletes it, so the next sync runs again (and a sync must also
 // check that the records are there, not trust this key alone).
