@@ -3103,7 +3103,7 @@ rule("in place: what is under a card or a section that opens or closes starts wh
     await step("a card closes", toggle, second, false);
     await goToTab(root, "settings");
     const section = () => region(root, "hidden-exercises").querySelector("details");
-    const heading = () => region(root, "backup-heading");
+    const heading = () => region(root, "backup-heading")?.closest("section.card"); // the folded Backup row under it (0.25)
     await waitFor(heading, "Settings");
     await step("a section opens", () => click(section().querySelector("summary")), heading, true);
     ctx.assert.equal(section().open, true);

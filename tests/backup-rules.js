@@ -140,7 +140,7 @@ rule("export: the document has the specified shape", async (ctx) => {
   assert.deepEqual(Object.keys(doc), ["app", "exportFormat", "schemaVersion", "exportedAt", "data", "settings"]);
   assert.deepEqual(doc.settings, { muscleTargets: {}, preferredUnit: "lb" });
   assert.equal(doc.app, "apogee-export");
-  assert.equal(doc.exportFormat, 1);
+  assert.equal(doc.exportFormat, 2);
   assert.equal(doc.schemaVersion, SCHEMA_VERSION);
   assert.equal(doc.exportedAt, NOW);
   assert.deepEqual(Object.keys(doc.data), [...DATA_STORES, "templates"]);
@@ -545,6 +545,24 @@ rule("settings: a bad settings section is refused and nothing is written, settin
   assert.deepEqual(await env.store.getMuscleTargets(), { chest: { min: 8, max: 16 } });
 });
 
+rule("export format 2: it needs the settings section; format 1 imports with or without one; a newer format asks for an update", async (ctx) => {
+  const { assert } = ctx;
+  const env = { assert, ...(await openBackup(ctx)) };
+  await env.store.setPreferredUnit("kg");
+  const settings = { preferredUnit: "lb", muscleTargets: { abs: { min: 1, max: 2 } } };
+  const format = (exportFormat, withIt) => JSON.stringify({ ...parse(incomingFile()), exportFormat, ...(withIt ? { settings } : {}) });
+  await expectRejected(env, format(2, false), /file: required field "settings" is missing/);
+  await expectRejected(env, format(3, true), /newer version of Apogee \(exportFormat 3\)\. Update the app/);
+  await expectRejected(env, format(0, true), /exportFormat/);
+  await env.backup.importFromText(format(1, false), { confirmReplace: true }); // before 0.24
+  assert.equal(await env.store.getPreferredUnit(), "kg");
+  await env.backup.importFromText(format(1, true), { confirmReplace: true }); // 0.24
+  assert.equal(await env.store.getPreferredUnit(), "lb");
+  await env.store.setPreferredUnit("kg");
+  await env.backup.importFromText(format(2, true), { confirmReplace: true }); // 0.25 on
+  assert.equal(await env.store.getPreferredUnit(), "lb");
+});
+
 rule("settings: a failing import leaves the kg/lb choice and the targets as they were", async (ctx) => {
   const { assert } = ctx;
   const { adapter, store, backup } = await openBackup(ctx);
@@ -611,7 +629,7 @@ rule("import: rejects a wrong app marker or export format", async (ctx) => {
   const good = incomingFile();
   await expectRejected(env, mutate(good, (d) => { d.app = "strong-export"; }), /not an Apogee export/);
   await expectRejected(env, mutate(good, (d) => { delete d.app; }), /not an Apogee export/);
-  await expectRejected(env, mutate(good, (d) => { d.exportFormat = 2; }), /exportFormat/);
+  await expectRejected(env, mutate(good, (d) => { d.exportFormat = 3; }), /exportFormat/);
   await expectRejected(env, mutate(good, (d) => { d.exportFormat = "1"; }), /exportFormat/);
 });
 
@@ -966,7 +984,7 @@ rule("import: old file in, new file out: the export is schema version 2 and impo
   const exported = await backup.exportToText({ now: NOW });
   const doc = parse(exported);
   assert.equal(doc.schemaVersion, SCHEMA_VERSION);
-  assert.equal(doc.exportFormat, 1);
+  assert.equal(doc.exportFormat, 2);
   assert.ok(doc.data.exercises.every((record) => record.defaultRestSeconds === null));
   await wipe(adapter);
   await backup.importFromText(exported, { confirmReplace: true });

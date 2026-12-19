@@ -178,6 +178,7 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
         "data-action": "reminder-backup",
         onClick: () => {
           state.focus = '[data-region="backup-heading"]'; // the Backup section is in Settings
+          (state.openSections ??= new Set()).add("backup"); // and opened, not just scrolled to (fold.js)
           return selectTab("settings");
         },
       }),

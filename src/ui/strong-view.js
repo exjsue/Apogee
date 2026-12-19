@@ -206,7 +206,7 @@ function renderStrongUndo(ctx) {
         "p",
         { class: "warning-text", "data-region": "strong-undo-backup-first" },
         "Export a Backup first. ",
-        button("Go to Backup", { class: "small", "data-action": "strong-undo-to-backup", onClick: act(async () => {}, '[data-region="backup-heading"]') }),
+        button("Go to Backup", { class: "small", "data-action": "strong-undo-to-backup", onClick: act(async () => { (ctx.state.openSections ??= new Set()).add("backup"); }, '[data-region="backup-heading"]') }),
       ),
       h(
         "label",
@@ -458,7 +458,7 @@ export function renderStrongImport(ctx) {
         "p",
         { class: "warning-text", "data-region": "strong-backup-first" },
         "Export a Backup first. If the result is wrong, restoring a Backup is the only way back until Undo exists. ",
-        button("Go to Backup", { class: "small", "data-action": "strong-to-backup", onClick: act(async () => {}, '[data-region="backup-heading"]') }),
+        button("Go to Backup", { class: "small", "data-action": "strong-to-backup", onClick: act(async () => { (ctx.state.openSections ??= new Set()).add("backup"); }, '[data-region="backup-heading"]') }),
       ),
       h(
         "label",
