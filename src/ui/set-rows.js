@@ -5,7 +5,9 @@
 // behaves) lives in src/app and src/domain.
 
 import { h, button, exerciseHeading } from "./dom.js";
-import { formatSetWeightParts, formatWeight, parseDecimal, formatSetDuration, isTimedSet, formatCount } from "../domain/format.js";
+import {
+  formatSetWeightParts, formatWeight, parseDecimal, formatSetDuration, isTimedSet, formatCount, formatEffort, RIR_CHOICES,
+} from "../domain/format.js";
 import {
   formatRest, parseRestEntry, previewRestEntry, restToDigits, pieGeometry, isRunning, remainingSeconds, fractionRemaining,
 } from "../domain/rest-timer.js";
@@ -266,6 +268,7 @@ function loggedCells(ctx, row, index, exerciseName) {
       repsCell: h("span", { class: "cell cell-reps cell-text", "data-cell": "reps" }, formatSetDuration(row.durationSeconds)),
     };
   }
+  const effort = formatEffort(row);
   const edit = (label, ...content) => button(content, {
     class: "cell-edit",
     "data-action": "edit-set",
@@ -285,7 +288,16 @@ function loggedCells(ctx, row, index, exerciseName) {
         parts.entered === null ? null : h("span", { class: "cell-note" }, `entered ${parts.entered}`),
       ),
     ),
-    repsCell: h("span", { class: "cell cell-reps cell-text", "data-cell": "reps" }, edit(`${row.reps} reps`, String(row.reps))),
+    // The effort ("2 RIR", or an imported "RPE 8") on a small line under the reps, like the weight's "entered" note.
+    repsCell: h(
+      "span",
+      { class: "cell cell-reps cell-text", "data-cell": "reps" },
+      edit(
+        effort === null ? `${row.reps} reps` : `${row.reps} reps, ${effort}`,
+        h("span", { class: "cell-value" }, String(row.reps)),
+        effort === null ? null : h("span", { class: "cell-note", "data-field": "effort" }, effort),
+      ),
+    ),
   };
 }
 
@@ -307,6 +319,25 @@ function setEditor(ctx, row, index, exerciseName) {
     value: repsText, "data-saved": repsText, "aria-label": `Reps, ${setName(row)} of ${exerciseName}`,
   });
   const error = h("p", { class: "error", role: "alert", hidden: true, "data-region": "edit-set-error" });
+  // RIR, optional: one choice from 0 to 5+, or none. Tapping the chosen one again clears it. Saved with Save.
+  let rir = row.rir ?? null;
+  const rirButtons = RIR_CHOICES.map(([value, label]) => button(label, {
+    class: "rir-choice",
+    "data-action": "choose-rir",
+    "data-rir": String(value),
+    "aria-pressed": String(rir === value),
+    "aria-label": `${label} reps in reserve`,
+    onClick: () => {
+      rir = rir === value ? null : value;
+      for (const other of rirButtons) other.setAttribute("aria-pressed", String(other.dataset.rir === String(rir)));
+    },
+  }));
+  const rirPicker = h(
+    "div",
+    { class: "rir-picker", role: "group", "aria-label": "Reps in reserve (optional)", "data-region": "rir-picker" },
+    h("span", { class: "rir-label" }, "RIR"),
+    ...rirButtons,
+  );
   return h(
     "form",
     {
@@ -316,7 +347,7 @@ function setEditor(ctx, row, index, exerciseName) {
       onSubmit: async (event) => {
         event.preventDefault();
         try {
-          await ctx.services.logger.editSet(row.id, { weight: weight.value, reps: reps.value });
+          await ctx.services.logger.editSet(row.id, { weight: weight.value, reps: reps.value, rir: rir ?? "" });
           log.editingSetId = null;
           await ctx.rerender();
         } catch (caught) {
@@ -336,6 +367,7 @@ function setEditor(ctx, row, index, exerciseName) {
       h("span", { class: "unit-suffix edit-reps-label" }, "reps"),
     ),
     row.unit === ctx.unit ? null : h("span", { class: "cell-note" }, `entered in ${row.unit}`),
+    rirPicker,
     h(
       "div",
       { class: "edit-actions" },

@@ -12,14 +12,16 @@
 //   exercises  the exercises of the session, in the order shown
 //   rev        a revision number, raised by every write to the session (see store.js:
 //              a write made from an older revision is refused)
-//   row        { id, exerciseId, order, reps, weight, unit, restSeconds, isWarmup }
+//   row        { id, exerciseId, order, reps, weight, unit, restSeconds, isWarmup, rir? }
 //              reps and weight are the TEXT typed so far (blank allowed);
 //              they are parsed strictly only when the row is checked.
+//              rir is optional: a whole number 0 to RIR_MAX, kept when a set with one is unchecked and given back
+//              to the set when the row is checked again. Absent when unset; a damaged value is dropped.
 //
 // A ghost is what an unchecked row would be checked with when a field is left
 // blank: shown in the field, never stored (see ghostFor). Checking takes it.
 
-import { WEIGHT_UNITS, convertWeight, workoutNameFromText } from "./model.js";
+import { WEIGHT_UNITS, RIR_MAX, convertWeight, workoutNameFromText } from "./model.js";
 import { DEFAULT_REST_SECONDS, setPhase, remainingSeconds, fractionRemaining } from "./rest-timer.js";
 
 const UNKNOWN_EXERCISE = "Unknown exercise";
@@ -54,6 +56,7 @@ function cleanRow(row) {
     unit: row.unit,
     restSeconds: rest,
     isWarmup: row.isWarmup === true,
+    ...(Number.isInteger(row.rir) && row.rir >= 0 && row.rir <= RIR_MAX ? { rir: row.rir } : {}),
   };
 }
 
@@ -160,6 +163,8 @@ function loggedRow(set, fallback) {
     isWarmup: set.isWarmup,
     restSeconds: set.restSeconds ?? fallback,
     ...(set.durationSeconds === undefined ? {} : { durationSeconds: set.durationSeconds }), // a timed set shows its time
+    ...(set.rir === undefined ? {} : { rir: set.rir }), // shown beside the reps, and offered in the set's edit form
+    ...(set.rpe === undefined ? {} : { rpe: set.rpe }), // an imported effort, shown only when there is no RIR
   };
 }
 

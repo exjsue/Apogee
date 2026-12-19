@@ -1319,3 +1319,59 @@ rule("delete exercise: a failure part-way stores nothing, and a stale workout is
   await assert.rejects(logger.removeExercise(BENCH), /Finish, continue or discard/);
   assert.deepEqual(await rawCounts(adapter), before.counts);
 });
+
+// ---- schema 6: RIR in the current workout ----
+
+rule("session: a set edit sets, keeps and removes the RIR; it never touches an rpe; a bad RIR is refused and changes nothing", async (ctx) => {
+  const { assert } = ctx;
+  const { adapter, logger } = await setup(ctx);
+  const a = await logger.addSet(BENCH);
+  await logger.checkSet(a.id, FIELDS);
+  const plain = await rawSet(adapter, a.id);
+  assert.equal("rir" in plain, false); // a checked set has no RIR until one is chosen
+
+  await logger.editSet(a.id, { weight: "100", reps: "8", rir: 2 });
+  assert.deepEqual(await rawSet(adapter, a.id), { ...plain, rir: 2 });
+  await logger.editSet(a.id, { reps: "9" }); // left out: kept
+  assert.deepEqual(await rawSet(adapter, a.id), { ...plain, reps: 9, rir: 2 });
+  await logger.editSet(a.id, { rir: "5" }); // as text, the 5+ choice
+  assert.deepEqual(await rawSet(adapter, a.id), { ...plain, reps: 9, rir: 5 });
+  for (const bad of [6, -1, 1.5, "x"]) {
+    await assert.rejects(logger.editSet(a.id, { rir: bad }), /rir/, String(bad));
+  }
+  assert.deepEqual(await rawSet(adapter, a.id), { ...plain, reps: 9, rir: 5 });
+  await logger.editSet(a.id, { rir: "" }); // blank removes it: absent, not null
+  assert.deepEqual(await rawSet(adapter, a.id), { ...plain, reps: 9 });
+
+  // an imported rpe stays exactly as it is through a RIR edit, and the two are not converted
+  await putRaw(adapter, { ...(await rawSet(adapter, a.id)), rpe: 8.5 });
+  await logger.editSet(a.id, { rir: 1 });
+  assert.deepEqual(await rawSet(adapter, a.id), { ...plain, reps: 9, rpe: 8.5, rir: 1 });
+  await logger.editSet(a.id, { rir: null });
+  assert.deepEqual(await rawSet(adapter, a.id), { ...plain, reps: 9, rpe: 8.5 });
+});
+
+rule("session: unchecking a set with a RIR keeps it on the planned row, and checking the row again gives it back", async (ctx) => {
+  const { assert } = ctx;
+  const { adapter, store, logger } = await setup(ctx);
+  const a = await logger.addSet(BENCH);
+  await logger.checkSet(a.id, FIELDS);
+  await logger.editSet(a.id, { rir: 3 });
+  await logger.uncheckSet(a.id);
+  assert.equal(await rawSet(adapter, a.id), undefined);
+  const planned = rowOf(await logger.getSession(), a.id);
+  assert.deepEqual([planned.kind, planned.reps, planned.weight, planned.rir], ["planned", "8", "100", 3]);
+  assert.equal((await store.getWorkoutPlan()).rows.find((row) => row.id === a.id).rir, 3);
+  await logger.checkSet(a.id, { reps: "7" });
+  const again = await rawSet(adapter, a.id);
+  assert.deepEqual([again.reps, again.rir], [7, 3]);
+  assert.equal(rowOf(await logger.getSession(), a.id).rir, 3); // the checked row shows it
+
+  // a set without a RIR unchecks to a row without one, and checks again without one
+  const b = await logger.addSet(BENCH);
+  await logger.checkSet(b.id, FIELDS);
+  await logger.uncheckSet(b.id);
+  assert.equal("rir" in rowOf(await logger.getSession(), b.id), false);
+  await logger.checkSet(b.id);
+  assert.equal("rir" in (await rawSet(adapter, b.id)), false);
+});

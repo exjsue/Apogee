@@ -1262,6 +1262,12 @@ button.rest-time {
 .set-editor .edit-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 .set-editor .edit-actions button { width: 100%; min-height: 44px; }
 .set-editor .error { margin: 8px 0 0; }
+/* RIR in a checked set's form: a label, then six equal 44 px choices (0 to 5+); the chosen one is filled
+   with the accent, like other selected states. Optional: none chosen is fine. */
+.rir-picker { display: grid; grid-template-columns: auto repeat(6, 1fr); align-items: center; gap: 6px; margin-top: 10px; }
+.rir-label { padding-right: 4px; font-size: 0.875rem; color: var(--muted); }
+button.rir-choice { min-height: 44px; padding: 0; font-variant-numeric: tabular-nums; }
+button.rir-choice[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
 .rest-preview { min-width: 3.25rem; font-variant-numeric: tabular-nums; color: var(--muted); }
 .entry > button:is([data-action="add-set"], .was-add-set) { width: 100%; min-height: 44px; margin-top: 8px; border-color: transparent; background: var(--surface-active); }
 .entry > button:is([data-action="add-set"], .was-add-set)::before { content: "+" / ""; margin-right: 8px; }

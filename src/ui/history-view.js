@@ -1,7 +1,7 @@
 // The History tab: finished workouts, newest first, with a detail that can be deleted.
 
 import { h, button, exerciseHeading, setMark } from "./dom.js";
-import { formatSetWeight, formatDateTime, formatDateParts, formatCount, formatSetLine } from "../domain/format.js";
+import { formatSetWeight, formatDateTime, formatDateParts, formatCount, formatSetLine, formatEffort, RIR_CHOICES } from "../domain/format.js";
 import { isWarmupSet, setNumbers } from "../domain/workout-plan.js";
 import { draftFromWorkout, localDate } from "../domain/workout-edit.js";
 import { WEIGHT_UNITS, NAME_MAX_LENGTH } from "../domain/model.js";
@@ -85,7 +85,7 @@ function editView(ctx) {
       },
     }),
   );
-  const blankSet = (unit) => ({ id: null, reps: "", weight: "", unit, isWarmup: false });
+  const blankSet = (unit) => ({ id: null, reps: "", weight: "", unit, isWarmup: false, rir: "" });
   const view = h(
     "section",
     { class: "view edit-page", "aria-label": "Workout detail", "data-flows": "", "data-page": "edit", "data-depth": "2" },
@@ -129,6 +129,13 @@ function editView(ctx) {
           "select",
           { "aria-label": "Unit", "data-field": "past-unit", onChange: (event) => { set.unit = event.target.value; } },
           WEIGHT_UNITS.map((unit) => h("option", { value: unit, selected: unit === set.unit }, unit)),
+        ),
+        // RIR, optional; an imported RPE is kept as it is and not shown here.
+        h(
+          "select",
+          { "aria-label": "Reps in reserve", "data-field": "past-rir", onChange: (event) => { set.rir = event.target.value; } },
+          h("option", { value: "", selected: set.rir === "" || set.rir === undefined }, "RIR"),
+          RIR_CHOICES.map(([value, label]) => h("option", { value: String(value), selected: String(value) === set.rir }, `${label} RIR`)),
         ),
         h("label", { class: "check" }, h("input", {
           type: "checkbox", "data-field": "past-warmup", checked: set.isWarmup,
@@ -343,6 +350,7 @@ function entryCard(ctx, workout, entry, index, rec, prSets) {
           { class: "set-text" },
           setMark(numbers[setIndex]),
           ` ${formatSetLine(set, weightText(set, ctx.unit))}`,
+          formatEffort(set) === null ? null : ` · ${formatEffort(set)}`,
         ),
         !isWarmupSet(set) && prSets.has(set.id)
           ? h("span", { class: "pr-label", "data-region": "pr", "data-enter": `pr:${set.id}` }, h("span", { "aria-hidden": "true" }, "PR"), h("span", { class: "visually-hidden" }, "personal record"))

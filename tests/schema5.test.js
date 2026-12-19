@@ -108,27 +108,27 @@ const dump = (adapter) => adapter.transaction(ALL, "readonly", async (tx) => {
 });
 const upgrade = (adapter, oldVersion) => adapter.transaction(ALL, "readwrite", (tx) => upgradeData({ oldVersion, tx }));
 
-test("schema 5 upgrade: from version 4 only step 5 runs; every record is byte for byte unchanged and only the stored version becomes 5", async () => {
+test("schema 5 upgrade: from version 4 only steps 5 and 6 run; every record is byte for byte unchanged and only the stored version becomes 6", async () => {
   const adapter = await populatedV4();
   const before = await dump(adapter);
-  assert.deepEqual(await upgrade(adapter, 4), [5]);
+  assert.deepEqual(await upgrade(adapter, 4), [5, 6]);
   const after = await dump(adapter);
   for (const name of DATA) assert.equal(JSON.stringify(after[name]), JSON.stringify(before[name]), name);
   assert.equal(after.workouts.some((workout) => has(workout, "name")), false); // no default name
   assert.deepEqual(after.meta, [
     { key: "preferredUnit", value: "lb" },
-    { key: "schemaVersion", value: 5 },
+    { key: "schemaVersion", value: 6 },
     { key: "workoutPlan", value: { exercises: ["ex-1"], rows: [], rev: 2 } },
   ]);
 });
 
-test("schema 5 upgrade: safe to run twice: run again from 4 it changes nothing, and from 5 no step runs", async () => {
+test("schema 5 upgrade: safe to run twice: run again from 4 it changes nothing, and from 6 no step runs", async () => {
   const adapter = await populatedV4();
   await upgrade(adapter, 4);
   const settled = await dump(adapter);
-  assert.deepEqual(await upgrade(adapter, 4), [5]);
+  assert.deepEqual(await upgrade(adapter, 4), [5, 6]);
   assert.deepEqual(await dump(adapter), settled);
-  assert.deepEqual(await upgrade(adapter, 5), []);
+  assert.deepEqual(await upgrade(adapter, 6), []);
   assert.deepEqual(await dump(adapter), settled);
 });
 
@@ -150,12 +150,12 @@ const fileAt = (schemaVersion, data) => JSON.stringify({ app: "apogee-export", e
 const V4_DATA = Object.fromEntries(DATA.map((name) => [name, V4_RECORDS[name]]));
 const rawData = (adapter) => dump(adapter).then((all) => Object.fromEntries(DATA.map((name) => [name, all[name]])));
 
-test("schema 5 import: a version 4 file imports unchanged, and exports again as version 5 with the same records", async () => {
+test("schema 5 import: a version 4 file imports unchanged, and exports again as version 6 with the same records", async () => {
   const { adapter, backup } = await openBackup();
   await backup.importFromText(fileAt(4, V4_DATA), { confirmReplace: true });
   assert.deepEqual(await rawData(adapter), V4_DATA);
   const doc = JSON.parse(await backup.exportToText({ now: new Date(NOW) }));
-  assert.equal(doc.schemaVersion, 5);
+  assert.equal(doc.schemaVersion, 6);
   assert.deepEqual(doc.data, V4_DATA);
 });
 

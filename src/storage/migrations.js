@@ -67,7 +67,15 @@ const stepTo5 = {
   async run() {},
 };
 
-export const STEPS = [stepTo2, stepTo3(), stepTo4, stepTo5];
+// Schema 6: the optional set rir. Absent means none, so no record needs it and none is read or written; an rpe
+// already stored is left as it is and is never turned into a rir. The step exists so the stored schema version
+// becomes 6.
+const stepTo6 = {
+  to: 6,
+  async run() {},
+};
+
+export const STEPS = [stepTo2, stepTo3(), stepTo4, stepTo5, stepTo6];
 
 // Brings data saved at `oldVersion` up to the newest step. A new database
 // (oldVersion 0) has nothing to upgrade: store.open() writes its schema version.

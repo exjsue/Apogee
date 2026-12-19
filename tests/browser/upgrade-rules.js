@@ -481,14 +481,14 @@ for (const version of [1, 2, 3]) {
       const adapter = track(createIdbAdapter({ name }));
       const store = createStore(adapter);
       await store.open();
-      assert.equal(await rawVersion(name), 5);
+      assert.equal(await rawVersion(name), 6);
       assert.deepEqual(await storeNamesOf(name), ["entries", "exercises", "meta", "sets", "templates", "workouts"]);
       const after = await snapshot(adapter);
       assert.equal(JSON.stringify(after.workouts), JSON.stringify(OLD_HISTORY.workouts));
       assert.equal(JSON.stringify(after.entries), JSON.stringify(OLD_HISTORY.entries));
       assert.equal(JSON.stringify(after.sets), JSON.stringify(OLD_HISTORY.sets));
       assert.deepEqual(after.exercises, [V3_CUSTOM]);
-      assert.deepEqual(after.meta.map((m) => [m.key, m.value]), [["preferredUnit", "kg"], ["schemaVersion", 5]]);
+      assert.deepEqual(after.meta.map((m) => [m.key, m.value]), [["preferredUnit", "kg"], ["schemaVersion", 6]]);
       assert.deepEqual(await store.listTemplates(), []);
       await store.saveTemplate({ id: "t", name: "Mine", exercises: [{ exerciseId: "ex-1", setCount: 1 }] });
       assert.equal((await store.listTemplates()).length, 1);
@@ -507,7 +507,7 @@ rule("upgrade: a version 4 database opened by a version 3 build is refused with 
     current.close();
     const oldBuild = track(createIdbAdapter({ name, version: 3 })); // what a version 3 build asks for
     await assert.rejects(oldBuild.open(), /saved by a newer version of Apogee than this code \(schema 3\)/);
-    assert.equal(await rawVersion(name), 5);
+    assert.equal(await rawVersion(name), 6);
     const again = track(createIdbAdapter({ name }));
     await again.open();
     assert.deepEqual(await again.transaction(["templates"], "readonly", (tx) => tx.getAll("templates")), [{ id: "t", name: "Mine", exercises: [{ exerciseId: "ex-1", setCount: 2 }] }]);
@@ -546,18 +546,18 @@ async function makeVersion4(name, track) {
 
 const DATA_V5 = ["exercises", "workouts", "entries", "sets", "templates"];
 
-rule("upgrade 4 to 5: a real version 4 database opened by this code becomes version 5 with every record byte for byte unchanged and no default name", async (ctx) => {
+rule("upgrade 4 to 6: a real version 4 database opened by this code becomes version 6 with every record byte for byte unchanged and no default name", async (ctx) => {
   const { assert } = ctx;
   await withDatabase(async ({ name, track }) => {
     const before = await makeVersion4(name, track);
     assert.equal(await rawVersion(name), 4);
     const adapter = track(createIdbAdapter({ name }));
     await createStore(adapter).open();
-    assert.equal(await rawVersion(name), 5);
+    assert.equal(await rawVersion(name), 6);
     const after = await fullSnapshot(adapter);
     for (const storeName of DATA_V5) assert.equal(JSON.stringify(after[storeName]), JSON.stringify(before[storeName]));
     assert.equal(after.workouts.some((workout) => "name" in workout), false);
-    assert.deepEqual(after.meta.map((m) => [m.key, m.value]), [["preferredUnit", "lb"], ["schemaVersion", 5], ["workoutPlan", { exercises: ["ex-1"], rows: [], rev: 3 }]]);
+    assert.deepEqual(after.meta.map((m) => [m.key, m.value]), [["preferredUnit", "lb"], ["schemaVersion", 6], ["workoutPlan", { exercises: ["ex-1"], rows: [], rev: 3 }]]);
     // opening again changes nothing
     adapter.close();
     const again = track(createIdbAdapter({ name }));
@@ -566,7 +566,7 @@ rule("upgrade 4 to 5: a real version 4 database opened by this code becomes vers
   });
 });
 
-rule("upgrade 4 to 5: if the upgrade throws after step 5 ran, the database is still version 4 with every record as it was, and the real upgrade works afterwards", async (ctx) => {
+rule("upgrade 4 to 6: if the upgrade throws after step 5 ran, the database is still version 4 with every record as it was, and the real upgrade works afterwards", async (ctx) => {
   const { assert } = ctx;
   await withDatabase(async ({ name, track }) => {
     const before = await makeVersion4(name, track);
@@ -584,8 +584,8 @@ rule("upgrade 4 to 5: if the upgrade throws after step 5 ran, the database is st
     reader.close();
     const adapter = track(createIdbAdapter({ name }));
     await createStore(adapter).open();
-    assert.equal(await rawVersion(name), 5);
-    assert.equal((await fullSnapshot(adapter)).meta.find((m) => m.key === "schemaVersion").value, 5);
+    assert.equal(await rawVersion(name), 6);
+    assert.equal((await fullSnapshot(adapter)).meta.find((m) => m.key === "schemaVersion").value, 6);
   });
 });
 
@@ -594,7 +594,7 @@ rule("upgrade: a version 5 database opened by a version 4 build is refused with 
   await withDatabase(async ({ name, track }) => {
     await makeVersion4(name, track);
     const current = track(createIdbAdapter({ name }));
-    await createStore(current).open(); // now version 5
+    await createStore(current).open(); // now version 6
     await current.transaction(["workouts", "sets"], "readwrite", async (tx) => { // schema 5 fields, as an import stores them
       await tx.put("workouts", { ...(await tx.get("workouts", "w1")), name: "Push ☝🏽" });
       await tx.put("sets", { ...(await tx.get("sets", "s2")), rpe: 9, setType: "drop" });
@@ -603,7 +603,7 @@ rule("upgrade: a version 5 database opened by a version 4 build is refused with 
     current.close();
     const oldBuild = track(createIdbAdapter({ name, version: 4 })); // what a version 4 build asks for
     await assert.rejects(oldBuild.open(), /saved by a newer version of Apogee than this code \(schema 4\)/);
-    assert.equal(await rawVersion(name), 5);
+    assert.equal(await rawVersion(name), 6);
     const again = track(createIdbAdapter({ name }));
     await again.open();
     assert.deepEqual(await fullSnapshot(again), before);

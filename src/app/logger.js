@@ -4,7 +4,7 @@
 
 import { monthDays } from "../domain/month-days.js";
 import { createWorkout, createWorkoutEntry, createWorkSet, createExercise, workoutNameFromText } from "../domain/model.js";
-import { parseDecimal, parseWholeNumber } from "../domain/format.js";
+import { parseDecimal, parseWholeNumber, parseRir } from "../domain/format.js";
 import { searchExercises, groupExercises } from "../domain/search.js";
 import { ambiguousCustomIds, requireFreeName } from "../domain/exercise-names.js";
 import { exerciseIdsByRecency } from "../domain/recent-exercises.js";
@@ -375,6 +375,7 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
         isWarmup: row.isWarmup,
         restSeconds,
         completedAt: timestamp,
+        rir: row.rir, // only a row that was unchecked from a set with a RIR has one
       });
       const logged = entries.map((candidate) => candidate.exerciseId);
       const timer = row.isWarmup ? undefined : startTimer({ setId: set.id, nowMs: at, restSeconds });
@@ -385,7 +386,7 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
   }
 
   // Unchecks a logged set of the current workout: the set is deleted and the row
-  // is planned again with the same values and rest (reps and weight come back as
+  // is planned again with the same values, rest and RIR (reps and weight come back as
   // the same numbers; the text is written in the plain form, so "62,5" returns
   // as 62.5). If it owned the running timer the timer stops, and no other set
   // takes it over. One transaction.
@@ -409,6 +410,7 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
         unit: set.weightUnit,
         restSeconds: set.restSeconds,
         isWarmup: set.isWarmup,
+        ...(set.rir === undefined ? {} : { rir: set.rir }),
       });
       await store.deleteSet(setId, commit(session, plan, session.timer !== null && session.timer.setId === setId ? null : undefined));
       return plan.rows.find((row) => row.id === setId);
@@ -425,6 +427,8 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
   // weight keeps the unit it was entered in (fields.unit is ignored). It never goes
   // through uncheckSet or deleteSet: the whole workout is written back with the same
   // entries and sets, so saveWorkoutWithDetails deletes nothing.
+  // fields.rir, when given, sets the RIR: "" or null removes it (absent), otherwise a whole number 0 to RIR_MAX
+  // (as a number or its text). Left out, the RIR stays as it is. An rpe is never touched.
   async function editSet(setId, fields = {}) {
     return retryOnConflict(async () => {
       const session = await readSession();
@@ -437,6 +441,7 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
         ...set,
         reps: noReps ? undefined : "reps" in fields ? parseWholeNumber(fields.reps, "reps") : set.reps,
         weightValue: "weight" in fields ? parseDecimal(fields.weight, "weight") : set.weightValue,
+        rir: "rir" in fields ? parseRir(fields.rir) : set.rir,
       });
       const sets = session.sets.map((candidate) => (candidate.id === setId ? edited : candidate));
       await store.saveWorkoutWithDetails(session.workout, session.entries, sets, commit(session, session.plan)); // timer undefined: untouched
