@@ -2720,7 +2720,7 @@ rule("new tab: the Discard question comes into sight above the tab bar; after it
       await waitFor(() => root.querySelectorAll(".set-row").length === i, "another set");
     }
     const bar = () => $(root, ".tabs").getBoundingClientRect().top;
-    win.scrollBy(0, action(root, "discard").getBoundingClientRect().bottom - bar() + 4); // just in sight, with more page under it
+    win.scrollBy(0, 300); // a scrolled page: Discard now sits in the title row, which stays at the top (was: scrolled until the bottom Discard was just in sight)
     click(action(root, "discard"));
     const yes = await waitFor(() => action(root, "confirm-discard"), "the question");
     let last = null; // a smooth scroll has ended when two looks agree
@@ -7076,4 +7076,66 @@ rule("styles: every small button drawn is at least 44 px high (the backup remind
     },
     width: 390,
   });
+});
+
+rule("new tab: Delete exercise in the three-dot menu removes an exercise with nothing checked at once; with checked sets it asks first, Keep changes nothing, and Delete removes all its sets", async (ctx) => {
+  await withApp(ctx, async ({ root, adapter, frame }) => {
+    const doc = frame ? frame.contentDocument : document;
+    const forId = (name, id) => $(root, `[data-action="${name}"][data-exercise-id="${id}"]`);
+    const SQ = "seed-barbell-squat";
+    await pickExercise(root, "bench", BENCH);
+    await logOneSet(root, "8", "100", "kg");
+    click(action(root, "add-set"));
+    await waitFor(() => plannedRows(root).length === 1, "an unchecked bench set");
+    await pickExercise(root, "squat", SQ);
+    ctx.assert.deepEqual(await rawCounts(adapter), { workouts: 1, entries: 1, sets: 1 });
+
+    // added by mistake: nothing checked, so no question
+    click(forId("exercise-menu", SQ));
+    click(await waitFor(() => forId("delete-exercise", SQ), "Delete exercise in the squat's menu"));
+    await waitFor(() => $(root, `.entry[data-exercise-id="${SQ}"]`) === null, "the squat to go at once");
+    ctx.assert.equal(root.querySelector('[data-action="confirm-delete-exercise"]'), null, "no question");
+    ctx.assert.deepEqual(await rawCounts(adapter), { workouts: 1, entries: 1, sets: 1 });
+
+    click(forId("exercise-menu", BENCH));
+    click(await waitFor(() => forId("delete-exercise", BENCH), "Delete exercise in the bench's menu"));
+    await waitForText(root, "Delete Barbell Bench Press and its 2 sets (1 checked)?");
+    await waitFor(() => doc.activeElement === forId("keep-exercise", BENCH), "focus on Keep");
+    click(forId("keep-exercise", BENCH));
+    await waitFor(() => !root.textContent.includes("Delete Barbell Bench Press"), "the question to close");
+    ctx.assert.deepEqual(await rawCounts(adapter), { workouts: 1, entries: 1, sets: 1 });
+
+    click(forId("exercise-menu", BENCH));
+    click(await waitFor(() => forId("delete-exercise", BENCH), "Delete exercise again"));
+    click(await waitFor(() => forId("confirm-delete-exercise", BENCH), "the confirm button"));
+    await waitFor(() => $(root, `.entry[data-exercise-id="${BENCH}"]`) === null, "the bench block to go");
+    ctx.assert.deepEqual(await rawCounts(adapter), { workouts: 1, entries: 0, sets: 0 }, "the workout stays open, empty");
+    ctx.assert.equal(errorText(root), "");
+  }, { width: 390, height: 800 });
+});
+
+rule("new tab: Discard is a trash icon beside Finish in the title row, in sight after scrolling, and its question opens under that row", async (ctx) => {
+  await withApp(ctx, async ({ root, frame }) => {
+    const win = frame.contentWindow;
+    await pickExercise(root, "bench", BENCH);
+    await logOneSet(root, "8", "100", "kg");
+    for (let i = 2; i <= 12; i += 1) {
+      click(action(root, "add-set"));
+      await waitFor(() => root.querySelectorAll(".set-row").length === i, "another set");
+    }
+    const trash = action(root, "discard");
+    ctx.assert.equal(trash.closest(".card-head"), action(root, "finish").closest(".card-head"), "in the title row with Finish");
+    ctx.assert.equal(trash.getAttribute("aria-label"), "Discard workout");
+    await waitFor(() => $(root, ".view").getAnimations({ subtree: true }).length === 0, "at rest");
+    win.scrollTo(0, 99999);
+    await waitFor(() => win.scrollY > 200, "a scrolled page");
+    let box = null;
+    await waitFor(() => { box = action(root, "discard").getBoundingClientRect(); return box.top >= 0 && box.bottom <= 120; }, "the icon still at the top of the screen", 3000)
+      .catch(() => ctx.assert.fail(`the icon left the top of the screen (top ${box.top}, scrollY ${win.scrollY})`));
+    ctx.assert.ok(box.width >= 43.99 && box.height >= 43.99, "a 44 px target");
+    click(action(root, "discard"));
+    const yes = await waitFor(() => action(root, "confirm-discard"), "the question");
+    ctx.assert.equal(action(root, "discard"), null, "the icon is gone while the question is open");
+    ctx.assert.equal(yes.closest(".card.workout"), $(root, ".card.workout"), "drawn in the workout, under the title row");
+  }, { width: 320, height: 700 });
 });

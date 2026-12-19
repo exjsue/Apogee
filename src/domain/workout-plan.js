@@ -116,6 +116,15 @@ export function removeRow(plan, id, loggedExerciseIds = []) {
   return keepName(plan, { exercises: plan.exercises.filter((exerciseId) => keep.has(exerciseId)), rows, rev: plan.rev });
 }
 
+// Drops one exercise and all its planned rows (Delete exercise). The pending name goes if nothing is left.
+export function removeExerciseFromPlan(plan, exerciseId) {
+  return keepName(plan, {
+    exercises: plan.exercises.filter((id) => id !== exerciseId),
+    rows: plan.rows.filter((row) => row.exerciseId !== exerciseId),
+    rev: plan.rev,
+  });
+}
+
 // Drops planned rows (and exercises) whose exercise no longer exists, for example
 // after a backup was imported that does not contain it. An exercise that has
 // logged sets stays in the list. Returns the same plan object when nothing changed.

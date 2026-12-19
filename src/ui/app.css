@@ -1210,6 +1210,7 @@ button.delete-button {
 }
 .delete-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
 .delete-confirm button { min-height: 44px; }
+.entry > .delete-confirm { margin: 4px 0 12px; }
 
 .rest-line {
   display: flex;
@@ -1297,6 +1298,7 @@ button.menu-item { width: 100%; text-align: left; background: transparent; borde
 .entry-head > .menu { z-index: 3; gap: 0; width: 214px; padding: 6px; border: 0; border-radius: 16px; background: #2c2e33; box-shadow: 0 12px 40px #000a, inset 0 0 0 1px #ffffff12; transform-origin: calc(100% - 22px) -22px; }
 .entry-head > .menu button { width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none; text-align: left; font-size: 1rem; }
 .entry-head > .menu button:not(:disabled):active { background: #ffffff1c; transform: none; }
+.entry-head > .menu button.menu-danger { color: var(--danger); }
 .menu-guard { position: fixed; inset: 0; z-index: 3; }
 
 /* the pictures of what a redraw removed, see fadeAway in motion.js */
@@ -1388,9 +1390,9 @@ html { overscroll-behavior-y: contain; } /* the Body tab: none, above */
 .workout .card-head h2 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
 .workout .elapsed { min-width: 6ch; color: var(--text-secondary); }
 .finish-button { flex: none; padding: 8px 14px; border-color: var(--text); background: none; font-weight: 600; }
+.discard-button { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; padding: 0; border-color: transparent; background: none; color: var(--text-secondary); }
 .workout .started-line { margin: 0; font-size: 0.8125rem; }
 .workout > .confirm { position: sticky; top: calc(60px + env(safe-area-inset-top, 0px)); z-index: 2; margin: 8px 0; background: var(--bg); } /* in sight wherever the page is scrolled */
-button.quiet-danger { display: block; margin: 20px auto 0; border-color: transparent; background: none; color: var(--danger); }
 
 .workout .entry { margin-top: 12px; }
 .workout .entry + .entry { margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--divider); }

@@ -5,7 +5,7 @@
 // behaves) lives in src/app and src/domain.
 
 import { h, button, exerciseHeading } from "./dom.js";
-import { formatSetWeightParts, formatWeight, parseDecimal, formatSetDuration, isTimedSet } from "../domain/format.js";
+import { formatSetWeightParts, formatWeight, parseDecimal, formatSetDuration, isTimedSet, formatCount } from "../domain/format.js";
 import {
   formatRest, parseRestEntry, previewRestEntry, restToDigits, pieGeometry, isRunning, remainingSeconds, fractionRemaining,
 } from "../domain/rest-timer.js";
@@ -567,6 +567,21 @@ function blockHeader(ctx, block, blocks, position) {
           return ctx.rerender();
         },
       }),
+      button("Delete exercise", {
+        class: "menu-item menu-danger",
+        role: "menuitem",
+        "data-action": "delete-exercise",
+        "data-exercise-id": block.exerciseId,
+        "aria-label": `Delete ${block.exerciseName} and its sets`,
+        onClick: () => {
+          log.menuExerciseId = null;
+          // Nothing checked means nothing logged is lost (an exercise added by mistake): it goes at once. Otherwise ask.
+          if (!block.rows.some((row) => row.kind === "logged")) return perform(ctx, () => ctx.services.logger.removeExercise(block.exerciseId));
+          log.confirmDeleteExerciseId = block.exerciseId;
+          ctx.state.focus = forId("keep-exercise", "data-exercise-id", block.exerciseId); // which also scrolls the question into sight
+          return ctx.rerender();
+        },
+      }),
     );
     // A tap anywhere else closes it, and does nothing else.
     const guard = h("div", {
@@ -580,6 +595,37 @@ function blockHeader(ctx, block, blocks, position) {
     ctx.afterAttach(() => { if (menu.dataset.anim === "in") menu.scrollIntoView({ block: "nearest" }); }); // low on the screen it would open under the tab bar
   }
   return header;
+}
+
+// Delete exercise, when checked sets would go: the question under the exercise's name, worded with how many.
+function exerciseDeleteConfirm(ctx, block) {
+  const log = ctx.state.log;
+  const checked = block.rows.filter((row) => row.kind === "logged").length;
+  const sets = block.rows.length === 0 ? "" : ` and its ${formatCount(block.rows.length, "set")}${checked > 0 && checked < block.rows.length ? ` (${checked} checked)` : ""}`;
+  return h(
+    "div",
+    { class: "delete-confirm", role: "alertdialog", "aria-label": "Confirm delete exercise", "data-enter": `delete-exercise:${block.exerciseId}` },
+    h("span", {}, `Delete ${block.exerciseName}${sets}?`),
+    button("Delete exercise", {
+      class: "danger small",
+      "data-action": "confirm-delete-exercise",
+      "data-exercise-id": block.exerciseId,
+      onClick: () => perform(ctx, async () => {
+        log.confirmDeleteExerciseId = null;
+        await ctx.services.logger.removeExercise(block.exerciseId);
+      }),
+    }),
+    button("Keep", {
+      class: "small",
+      "data-action": "keep-exercise",
+      "data-exercise-id": block.exerciseId,
+      onClick: () => {
+        log.confirmDeleteExerciseId = null;
+        ctx.state.focus = forId("exercise-menu", "data-exercise-id", block.exerciseId);
+        return ctx.rerender();
+      },
+    }),
+  );
 }
 
 // The line above the rows while their order is being changed.
@@ -609,6 +655,7 @@ export function exerciseBlocks(ctx, blocks, lastExerciseId = null) {
       "div",
       { class: "entry", "data-flow": `entry:${block.exerciseId}`, "data-exercise-id": block.exerciseId },
       blockHeader(ctx, block, blocks, position),
+      ctx.state.log.confirmDeleteExerciseId === block.exerciseId ? exerciseDeleteConfirm(ctx, block) : null,
       ctx.state.log.editingDefaultFor === block.exerciseId ? defaultRestEditor(ctx, block) : null,
       ctx.state.log.reorderExerciseId === block.exerciseId ? reorderBar(ctx, block) : null,
       setHead(block.exerciseId),

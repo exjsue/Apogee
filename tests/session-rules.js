@@ -1254,3 +1254,68 @@ rule("name: a name set with renameWorkout survives export and import", async (ct
   assert.equal((await store.getWorkout(id)).name, "Leg day ☝🏽");
   assert.equal(await backup.exportToText({ now: new Date(parse(text).exportedAt) }), text);
 });
+
+// ---- Delete exercise ----
+
+rule("delete exercise: removes its planned rows, its checked sets and its entry in one go, and leaves the other exercises alone", async (ctx) => {
+  const { assert } = ctx;
+  const { adapter, store, logger } = await setup(ctx);
+  const a = await logger.addSet(BENCH);
+  const b = await logger.addSet(BENCH);
+  const c = await logger.addSet(SQUAT);
+  await logger.checkSet(a.id, FIELDS);
+  await logger.checkSet(c.id, FIELDS);
+  assert.deepEqual(await rawCounts(adapter), { workouts: 1, entries: 2, sets: 2 });
+  await logger.removeExercise(BENCH);
+  const session = await logger.getSession();
+  assert.deepEqual(session.blocks.map((block) => block.exerciseId), [SQUAT]);
+  assert.deepEqual(await rawCounts(adapter), { workouts: 1, entries: 1, sets: 1 });
+  assert.equal((await store.getWorkoutPlan()).rows.some((row) => row.id === b.id), false);
+  assert.equal(session.status.kind, "active", "the workout stays open");
+  await assert.rejects(logger.removeExercise(BENCH), /not in the current workout/);
+});
+
+rule("delete exercise: an exercise with only planned rows, before any workout, writes no workout; the pending name goes when nothing is left", async (ctx) => {
+  const { assert } = ctx;
+  const { adapter, store, logger } = await setup(ctx);
+  await logger.addSet(SQUAT);
+  await logger.addSet(SQUAT);
+  await logger.addSet(BENCH);
+  await logger.renameWorkout("Legs");
+  await logger.removeExercise(SQUAT);
+  assert.deepEqual((await logger.getSession()).blocks.map((block) => block.exerciseId), [BENCH]);
+  assert.equal((await store.getWorkoutPlan()).name, "Legs");
+  await logger.removeExercise(BENCH);
+  assert.equal(hasKey(await store.getWorkoutPlan(), "name"), false);
+  assert.deepEqual((await logger.getSession()).blocks, []);
+  assert.deepEqual(await rawCounts(adapter), { workouts: 0, entries: 0, sets: 0 });
+});
+
+rule("delete exercise: deleting the exercise whose set owns the running timer stops it; another exercise's timer keeps running", async (ctx) => {
+  const { assert } = ctx;
+  const { store, logger } = await setup(ctx);
+  const a = await logger.addSet(BENCH);
+  const c = await logger.addSet(SQUAT);
+  await logger.checkSet(a.id, FIELDS);
+  await logger.checkSet(c.id, FIELDS); // the squat set now owns the timer
+  await logger.removeExercise(BENCH);
+  assert.equal((await store.getRunningTimer()).setId, c.id);
+  await logger.removeExercise(SQUAT);
+  assert.equal(await store.getRunningTimer(), null);
+});
+
+rule("delete exercise: a failure part-way stores nothing, and a stale workout is refused", async (ctx) => {
+  const { assert } = ctx;
+  const { adapter, store, clock, logger } = await setup(ctx);
+  const a = await logger.addSet(BENCH);
+  await logger.addSet(BENCH);
+  await logger.addSet(SQUAT);
+  await logger.checkSet(a.id, FIELDS);
+  const before = { counts: await rawCounts(adapter), plan: await store.getWorkoutPlan(), timer: await store.getRunningTimer() };
+  const failing = createLogger(createStore(failAfter(adapter, { deletes: 1 })), { now: () => new Date(clock.time) });
+  await assert.rejects(failing.removeExercise(BENCH), /injected failure/);
+  assert.deepEqual({ counts: await rawCounts(adapter), plan: await store.getWorkoutPlan(), timer: await store.getRunningTimer() }, before);
+  clock.time += 13 * 60 * 60 * SECOND;
+  await assert.rejects(logger.removeExercise(BENCH), /Finish, continue or discard/);
+  assert.deepEqual(await rawCounts(adapter), before.counts);
+});
