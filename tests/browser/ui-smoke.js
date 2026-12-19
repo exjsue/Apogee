@@ -1389,6 +1389,48 @@ rule("ui: a checked set's edit form changes it in place; its rest keeps running,
   });
 });
 
+rule("ui: a checked set's edit form sets RIR (tap again clears it); the row shows it under the reps, and Save stores it; an imported RPE shows only without a RIR", async (ctx) => {
+  await withApp(ctx, async ({ root, store, adapter }) => {
+    await pickExercise(root, "bench", BENCH);
+    await logOneSet(root, "8", "100", "kg");
+    const [workout] = await store.listWorkouts();
+    const before = (await store.getWorkoutWithDetails(workout.id)).entries[0].sets[0];
+    const openForm = async () => {
+      click(loggedRows(root)[0].querySelector('[data-cell="reps"] [data-action="edit-set"]'));
+      return waitFor(() => region(root, "set-editor"), "the edit form");
+    };
+    const choice = (form, value) => form.querySelector(`[data-action="choose-rir"][data-rir="${value}"]`);
+    const effortText = () => loggedRows(root)[0].querySelector('[data-cell="reps"] [data-field="effort"]')?.textContent ?? null;
+    let form = await openForm();
+    ctx.assert.deepEqual([...form.querySelectorAll('[data-action="choose-rir"]')].map((b) => [b.textContent, b.getAttribute("aria-pressed")]),
+      [["0", "false"], ["1", "false"], ["2", "false"], ["3", "false"], ["4", "false"], ["5+", "false"]]);
+    click(choice(form, 1));
+    click(choice(form, 2)); // a second choice replaces the first
+    ctx.assert.deepEqual([choice(form, 1).getAttribute("aria-pressed"), choice(form, 2).getAttribute("aria-pressed")], ["false", "true"]);
+    ctx.assert.deepEqual(await store.getSet(before.id), before, "nothing is stored before Save");
+    click(form.querySelector('[data-action="save-set-edit"]'));
+    await waitFor(() => !region(root, "set-editor") && effortText() === "2 RIR", "the RIR under the reps");
+    ctx.assert.deepEqual(await store.getSet(before.id), { ...before, rir: 2 });
+
+    form = await openForm();
+    ctx.assert.equal(choice(form, 2).getAttribute("aria-pressed"), "true"); // the form opens with the stored RIR
+    click(choice(form, 2)); // tapping the chosen one clears it
+    click(form.querySelector('[data-action="save-set-edit"]'));
+    await waitFor(() => !region(root, "set-editor") && effortText() === null, "no RIR shown");
+    ctx.assert.deepEqual(await store.getSet(before.id), before);
+
+    // an imported rpe is shown as it was given while there is no RIR, and kept when a RIR is added
+    await adapter.transaction(["sets"], "readwrite", (tx) => tx.put("sets", { ...before, rpe: 8.5 }));
+    click(action(root, "add-set")); // a redraw
+    await waitFor(() => effortText() === "RPE 8.5", "the imported RPE");
+    form = await openForm();
+    click(choice(form, 5));
+    click(form.querySelector('[data-action="save-set-edit"]'));
+    await waitFor(() => !region(root, "set-editor") && effortText() === "5+ RIR", "the RIR in place of the RPE");
+    ctx.assert.deepEqual(await store.getSet(before.id), { ...before, rpe: 8.5, rir: 5 });
+  });
+});
+
 rule("ui: if all data is cleared while the app is open there is no phantom workout", async (ctx) => {
   await withApp(ctx, async ({ root, adapter, app }) => {
     await pickExercise(root, "bench", BENCH);

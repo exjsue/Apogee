@@ -2,7 +2,7 @@
 // Parsing is strict: blank input is an error and never becomes 0, and error
 // messages never repeat what was typed.
 
-import { convertWeight } from "./model.js";
+import { convertWeight, RIR_MAX } from "./model.js";
 
 function fail(message) {
   throw new Error(message);
@@ -26,6 +26,28 @@ export function parseWholeNumber(text, field = "value") {
   const value = Number(entered);
   if (!Number.isSafeInteger(value)) fail(`${field} is too large`);
   return value;
+}
+
+// A RIR choice -> the stored value: blank, null or undefined -> undefined (no RIR), "2" or 2 -> 2. The range
+// (0 to RIR_MAX) is the model's call (createWorkSet), so "9" is read here and refused there.
+export function parseRir(value) {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value === "number") return value;
+  if (typeof value === "string" && value.trim() === "") return undefined;
+  return parseWholeNumber(value, "rir");
+}
+
+// The RIR choices a picker offers, as [stored value, label]: 0 to RIR_MAX, the last one "that many or more".
+export const RIR_CHOICES = Object.freeze(
+  Array.from({ length: RIR_MAX + 1 }, (_, value) => Object.freeze([value, value === RIR_MAX ? `${value}+` : String(value)])),
+);
+
+// A set's effort for a line of text: "2 RIR" or "5+ RIR" when it has a RIR, else "RPE 8.5" when it has only an
+// rpe (an import), else null. The two are never converted into each other.
+export function formatEffort(set) {
+  if (Number.isInteger(set?.rir)) return `${set.rir >= RIR_MAX ? `${RIR_MAX}+` : set.rir} RIR`;
+  if (typeof set?.rpe === "number") return `RPE ${set.rpe}`;
+  return null;
 }
 
 // "62.5" -> 62.5 and "62,5" -> 62.5. A comma counts as a decimal mark only

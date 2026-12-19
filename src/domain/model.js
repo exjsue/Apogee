@@ -1,9 +1,10 @@
-// Domain data model, schema version 5 (version 2 added defaultRestSeconds to exercises; version 3 added
+// Domain data model, schema version 6 (version 2 added defaultRestSeconds to exercises; version 3 added
 // baseMovementId, equipment, variations, origin, upstreamId, catalogVersion and retired; version 4 added
-// templates, a record type of their own; version 5 added the optional workout name and set rpe and setType).
+// templates, a record type of their own; version 5 added the optional workout name and set rpe and setType;
+// version 6 added the optional set rir).
 // Pure JavaScript: no DOM, no storage, no network.
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 export const WEIGHT_UNITS = ["kg", "lb"];
 
@@ -83,6 +84,11 @@ export const MAX_REST_SECONDS = 3600;
 // value is never refused; a picker may offer less.
 export const RPE_MIN = 1;
 export const RPE_MAX = 10;
+
+// A set's optional reps in reserve (schema 6): a whole number from 0 to RIR_MAX, where RIR_MAX means "that many or
+// more" (shown as "5+"). Its own field, not a reading of rpe: an imported rpe is kept and shown as it was given, and
+// nothing converts one into the other (DECISIONS.md, 2026-12-19).
+export const RIR_MAX = 5;
 
 // A set's optional kind beyond warm-up (schema 5). Absent means a normal set.
 export const SET_TYPES = Object.freeze(["failure", "drop"]);
@@ -372,6 +378,13 @@ function requireRpe(value) {
   return value;
 }
 
+// RIR: a whole number from 0 to RIR_MAX.
+function requireRir(value) {
+  requireInteger(value, "rir", 0);
+  if (value > RIR_MAX) fail(`rir must be at most ${RIR_MAX}`);
+  return value;
+}
+
 function requireDuration(value) {
   requireInteger(value, "durationSeconds", 1);
   if (value > MAX_DURATION_SECONDS) fail(`durationSeconds must be at most ${MAX_DURATION_SECONDS}`);
@@ -379,12 +392,13 @@ function requireDuration(value) {
 }
 
 // Weight is stored exactly as entered: value plus unit, never converted.
-// rpe, setType and durationSeconds (schema 5) are optional: absent means none, and absent stays absent. reps may
+// rpe, setType and durationSeconds (schema 5) and rir (schema 6) are optional: absent means none, and absent stays
+// absent. A set may have both rpe and rir (an imported set given a RIR later); neither changes the other. reps may
 // be absent (never null) only when durationSeconds is given; otherwise requireReps applies as it always has.
 export function createWorkSet(input) {
   const {
     id, entryId, order, reps, weightValue, weightUnit,
-    isWarmup = false, restSeconds, completedAt, rpe, setType, durationSeconds,
+    isWarmup = false, restSeconds, completedAt, rpe, setType, durationSeconds, rir,
   } = requireInput(input);
   const unit = requireWeightUnit(weightUnit, "weightUnit");
   const weight = requireWeight(weightValue, unit);
@@ -405,6 +419,7 @@ export function createWorkSet(input) {
     ...(rpe === undefined ? {} : { rpe: requireRpe(rpe) }),
     ...(setType === undefined ? {} : { setType: requireOneOf(setType, "setType", SET_TYPES, "set type") }),
     ...(duration === undefined ? {} : { durationSeconds: duration }),
+    ...(rir === undefined ? {} : { rir: requireRir(rir) }),
   };
 }
 

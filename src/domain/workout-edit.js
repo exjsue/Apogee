@@ -5,7 +5,7 @@
 // exercise left with no sets loses its entry, and a workout left with no sets is refused.
 
 import { createWorkout, createWorkoutEntry, createWorkSet, workoutNameFromText } from "./model.js";
-import { parseDecimal, parseWholeNumber } from "./format.js";
+import { parseDecimal, parseWholeNumber, parseRir } from "./format.js";
 import { setNumbers } from "./workout-plan.js";
 
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -31,6 +31,7 @@ export function draftFromWorkout(detail) {
       markCustom: entry.markCustom,
       sets: entry.sets.map((set) => ({
         id: set.id, reps: set.reps === undefined ? "" : String(set.reps), weight: String(set.weightValue), unit: set.weightUnit, isWarmup: set.isWarmup === true,
+        rir: set.rir === undefined ? "" : String(set.rir),
       })),
     })),
   };
@@ -86,6 +87,8 @@ export function applyWorkoutEdit(original, draft, { now }) {
           weightValue: parseDecimal(draftSet.weight, "weight"),
           weightUnit: draftSet.unit,
           isWarmup: draftSet.isWarmup === true,
+          // A draft set with a rir key sets it ("" removes it); without one, a stored set keeps its own. An rpe is kept.
+          ...("rir" in draftSet ? { rir: parseRir(draftSet.rir) } : {}),
         };
         if (stored !== undefined) {
           own.push(createWorkSet({ ...stored, ...fields, completedAt: shift(stored.completedAt, offset) }));
