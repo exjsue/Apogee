@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.25",
+    date: "2026-12-19",
+    lines: [
+      "Backup in Settings is one row with an arrow, like the sections above it. Tap it to open Export, Import, Storage and Offline.",
+      "New backups use file format 2. Older backups still import; versions before this one can't read the new files.",
+    ],
+  },
+  {
     version: "0.24",
     date: "2026-12-19",
     lines: [

@@ -31,7 +31,10 @@ const EXPORT_CONFIRMATION_VERSION_KEY = "exportConfirmationVersion";
 export const EXPORT_CONFIRMATION_VERSION = 1;
 
 export const APP_MARKER = "apogee-export";
-export const EXPORT_FORMAT = 1;
+// 2 since 0.25: the settings section is required. 1: no settings section (before 0.24) or an optional one (0.24).
+// Both import. An app that knows only format 1 (0.24 and earlier) refuses a format 2 file before writing anything.
+export const EXPORT_FORMAT = 2;
+const SUPPORTED_EXPORT_FORMATS = [1, 2];
 
 // Size limit for an import file. UNIT: bytes of UTF-8 text, which is exactly
 // what a file's size is. importFromText measures the text in bytes and
@@ -107,8 +110,8 @@ const RECORD_TYPES = {
 };
 
 const DOCUMENT_FIELDS = ["app", "exportFormat", "schemaVersion", "exportedAt", "data"];
-// A file may also have a settings section (every export since 0.24 does); one made earlier has none. Present, it
-// must hold exactly these two, in canonical form:
+// A file may also have a settings section: required in format 2 (every export since 0.25), optional in format 1
+// (0.24 wrote it, earlier versions did not). Present, it must hold exactly these two, in canonical form:
 //   preferredUnit  "kg" or "lb"
 //   muscleTargets  { muscleId: { min, max } }, only the muscles that differ from the default range, exactly as
 //                  normalizeTargets (src/domain/body-status.js) keeps them; {} when none.
@@ -233,7 +236,10 @@ function parseBackup(text, { maxBytes = MAX_IMPORT_BYTES } = {}) {
   }
   if (!isPlainObject(doc)) fail("This is not an Apogee export file");
   if (doc.app !== APP_MARKER) fail("This is not an Apogee export file");
-  if (doc.exportFormat !== EXPORT_FORMAT) fail("This export file format is not supported (exportFormat)");
+  if (Number.isInteger(doc.exportFormat) && doc.exportFormat > EXPORT_FORMAT) {
+    fail(`This file was exported by a newer version of Apogee (exportFormat ${doc.exportFormat}). Update the app to import it.`);
+  }
+  if (!SUPPORTED_EXPORT_FORMATS.includes(doc.exportFormat)) fail("This export file format is not supported (exportFormat)");
   if (!Number.isInteger(doc.schemaVersion) || doc.schemaVersion < 1) {
     fail("The file's schemaVersion is not valid");
   }
@@ -292,6 +298,7 @@ function parseBackup(text, { maxBytes = MAX_IMPORT_BYTES } = {}) {
   }
 
   // Checked last, so a file with a bad record still reports that record first, as before settings existed.
+  if (doc.exportFormat >= 2 && !hasOwn(doc, "settings")) fail("file: required field \"settings\" is missing");
   const settings = hasOwn(doc, "settings") ? parseSettings(doc.settings) : null;
 
   const counts = {};

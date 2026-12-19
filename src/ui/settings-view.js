@@ -12,7 +12,7 @@ import { renderStrongImport } from "./strong-view.js";
 import { THEMES, currentTheme, setTheme, trueBlack, setTrueBlack } from "./themes.js";
 
 // Shown at the bottom of Settings. Change it with each release, to match the tag.
-export const APP_VERSION = "0.24";
+export const APP_VERSION = "0.25";
 
 const HEADING = '[data-region="hidden-exercises-heading"]';
 
@@ -207,8 +207,13 @@ export async function renderSettingsView(ctx) {
     themeSection(ctx),
     hiddenSection,
     strongSection,
-    h("h2", { tabindex: "-1", "data-region": "backup-heading", class: "section-divider" }, "Backup"),
-    backupSection,
+    // One folded row like the sections above it; Export, Import, Storage and Offline open under it.
+    fold(ctx, "backup", h(
+      "section",
+      { class: "card", "aria-label": "Backup section" },
+      h("h2", { tabindex: "-1", "data-region": "backup-heading" }, "Backup"),
+      backupSection,
+    )),
     h("p", { class: "muted", "data-region": "app-version" }, `Apogee ${APP_VERSION}`),
   );
   flowKeys(backupSection, "backup");
