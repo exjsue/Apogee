@@ -1,4 +1,4 @@
-// The Settings tab: the kg/lb display unit, which is a stored preference (meta key
+// The Settings tab: the kg/lb display unit, the colour theme (themes.js), which is a stored preference (meta key
 // preferredUnit, via the logger; choosing one changes only how weights are shown,
 // never what is stored), the user's hidden exercises, the Strong import (strong-view.js), then the Backup section
 // (backup-view.js).
@@ -9,9 +9,10 @@ import { flowKeys } from "./motion.js";
 import { WEIGHT_UNITS } from "../domain/model.js";
 import { renderBackupView } from "./backup-view.js";
 import { renderStrongImport } from "./strong-view.js";
+import { THEMES, currentTheme, setTheme } from "./themes.js";
 
 // Shown at the bottom of Settings. Change it with each release, to match the tag.
-export const APP_VERSION = "0.20";
+export const APP_VERSION = "0.21";
 
 const HEADING = '[data-region="hidden-exercises-heading"]';
 
@@ -110,6 +111,41 @@ async function hiddenExercisesSection(ctx) {
   );
 }
 
+// Theme: one row per theme, grouped, with three swatches drawn in that theme's own colours (data-preview in app.css).
+// Choosing one applies it at once; it is a display preference only (src/ui/themes.js).
+function themeSection(ctx) {
+  const chosen = currentTheme();
+  const rows = [];
+  let group = null;
+  for (const theme of THEMES) {
+    if (theme.group !== group) {
+      group = theme.group;
+      rows.push(h("li", { class: "theme-group" }, group));
+    }
+    rows.push(h("li", {}, button([
+      h("span", { class: "theme-swatch", "data-preview": theme.id, "aria-hidden": "true" }, h("i"), h("i"), h("i")),
+      h("span", { class: "theme-text" }, h("span", { class: "pick-name" }, theme.name), h("span", { class: "pick-meta" }, theme.note)),
+    ], {
+      class: "theme-row",
+      "aria-pressed": String(theme.id === chosen),
+      "data-action": "set-theme",
+      "data-theme-id": theme.id,
+      onClick: async () => {
+        setTheme(theme.id);
+        ctx.state.focus = `[data-action="set-theme"][data-theme-id="${theme.id}"]`; // the view is rebuilt below
+        await ctx.rerender();
+      },
+    })));
+  }
+  const name = THEMES.find((theme) => theme.id === chosen).name;
+  return fold(ctx, "theme", h(
+    "section",
+    { class: "card", "aria-label": "Theme", "data-region": "theme" },
+    h("h2", {}, "Theme"),
+    h("ul", { class: "theme-list" }, rows),
+  ), h("p", {}, name));
+}
+
 export async function renderSettingsView(ctx) {
   const { state, services } = ctx;
   const unitButtons = WEIGHT_UNITS.map((unit) => button(unit, {
@@ -155,6 +191,7 @@ export async function renderSettingsView(ctx) {
       h("p", { class: "muted" }, "Sets how weights are shown. Weights are stored as you entered them and never change."),
       segments("unit", "Display unit", unitButtons, WEIGHT_UNITS.indexOf(ctx.unit)),
     ),
+    themeSection(ctx),
     hiddenSection,
     strongSection,
     h("h2", { tabindex: "-1", "data-region": "backup-heading", class: "section-divider" }, "Backup"),

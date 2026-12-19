@@ -1,5 +1,5 @@
 /* Apogee styles. One typeface (the system font), a restrained palette,
-   dark only, and a layout that starts at phone width. No external fonts or images.
+   one dark look per theme, and a layout that starts at phone width. No external fonts or images.
    The colour tokens are literal hex values on purpose: tests read them from this block. */
 
 :root {
@@ -24,6 +24,31 @@
   --timer: #80b4ff; /* the running rest; with the warm-up, the only blue */
   --divider: #303236;
   --suggested: #b9bdc5; /* a suggested weight or reps, in the next set */
+  /* Theme colours below the ones above: each theme block after :root sets its own (src/ui/themes.js lists them). */
+  --flair: #6b6b72; /* today's ring on the month calendar: a seasonal theme's one small detail */
+  --sheet: #161618; /* the exercise picker's sheet */
+  --menu: #2c2e33; /* three-dot and filter menus */
+  --knob: #4a4d54; /* a sliding choice's knob */
+  --knob-quiet: #2e2e33; /* the Body tab's Front/Back knob */
+  --grip: #4a4c52; /* the sheet's pull handle */
+  --to-top: #3a3c42; /* the back-to-top button */
+  --field-focus: #303238; /* the picker's search field while typing */
+  --clear-icon: #6b6e76; /* the search field's clear button */
+  --stage-hi: #26262a; /* the Body tab's stage gradient, centre to edge */
+  --stage-mid: #161618;
+  --stage-lo: #0e0e10;
+  --glass: #0b0b0ce0; /* controls floating over the Body stage */
+  --backdrop: #000; /* behind the sheet, at 0.8 */
+  --shadow: #0008;
+  --shadow-deep: #000a;
+  --wash-faint: #ffffff12; /* light washes over a dark ground, faintest to strongest */
+  --wash: #ffffff14;
+  --wash-press: #ffffff1c;
+  --wash-line: #ffffff24;
+  --wash-strong: #ffffff26;
+  --wash-hard: #ffffff38;
+  --flash: #fff; /* a pressed row's flash and the travelling name */
+  --highlight: #fff; /* the matched letters in a search result */
   --tab-bar: 52px; /* the bottom tab bar without the phone's own safe area */
   --figure-head-fill: #0d0d0f; /* the Body diagram's head: dark, grey outline */
   --figure-head-line: #8a8980;
@@ -42,6 +67,153 @@
   --motion-form: 180ms; /* the exercise form and the picker menu */
   --motion-shade: 250ms; /* a muscle's shade on the Body diagram */
   --ease-motion: ease-out;
+}
+
+/* The other themes: each sets the colours above that differ from Apogee's, as literal hex so tests can read them.
+   data-theme on <html> applies one; data-preview shows its swatches in Settings. */
+:root[data-theme="amoled"], [data-preview="amoled"] {
+  --bg: #000000;
+  --surface: #0c0c0d;
+  --surface-raised: #17171a;
+  --text: #f2f2ee;
+  --muted: #9a9aa2;
+  --line: #232326;
+  --accent: #ffffff;
+  --accent-text: #000000;
+  --danger: #ff5c63;
+  --timer: #80b4ff;
+  --warmup-bg: #0f2c48;
+  --warmup-text: #a8d4ff;
+  --flair: #686866;
+  --text-secondary: #cacac7;
+  --line-strong: #686866;
+  --surface-active: #1d1d1d;
+  --divider: #2a2a29;
+  --suggested: #c0c0bd;
+  --figure-head-fill: #020202;
+  --figure-head-line: #888886;
+  --figure-pelvis-fill: #0a0a0a;
+  --figure-pelvis-line: #5a5a58;
+  --sheet: #0c0c0c;
+  --menu: #262625;
+  --knob: #474746;
+  --knob-quiet: #262625;
+  --grip: #464645;
+  --to-top: #353534;
+  --field-focus: #2a2a29;
+  --clear-icon: #6b6b69;
+  --stage-hi: #1d1d1d;
+  --stage-mid: #0c0c0c;
+  --stage-lo: #030303;
+  --glass: #000000e0;
+}
+:root[data-theme="graphite"], [data-preview="graphite"] {
+  --bg: #18191c;
+  --surface: #212327;
+  --surface-raised: #2b2d32;
+  --text: #eeede8;
+  --muted: #a7a9b1;
+  --line: #34373d;
+  --accent: #f4f3ee;
+  --accent-text: #18191c;
+  --danger: #ff6b70;
+  --timer: #8cbcff;
+  --warmup-bg: #163a5c;
+  --warmup-text: #b4daff;
+  --flair: #747473;
+  --text-secondary: #cbcac6;
+  --line-strong: #747473;
+  --surface-active: #323335;
+  --divider: #3d3e40;
+  --suggested: #c2c1be;
+  --figure-head-fill: #1a1b1e;
+  --figure-head-line: #90908f;
+  --figure-pelvis-fill: #212224;
+  --figure-pelvis-line: #676868;
+  --sheet: #232326;
+  --menu: #393a3c;
+  --knob: #575758;
+  --knob-quiet: #393a3c;
+  --grip: #565757;
+  --to-top: #474749;
+  --field-focus: #3d3e40;
+  --clear-icon: #777776;
+  --stage-hi: #323335;
+  --stage-mid: #232326;
+  --stage-lo: #1b1c1f;
+  --glass: #18191ce0;
+}
+:root[data-theme="evergreen"], [data-preview="evergreen"] {
+  --bg: #0b120f;
+  --surface: #111a16;
+  --surface-raised: #18241e;
+  --text: #f2ede2;
+  --muted: #9ba89f;
+  --line: #22302a;
+  --accent: #d8b46a;
+  --accent-text: #0b120f;
+  --danger: #ff6b66;
+  --timer: #8fc7b0;
+  --warmup-bg: #16362b;
+  --warmup-text: #b8e6d2;
+  --flair: #b8333b;
+  --text-secondary: #ccc9bf;
+  --line-strong: #6e7069;
+  --surface-active: #272c28;
+  --divider: #333834;
+  --suggested: #c3c0b7;
+  --figure-head-fill: #0d1411;
+  --figure-head-line: #8d8d86;
+  --figure-pelvis-fill: #141b17;
+  --figure-pelvis-line: #61635d;
+  --sheet: #161d19;
+  --menu: #2f3430;
+  --knob: #4f534d;
+  --knob-quiet: #2f3430;
+  --grip: #4e524c;
+  --to-top: #3e423d;
+  --field-focus: #333834;
+  --clear-icon: #71736c;
+  --stage-hi: #272c28;
+  --stage-mid: #161d19;
+  --stage-lo: #0e1512;
+  --glass: #0b120fe0;
+}
+:root[data-theme="nocturne"], [data-preview="nocturne"] {
+  --bg: #0e0b10;
+  --surface: #16121a;
+  --surface-raised: #201a25;
+  --text: #efe8e1;
+  --muted: #a79cab;
+  --line: #2b2431;
+  --accent: #e8843c;
+  --accent-text: #140c06;
+  --danger: #ff5f86;
+  --timer: #c4a5ff;
+  --warmup-bg: #2c1f45;
+  --warmup-text: #d6c4ff;
+  --flair: #e8843c;
+  --text-secondary: #cac3be;
+  --line-strong: #6e6a6a;
+  --surface-active: #292629;
+  --divider: #353134;
+  --suggested: #c1bbb6;
+  --figure-head-fill: #100d12;
+  --figure-head-line: #8d8786;
+  --figure-pelvis-fill: #171418;
+  --figure-pelvis-line: #615d5d;
+  --sheet: #19161a;
+  --menu: #312e31;
+  --knob: #504c4e;
+  --knob-quiet: #312e31;
+  --grip: #4f4b4d;
+  --to-top: #3f3b3e;
+  --field-focus: #353134;
+  --clear-icon: #716d6c;
+  --stage-hi: #292629;
+  --stage-mid: #19161a;
+  --stage-lo: #110e13;
+  --glass: #0e0b10e0;
 }
 
 * { box-sizing: border-box; }
@@ -611,18 +783,18 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 .sheet { position: fixed; inset: 0; z-index: 4; overflow: hidden; }
 .sheet.is-leaving { z-index: 5; pointer-events: none; }
 .sheet.is-leaving > .sheet-panel:only-child { background: none; } /* only the form leaves (showLeaving): the list under it must be seen */
-.sheet-backdrop { position: absolute; inset: 0; background: #000; opacity: 0.8; }
+.sheet-backdrop { position: absolute; inset: 0; background: var(--backdrop); opacity: 0.8; }
 .sheet > .sheet-panel {
   position: absolute; inset: calc(14px + env(safe-area-inset-top, 0px)) 0 0; width: 100%; max-width: 40rem; margin: 0 auto; padding: 0;
-  border: 0; border-radius: 18px 18px 0 0; background: #161618; overflow: hidden;
+  border: 0; border-radius: 18px 18px 0 0; background: var(--sheet); overflow: hidden;
 }
-.sheet-pane { position: absolute; inset: 0; display: flex; flex-direction: column; background: #161618; }
+.sheet-pane { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--sheet); }
 .browse[inert] { opacity: 0; transform: translateX(-28%); }
 .sheet-bar { position: relative; flex: none; display: flex; align-items: center; gap: 8px; padding: 18px 12px 10px 16px; user-select: none; -webkit-user-select: none; }
 .sheet-bar h2 { flex: 1; min-width: 0; margin: 0; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
 .sheet-bar h3 { flex: 1; min-width: 0; margin: 0; font-size: 1.1875rem; }
 .sheet-bar--pull { touch-action: none; cursor: grab; }
-.sheet-bar--pull::before { content: ""; position: absolute; top: 7px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: #4a4c52; }
+.sheet-bar--pull::before { content: ""; position: absolute; top: 7px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: var(--grip); }
 .custom-form .sheet-bar { padding-left: 4px; }
 .browse > .notice, .browse > .error, .browse > .confirm { margin: 0 16px 10px; }
 .browse > [data-region="catalog-status"] { margin: 4px 16px; font-size: 0.8125rem; }
@@ -631,11 +803,11 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 :is(.sheet, .edit-bar) button.round-button, :is(.sheet, .edit-bar) button.pill-button { position: relative; flex: none; display: grid; place-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text); isolation: isolate; }
 :is(.sheet, .edit-bar) button.round-button { width: 44px; }
 :is(.sheet, .edit-bar) button.pill-button { padding: 0 14px; font-size: 0.9375rem; font-weight: 600; }
-.round-button::before, .pill-button::before { content: ""; position: absolute; z-index: -1; inset: 6px; border-radius: 50%; background: #ffffff14; }
+.round-button::before, .pill-button::before { content: ""; position: absolute; z-index: -1; inset: 6px; border-radius: 50%; background: var(--wash); }
 .pill-button::before { inset: 6px 0; border-radius: 16px; }
-.round-button:active::before, .pill-button:active::before { background: #ffffff38; }
+.round-button:active::before, .pill-button:active::before { background: var(--wash-hard); }
 .sheet button.to-top { position: absolute; right: 16px; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); width: 48px; height: 48px; opacity: 0; transform: scale(0.95); pointer-events: none; }
-.to-top::before { inset: 0; background: #3a3c42; box-shadow: 0 6px 20px #0008; }
+.to-top::before { inset: 0; background: var(--to-top); box-shadow: 0 6px 20px var(--shadow); }
 .sheet button.to-top.is-shown { opacity: 1; transform: none; pointer-events: auto; }
 
 /* one of two icons, crossing with a little blur */
@@ -645,16 +817,16 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 :is(.is-on, .is-picked, .is-done) .swap > :last-child { opacity: 1; filter: none; transform: none; }
 .pulse-ring { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 2px var(--text); pointer-events: none; }
 .has-left { visibility: hidden; } /* the name that is travelling: never in two places */
-.flyer { position: fixed; z-index: 6; color: #fff; mix-blend-mode: difference; overflow-wrap: anywhere; transform-origin: 0 0; pointer-events: none; }
+.flyer { position: fixed; z-index: 6; color: var(--flash); mix-blend-mode: difference; overflow-wrap: anywhere; transform-origin: 0 0; pointer-events: none; }
 
 /* search and filters */
 .search { position: relative; flex: none; margin: 0 16px; }
 .search > .icon { position: absolute; top: 13px; left: 12px; color: var(--muted); pointer-events: none; }
 .sheet .search input[type="search"] { height: 46px; margin: 0; padding: 0 44px 0 42px; border: 0; border-radius: 13px; background: var(--surface-active); caret-color: var(--focus); -webkit-appearance: none; appearance: none; }
-.sheet .search input[type="search"]:focus { outline: 0; background: #303238; }
+.sheet .search input[type="search"]:focus { outline: 0; background: var(--field-focus); }
 .search input::-webkit-search-cancel-button { display: none; }
 .sheet button.search-clear { position: absolute; top: 1px; right: 1px; }
-.search-clear::before { inset: 12px; background: #6b6e76; }
+.search-clear::before { inset: 12px; background: var(--clear-icon); }
 .pick-filters { flex: none; display: flex; gap: 8px; padding: 4px 16px 2px; }
 .filter { position: relative; }
 .sheet button.filter-chip { position: relative; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px 0 14px; border: 0; background: none; color: var(--suggested); font-size: 0.9375rem; isolation: isolate; }
@@ -664,10 +836,10 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 .filter-chip.is-on::after { clip-path: circle(150% at var(--touch-x, 50%) var(--touch-y, 50%)); }
 .sheet button.filter-clear { position: absolute; top: 0; right: 0; width: 40px; min-height: 44px; padding: 0; border: 0; background: none; }
 .filter-guard { position: absolute; inset: 0; z-index: 1; }
-.filter-menu { position: absolute; z-index: 2; width: 214px; padding: 6px; overflow-y: auto; overscroll-behavior: contain; border-radius: 16px; background: #2c2e33; box-shadow: 0 12px 40px #000a, inset 0 0 0 1px #ffffff12; scrollbar-width: none; }
+.filter-menu { position: absolute; z-index: 2; width: 214px; padding: 6px; overflow-y: auto; overscroll-behavior: contain; border-radius: 16px; background: var(--menu); box-shadow: 0 12px 40px var(--shadow-deep), inset 0 0 0 1px var(--wash-faint); scrollbar-width: none; }
 .filter-menu button { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0 12px; border: 0; border-radius: 10px; background: none; text-align: left; }
 .filter-menu button[aria-selected="true"] { font-weight: 600; }
-.filter-menu button:active { background: #ffffff1c; }
+.filter-menu button:active { background: var(--wash-press); }
 
 /* the list */
 .pick-list--rows { position: relative; flex: 1; min-height: 0; max-height: none; margin: 0; padding: 0 16px calc(40px + env(safe-area-inset-bottom, 0px)); scrollbar-width: none; }
@@ -676,14 +848,14 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 .pick-list--rows li.pick-group { margin: 0; padding: 16px 0 6px; font-size: 0.8125rem; color: var(--muted); }
 .pick-list--rows .pick-row { gap: 0; align-items: stretch; }
 .pick-list--rows button.pick { position: relative; display: grid; grid-template-columns: 26px minmax(0, 1fr); align-content: center; align-items: center; gap: 1px 12px; min-height: 62px; padding: 10px 0; border: 0; border-radius: 0; background: none; isolation: isolate; }
-.pick-list--rows button.pick::before { content: ""; position: absolute; z-index: -1; inset: 0 -16px; background: #fff; opacity: 0; }
+.pick-list--rows button.pick::before { content: ""; position: absolute; z-index: -1; inset: 0 -16px; background: var(--flash); opacity: 0; }
 .pick-list--rows button.pick:active { transform: none; } /* a row this wide lights up; shrinking it looks odd */
 .pick-list--rows button.pick:active::before { opacity: 0.07; }
 .pick-list--rows .pick-icon { position: relative; grid-column: 1; grid-row: 1 / span 2; color: var(--muted); }
 .pick.is-picked .pick-icon { color: var(--text); }
 .pick-list--rows .pick-name { grid-column: 2; font-weight: 500; overflow-wrap: anywhere; }
 .pick-list--rows .pick-name:has(b) { color: var(--suggested); }
-.pick-name b { color: #fff; font-weight: 700; }
+.pick-name b { color: var(--highlight); font-weight: 700; }
 .pick-list--rows .pick-meta { grid-column: 2; font-size: 0.8125rem; color: var(--muted); }
 .pick-list--rows button.menu-button { align-self: center; border: 0; background: none; }
 .pick-list--rows button.pick-variations { display: flex; align-items: center; justify-content: flex-end; gap: 4px; flex: none; min-width: 64px; padding: 0 0 0 12px; border: 0; background: none; color: var(--muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
@@ -691,7 +863,7 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 .pick-variations[aria-expanded="true"] .icon { transform: rotate(180deg); }
 .pick-open ul { margin: 0; padding: 0; }
 /* variations opening and closing (foldRows): the block lies still under rows that slide, opaque, off it or over it */
-.pick-list--rows > li.is-moving { position: relative; z-index: 1; background: #161618; }
+.pick-list--rows > li.is-moving { position: relative; z-index: 1; background: var(--sheet); }
 .pick-list--rows > li.is-folding { position: absolute; z-index: 0; right: 16px; left: 16px; pointer-events: none; }
 .pick-list--rows > li.fold-plate { position: absolute; right: 0; left: 0; pointer-events: none; }
 .pick-open button.pick { min-height: 56px; padding-left: 38px; }
@@ -716,7 +888,7 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 
 /* choices with a sliding knob: the knob is one place wide and rests where data-at says */
 .segments { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 3px; border-radius: 12px; background: var(--surface-active); isolation: isolate; }
-.knob { position: absolute; z-index: -1; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / var(--places)); border-radius: 9px; background: #4a4d54; }
+.knob { position: absolute; z-index: -1; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / var(--places)); border-radius: 9px; background: var(--knob); }
 .segments { --places: 2; }
 .segments--short { max-width: 176px; }
 [data-at=""] > .knob { opacity: 0; }
@@ -830,7 +1002,7 @@ fieldset.chips { min-width: 0; margin: 0; padding: 0; border: 0; }
   height: min(577px, max(360px, calc(100svh - 150px)));
   border-radius: 14px;
   overflow: hidden;
-  background: radial-gradient(ellipse 76% 64% at 52% 34%, #26262a 0%, #161618 63%, #0e0e10 100%);
+  background: radial-gradient(ellipse 76% 64% at 52% 34%, var(--stage-hi) 0%, var(--stage-mid) 63%, var(--stage-lo) 100%);
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
@@ -853,7 +1025,7 @@ fieldset.chips { min-width: 0; margin: 0; padding: 0; border: 0; }
 .body-3d.is-open .body-area { width: calc(100% - var(--sheet-w)); }
 .view-toggle--3d, .body-area .view-toggle {
   position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); margin: 0; padding: 2px; gap: 0;
-  border-radius: 11px; background: #0b0b0ce0; box-shadow: inset 0 0 0 1px #ffffff14; pointer-events: auto;
+  border-radius: 11px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--wash); pointer-events: auto;
 }
 .body-area .view-toggle button,
 .body-area .view-toggle button:first-child,
@@ -864,23 +1036,23 @@ fieldset.chips { min-width: 0; margin: 0; padding: 0; border: 0; }
 .body-area .view-toggle[data-side="front"] button[data-view="front"],
 .body-area .view-toggle[data-side="back"] button[data-view="back"] { color: var(--text); font-weight: 600; }
 .body-area .view-toggle { isolation: isolate; }
-.body-area .view-toggle .knob { top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / 2); background: #2e2e33; }
+.body-area .view-toggle .knob { top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / 2); background: var(--knob-quiet); }
 .body-area .view-toggle[data-side="back"] .knob { transform: translateX(100%); }
 @media (max-width: 359px) { .body-3d.is-open .body-area .view-toggle button { width: 52px; } }
 /* The back arrow (top left, only with a muscle open) and "Choose a muscle" (top centre, only with none), on the same
    dark glass as Front/Back. */
 .body-back {
   position: absolute; top: 6px; left: 6px; display: grid; place-items: center; width: 44px; height: 44px; min-height: 44px; padding: 0;
-  border: 0; border-radius: 11px; background: #0b0b0ce0; box-shadow: inset 0 0 0 1px #ffffff14; color: var(--text); pointer-events: auto;
+  border: 0; border-radius: 11px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--wash); color: var(--text); pointer-events: auto;
 }
 .body-back-icon { width: 22px; height: 22px; }
 /* The arrows to the muscle before and after the open one: over Front/Back, or at the side where the stage is wide and low. */
 .muscle-steps {
   position: absolute; bottom: 61px; left: 50%; transform: translateX(-50%); display: flex; padding: 2px;
-  border-radius: 11px; background: #0b0b0ce0; box-shadow: inset 0 0 0 1px #ffffff14; pointer-events: auto;
+  border-radius: 11px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--wash); pointer-events: auto;
 }
 .muscle-steps button { display: grid; place-items: center; width: 68px; min-height: 44px; padding: 0; border: 0; border-radius: 9px; background: none; color: var(--text); }
-.muscle-steps button:active { background: #ffffff26; }
+.muscle-steps button:active { background: var(--wash-strong); }
 .body-3d:not(.is-open) .muscle-steps { display: none; }
 @media (max-width: 359px) { .muscle-steps button { width: 52px; } }
 @media (min-width: 600px) and (max-height: 520px) {
@@ -905,7 +1077,7 @@ fieldset.chips { min-width: 0; margin: 0; padding: 0; border: 0; }
 .muscle-pick option { background: var(--surface); color: var(--text); font-weight: 400; letter-spacing: normal; }
 .muscle-pick-wrap--stage { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); flex: none; pointer-events: auto; }
 .muscle-pick-wrap--stage::after { right: 14px; }
-.muscle-pick-wrap--stage .muscle-pick { width: auto; padding: 0 34px 0 14px; border-radius: 11px; background: #0b0b0ce0; box-shadow: inset 0 0 0 1px #ffffff14; font-size: 16px; letter-spacing: 0; }
+.muscle-pick-wrap--stage .muscle-pick { width: auto; padding: 0 34px 0 14px; border-radius: 11px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--wash); font-size: 16px; letter-spacing: 0; }
 /* The credit on one line (it fits at 320 px), and the 3D notes under it in the same small muted style. */
 .body-credit, .body-credit ~ .body-note { margin: 6px 0 0; font-size: 0.6875rem; line-height: 1.35; color: var(--muted); text-align: center; }
 .body-credit { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -964,22 +1136,22 @@ fieldset.chips { min-width: 0; margin: 0; padding: 0; border: 0; }
 .target-value > span { display: inline-block; }
 /* one capsule, 36 px to look at and 44 px to touch, split by a hairline */
 .target-stepper { position: relative; grid-column: 2; grid-row: 1 / span 2; display: flex; }
-.target-stepper::before { content: ""; position: absolute; inset: 4px 0; border-radius: 10px; background: #ffffff14; }
-.target-stepper::after { content: ""; position: absolute; top: 13px; bottom: 13px; left: 50%; width: 1px; background: #ffffff24; }
+.target-stepper::before { content: ""; position: absolute; inset: 4px 0; border-radius: 10px; background: var(--wash); }
+.target-stepper::after { content: ""; position: absolute; top: 13px; bottom: 13px; left: 50%; width: 1px; background: var(--wash-line); }
 .target-card button { border: 0; background: none; color: var(--text); font-size: 13px; -webkit-tap-highlight-color: transparent; }
 .target-card button.target-step { position: relative; display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; border-radius: 14px; }
-.target-step::before { content: ""; position: absolute; inset: 4px 0; border-radius: 10px; background: #fff; opacity: 0; }
+.target-step::before { content: ""; position: absolute; inset: 4px 0; border-radius: 10px; background: var(--flash); opacity: 0; }
 .target-step:active:not([aria-disabled="true"])::before { opacity: 0.18; }
 .target-card button.target-step:active, .target-card button.target-line:active { transform: none; } /* half a capsule must not shrink by itself */
 .target-step[aria-disabled="true"] .icon { opacity: 0.3; }
 .target-card button.target-line { display: block; width: 100%; min-height: 44px; padding: 8px 12px; border-top: 1px solid var(--line); border-radius: 0; text-align: left; }
-.target-card button.target-line:active { background: #ffffff14; }
+.target-card button.target-line:active { background: var(--wash); }
 .target-card button:is([data-action="target-reset"], .was-target-reset) { color: var(--text-secondary); }
 .target-card button:is([data-action="target-reset"], .was-target-reset)[aria-disabled="true"] { color: var(--line-strong); background: none; }
 .target-card button:focus-visible { outline-offset: -3px; }
 .target-confirm { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
 .muscle-panel .target-confirm p { grid-column: 1 / -1; margin: 0; font-size: 13px; line-height: 18px; }
-.target-confirm button { min-width: 0; padding: 4px; background: #ffffff14; white-space: nowrap; }
+.target-confirm button { min-width: 0; padding: 4px; background: var(--wash); white-space: nowrap; }
 .target-card button.primary { background: var(--accent); color: var(--accent-text); }
 .muscle-panel .target-card .error { margin: 0; padding: 8px 12px; border: 0; border-top: 1px solid var(--line); border-radius: 0; font-size: 13px; }
 @media (prefers-reduced-motion: no-preference) {
@@ -1301,9 +1473,9 @@ button.menu-item { width: 100%; text-align: left; background: transparent; borde
 
 /* reordering sets: a bar above the rows, and a line of two equal 44 px buttons under each row */
 /* the workout's menu: the same look as the filter menus, growing out of its three dots; a tap beside it closes it */
-.entry-head > .menu { z-index: 3; gap: 0; width: 214px; padding: 6px; border: 0; border-radius: 16px; background: #2c2e33; box-shadow: 0 12px 40px #000a, inset 0 0 0 1px #ffffff12; transform-origin: calc(100% - 22px) -22px; }
+.entry-head > .menu { z-index: 3; gap: 0; width: 214px; padding: 6px; border: 0; border-radius: 16px; background: var(--menu); box-shadow: 0 12px 40px var(--shadow-deep), inset 0 0 0 1px var(--wash-faint); transform-origin: calc(100% - 22px) -22px; }
 .entry-head > .menu button { width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none; text-align: left; font-size: 1rem; }
-.entry-head > .menu button:not(:disabled):active { background: #ffffff1c; transform: none; }
+.entry-head > .menu button:not(:disabled):active { background: var(--wash-press); transform: none; }
 .entry-head > .menu button.menu-danger { color: var(--danger); }
 .menu-guard { position: fixed; inset: 0; z-index: 3; }
 
@@ -1320,7 +1492,7 @@ button.menu-item { width: 100%; text-align: left; background: transparent; borde
 #view > .is-turning.is-over { position: relative; z-index: 1; }
 .is-flowing:not(button, .notice, .error, .confirm) { background: var(--bg) !important; transition: none; } /* whatever it is at rest: what it slides over must not show */
 :is([data-page], [aria-label="Settings"]) > .is-flowing, [aria-label="Settings"] .fold-body > .is-flowing { box-shadow: 0 16px var(--bg); } /* the gap under it too */
-.pick-list--rows > .is-flowing { position: relative; z-index: 1; background: #161618 !important; } /* the sheet has its own ground */
+.pick-list--rows > .is-flowing { position: relative; z-index: 1; background: var(--sheet) !important; } /* the sheet has its own ground */
 .ghost-fold { z-index: -1; } /* under the parts that close over it */
 .is-passing { position: relative; z-index: 1; }
 .check-toggle .pulse-ring { inset: 8px; }
@@ -1453,7 +1625,7 @@ section.card:is([data-region="templates"], .was-templates) { margin-top: 28px; p
 .month-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 6px; justify-items: center; margin-top: 12px; }
 .month-day { display: flex; flex-direction: column; align-items: center; justify-content: center; width: min(44px, 100% - 4px); aspect-ratio: 1; border: 1px solid transparent; border-radius: 50%; color: var(--text-secondary); font-size: 1rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .month-day.is-future { color: var(--muted); }
-.month-day.is-today { border-color: var(--line-strong); color: var(--text); }
+.month-day.is-today { border-color: var(--flair); color: var(--text); }
 .month-day.is-trained { background: var(--surface-active); color: var(--text); font-weight: 600; }
 .month-day .icon { margin: -2px 0 -4px; /* the drawing fills only the middle of its box: this puts as much room over the number as under the dumbbell */ stroke-width: 2.25; }
 .template-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 4px; align-items: center; padding: 10px 0; border-top: 1px solid var(--divider); }
@@ -1527,3 +1699,19 @@ section.card:is([data-region="templates"], .was-templates) { margin-top: 28px; p
 .fold > summary::after { content: ""; position: absolute; top: 50%; right: 6px; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: translateY(-70%) rotate(45deg); }
 .fold[open] > summary::after { transform: translateY(-30%) rotate(225deg); }
 [data-region="app-version"] { margin: 20px 0 0; padding-top: 16px; border-top: 1px solid var(--divider); font-size: 0.8125rem; }
+
+/* Settings, Theme: a row per theme with three swatches in that theme's own colours (page with a row, accent and
+   detail). [data-preview] picks up the theme's block above; Apogee's is here, since its colours live in :root. */
+[data-preview="original"] { --bg: #0b0b0c; --surface-raised: #1d1d20; --accent: #ffffff; --flair: #6b6b72; }
+.theme-list { margin: 4px 0 0; }
+.theme-list li { margin: 0 0 6px; }
+.theme-list li.theme-group { margin: 12px 0 4px; font-size: 0.875rem; font-weight: 600; color: var(--muted); }
+.theme-list li.theme-group:first-child { margin-top: 0; }
+button.theme-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 12px; text-align: left; }
+button.theme-row[aria-pressed="true"] { border-color: var(--accent); }
+.theme-text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.theme-swatch { display: flex; flex: none; align-items: center; gap: 3px; height: 32px; padding: 0 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.theme-swatch i { width: 10px; height: 10px; border-radius: 50%; }
+.theme-swatch i:nth-child(1) { background: var(--surface-raised); }
+.theme-swatch i:nth-child(2) { background: var(--accent); }
+.theme-swatch i:nth-child(3) { background: var(--flair); }
