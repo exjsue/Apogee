@@ -14,7 +14,7 @@ import {
 import {
   normalizePlan, addRow, updateRow, removeRow, bumpPlan, pruneOrphans, nextOrder as nextRowOrder, buildExerciseBlocks,
   heaviestSet, sameGhost, displayedExerciseIds, orderEntriesLike, swapped, reorderedRowOrders, applyRowOrders,
-  isWarmupSet, workingSetCount, withoutName,
+  isWarmupSet, workingSetCount, withoutName, removeExerciseFromPlan,
 } from "../domain/workout-plan.js";
 import { templateFromWorkout, planFromTemplate } from "../domain/template.js";
 import { applyWorkoutEdit } from "../domain/workout-edit.js";
@@ -706,6 +706,30 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     });
   }
 
+  // Deletes a whole exercise from the New tab: its planned rows and, in the current workout, its logged sets and
+  // its entry (and the running timer, if one of those sets owns it). One transaction, so either all of it goes or
+  // nothing does. The workout stays open even if nothing is left in it, as after deleting its last set.
+  async function removeExercise(exerciseId) {
+    return retryOnConflict(async () => {
+      const session = await readSession();
+      requireNotStale(session.status);
+      const entry = session.entries.find((candidate) => candidate.exerciseId === exerciseId);
+      const planned = session.plan.exercises.includes(exerciseId) || session.plan.rows.some((row) => row.exerciseId === exerciseId);
+      if (entry === undefined && !planned) throw new Error("That exercise is not in the current workout");
+      const plan = removeExerciseFromPlan(session.plan, exerciseId);
+      if (entry === undefined) {
+        const { meta, expectRev } = commit(session, plan);
+        await store.setWorkoutMeta(meta, { expectRev });
+        return true;
+      }
+      const sets = session.sets.filter((set) => set.entryId !== entry.id);
+      const entries = session.entries.filter((candidate) => candidate.id !== entry.id);
+      const ownsTimer = session.timer !== null && !sets.some((set) => set.id === session.timer.setId);
+      await store.saveWorkoutWithDetails(session.workout, entries, sets, commit(session, plan, ownsTimer ? null : undefined));
+      return true;
+    });
+  }
+
   // Reps, weight and unit of the last set logged for this exercise in the
   // current workout, or null.
   async function suggestNextSet(exerciseId) {
@@ -953,6 +977,7 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     continueWorkout,
     discardWorkout,
     deleteSet,
+    removeExercise,
     suggestNextSet,
     addCustomExercise,
     // The user's own exercises (see store.js): remove deletes an unused one and hides a used one.

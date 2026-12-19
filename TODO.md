@@ -130,6 +130,7 @@
   - [x] **Verify on iPhone (0.15):** all fine in two recordings but for six small things, fixed in 0.15.1. Not shown: finishing a workout, renaming a template, deleting one.
   - [x] **Verify on iPhone (0.15.1):** passed (John, 2026-12-18).
 - [x] New tab: a calendar with this month's workouts so far (John, 2026-12-17). Done 2026-12-18 (0.17).
+  - [ ] **Verify on iPhone (0.18):** Delete exercise from the three-dot menu (at once with nothing checked, a question with checked sets); the trash icon beside Finish staying at the top while scrolling, its question, and that the title still reads well at your screen width.
   - [ ] **Verify on iPhone (0.17):** the calendar's look; the right days marked; today's dumbbell after finishing a workout; the calendar going when an exercise is chosen and coming back after Discard.
 - [ ] A notification or inbox button, where the backup warning and possible later notices live instead of a banner (John, 2026-12-17). For later.
   - [ ] The picker: the three-dot menu of an own exercise still closes at once.

@@ -46,6 +46,7 @@ export const freshLogState = () => ({
   confirmFinish: false,
   confirmFinishLogged: false, // the Finish question when nothing is planned; dropped by renderLogView once it no longer applies
   confirmDeleteSetId: null,
+  confirmDeleteExerciseId: null, // the exercise whose Delete exercise question is open
   renamingTemplateId: null,
   titleSave: null, // the save of a typed workout title still running; the next drawing waits for it
   confirmDeleteTemplateId: null,
@@ -347,6 +348,7 @@ function currentCard(ctx, session) {
       canName ? titleField(ctx, session.name ?? "") : "Current workout",
     ),
     elapsed,
+    started ? discardIcon(ctx, session) : null,
     started ? finishButton(ctx, session) : null,
   ));
   if (!started) {
@@ -369,7 +371,11 @@ function currentCard(ctx, session) {
     card.append(blocks);
     return card;
   }
-  // Finish is in the title row, so its question is drawn right under it, above the exercises.
+  // Discard and Finish are in the title row, so their questions are drawn right under it, above the exercises.
+  if (log.confirmDiscard) {
+    card.append(discardConfirm(ctx, session.loggedCount), blocks);
+    return card;
+  }
   if (log.confirmFinish && session.plannedCount > 0) {
     card.append(finishConfirm(ctx, session.plannedCount), blocks);
     return card;
@@ -406,16 +412,19 @@ function finishButton(ctx, session) {
   });
 }
 
-// Discard, at the very end of the New tab: the quiet one of the two, out of the way of logging.
-function discardButton(ctx) {
+// Discard, a trash icon beside Finish in the title row, so it is in sight wherever the page is scrolled. It acts on
+// the whole workout (Delete exercise, in each exercise's menu, on one exercise). Gone while a question is open.
+function discardIcon(ctx, session) {
   const log = ctx.state.log;
-  return button("Discard workout", {
-    class: "quiet-danger",
+  if (log.confirmDiscard || (log.confirmFinish && session.plannedCount > 0) || log.confirmFinishLogged) return null;
+  return button(svgIcon("trash", { size: 20 }), {
+    class: "discard-button",
+    "data-enter": "discard",
     "data-action": "discard",
-    "data-flow": "discard",
+    "aria-label": "Discard workout",
     onClick: () => {
       log.confirmDiscard = true;
-      ctx.state.focus = '[data-action="keep-workout"]'; // which also scrolls the question into sight
+      ctx.state.focus = '[data-action="keep-workout"]';
       return ctx.rerender();
     },
   });
@@ -1638,6 +1647,8 @@ export async function renderLogView(ctx) {
   // stops applying it is dropped, so it never comes back by itself.
   const open = session.status.kind !== "none" && session.status.kind !== "stale";
   if (ctx.state.enter || !open || session.plannedCount > 0 || session.loggedCount === 0) log.confirmFinishLogged = false;
+  // The Delete exercise question never comes back by itself: dropped on a tab change or once its exercise is gone.
+  if (ctx.state.enter || !session.blocks.some((block) => block.exerciseId === log.confirmDeleteExerciseId)) log.confirmDeleteExerciseId = null;
   // The unchecked-sets question is dropped the same way once nothing is left unchecked.
   if (!open || session.plannedCount === 0) log.confirmFinish = false;
   const templates = await ctx.services.logger.listTemplates();
@@ -1691,8 +1702,7 @@ export async function renderLogView(ctx) {
     if (templates.length > 0) view.append(templatesSection(ctx, templates));
     // Last, under what starts a workout; gone as soon as an exercise is chosen.
     if (month !== null) view.append(monthSection(month));
-  } else if (log.confirmDiscard) view.append(discardConfirm(ctx, session.loggedCount));
-  else if (!log.confirmFinish && !log.confirmFinishLogged) view.append(discardButton(ctx));
+  }
   if (area.sheet !== null) {
     sheet = area.sheet;
     view.append(sheet);
