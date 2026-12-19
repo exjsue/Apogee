@@ -4,13 +4,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { THEMES, THEME_KEY, BLACK_KEY, DEFAULT_THEME } from "../src/ui/themes.js";
+import { THEMES, THEME_KEY, BLACK_KEY, LIGHT_KEY, DARK_ONLY, DEFAULT_THEME } from "../src/ui/themes.js";
 
 const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 const css = read("src/ui/app.css");
 const tokens = (block) => Object.fromEntries([...block.matchAll(/--([a-z-]+):\s*(#[0-9a-fA-F]{6})\b/g)].map((m) => [m[1], m[2]]));
 const base = tokens(/:root\s*\{([^}]*)\}/.exec(css)[1]);
 const blacks = Object.fromEntries([...css.matchAll(/:root(?:\[data-theme="([a-z]+)"\])?\[data-black\] \{([^}]*)\}/g)].map((m) => [m[1] ?? DEFAULT_THEME, tokens(m[2])]));
+const lights = Object.fromEntries([...css.matchAll(/:root\[data-theme="([a-z]+)"\]\[data-light\], :root\[data-light\] \[data-preview="\1"\] \{([^}]*)\}/g)].map((m) => [m[1], { ...tokens(m[2]), scheme: /color-scheme:\s*light;/.test(m[2]) }]));
 const blocks = Object.fromEntries([...css.matchAll(/:root\[data-theme="([a-z]+)"\], \[data-preview="\1"\] \{([^}]*)\}/g)].map((m) => [m[1], tokens(m[2])]));
 
 const luminance = (hex) => {
@@ -46,9 +47,23 @@ test("themes: every theme has a True black block that makes the page and the she
   }
 });
 
-for (const [entry, black] of THEMES.flatMap((theme) => [[theme, false], [theme, true]])) {
-  const t = { ...base, ...(blocks[entry.id] ?? {}), ...(black ? blacks[entry.id] : {}) };
-  const theme = { ...entry, name: black ? `${entry.name}, true black` : entry.name };
+test("themes: every theme but the dark-only ones has a light version that sets every colour and color-scheme light", () => {
+  assert.deepEqual(Object.keys(lights).sort(), THEMES.map((theme) => theme.id).filter((id) => !DARK_ONLY.includes(id)).sort());
+  const names = Object.values(lights).map((block) => Object.keys(block).sort().join());
+  assert.equal(new Set(names).size, 1);
+  for (const [id, block] of Object.entries(lights)) {
+    assert.ok(block.scheme, `${id}: color-scheme light`);
+    for (const name of Object.keys(base)) assert.ok(name in block, `${id} light sets --${name}`);
+  }
+  const boot = read("src/ui/theme-boot.js");
+  for (const id of DARK_ONLY) assert.ok(boot.includes(`id === "${id}"`), `theme-boot.js treats ${id} as dark only`);
+});
+
+const variants = THEMES.flatMap((theme) => [[theme, "dark"], [theme, "black"], ...(lights[theme.id] ? [[theme, "light"]] : [])]);
+for (const [entry, mode] of variants) {
+  const black = mode === "black";
+  const t = { ...base, ...(blocks[entry.id] ?? {}), ...(black ? blacks[entry.id] : {}), ...(mode === "light" ? lights[entry.id] : {}) };
+  const theme = { ...entry, name: mode === "dark" ? entry.name : `${entry.name}, ${mode === "black" ? "true black" : "light"}` };
   test(`themes (${theme.name}): text, muted text and the check are readable`, () => {
     assert.ok(contrast(t.muted, t.bg) >= 4.5, `muted on page ${contrast(t.muted, t.bg).toFixed(2)}`);
     assert.ok(contrast(t.muted, t.surface) >= 4.5, `muted on card ${contrast(t.muted, t.surface).toFixed(2)}`);
@@ -82,4 +97,5 @@ test("themes: index.html applies the saved theme before the page is drawn, with 
   assert.ok(at('<script src="./src/ui/theme-boot.js"></script>') < at("</head>"));
   assert.ok(read("src/ui/theme-boot.js").includes(`localStorage.getItem("${THEME_KEY}")`));
   assert.ok(read("src/ui/theme-boot.js").includes(`localStorage.getItem("${BLACK_KEY}")`));
+  assert.ok(read("src/ui/theme-boot.js").includes(`localStorage.getItem("${LIGHT_KEY}")`));
 });
