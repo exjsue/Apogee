@@ -463,7 +463,7 @@ const ALIAS_NAMES = [
 const BUILT_IN = [...SEED_EXERCISES, ...CATALOG.map(catalogEntryToRecord)];
 
 test("strong aliases: exactly the 16 known misses, each pointing at a seed or catalog exercise that is not retired", () => {
-  assert.equal(CATALOG_VERSION, 2, "the catalog changed: check every alias target again, then update this pin");
+  assert.equal(CATALOG_VERSION, 3, "the catalog changed: check every alias target again, then update this pin");
   assert.deepEqual(Object.keys(STRONG_ALIASES).sort(), ALIAS_NAMES.map(nameKey).sort());
   const byId = new Map(BUILT_IN.map((exercise) => [exercise.id, exercise]));
   for (const [key, id] of Object.entries(STRONG_ALIASES)) {

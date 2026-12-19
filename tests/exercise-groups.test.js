@@ -29,7 +29,7 @@ test("search words: one spelling for plurals, hyphens, spaces and gym shorthand"
 test("search: old names, common names and shorthand find the exercise first", () => {
   const expected = {
     "butterfly machine": "Machine Chest Fly", "pec deck": "Pec Deck (Forearm Pads)", pullup: "Pull-Up", "lat pulldown": "Lat Pulldown",
-    rdl: "Barbell Romanian Deadlift", "t bar row": "Landmine T-Bar Row", skullcrusher: "EZ-Bar Skull Crusher", "thigh adductor": "Hip Adductors",
+    rdl: "Barbell Romanian Deadlift", "t bar row": "Landmine T-Bar Row", skullcrusher: "EZ-Bar Skull Crusher", "thigh adductor": "Hip Adduction Machine",
     "bicep curl": "Dumbbell Curl", "recline curl": "Recline Dumbbell Curl", "smith bulgarian": "Smith Machine Bulgarian Split Squat",
     "lat prayer": "Cable Lat Pullover (Rope)", "reverse pec deck": "Machine Rear Delt Fly", chest: "Barbell Bench Press", ohp: "Barbell Overhead Press",
   };
@@ -100,4 +100,42 @@ test("last used: the latest workout wins, and within one workout the later exerc
   await save("old", "2026-12-01T10:00:00.000Z", ["seed-barbell-row", "seed-pull-up"]);
   const last = await store.listLastUsed();
   assert.deepEqual([...last].sort((a, b) => (a[1] < b[1] ? 1 : -1)).map(([id]) => id), ["seed-lat-pulldown", "seed-pull-up", "seed-barbell-row"]);
+});
+
+test("library v3: the seven one-arm iso-lateral exercises are retired, and each old name finds the exercises that replace it", () => {
+  const replaced = {
+    "One-Arm Iso-Lateral Row": ["Iso-Lateral Row (Vertical Grip)", "Iso-Lateral Row (Horizontal Grip)"],
+    "One-Arm Iso-Lateral Low Row": ["Iso-Lateral Low Row (Vertical Grip)", "Iso-Lateral Low Row (Horizontal Grip)"],
+    "One-Arm Iso-Lateral Pulldown": ["Iso-Lateral Lat Pulldown"],
+    "One-Arm Iso-Lateral Chest Press": ["Plate-Loaded Chest Press"],
+    "One-Arm Incline Machine Press": ["Plate-Loaded Incline Chest Press"],
+    "One-Arm Plate-Loaded High Row": ["Plate-Loaded High Row"],
+    "One-Arm Plate-Loaded Shoulder Press": ["Plate-Loaded Shoulder Press", "Iso-Lateral Shoulder Press"],
+  };
+  assert.deepEqual(LIBRARY.filter((exercise) => exercise.retired === true).map((exercise) => exercise.name).sort(), Object.keys(replaced).sort());
+  for (const [old, now] of Object.entries(replaced)) {
+    const found = searchExercises(LIBRARY, old, {}, EXERCISE_INFO).map((exercise) => exercise.name);
+    assert.deepEqual(found.slice(0, now.length).sort(), [...now].sort(), old);
+    assert.equal(found.includes(old), false, old);
+  }
+  // One-arm versions on regular machines stay.
+  assert.equal(top("one arm machine row")[0], "One-Arm Machine Row");
+});
+
+test("library v3: review fixes (2026-12-19): rows, cardio search names, renamed entries found by their old names", () => {
+  for (const [name, group] of [
+    ["Overhead Cable Extension (Bar, High Pulley)", "Overhead Triceps Extension"],
+    ["One-Arm Overhead Cable Extension (High Pulley)", "Overhead Triceps Extension"],
+    ["Straight-Leg Cable Kickback", "Glute Kickback"],
+  ]) assert.equal(EXERCISE_INFO[idOf(name)].group, group, name);
+  const first = {
+    "stationary bike": "Stationary Bike", "spin bike": "Stationary Bike", rower: "Rowing Machine", erg: "Rowing Machine",
+    stepmill: "Step Mill", "stair climber": "Step Mill", "rowing, stationary": "Rowing Machine", "running, treadmill": "Treadmill Run",
+    "hip abductors": "Hip Abduction Machine", "goblet squat": "Kettlebell Goblet Squat",
+    "seated barbell curl": "Seated Barbell Curl",
+  };
+  for (const [query, name] of Object.entries(first)) assert.equal(searchExercises(LIBRARY, query, {}, EXERCISE_INFO)[0].name, name, query);
+  // A stretch's old name still finds it, in the picker's Stretching row after the curl rows that share its words.
+  assert.ok(groups("seated biceps").some((row) => [...row.shown, ...row.more].some((e) => e.name === "Seated Biceps Stretch")));
+  assert.equal(EXERCISE_INFO[idOf("Seated EZ-Bar Curl")].aliases.includes("seated barbell curl"), false);
 });

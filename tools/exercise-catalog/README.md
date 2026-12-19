@@ -98,7 +98,8 @@ and in additions.txt it is a warning (additions-warnings.txt) and not an error.
 `apogee-` entries). It is never edited by the tool. When the build emits `src/catalog` from the real pinned input (no
 `--pin`), it is applied after curation and additions.txt: for every id it lists, its name, primary and secondary muscles
 (in its own order) win over upstream, overrides.json and the rules; `equipment` wins where given and the equipment tags
-follow it; entries marked `new` become authored entries. The build stops, writing nothing, if an id is missing or
+follow it; entries marked `new` become authored entries; `retired: true` keeps an entry (never a seed) with its id, name and
+muscles but hides it from the picker and search, so move its search names to the exercises that replace it. The build stops, writing nothing, if an id is missing or
 unknown, a name or id repeats, a muscle, equipment or base movement is outside the lists, or a seed's name or muscles
 differ from src/domain/seed.js (change seed.js to match). Every secondary muscle of a default exercise counts 0.5.
 

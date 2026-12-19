@@ -64,3 +64,24 @@ test("library: every refusal is reported together and nothing is applied", () =>
     assert.ok(problems.some((p) => pattern.test(p)), `${pattern}: ${problems.join(" | ")}`);
   }
 });
+
+test("library: retired: true keeps a new or existing entry with its name and muscles, marked retired; anything else, or on a seed, is refused", () => {
+  const library = listed();
+  library.exercises[0] = { ...library.exercises[0], retired: true };
+  library.exercises[2] = { ...library.exercises[2], retired: true };
+  const { entries, info, problems } = apply(library);
+  assert.deepEqual(problems, []);
+  assert.deepEqual(entries.map((e) => [e.id, e.name, e.primaryMuscles, e.retired]), [
+    ["Old_Press", "Incline Press", ["triceps", "chest"], true],
+    ["apogee-new-stretch", "New Stretch", ["hamstrings"], true],
+  ]);
+  assert.deepEqual(Object.keys(info), ["Old_Press", "apogee-new-stretch", "seed-curl"]);
+  const refused = listed();
+  refused.exercises[0] = { ...refused.exercises[0], retired: false };
+  refused.exercises[1] = { ...refused.exercises[1], retired: true };
+  const result = apply(refused);
+  assert.deepEqual(result.entries, []);
+  assert.equal(result.problems.length, 2);
+  assert.match(result.problems[0], /Old_Press.*retired may only be true/);
+  assert.match(result.problems[1], /seed-curl.*a seed cannot be retired/);
+});
