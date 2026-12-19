@@ -25,8 +25,11 @@
   --divider: #303236;
   --suggested: #b9bdc5; /* a suggested weight or reps, in the next set */
   /* Theme colours below the ones above: each theme block after :root sets its own (src/ui/themes.js lists them). */
+  --icon: #9a9aa2; /* the exercise picker's equipment icons: muted here, the accent in a seasonal theme */
+  --icon-strong: #c6c6cc; /* the large dumbbell of an empty workout */
   --flair: #6b6b72; /* today's ring on the month calendar: a seasonal theme's one small detail */
   --sheet: #161618; /* the exercise picker's sheet */
+  --sheet-edge: #161618; /* its top edge: the sheet itself, or a line where the sheet is as black as the page */
   --menu: #2c2e33; /* three-dot and filter menus */
   --knob: #4a4d54; /* a sliding choice's knob */
   --knob-quiet: #2e2e33; /* the Body tab's Front/Back knob */
@@ -71,42 +74,6 @@
 
 /* The other themes: each sets the colours above that differ from Apogee's, as literal hex so tests can read them.
    data-theme on <html> applies one; data-preview shows its swatches in Settings. */
-:root[data-theme="amoled"], [data-preview="amoled"] {
-  --bg: #000000;
-  --surface: #0c0c0d;
-  --surface-raised: #17171a;
-  --text: #f2f2ee;
-  --muted: #9a9aa2;
-  --line: #232326;
-  --accent: #ffffff;
-  --accent-text: #000000;
-  --danger: #ff5c63;
-  --timer: #80b4ff;
-  --warmup-bg: #0f2c48;
-  --warmup-text: #a8d4ff;
-  --flair: #686866;
-  --text-secondary: #cacac7;
-  --line-strong: #686866;
-  --surface-active: #1d1d1d;
-  --divider: #2a2a29;
-  --suggested: #c0c0bd;
-  --figure-head-fill: #020202;
-  --figure-head-line: #888886;
-  --figure-pelvis-fill: #0a0a0a;
-  --figure-pelvis-line: #5a5a58;
-  --sheet: #0c0c0c;
-  --menu: #262625;
-  --knob: #474746;
-  --knob-quiet: #262625;
-  --grip: #464645;
-  --to-top: #353534;
-  --field-focus: #2a2a29;
-  --clear-icon: #6b6b69;
-  --stage-hi: #1d1d1d;
-  --stage-mid: #0c0c0c;
-  --stage-lo: #030303;
-  --glass: #000000e0;
-}
 :root[data-theme="graphite"], [data-preview="graphite"] {
   --bg: #18191c;
   --surface: #212327;
@@ -120,7 +87,6 @@
   --timer: #8cbcff;
   --warmup-bg: #163a5c;
   --warmup-text: #b4daff;
-  --flair: #747473;
   --text-secondary: #cbcac6;
   --line-strong: #747473;
   --surface-active: #323335;
@@ -130,7 +96,6 @@
   --figure-head-line: #90908f;
   --figure-pelvis-fill: #212224;
   --figure-pelvis-line: #676868;
-  --sheet: #232326;
   --menu: #393a3c;
   --knob: #575758;
   --knob-quiet: #393a3c;
@@ -141,43 +106,285 @@
   --stage-hi: #323335;
   --stage-mid: #232326;
   --stage-lo: #1b1c1f;
+  --sheet: #212327;
+  --sheet-edge: #212327;
+  --icon: #a7a9b1;
+  --icon-strong: #cbcac6;
+  --flair: #747473;
   --glass: #18191ce0;
 }
-:root[data-theme="evergreen"], [data-preview="evergreen"] {
-  --bg: #0b120f;
-  --surface: #111a16;
-  --surface-raised: #18241e;
-  --text: #f2ede2;
-  --muted: #9ba89f;
-  --line: #22302a;
-  --accent: #d8b46a;
-  --accent-text: #0b120f;
+:root[data-theme="bloom"], [data-preview="bloom"] {
+  --bg: #0c100e;
+  --surface: #131915;
+  --surface-raised: #1b231e;
+  --text: #f1eee8;
+  --muted: #9faba3;
+  --line: #25302a;
+  --accent: #f2a7c0;
+  --accent-text: #1c0c13;
+  --danger: #ff6a5c;
+  --timer: #8cc4ff;
+  --warmup-bg: #16324a;
+  --warmup-text: #b0d6ff;
+  --text-secondary: #cbc9c4;
+  --line-strong: #6e6f6b;
+  --surface-active: #282b28;
+  --divider: #343734;
+  --suggested: #c2c0bb;
+  --figure-head-fill: #0e1210;
+  --figure-head-line: #8d8d89;
+  --figure-pelvis-fill: #151917;
+  --figure-pelvis-line: #61625f;
+  --menu: #303330;
+  --knob: #4f514e;
+  --knob-quiet: #303330;
+  --grip: #4e504d;
+  --to-top: #3e413e;
+  --field-focus: #343734;
+  --clear-icon: #71726e;
+  --stage-hi: #282b28;
+  --stage-mid: #171b19;
+  --stage-lo: #0f1311;
+  --sheet: #131915;
+  --sheet-edge: #131915;
+  --icon: #f2a7c0;
+  --icon-strong: #f2a7c0;
+  --flair: #8fd1a6;
+  --glass: #0c100ee0;
+}
+:root[data-theme="tide"], [data-preview="tide"] {
+  --bg: #071114;
+  --surface: #0d1a1e;
+  --surface-raised: #142429;
+  --text: #eef3f2;
+  --muted: #98aeb0;
+  --line: #1d3035;
+  --accent: #5fcac3;
+  --accent-text: #04201e;
   --danger: #ff6b66;
-  --timer: #8fc7b0;
-  --warmup-bg: #16362b;
-  --warmup-text: #b8e6d2;
-  --flair: #b8333b;
-  --text-secondary: #ccc9bf;
-  --line-strong: #6e7069;
-  --surface-active: #272c28;
-  --divider: #333834;
-  --suggested: #c3c0b7;
-  --figure-head-fill: #0d1411;
-  --figure-head-line: #8d8d86;
-  --figure-pelvis-fill: #141b17;
-  --figure-pelvis-line: #61635d;
-  --sheet: #161d19;
-  --menu: #2f3430;
-  --knob: #4f534d;
-  --knob-quiet: #2f3430;
-  --grip: #4e524c;
-  --to-top: #3e423d;
-  --field-focus: #333834;
-  --clear-icon: #71736c;
-  --stage-hi: #272c28;
-  --stage-mid: #161d19;
-  --stage-lo: #0e1512;
-  --glass: #0b120fe0;
+  --timer: #9cc3ff;
+  --warmup-bg: #14314f;
+  --warmup-text: #b3d4ff;
+  --text-secondary: #c8cecd;
+  --line-strong: #6a7273;
+  --surface-active: #232c2f;
+  --divider: #2f383b;
+  --suggested: #bfc5c4;
+  --figure-head-fill: #091316;
+  --figure-head-line: #899091;
+  --figure-pelvis-fill: #101a1d;
+  --figure-pelvis-line: #5d6566;
+  --menu: #2b3437;
+  --knob: #4b5455;
+  --knob-quiet: #2b3437;
+  --grip: #4a5354;
+  --to-top: #3a4245;
+  --field-focus: #2f383b;
+  --clear-icon: #6d7576;
+  --stage-hi: #232c2f;
+  --stage-mid: #121c1f;
+  --stage-lo: #0a1417;
+  --sheet: #0d1a1e;
+  --sheet-edge: #0d1a1e;
+  --icon: #5fcac3;
+  --icon-strong: #5fcac3;
+  --flair: #f0c46d;
+  --glass: #071114e0;
+}
+:root[data-theme="maple"], [data-preview="maple"] {
+  --bg: #110d0a;
+  --surface: #19140f;
+  --surface-raised: #231c16;
+  --text: #f2ebe2;
+  --muted: #ab9f93;
+  --line: #2e251d;
+  --accent: #dba653;
+  --accent-text: #1a1105;
+  --danger: #ff6b6b;
+  --timer: #93bfff;
+  --warmup-bg: #1a2f48;
+  --warmup-text: #b3d4ff;
+  --text-secondary: #cdc6be;
+  --line-strong: #716c67;
+  --surface-active: #2c2824;
+  --divider: #383430;
+  --suggested: #c4bdb6;
+  --figure-head-fill: #130f0c;
+  --figure-head-line: #908a84;
+  --figure-pelvis-fill: #1a1613;
+  --figure-pelvis-line: #645f5a;
+  --menu: #34302c;
+  --knob: #534e4a;
+  --knob-quiet: #34302c;
+  --grip: #524d49;
+  --to-top: #423e39;
+  --field-focus: #383430;
+  --clear-icon: #746f69;
+  --stage-hi: #2c2824;
+  --stage-mid: #1c1815;
+  --stage-lo: #14100d;
+  --sheet: #19140f;
+  --sheet-edge: #19140f;
+  --icon: #dba653;
+  --icon-strong: #dba653;
+  --flair: #c0582e;
+  --glass: #110d0ae0;
+}
+:root[data-theme="glacier"], [data-preview="glacier"] {
+  --bg: #090d12;
+  --surface: #0f151d;
+  --surface-raised: #172029;
+  --text: #eef2f6;
+  --muted: #9aa8b6;
+  --line: #212c38;
+  --accent: #b9d5f0;
+  --accent-text: #0b1622;
+  --danger: #ff6b70;
+  --timer: #c7b3ff;
+  --warmup-bg: #2a2148;
+  --warmup-text: #d4c6ff;
+  --text-secondary: #c8ccd0;
+  --line-strong: #6b6f74;
+  --surface-active: #25292d;
+  --divider: #31353a;
+  --suggested: #bfc3c7;
+  --figure-head-fill: #0b0f14;
+  --figure-head-line: #8a8e92;
+  --figure-pelvis-fill: #12161b;
+  --figure-pelvis-line: #5e6266;
+  --menu: #2d3136;
+  --knob: #4c5055;
+  --knob-quiet: #2d3136;
+  --grip: #4b4f54;
+  --to-top: #3b3f44;
+  --field-focus: #31353a;
+  --clear-icon: #6e7277;
+  --stage-hi: #25292d;
+  --stage-mid: #14181d;
+  --stage-lo: #0c1015;
+  --sheet: #0f151d;
+  --sheet-edge: #0f151d;
+  --icon: #b9d5f0;
+  --icon-strong: #b9d5f0;
+  --flair: #ffffff;
+  --glass: #090d12e0;
+}
+:root[data-theme="midnight"], [data-preview="midnight"] {
+  --bg: #0a0a0d;
+  --surface: #121217;
+  --surface-raised: #1b1b22;
+  --text: #efede6;
+  --muted: #a19faa;
+  --line: #2a2a33;
+  --accent: #e6d1a0;
+  --accent-text: #15110a;
+  --danger: #ff6168;
+  --timer: #8cb8ff;
+  --warmup-bg: #15304d;
+  --warmup-text: #b0d2ff;
+  --text-secondary: #c9c8c2;
+  --line-strong: #6c6b6a;
+  --surface-active: #262527;
+  --divider: #323233;
+  --suggested: #c0beb9;
+  --figure-head-fill: #0c0c0f;
+  --figure-head-line: #8b8a87;
+  --figure-pelvis-fill: #131316;
+  --figure-pelvis-line: #5f5e5d;
+  --menu: #2e2d2f;
+  --knob: #4d4d4d;
+  --knob-quiet: #2e2d2f;
+  --grip: #4c4c4c;
+  --to-top: #3c3c3c;
+  --field-focus: #323233;
+  --clear-icon: #6f6e6d;
+  --stage-hi: #262527;
+  --stage-mid: #151518;
+  --stage-lo: #0d0d10;
+  --sheet: #121217;
+  --sheet-edge: #121217;
+  --icon: #e6d1a0;
+  --icon-strong: #e6d1a0;
+  --flair: #c9c9d6;
+  --glass: #0a0a0de0;
+}
+:root[data-theme="lacquer"], [data-preview="lacquer"] {
+  --bg: #110a0a;
+  --surface: #1a0f0f;
+  --surface-raised: #251616;
+  --text: #f3ece4;
+  --muted: #ae9d98;
+  --line: #33201f;
+  --accent: #e2b95c;
+  --accent-text: #1a1105;
+  --danger: #ff7a6e;
+  --timer: #93bfff;
+  --warmup-bg: #1a2f48;
+  --warmup-text: #b3d4ff;
+  --text-secondary: #cec7c0;
+  --line-strong: #726b67;
+  --surface-active: #2c2524;
+  --divider: #383130;
+  --suggested: #c5beb7;
+  --figure-head-fill: #130c0c;
+  --figure-head-line: #908985;
+  --figure-pelvis-fill: #1a1313;
+  --figure-pelvis-line: #655e5b;
+  --menu: #342d2c;
+  --knob: #544d4a;
+  --knob-quiet: #342d2c;
+  --grip: #534c49;
+  --to-top: #423b3a;
+  --field-focus: #383130;
+  --clear-icon: #756e6a;
+  --stage-hi: #2c2524;
+  --stage-mid: #1c1515;
+  --stage-lo: #140d0d;
+  --sheet: #1a0f0f;
+  --sheet-edge: #1a0f0f;
+  --icon: #e2b95c;
+  --icon-strong: #e2b95c;
+  --flair: #d8402f;
+  --glass: #110a0ae0;
+}
+:root[data-theme="rosewood"], [data-preview="rosewood"] {
+  --bg: #120a0d;
+  --surface: #1b1014;
+  --surface-raised: #26171d;
+  --text: #f4ecee;
+  --muted: #af9ca3;
+  --line: #34222a;
+  --accent: #f4a9c1;
+  --accent-text: #1f0b13;
+  --danger: #ff7a52;
+  --timer: #9cc3ff;
+  --warmup-bg: #14314f;
+  --warmup-text: #b3d4ff;
+  --text-secondary: #cfc7c9;
+  --line-strong: #736b6d;
+  --surface-active: #2d2528;
+  --divider: #393134;
+  --suggested: #c6bec0;
+  --figure-head-fill: #140c0f;
+  --figure-head-line: #91898c;
+  --figure-pelvis-fill: #1b1316;
+  --figure-pelvis-line: #665e60;
+  --menu: #352d30;
+  --knob: #554d4f;
+  --knob-quiet: #352d30;
+  --grip: #544c4e;
+  --to-top: #433b3e;
+  --field-focus: #393134;
+  --clear-icon: #766e70;
+  --stage-hi: #2d2528;
+  --stage-mid: #1d1518;
+  --stage-lo: #150d10;
+  --sheet: #1b1014;
+  --sheet-edge: #1b1014;
+  --icon: #f4a9c1;
+  --icon-strong: #f4a9c1;
+  --flair: #c2314f;
+  --glass: #120a0de0;
 }
 :root[data-theme="nocturne"], [data-preview="nocturne"] {
   --bg: #0e0b10;
@@ -192,7 +399,6 @@
   --timer: #c4a5ff;
   --warmup-bg: #2c1f45;
   --warmup-text: #d6c4ff;
-  --flair: #e8843c;
   --text-secondary: #cac3be;
   --line-strong: #6e6a6a;
   --surface-active: #292629;
@@ -202,7 +408,6 @@
   --figure-head-line: #8d8786;
   --figure-pelvis-fill: #171418;
   --figure-pelvis-line: #615d5d;
-  --sheet: #19161a;
   --menu: #312e31;
   --knob: #504c4e;
   --knob-quiet: #312e31;
@@ -213,8 +418,65 @@
   --stage-hi: #292629;
   --stage-mid: #19161a;
   --stage-lo: #110e13;
+  --sheet: #16121a;
+  --sheet-edge: #16121a;
+  --icon: #e8843c;
+  --icon-strong: #e8843c;
+  --flair: #e8843c;
   --glass: #0e0b10e0;
 }
+:root[data-theme="evergreen"], [data-preview="evergreen"] {
+  --bg: #0b120f;
+  --surface: #111a16;
+  --surface-raised: #18241e;
+  --text: #f2ede2;
+  --muted: #9ba89f;
+  --line: #22302a;
+  --accent: #d8b46a;
+  --accent-text: #0b120f;
+  --danger: #ff6b66;
+  --timer: #8fc7b0;
+  --warmup-bg: #16362b;
+  --warmup-text: #b8e6d2;
+  --text-secondary: #ccc9bf;
+  --line-strong: #6e7069;
+  --surface-active: #272c28;
+  --divider: #333834;
+  --suggested: #c3c0b7;
+  --figure-head-fill: #0d1411;
+  --figure-head-line: #8d8d86;
+  --figure-pelvis-fill: #141b17;
+  --figure-pelvis-line: #61635d;
+  --menu: #2f3430;
+  --knob: #4f534d;
+  --knob-quiet: #2f3430;
+  --grip: #4e524c;
+  --to-top: #3e423d;
+  --field-focus: #333834;
+  --clear-icon: #71736c;
+  --stage-hi: #272c28;
+  --stage-mid: #161d19;
+  --stage-lo: #0e1512;
+  --sheet: #111a16;
+  --sheet-edge: #111a16;
+  --icon: #d8b46a;
+  --icon-strong: #d8b46a;
+  --flair: #b8333b;
+  --glass: #0b120fe0;
+}
+/* True black (data-black on <html>, any theme): the page, the sheet and the Body stage's edge go to #000000; cards take
+   the theme's page colour and rows its card colour, so the tint stays; the sheet gets a top edge in the line colour. */
+:root[data-black] { --bg: #000000; --surface: #0b0b0c; --surface-raised: #141416; --sheet: #000000; --sheet-edge: #2e2e33; --stage-mid: #000000; --stage-lo: #000000; --glass: #000000e0; }
+:root[data-theme="graphite"][data-black] { --bg: #000000; --surface: #18191c; --surface-raised: #212327; --sheet: #000000; --sheet-edge: #34373d; --stage-mid: #000000; --stage-lo: #000000; --glass: #000000e0; }
+:root[data-theme="bloom"][data-black] { --bg: #000000; --surface: #0c100e; --surface-raised: #131915; --sheet: #000000; --sheet-edge: #25302a; --stage-mid: #000000; --stage-lo: #000000; --glass: #000000e0; }
+:root[data-theme="tide"][data-black] { --bg: #000000; --surface: #071114; --surface-raised: #0d1a1e; --sheet: #000000; --sheet-edge: #1d3035; --stage-mid: #000000; --stage-lo: #000000; --glass: #000000e0; }
+:root[data-theme="maple"][data-black] { --bg: #000000; --surface: #110d0a; --surface-raised: #19140f; --sheet: #000000; --sheet-edge: #2e251d; --stage-mid: #000000; --stage-lo: #000000; --glass: #000000e0; }
+:root[data-theme="glacier"][data-black] { --bg: #000000; --surface: #090d12; --surface-raised: #0f151d; --sheet: #000000; --sheet-edge: #212c38; --stage-mid: #000000; --stage-lo: #000000; --glass: #000000e0; }
+:root[data-theme="midnight"][data-black] { --bg: #000000; --surface: #0a0a0d; --surface-raised: #121217; --sheet: #000000; --sheet-edge: #2a2a33; --stage-mid: #000000; --stage-lo: #000000; --glass: #000000e0; }
+:root[data-theme="lacquer"][data-black] { --bg: #000000; --surface: #110a0a; --surface-raised: #1a0f0f; --sheet: #000000; --sheet-edge: #33201f; --stage-mid: #000000; --stage-lo: #000000; --glass: #000000e0; }
+:root[data-theme="rosewood"][data-black] { --bg: #000000; --surface: #120a0d; --surface-raised: #1b1014; --sheet: #000000; --sheet-edge: #34222a; --stage-mid: #000000; --stage-lo: #000000; --glass: #000000e0; }
+:root[data-theme="nocturne"][data-black] { --bg: #000000; --surface: #0e0b10; --surface-raised: #16121a; --sheet: #000000; --sheet-edge: #2b2431; --stage-mid: #000000; --stage-lo: #000000; --glass: #000000e0; }
+:root[data-theme="evergreen"][data-black] { --bg: #000000; --surface: #0b120f; --surface-raised: #111a16; --sheet: #000000; --sheet-edge: #22302a; --stage-mid: #000000; --stage-lo: #000000; --glass: #000000e0; }
 
 * { box-sizing: border-box; }
 
@@ -645,7 +907,7 @@ input.title-input:focus::placeholder { color: var(--muted); }
 .card.empty-state { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 24px; padding-bottom: 20px; }
 .card.empty-state .card-head { justify-content: center; margin-bottom: 0; }
 .card.empty-state .card-head h2 { flex: 0 1 auto; }
-.empty-icon { color: var(--text-secondary); margin-bottom: 12px; }
+.empty-icon { color: var(--icon-strong); margin-bottom: 12px; }
 button.choose-empty { position: relative; padding-left: 44px; padding-right: 44px; }
 button.choose-empty::before,
 button.choose-empty::after { content: ""; position: absolute; top: 50%; pointer-events: none; }
@@ -839,7 +1101,7 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 .sheet-backdrop { position: absolute; inset: 0; background: var(--backdrop); opacity: 0.8; }
 .sheet > .sheet-panel {
   position: absolute; inset: calc(14px + env(safe-area-inset-top, 0px)) 0 0; width: 100%; max-width: 40rem; margin: 0 auto; padding: 0;
-  border: 0; border-radius: 18px 18px 0 0; background: var(--sheet); overflow: hidden;
+  border: 0; border-radius: 18px 18px 0 0; background: var(--sheet); box-shadow: inset 0 1px 0 var(--sheet-edge); overflow: hidden;
 }
 .sheet-pane { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--sheet); }
 .browse[inert] { opacity: 0; transform: translateX(-28%); }
@@ -904,7 +1166,7 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 .pick-list--rows button.pick::before { content: ""; position: absolute; z-index: -1; inset: 0 -16px; background: var(--flash); opacity: 0; }
 .pick-list--rows button.pick:active { transform: none; } /* a row this wide lights up; shrinking it looks odd */
 .pick-list--rows button.pick:active::before { opacity: 0.07; }
-.pick-list--rows .pick-icon { position: relative; grid-column: 1; grid-row: 1 / span 2; color: var(--muted); }
+.pick-list--rows .pick-icon { position: relative; grid-column: 1; grid-row: 1 / span 2; color: var(--icon); }
 .pick.is-picked .pick-icon { color: var(--text); }
 .pick-list--rows .pick-name { grid-column: 2; font-weight: 500; overflow-wrap: anywhere; }
 .pick-list--rows .pick-name:has(b) { color: var(--suggested); }
@@ -1756,7 +2018,9 @@ section.card:is([data-region="templates"], .was-templates) { margin-top: 28px; p
 /* Settings, Theme: a row per theme with three swatches in that theme's own colours (page with a row, accent and
    detail). [data-preview] picks up the theme's block above; Apogee's is here, since its colours live in :root. */
 [data-preview="original"] { --bg: #0b0b0c; --surface-raised: #1d1d20; --accent: #ffffff; --flair: #6b6b72; }
-.theme-list { margin: 4px 0 0; }
+.theme-black { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.theme-black + .muted { margin-top: 4px; }
+.theme-list { margin: 12px 0 0; }
 .theme-list li { margin: 0 0 6px; }
 .theme-list li.theme-group { margin: 12px 0 4px; font-size: 0.875rem; font-weight: 600; color: var(--muted); }
 .theme-list li.theme-group:first-child { margin-top: 0; }

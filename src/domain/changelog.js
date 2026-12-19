@@ -4,7 +4,7 @@
 
 export const CHANGELOG = [
   {
-    version: "0.22",
+    version: "0.23",
     date: "2026-12-19",
     lines: [
       "An inbox behind the bell at the top. A dot on the bell means something is waiting.",
@@ -13,10 +13,19 @@ export const CHANGELOG = [
     ],
   },
   {
+    version: "0.22",
+    date: "2026-12-19",
+    lines: [
+      "Eleven themes in three groups: Everyday, Seasons and Holidays.",
+      "A True black switch that works with any theme. AMOLED is now Apogee with True black on.",
+    ],
+  },
+  {
     version: "0.21",
     date: "2026-12-19",
     lines: [
       "Themes in Settings: Apogee, AMOLED, Graphite, Evergreen for Christmas and Nocturne for Halloween.",
+      "0.21.1: the exercise picker and its icons follow the theme.",
     ],
   },
   {
