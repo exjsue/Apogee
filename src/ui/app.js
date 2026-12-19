@@ -4,9 +4,10 @@
 // `persistence` is { getStatus(), check() } (src/app/persistence.js); without it the
 // Storage card shows no status and no button.
 // `offline` (src/app/offline.js) is optional: without it there is no update
-// banner and no Offline section.
+// notice in the inbox and no Offline section.
 // Options: `body3d` loads the Body tab's 3D figure (default: the real one,
-// src/ui/body-3d.js); null draws the 2D diagram instead.
+// src/ui/body-3d.js); null draws the 2D diagram instead. `notes` keeps which version's
+// What's new was last read (default: localStorage, src/ui/inbox-view.js).
 
 import { flow, leaveTab, making, measureFlow, measureTab } from "./motion.js";
 import { h, button } from "./dom.js";
@@ -14,10 +15,12 @@ import { renderLogView, freshLogState, releasePage } from "./workout-view.js";
 import { renderHistoryView, freshHistoryState } from "./history-view.js";
 import { freshBackupState } from "./backup-view.js";
 import { renderBodyView, freshBodyState } from "./body-view.js";
-import { renderSettingsView } from "./settings-view.js";
+import { renderSettingsView, APP_VERSION } from "./settings-view.js";
+import { renderInboxView, createNotesStore } from "./inbox-view.js";
 import { loadBody3d } from "./body-3d.js";
 import { svgIcon } from "./svg-icon.js";
 import { isReminderDue, REMINDER_SNOOZE_DAYS } from "../domain/backup-reminder.js";
+import { hasUnreadNotes } from "../domain/changelog.js";
 
 const TABS = [
   { id: "log", label: "New", icon: "plus", render: renderLogView },
@@ -26,7 +29,10 @@ const TABS = [
   { id: "settings", label: "Settings", icon: "sliders", render: renderSettingsView },
 ];
 
-export async function mountApp(root, services, { body3d = loadBody3d } = {}) {
+// The inbox is drawn like a tab (it slides in from the right) but has no button in the tab bar: the bell opens it.
+const INBOX = "inbox";
+
+export async function mountApp(root, services, { body3d = loadBody3d, notes = createNotesStore() } = {}) {
   // state.focus counts its writes, so a render can tell a request handed back to it from one made after that.
   let focusRequest = null;
   let focusWrites = 0;
@@ -39,13 +45,22 @@ export async function mountApp(root, services, { body3d = loadBody3d } = {}) {
     history: freshHistoryState(),
     backup: freshBackupState(),
     body: freshBodyState(),
+    inboxFrom: "log", // the tab the inbox goes back to
+    notesSince: null, // the last-read version when the inbox was opened: its newer entries are marked New
   };
 
   // The one way to change tab (the tab buttons and the reminder's button), so that every change fades in.
   async function selectTab(id) {
     if (state.tab !== id) {
       const order = TABS.map((tab) => tab.id);
-      state.from = order.indexOf(id) > order.indexOf(state.tab) ? "right" : "left"; // the side the new tab comes in from
+      // the side the new tab comes in from; the inbox is deeper than every tab, so it comes in from the right and leaves to it
+      if (id === INBOX) state.from = "right";
+      else if (state.tab === INBOX) state.from = "left";
+      else state.from = order.indexOf(id) > order.indexOf(state.tab) ? "right" : "left";
+      if (id === INBOX) {
+        state.inboxFrom = state.tab;
+        state.notesSince = notes.lastRead();
+      }
       state.log.seen = null; // a new screen: its rows do not animate one by one
       state.body.selected = null; // an open muscle panel is not kept when the Body tab is left
       state.enter = true; // the new tab fades in, once
@@ -75,7 +90,36 @@ export async function mountApp(root, services, { body3d = loadBody3d } = {}) {
   view.addEventListener("focusin", markTyping);
   view.addEventListener("focusout", markTyping);
 
-  // The update banner. It appears only when a new version is waiting (or this
+  // The bell, top right: opens the inbox. Its dot says something is waiting there: solid for a notice (a new version, the
+  // backup reminder), quieter for What's new notes not read yet.
+  const bellDot = h("span", { class: "bell-dot", "aria-hidden": "true", hidden: true });
+  const bell = button([svgIcon("bell", { size: 22 }), bellDot], {
+    class: "bell",
+    "data-action": "open-inbox",
+    "aria-label": "Inbox",
+    onClick: () => (state.tab === INBOX ? undefined : selectTab(INBOX)),
+  });
+  // Shown in the inbox when there is no notice.
+  const noNotices = h("p", { class: "muted", "data-region": "no-notices" }, "Nothing needs your attention.");
+  // The notices are kept from drawing to drawing (they change without one). A page that leaves the screen becomes a
+  // picture that is stripped of its actions (motion.js), so the one on screen first gets copies, and the live notices go
+  // on to the new page.
+  let notices;
+  const keepNotices = () => {
+    for (const notice of notices) if (view.contains(notice)) notice.replaceWith(notice.cloneNode(true));
+  };
+  function updateBell() {
+    const count = [banner, reminder].filter((notice) => !notice.hidden).length;
+    const unread = state.tab !== INBOX && hasUnreadNotes(notes.lastRead());
+    bellDot.hidden = count === 0 && !unread;
+    bellDot.dataset.kind = count > 0 ? "notice" : "notes";
+    const said = count > 0 ? `, ${count} ${count === 1 ? "notice" : "notices"}` : unread ? ", new update notes" : "";
+    bell.setAttribute("aria-label", `Inbox${said}`);
+    bell.setAttribute("aria-current", state.tab === INBOX ? "page" : "false");
+    noNotices.hidden = count > 0;
+  }
+
+  // The update notice, in the inbox. It appears only when a new version is waiting (or this
   // tab is running older code after another tab updated), and the only thing
   // that activates the new version is the click on its Reload button.
   const banner = h("div", { class: "banner", role: "status", hidden: true, "data-region": "update-banner" });
@@ -110,13 +154,9 @@ export async function mountApp(root, services, { body3d = loadBody3d } = {}) {
       banner.replaceChildren();
       banner.hidden = true;
     }
+    updateBell();
   }
-  if (services.offline) {
-    services.offline.onChange(showBanner);
-    showBanner(services.offline.getState());
-  }
-
-  // The backup reminder. Shown on every tab while it is due; hidden when the
+  // The backup reminder, in the inbox (the bell has a dot while it is due); hidden when the
   // rule (src/domain/backup-reminder.js) says so, or after a dismissal.
   const reminder = h("div", { class: "banner", role: "status", hidden: true, "data-region": "backup-reminder" });
   async function refreshReminder() {
@@ -125,6 +165,7 @@ export async function mountApp(root, services, { body3d = loadBody3d } = {}) {
     if (!due) {
       if (!reminder.hidden) making(reminder, () => { reminder.hidden = true; });
       reminder.replaceChildren();
+      updateBell();
       return;
     }
     const message = inputs.lastExportAt === null
@@ -149,21 +190,31 @@ export async function mountApp(root, services, { body3d = loadBody3d } = {}) {
         },
       }),
     );
-    if (!reminder.hidden) return fill();
-    return making(reminder, () => {
+    if (!reminder.hidden) {
       fill();
-      reminder.hidden = false;
-    });
+    } else {
+      making(reminder, () => {
+        fill();
+        reminder.hidden = false;
+      });
+    }
+    updateBell();
   }
+
+  notices = [banner, reminder, noNotices];
+  if (services.offline) {
+    services.offline.onChange(showBanner);
+    showBanner(services.offline.getState());
+  }
+  updateBell();
 
   root.replaceChildren(
     h(
       "header",
       { class: "top" },
       h("h1", {}, "Apogee"),
+      bell,
     ),
-    banner,
-    reminder,
     view,
     tabBar, // fixed at the bottom of the screen (app.css); last in the page, so it is also last in the tab order
   );
@@ -265,7 +316,13 @@ export async function mountApp(root, services, { body3d = loadBody3d } = {}) {
     };
     let content;
     try {
-      content = await TABS.find((tab) => tab.id === state.tab).render(context);
+      if (state.tab === INBOX) {
+        keepNotices();
+        context.inbox = { notices, since: state.notesSince, back: () => selectTab(state.inboxFrom) };
+        content = renderInboxView(context);
+      } else {
+        content = await TABS.find((tab) => tab.id === state.tab).render(context);
+      }
     } catch (error) {
       content = h("p", { class: "error", role: "alert" }, `Something went wrong: ${error.message}`);
     }
@@ -277,6 +334,7 @@ export async function mountApp(root, services, { body3d = loadBody3d } = {}) {
       }
       return;
     }
+    keepNotices();
     if (state.tab !== "log" && typeof state.log.stopElapsed === "function") state.log.stopElapsed(); // the clock runs only on the Log tab
     if (state.enter) {
       content.dataset.anim = "tab"; // see the motion block in app.css
@@ -301,8 +359,12 @@ export async function mountApp(root, services, { body3d = loadBody3d } = {}) {
     attached.forEach((callback) => callback());
     flow(view, before);
     leaveTab(view, leaving);
+    if (state.tab === INBOX) notes.markRead(APP_VERSION); // the notes were in sight
     // A failed read only hides the reminder; it never blocks the tab.
-    await refreshReminder().catch(() => { reminder.hidden = true; });
+    await refreshReminder().catch(() => {
+      reminder.hidden = true;
+      updateBell();
+    });
     tabBar.dataset.active = state.tab; // converge on state.tab even if a tap was superseded
     tabButtons.forEach((element) => {
       const current = element.dataset.tab === state.tab;
