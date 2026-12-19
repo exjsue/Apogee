@@ -1,11 +1,14 @@
 // The app's colour themes. Each one's colours are a block in src/ui/app.css (:root is Apogee, the default); this list
-// is the order, names and groups shown in Settings. True black is a switch on top of any theme (data-black on <html>).
+// is the order, names and groups shown in Settings. True black is a switch on top of any theme (data-black on <html>);
+// Light (data-light) picks the light version of a seasonal or holiday theme, and True black does not apply then.
 // Both choices are display preferences kept in localStorage, not IndexedDB, so that src/ui/theme-boot.js can apply them
 // before the first frame (an IndexedDB read is asynchronous and would show Apogee for a moment first). They are not
 // part of backups. Nothing here is sent anywhere.
 
 export const THEME_KEY = "apogee.theme"; // also in src/ui/theme-boot.js
 export const BLACK_KEY = "apogee.black"; // "1" when True black is on; also in src/ui/theme-boot.js
+export const LIGHT_KEY = "apogee.light"; // "1" when Light is chosen; also in src/ui/theme-boot.js
+export const DARK_ONLY = ["original", "graphite"]; // no light version (John, 2026-12-19); also in src/ui/theme-boot.js
 export const DEFAULT_THEME = "original";
 const RETIRED = { amoled: DEFAULT_THEME }; // 0.21's AMOLED theme is Apogee with True black (0.22); theme-boot.js does the same
 
@@ -47,13 +50,18 @@ export function currentTheme() {
   return isTheme(id) ? id : DEFAULT_THEME;
 }
 export const trueBlack = () => read(BLACK_KEY) === "1" || read(THEME_KEY) === "amoled";
+export const lightChosen = () => read(LIGHT_KEY) === "1";
+export const hasLight = (id) => isTheme(id) && !DARK_ONLY.includes(id);
 
-// Puts the theme and True black on <html> and gives the status bar the page colour.
-export function applyTheme(id = currentTheme(), black = trueBlack()) {
+// Puts the theme, Light and True black on <html> and gives the status bar the page colour. Light applies only to a theme
+// that has a light version; the choice is kept, so it comes back with the next such theme.
+export function applyTheme(id = currentTheme(), black = trueBlack(), light = lightChosen()) {
   const root = document.documentElement;
+  const isLight = light && hasLight(id);
   if (id === DEFAULT_THEME || !isTheme(id)) root.removeAttribute("data-theme");
   else root.setAttribute("data-theme", id);
-  root.toggleAttribute("data-black", black);
+  root.toggleAttribute("data-light", isLight);
+  root.toggleAttribute("data-black", black && !isLight);
   const meta = document.querySelector('meta[name="theme-color"]');
   const bg = getComputedStyle(root).getPropertyValue("--bg").trim();
   if (meta && bg) meta.setAttribute("content", bg);
@@ -64,6 +72,11 @@ export function setTheme(id) {
   if (black) write(BLACK_KEY, "1");
   write(THEME_KEY, id === DEFAULT_THEME ? null : id);
   applyTheme(id, black);
+}
+
+export function setLight(on) {
+  write(LIGHT_KEY, on ? "1" : null);
+  applyTheme(currentTheme(), trueBlack(), on);
 }
 
 export function setTrueBlack(on) {

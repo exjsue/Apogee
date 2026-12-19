@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.23.2",
+    date: "2026-12-19",
+    lines: [
+      "Light versions of every seasonal and holiday theme: choose Light under Appearance in Settings, Theme.",
+      "Apogee and Graphite stay dark.",
+    ],
+  },
+  {
     version: "0.23.1",
     date: "2026-12-19",
     lines: [

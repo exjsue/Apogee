@@ -9,10 +9,10 @@ import { flowKeys } from "./motion.js";
 import { WEIGHT_UNITS } from "../domain/model.js";
 import { renderBackupView } from "./backup-view.js";
 import { renderStrongImport } from "./strong-view.js";
-import { THEMES, currentTheme, setTheme, trueBlack, setTrueBlack } from "./themes.js";
+import { THEMES, currentTheme, setTheme, trueBlack, setTrueBlack, lightChosen, setLight, hasLight } from "./themes.js";
 
 // Shown at the bottom of Settings. Change it with each release, to match the tag.
-export const APP_VERSION = "0.23.1";
+export const APP_VERSION = "0.23.2";
 
 const HEADING = '[data-region="hidden-exercises-heading"]';
 
@@ -111,21 +111,27 @@ async function hiddenExercisesSection(ctx) {
   );
 }
 
-// Theme: True black (on top of any theme), then one row per theme, grouped, with three swatches drawn in that theme's
+// Theme: Appearance (Dark or Light, for themes with a light version), True black (dark only), then one row per theme, grouped, with three swatches drawn in that theme's
 // own colours (data-preview in app.css). Each choice applies at once; both are display preferences only (src/ui/themes.js).
 function themeSection(ctx) {
   const chosen = currentTheme();
+  const lightable = hasLight(chosen);
+  const light = lightChosen() && lightable;
   const black = trueBlack();
-  const blackButtons = [["Off", false], ["On", true]].map(([label, on]) => button(label, {
-    "aria-pressed": String(on === black),
-    "data-action": "set-true-black",
+  const choice = (key, action, options, current, disabled) => options.map(([label, on]) => button(label, {
+    "aria-pressed": String(on === current),
+    "data-action": action,
     "data-on": String(on),
+    disabled,
     onClick: async () => {
-      setTrueBlack(on);
-      ctx.state.focus = `[data-action="set-true-black"][data-on="${on}"]`; // the view is rebuilt below
+      if (key === "light") setLight(on);
+      else setTrueBlack(on);
+      ctx.state.focus = `[data-action="${action}"][data-on="${on}"]`; // the view is rebuilt below
       await ctx.rerender();
     },
   }));
+  const lightButtons = choice("light", "set-light", [["Dark", false], ["Light", true]], light, !lightable);
+  const blackButtons = choice("black", "set-true-black", [["Off", false], ["On", true]], black, light);
   const rows = [];
   let group = null;
   for (const theme of THEMES) {
@@ -153,10 +159,13 @@ function themeSection(ctx) {
     "section",
     { class: "card", "aria-label": "Theme", "data-region": "theme" },
     h("h2", {}, "Theme"),
-    h("div", { class: "theme-black" }, h("span", {}, "True black"), segments("black", "True black", blackButtons, black ? 1 : 0)),
-    h("p", { class: "muted" }, "A pure black page on any theme, for OLED screens."),
+    h("div", { class: "theme-black" }, h("span", {}, "Appearance"), segments("light", "Appearance", lightButtons, light ? 1 : 0)),
+    h("div", { class: "theme-black" }, h("span", {}, "True black"), segments("black", "True black", blackButtons, black && !light ? 1 : 0)),
+    h("p", { class: "muted" }, lightable
+      ? (light ? "True black is for the dark versions." : "True black: a pure black page on any dark theme, for OLED screens.")
+      : "Apogee and Graphite are dark only. True black: a pure black page, for OLED screens."),
     h("ul", { class: "theme-list" }, rows),
-  ), h("p", {}, black ? `${name}, true black` : name));
+  ), h("p", {}, light ? `${name}, light` : black ? `${name}, true black` : name));
 }
 
 export async function renderSettingsView(ctx) {
