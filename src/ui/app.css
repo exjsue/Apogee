@@ -25,8 +25,11 @@
   --divider: #303236;
   --suggested: #b9bdc5; /* a suggested weight or reps, in the next set */
   /* Theme colours below the ones above: each theme block after :root sets its own (src/ui/themes.js lists them). */
+  --icon: #9a9aa2; /* the exercise picker's equipment icons: muted here, the accent in a seasonal theme */
+  --icon-strong: #c6c6cc; /* the large dumbbell of an empty workout */
   --flair: #6b6b72; /* today's ring on the month calendar: a seasonal theme's one small detail */
   --sheet: #161618; /* the exercise picker's sheet */
+  --sheet-edge: #161618; /* its top edge: the sheet itself, or a line where the sheet is as black as the page */
   --menu: #2c2e33; /* three-dot and filter menus */
   --knob: #4a4d54; /* a sliding choice's knob */
   --knob-quiet: #2e2e33; /* the Body tab's Front/Back knob */
@@ -84,6 +87,8 @@
   --timer: #80b4ff;
   --warmup-bg: #0f2c48;
   --warmup-text: #a8d4ff;
+  --icon: #9a9aa2;
+  --icon-strong: #cacac7;
   --flair: #686866;
   --text-secondary: #cacac7;
   --line-strong: #686866;
@@ -94,7 +99,8 @@
   --figure-head-line: #888886;
   --figure-pelvis-fill: #0a0a0a;
   --figure-pelvis-line: #5a5a58;
-  --sheet: #0c0c0c;
+  --sheet: #000000;
+  --sheet-edge: #232326;
   --menu: #262625;
   --knob: #474746;
   --knob-quiet: #262625;
@@ -103,8 +109,8 @@
   --field-focus: #2a2a29;
   --clear-icon: #6b6b69;
   --stage-hi: #1d1d1d;
-  --stage-mid: #0c0c0c;
-  --stage-lo: #030303;
+  --stage-mid: #000000;
+  --stage-lo: #000000;
   --glass: #000000e0;
 }
 :root[data-theme="graphite"], [data-preview="graphite"] {
@@ -120,6 +126,8 @@
   --timer: #8cbcff;
   --warmup-bg: #163a5c;
   --warmup-text: #b4daff;
+  --icon: #a7a9b1;
+  --icon-strong: #cbcac6;
   --flair: #747473;
   --text-secondary: #cbcac6;
   --line-strong: #747473;
@@ -130,7 +138,8 @@
   --figure-head-line: #90908f;
   --figure-pelvis-fill: #212224;
   --figure-pelvis-line: #676868;
-  --sheet: #232326;
+  --sheet: #212327;
+  --sheet-edge: #212327;
   --menu: #393a3c;
   --knob: #575758;
   --knob-quiet: #393a3c;
@@ -156,6 +165,8 @@
   --timer: #8fc7b0;
   --warmup-bg: #16362b;
   --warmup-text: #b8e6d2;
+  --icon: #d8b46a;
+  --icon-strong: #d8b46a;
   --flair: #b8333b;
   --text-secondary: #ccc9bf;
   --line-strong: #6e7069;
@@ -166,7 +177,8 @@
   --figure-head-line: #8d8d86;
   --figure-pelvis-fill: #141b17;
   --figure-pelvis-line: #61635d;
-  --sheet: #161d19;
+  --sheet: #111a16;
+  --sheet-edge: #111a16;
   --menu: #2f3430;
   --knob: #4f534d;
   --knob-quiet: #2f3430;
@@ -192,6 +204,8 @@
   --timer: #c4a5ff;
   --warmup-bg: #2c1f45;
   --warmup-text: #d6c4ff;
+  --icon: #e8843c;
+  --icon-strong: #e8843c;
   --flair: #e8843c;
   --text-secondary: #cac3be;
   --line-strong: #6e6a6a;
@@ -202,7 +216,8 @@
   --figure-head-line: #8d8786;
   --figure-pelvis-fill: #171418;
   --figure-pelvis-line: #615d5d;
-  --sheet: #19161a;
+  --sheet: #16121a;
+  --sheet-edge: #16121a;
   --menu: #312e31;
   --knob: #504c4e;
   --knob-quiet: #312e31;
@@ -592,7 +607,7 @@ input.title-input:focus::placeholder { color: var(--muted); }
 .card.empty-state { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 24px; padding-bottom: 20px; }
 .card.empty-state .card-head { justify-content: center; margin-bottom: 0; }
 .card.empty-state .card-head h2 { flex: 0 1 auto; }
-.empty-icon { color: var(--text-secondary); margin-bottom: 12px; }
+.empty-icon { color: var(--icon-strong); margin-bottom: 12px; }
 button.choose-empty { position: relative; padding-left: 44px; padding-right: 44px; }
 button.choose-empty::before,
 button.choose-empty::after { content: ""; position: absolute; top: 50%; pointer-events: none; }
@@ -786,7 +801,7 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 .sheet-backdrop { position: absolute; inset: 0; background: var(--backdrop); opacity: 0.8; }
 .sheet > .sheet-panel {
   position: absolute; inset: calc(14px + env(safe-area-inset-top, 0px)) 0 0; width: 100%; max-width: 40rem; margin: 0 auto; padding: 0;
-  border: 0; border-radius: 18px 18px 0 0; background: var(--sheet); overflow: hidden;
+  border: 0; border-radius: 18px 18px 0 0; background: var(--sheet); box-shadow: inset 0 1px 0 var(--sheet-edge); overflow: hidden;
 }
 .sheet-pane { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--sheet); }
 .browse[inert] { opacity: 0; transform: translateX(-28%); }
@@ -851,7 +866,7 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 .pick-list--rows button.pick::before { content: ""; position: absolute; z-index: -1; inset: 0 -16px; background: var(--flash); opacity: 0; }
 .pick-list--rows button.pick:active { transform: none; } /* a row this wide lights up; shrinking it looks odd */
 .pick-list--rows button.pick:active::before { opacity: 0.07; }
-.pick-list--rows .pick-icon { position: relative; grid-column: 1; grid-row: 1 / span 2; color: var(--muted); }
+.pick-list--rows .pick-icon { position: relative; grid-column: 1; grid-row: 1 / span 2; color: var(--icon); }
 .pick.is-picked .pick-icon { color: var(--text); }
 .pick-list--rows .pick-name { grid-column: 2; font-weight: 500; overflow-wrap: anywhere; }
 .pick-list--rows .pick-name:has(b) { color: var(--suggested); }

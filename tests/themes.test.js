@@ -41,6 +41,7 @@ for (const theme of THEMES) {
   test(`themes (${theme.name}): text, muted text and the check are readable`, () => {
     assert.ok(contrast(t.muted, t.bg) >= 4.5, `muted on page ${contrast(t.muted, t.bg).toFixed(2)}`);
     assert.ok(contrast(t.muted, t.surface) >= 4.5, `muted on card ${contrast(t.muted, t.surface).toFixed(2)}`);
+    assert.ok(contrast(t.muted, t.sheet) >= 4.5, `muted on the picker sheet ${contrast(t.muted, t.sheet).toFixed(2)}`);
     assert.ok(contrast(t.muted, t["surface-raised"]) >= 4.5, `muted on a row ${contrast(t.muted, t["surface-raised"]).toFixed(2)}`);
     assert.ok(contrast(t.bg, t.text) >= 4.5, "tick on the resting disc");
     assert.ok(contrast(t.text, t.surface) >= 3, "disc on the card");
@@ -52,6 +53,8 @@ for (const theme of THEMES) {
     assert.ok(contrast(t.timer, t.surface) >= 4.5, "rest timer on the card");
     assert.ok(contrast(t["warmup-text"], t["warmup-bg"]) >= 4.5, "warm-up W");
     assert.notEqual(t["warmup-bg"].toLowerCase(), t.bg.toLowerCase());
+    assert.ok(contrast(t.icon, t.sheet) >= 3, "the picker's equipment icons on the sheet");
+    assert.ok(contrast(t["icon-strong"], t.surface) >= 3, "the empty workout's dumbbell on the card");
   });
 }
 
