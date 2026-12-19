@@ -1,0 +1,136 @@
+// What's new: a few plain lines for each version, newest first, shown in the inbox (src/ui/inbox-view.js). It ships with
+// the app; nothing is fetched. Every release adds its entry at the top, with the same version as APP_VERSION in
+// src/ui/settings-view.js (tests/changelog.test.js checks this). Point releases (0.15.1) are folded into their version.
+
+export const CHANGELOG = [
+  {
+    version: "0.22",
+    date: "2026-12-19",
+    lines: [
+      "An inbox behind the bell at the top. A dot on the bell means something is waiting.",
+      "The backup reminder and the new-version notice live here now, instead of banners across the screen.",
+      "This list of what changed in each version.",
+    ],
+  },
+  {
+    version: "0.21",
+    date: "2026-12-19",
+    lines: [
+      "Themes in Settings: Apogee, AMOLED, Graphite, Evergreen for Christmas and Nocturne for Halloween.",
+    ],
+  },
+  {
+    version: "0.20",
+    date: "2026-12-19",
+    lines: [
+      "Exercise library update: seven one-arm iso-lateral duplicates are hidden.",
+      "Three exercises moved to the right row in the picker, and cardio is easier to find by its everyday names.",
+      "Goblet Squat is now Kettlebell Goblet Squat, beside Dumbbell Goblet Squat.",
+    ],
+  },
+  {
+    version: "0.19",
+    date: "2026-12-19",
+    lines: [
+      "RIR per set: how many reps you had left, 0 to 5+, on a checked set and in History's editor.",
+      "RPE from imported workouts is kept and shown as RPE.",
+    ],
+  },
+  {
+    version: "0.18",
+    date: "2026-12-19",
+    lines: [
+      "Delete exercise in each exercise's three-dot menu.",
+      "Discard is a trash icon beside Finish.",
+    ],
+  },
+  {
+    version: "0.17",
+    date: "2026-12-18",
+    lines: [
+      "This month's calendar on the New tab, with a dumbbell on each day you trained.",
+    ],
+  },
+  {
+    version: "0.16",
+    date: "2026-12-18",
+    lines: [
+      "A new shape for the 3D body: better proportions and cleaner borders between muscles.",
+    ],
+  },
+  {
+    version: "0.15",
+    date: "2026-12-18",
+    lines: [
+      "Motion in the whole app: tabs slide in, and things fade in and out instead of popping.",
+      "Each tab keeps its scroll place when you come back to it.",
+      "0.15.1: six small fixes from the first phone check.",
+    ],
+  },
+  {
+    version: "0.14",
+    date: "2026-12-17",
+    lines: [
+      "3D body: tilt further, pinch to zoom, arrows to step from muscle to muscle.",
+      "The head, hands and feet are a darker grey, so the muscles stand out.",
+    ],
+  },
+  {
+    version: "0.13",
+    date: "2026-12-16",
+    lines: [
+      "Motion on History, Body and Settings. A workout in History slides in as its own page.",
+      "Back and Save stay at the top of the workout editor.",
+    ],
+  },
+  {
+    version: "0.12",
+    date: "2026-12-16",
+    lines: [
+      "A smoother New tab: rows glide to their new place and the Rest line fades.",
+      "Muscles an exercise also works count as half a set.",
+    ],
+  },
+  {
+    version: "0.11",
+    date: "2026-12-16",
+    lines: [
+      "A new exercise picker with search, filters and a form for your own exercises.",
+      "Traps and neck are one muscle group. The Body tab fits on one screen.",
+    ],
+  },
+  {
+    version: "0.10",
+    date: "2026-12-16",
+    lines: [
+      "Weekly set targets for each muscle, set from the Body tab.",
+    ],
+  },
+];
+
+// Compares "0.9", "0.10" and "0.15.1" by their numbers, not as text: negative when a is older than b.
+export function compareVersions(a, b) {
+  const pa = String(a).split(".").map(Number);
+  const pb = String(b).split(".").map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i += 1) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d;
+  }
+  return 0;
+}
+
+const VERSION = /^\d+(\.\d+)*$/;
+
+// True when the newest entry is one the person has not opened the inbox on yet. Nothing read yet (null), or a stored value
+// that is not a version, counts as unread.
+export function hasUnreadNotes(lastRead, changelog = CHANGELOG) {
+  if (changelog.length === 0) return false;
+  if (typeof lastRead !== "string" || !VERSION.test(lastRead)) return true;
+  return compareVersions(changelog[0].version, lastRead) > 0;
+}
+
+// Whether an entry was new to the person when the inbox opened (lastRead is the value read before opening it).
+export function isNewSince(entry, lastRead) {
+  if (typeof lastRead !== "string" || !VERSION.test(lastRead)) return false; // a first open marks nothing: everything is "new"
+  return compareVersions(entry.version, lastRead) > 0;
+}

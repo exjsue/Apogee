@@ -25,6 +25,7 @@ import { nameKey } from "../../src/domain/exercise-names.js";
 import { iconShape } from "../../src/ui/svg-icon.js";
 import { loadBody3d } from "../../src/ui/body-3d.js";
 import { graphDates, MUSCLE_ROUTE } from "../../src/ui/body-view.js";
+import { CHANGELOG, compareVersions } from "../../src/domain/changelog.js";
 
 export const uiRules = [];
 const rule = (name, run) => uiRules.push({ name, run });
@@ -65,7 +66,13 @@ const waitForText = (root, text) => waitFor(() => root.textContent.includes(text
 // Mounts the app against a fresh seeded database and cleans up afterwards. `catalog` is a library service,
 // or a function that makes one from the adapter. The Body tab draws the 2D diagram unless `body3d` (a 3D loader,
 // such as loadBody3d) is given: the "body" rules below are about the 2D diagram, the "body 3d" rules give the loader.
-async function withApp(ctx, body, { prepare, offline, catalog, width, fontSize, height, body3d = null } = {}) {
+// Stands in for localStorage's last-read What's new version, so a test never marks the live app's notes as read.
+export function memoryNotes(lastRead = null) {
+  let value = lastRead;
+  return { lastRead: () => value, markRead: (version) => { value = version; } };
+}
+
+async function withApp(ctx, body, { prepare, offline, catalog, width, fontSize, height, body3d = null, notes = memoryNotes() } = {}) {
   const adapter = ctx.createAdapter();
   const store = createStore(adapter);
   await store.open();
@@ -118,7 +125,7 @@ async function withApp(ctx, body, { prepare, offline, catalog, width, fontSize, 
   }
   let app = null;
   try {
-    app = await mountApp(root, services, { body3d });
+    app = await mountApp(root, services, { body3d, notes });
     await body({ root, store, adapter, services, calls, app, frame });
   } finally {
     root.remove(); // also stops any ticker, which only runs while its view is on the page
@@ -182,6 +189,11 @@ async function logOneSet(root, reps, weight, unit) {
 // aria-current alone is not enough: an older render still in flight sets it from state.tab while it draws
 // the previous tab's content, so the content itself must be waited for.
 const TAB_CONTENT = { log: ["New"], history: ["History", "Workout detail"], body: ["Body"], settings: ["Settings"] };
+// The bell opens the inbox, where the notices (the backup reminder, a new version) and What's new are.
+const openInbox = async (root) => {
+  click(action(root, "open-inbox"));
+  await waitFor(() => $(root, '#view > section.view[aria-label="Inbox"]'), "the inbox");
+};
 const goToTab = async (root, tab, timeoutMs) => {
   click($(root, `[data-action="tab"][data-tab="${tab}"]`));
   await waitFor(() => $(root, `[data-action="tab"][data-tab="${tab}"]`).getAttribute("aria-current") === "page", `the ${tab} tab`, timeoutMs);
@@ -1591,10 +1603,13 @@ rule("ui: pull-to-refresh never reloads without an update, asks first when a tim
 rule("ui: the backup reminder shows with a logged workout and no confirmed export, and dismiss hides it", async (ctx) => {
   const prepare = (store) => store.saveWorkout({ id: "w-remind", startedAt: "2026-10-20T10:00:00.000Z" });
   await withApp(ctx, async ({ root }) => {
+    await waitFor(() => action(root, "open-inbox").getAttribute("aria-label") === "Inbox, 1 notice", "the bell to count the reminder");
+    await openInbox(root);
     const reminder = await waitFor(() => region(root, "backup-reminder"), "the reminder");
     ctx.assert.equal(reminder.hidden, false);
     click(action(root, "reminder-dismiss"));
     await waitFor(() => region(root, "backup-reminder").hidden === true, "the reminder to hide");
+    await waitFor(() => action(root, "open-inbox").getAttribute("aria-label") === "Inbox", "the bell without a notice");
   }, { prepare });
 });
 
@@ -1677,6 +1692,46 @@ rule("ui: import preview has a Templates row, and a file from before schema 4 wa
   }, { prepare });
 });
 
+rule("inbox: the bell's dot shows unread notes, the inbox lists What's new with the newer versions marked, and Back returns to the tab it came from", async (ctx) => {
+  const notes = memoryNotes("0.20");
+  await withApp(ctx, async ({ root }) => {
+    await waitFor(() => action(root, "choose-exercise"), "the New tab");
+    await goToTab(root, "history");
+    const bell = action(root, "open-inbox");
+    const dot = bell.querySelector(".bell-dot");
+    await waitFor(() => bell.getAttribute("aria-label") === "Inbox, new update notes", "the bell to say there are new notes");
+    ctx.assert.equal(dot.hidden, false);
+    ctx.assert.equal(dot.dataset.kind, "notes");
+    await openInbox(root);
+    ctx.assert.equal(region(root, "no-notices").hidden, false, "no notice: it says so");
+    const versions = [...root.querySelectorAll('[data-region="whats-new"] > li')].map((li) => li.dataset.version);
+    ctx.assert.equal(versions[0], CHANGELOG[0].version);
+    ctx.assert.equal(versions.length, CHANGELOG.length);
+    const marked = [...root.querySelectorAll('[data-region="note-new"]')].map((tag) => tag.closest("li[data-version]").dataset.version);
+    ctx.assert.deepEqual(marked, CHANGELOG.filter((entry) => compareVersions(entry.version, "0.20") > 0).map((entry) => entry.version));
+    ctx.assert.equal(notes.lastRead(), CHANGELOG[0].version, "opening the inbox marks the notes read");
+    await waitFor(() => root.querySelectorAll('[data-action="tab"][aria-current="page"]').length === 0 && bell.getAttribute("aria-current") === "page", "no tab lit in the inbox, the bell lit");
+    click(action(root, "close-inbox"));
+    await waitFor(() => $(root, '[data-action="tab"][data-tab="history"]').getAttribute("aria-current") === "page", "back on History");
+    await waitFor(() => dot.hidden === true && bell.getAttribute("aria-label") === "Inbox", "the dot to go");
+  }, { notes });
+});
+
+rule("inbox: the bell keeps the header as tall as the title alone, at 320 and 390 px", async (ctx) => {
+  for (const width of [320, 390]) {
+    await withApp(ctx, async ({ root }) => {
+      await waitFor(() => action(root, "choose-exercise"), "the New tab");
+      const header = $(root, "header.top");
+      const title = $(root, "header.top h1").getBoundingClientRect();
+      const bell = action(root, "open-inbox").getBoundingClientRect();
+      // padding 10 + 2 around the title; a bell taller than the title by even half a pixel moved every tap test below it
+      ctx.assert.ok(Math.abs(header.getBoundingClientRect().height - (title.height + 12)) < 0.01, `header ${header.getBoundingClientRect().height} px, title ${title.height} px, at ${width}`);
+      ctx.assert.ok(bell.width >= 43.99 && bell.height >= 43.99, "a 44 px target");
+      ctx.assert.ok(bell.right <= root.getBoundingClientRect().right + 0.5 + 10, "inside the page column, up to its own margin");
+    }, { width });
+  }
+});
+
 // ---- offline: the update banner and the Offline section ----
 
 // Stands in for src/app/offline.js so each state can be shown on demand and every call counted.
@@ -1718,7 +1773,9 @@ rule("ui: with no offline service there is no update banner and no Offline secti
   await withApp(ctx, async ({ root }) => {
     await goToTab(root, "settings");
     await waitFor(() => action(root, "persist"), "the Backup section");
+    await openInbox(root);
     ctx.assert.equal(region(root, "update-banner").hidden, true);
+    await goToTab(root, "settings");
     ctx.assert.equal(region(root, "offline-status"), null);
     ctx.assert.equal(action(root, "reset-offline"), null);
   });
@@ -1727,10 +1784,12 @@ rule("ui: with no offline service there is no update banner and no Offline secti
 rule("ui: the Update available banner is hidden until a version is waiting, and only its Reload button applies it", async (ctx) => {
   const offline = stubOffline();
   await withApp(ctx, async ({ root }) => {
+    await openInbox(root);
     const banner = region(root, "update-banner");
     ctx.assert.equal(banner.hidden, true);
     offline.emit({ updateAvailable: true });
     ctx.assert.equal(banner.hidden, false);
+    ctx.assert.equal(action(root, "open-inbox").getAttribute("aria-label"), "Inbox, 1 notice");
     ctx.assert.ok(banner.textContent.includes("Update available"));
     ctx.assert.ok(/not changed/.test(banner.textContent), "says the workouts are not changed");
     ctx.assert.equal(offline.calls.apply, 0, "showing the banner applies nothing");
@@ -1738,6 +1797,7 @@ rule("ui: the Update available banner is hidden until a version is waiting, and 
     await goToTab(root, "history");
     await goToTab(root, "log");
     ctx.assert.equal(offline.calls.apply, 0);
+    await openInbox(root);
     click(action(root, "apply-update"));
     await waitFor(() => offline.calls.apply === 1, "the click to apply the update");
     ctx.assert.equal(offline.calls.reload, 0, "reloading is the offline service's job, after the switch");
@@ -1751,6 +1811,7 @@ rule("ui: if the update cannot start, the banner says so and stays", async (ctx)
   offline.calls.applyError = "The update did not start. Reload the page and try again.";
   await withApp(ctx, async ({ root }) => {
     offline.emit({ updateAvailable: true });
+    await openInbox(root);
     click(action(root, "apply-update"));
     await waitFor(() => /did not start/.test(region(root, "update-banner").textContent), "the problem to be shown");
     ctx.assert.equal(region(root, "update-banner").hidden, false);
@@ -1761,6 +1822,7 @@ rule("ui: when another tab updated the app, this tab says so and its Reload only
   const offline = stubOffline();
   await withApp(ctx, async ({ root }) => {
     offline.emit({ updatedElsewhere: true });
+    await openInbox(root);
     ctx.assert.ok(region(root, "update-banner").textContent.includes("updated in another tab"));
     ctx.assert.equal(action(root, "apply-update"), null);
     click(action(root, "reload-app"));
@@ -3947,15 +4009,17 @@ rule("reminder: Go to Backup opens Settings and focuses the Backup heading, from
   await withApp(ctx, async ({ root }) => {
     const heading = () => region(root, "backup-heading");
     const focused = () => root.ownerDocument.activeElement;
+    await openInbox(root);
     await waitFor(() => action(root, "reminder-backup"), "the Go to Backup button");
-    ctx.assert.equal(heading(), null, "on New there is no Backup heading yet");
+    ctx.assert.equal(heading(), null, "in the inbox there is no Backup heading yet");
     click(action(root, "reminder-backup"));
     await waitFor(() => heading() && focused() === heading(), "focus on the Backup heading");
     ctx.assert.equal($(root, '[data-action="tab"][data-tab="settings"]').getAttribute("aria-current"), "page");
-    // already in Settings: move focus elsewhere (positive control), then the button brings it back
+    // opened from Settings: move focus elsewhere (positive control), then the button brings it back
     $(root, '[data-action="set-unit"]').focus();
     ctx.assert.ok(focused() !== heading(), "focus is on a unit button before the click");
-    click(action(root, "reminder-backup"));
+    await openInbox(root);
+    click(await waitFor(() => action(root, "reminder-backup"), "the Go to Backup button again"));
     await waitFor(() => heading() && focused() === heading(), "focus back on the Backup heading");
   }, { prepare });
 });
@@ -7087,7 +7151,7 @@ rule("history detail: the card toggle is an enabled, focusable button and nothin
 
 // ---- button.small: the 44 px touch target, on the screens that draw one ----
 
-rule("styles: every small button drawn is at least 44 px high (the backup reminder, a template's row and its rename form, a workout's detail, Settings with a hidden exercise)", async (ctx) => {
+rule("styles: every small button drawn is at least 44 px high (the inbox and its backup reminder, a template's row and its rename form, a workout's detail, Settings with a hidden exercise)", async (ctx) => {
   await withApp(ctx, async ({ root }) => {
     const seen = [];
     const measure = (screen) => {
@@ -7095,9 +7159,13 @@ rule("styles: every small button drawn is at least 44 px high (the backup remind
       for (const b of buttons) seen.push({ screen, button: b.dataset.action ?? b.textContent, height: Math.round(b.getBoundingClientRect().height * 10) / 10 });
       return buttons.length;
     };
-    await waitFor(() => region(root, "backup-reminder") && !region(root, "backup-reminder").hidden && action(root, "start-template"), "the reminder and the template");
+    await openInbox(root);
+    await waitFor(() => region(root, "backup-reminder") && !region(root, "backup-reminder").hidden, "the reminder");
+    ctx.assert.ok(measure("Inbox") >= 3, "Back and the reminder's two buttons");
+    await goToTab(root, "log");
+    await waitFor(() => action(root, "start-template"), "the template");
     click(action(root, "template-menu")); // Rename and Delete are behind it
-    ctx.assert.ok(measure("New") >= 5, "the reminder's two buttons and the template's three");
+    ctx.assert.ok(measure("New") >= 3, "the template's three");
     click(action(root, "rename-template"));
     await waitFor(() => action(root, "save-rename-template"), "the rename form");
     measure("New, rename form");
@@ -7107,8 +7175,8 @@ rule("styles: every small button drawn is at least 44 px high (the backup remind
     measure("History detail");
     await goToTab(root, "settings");
     await waitFor(() => $(root, '[data-region="hidden-exercises"] li[data-exercise-id]'), "the hidden exercise");
-    ctx.assert.ok(measure("Settings") >= 3, "the reminder's two buttons and the hidden exercise's");
-    layoutMeasures.push(`small buttons: ${seen.length} measured on 4 screens at 390 px, heights ${[...new Set(seen.map((s) => s.height))].sort((a, b) => a - b).join(", ")} px`);
+    ctx.assert.ok(measure("Settings") >= 1, "the hidden exercise's");
+    layoutMeasures.push(`small buttons: ${seen.length} measured on 5 screens at 390 px, heights ${[...new Set(seen.map((s) => s.height))].sort((a, b) => a - b).join(", ")} px`);
     ctx.assert.deepEqual(seen.filter((s) => s.height < 44), [], "small buttons under 44 px");
   }, {
     prepare: async (store) => {

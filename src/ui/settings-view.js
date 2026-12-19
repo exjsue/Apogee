@@ -12,7 +12,7 @@ import { renderStrongImport } from "./strong-view.js";
 import { THEMES, currentTheme, setTheme } from "./themes.js";
 
 // Shown at the bottom of Settings. Change it with each release, to match the tag.
-export const APP_VERSION = "0.21";
+export const APP_VERSION = "0.22";
 
 const HEADING = '[data-region="hidden-exercises-heading"]';
 
