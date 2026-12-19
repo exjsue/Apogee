@@ -64,6 +64,9 @@ for (const [entry, black] of THEMES.flatMap((theme) => [[theme, false], [theme, 
     assert.ok(contrast(t.timer, t.surface) >= 4.5, "rest timer on the card");
     assert.ok(contrast(t["warmup-text"], t["warmup-bg"]) >= 4.5, "warm-up W");
     assert.notEqual(t["warmup-bg"].toLowerCase(), t.bg.toLowerCase());
+    assert.ok(contrast(t.mark, t.surface) >= 3, "a checked set's disc on the card");
+    assert.ok(contrast(t.bg, t.mark) >= 4.5, "the tick on a checked set's disc");
+    assert.ok(!/^#(?:[c-f][0-9a-f])(?:[0-5][0-9a-f]){2}$/i.test(t.mark), "a checked set is never red (red means delete)");
     assert.ok(contrast(t.icon, t.sheet) >= 3, "the picker's equipment icons on the sheet");
     assert.ok(contrast(t["icon-strong"], t.surface) >= 3, "the empty workout's dumbbell on the card");
   });
