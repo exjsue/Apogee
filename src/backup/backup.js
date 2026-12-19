@@ -13,12 +13,17 @@ import {
   createWorkSet,
   createTemplate,
   exerciseV3Defaults,
+  WEIGHT_UNITS,
 } from "../domain/model.js";
+import { normalizeTargets, TARGET_MUSCLES } from "../domain/body-status.js";
 import { withSeedGrouping } from "../domain/seed.js";
 import { snoozeUntil } from "../domain/backup-reminder.js";
-import { WORKOUT_META_KEYS, CATALOG_VERSION_META_KEY, CONTINUED_WORKOUT_KEY } from "../storage/schema.js";
+import {
+  WORKOUT_META_KEYS, CATALOG_VERSION_META_KEY, CONTINUED_WORKOUT_KEY, SETTINGS_META_KEYS, DEFAULT_PREFERRED_UNIT,
+} from "../storage/schema.js";
 
-// Keys in meta. Meta is not part of exports, so none of these travel in a backup.
+// Keys in meta. Meta is not part of exports, so none of these travel in a backup (only SETTINGS_META_KEYS do, in
+// the file's settings section).
 const LAST_EXPORT_KEY = "lastExportAt";
 const EXPORT_ATTEMPT_KEY = "lastExportAttemptAt";
 const REMINDER_DISMISSED_KEY = "reminderDismissedUntil";
@@ -102,6 +107,14 @@ const RECORD_TYPES = {
 };
 
 const DOCUMENT_FIELDS = ["app", "exportFormat", "schemaVersion", "exportedAt", "data"];
+// A file may also have a settings section (every export since 0.24 does); one made earlier has none. Present, it
+// must hold exactly these two, in canonical form:
+//   preferredUnit  "kg" or "lb"
+//   muscleTargets  { muscleId: { min, max } }, only the muscles that differ from the default range, exactly as
+//                  normalizeTargets (src/domain/body-status.js) keeps them; {} when none.
+// No schema version change: nothing in IndexedDB changes shape, and the two settings were already in meta.
+const OPTIONAL_DOCUMENT_FIELDS = ["settings"];
+const SETTINGS_FIELDS = ["preferredUnit", "muscleTargets"];
 
 // What Date#toISOString produces; the only timestamp form an export contains.
 const CANONICAL_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
@@ -185,6 +198,28 @@ function validateSection(section, items, fieldsOf, optionalOf) {
   });
 }
 
+// Validates the settings section. Returns { preferredUnit, muscleTargets } exactly as they will be stored. Like the
+// records, anything that would have to be changed to be stored is refused rather than silently rewritten.
+function parseSettings(settings) {
+  if (!isPlainObject(settings)) fail("settings: not an object");
+  rejectUnknownFields(settings, SETTINGS_FIELDS, "settings");
+  for (const field of SETTINGS_FIELDS) {
+    if (!hasOwn(settings, field)) fail(`settings: required field "${field}" is missing`);
+  }
+  const { preferredUnit, muscleTargets } = settings;
+  if (!WEIGHT_UNITS.includes(preferredUnit)) fail('settings: preferredUnit must be "kg" or "lb"');
+  if (!isPlainObject(muscleTargets)) fail("settings: muscleTargets must be an object");
+  rejectUnknownFields(muscleTargets, TARGET_MUSCLES, "settings.muscleTargets");
+  const targets = normalizeTargets(muscleTargets);
+  for (const muscle of Object.keys(muscleTargets)) {
+    if (!sameValue(targets[muscle], muscleTargets[muscle])) {
+      fail(`settings.muscleTargets: ${muscle} must be whole sets { min, max }, lowest to highest, up to 50, `
+        + "and not the default range");
+    }
+  }
+  return { preferredUnit, muscleTargets: targets };
+}
+
 // Validates a whole file without touching any database. Throws on the first problem.
 function parseBackup(text, { maxBytes = MAX_IMPORT_BYTES } = {}) {
   checkSize(text, maxBytes);
@@ -208,7 +243,7 @@ function parseBackup(text, { maxBytes = MAX_IMPORT_BYTES } = {}) {
       + `this version understands schema ${SCHEMA_VERSION}. Update the app to import it.`,
     );
   }
-  rejectUnknownFields(doc, DOCUMENT_FIELDS, "file");
+  rejectUnknownFields(doc, [...DOCUMENT_FIELDS, ...OPTIONAL_DOCUMENT_FIELDS], "file");
   if (typeof doc.exportedAt !== "string" || !CANONICAL_TIMESTAMP.test(doc.exportedAt)
     || Number.isNaN(Date.parse(doc.exportedAt))) {
     fail("The file's exportedAt is not valid");
@@ -256,17 +291,21 @@ function parseBackup(text, { maxBytes = MAX_IMPORT_BYTES } = {}) {
     }
   }
 
+  // Checked last, so a file with a bad record still reports that record first, as before settings existed.
+  const settings = hasOwn(doc, "settings") ? parseSettings(doc.settings) : null;
+
   const counts = {};
   for (const section of DATA_STORES) counts[section] = records[section].length;
-  return { exportedAt: doc.exportedAt, schemaVersion: doc.schemaVersion, records, counts };
+  return { exportedAt: doc.exportedAt, schemaVersion: doc.schemaVersion, records, counts, settings };
 }
 
 // Validates a file and reports what it contains, writing nothing. The import
 // screen must call this and show the user what will be replaced before it
-// asks for confirmation.
+// asks for confirmation. settings is null for a file made before 0.24 (its import leaves this device's kg/lb and
+// weekly targets alone), else { preferredUnit, muscleTargets }, which the import puts in their place.
 export function inspectBackup(text, options) {
-  const { exportedAt, schemaVersion, counts } = parseBackup(text, options);
-  return { exportedAt, schemaVersion, counts };
+  const { exportedAt, schemaVersion, counts, settings } = parseBackup(text, options);
+  return { exportedAt, schemaVersion, counts, settings };
 }
 
 const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -291,10 +330,15 @@ export function createBackup(adapter) {
   // not a backup until the user confirms they saved it (confirmExport).
   async function exportSnapshot({ now = new Date() } = {}) {
     const exportedAt = toIsoString(now);
-    const data = await adapter.transaction(DATA_STORES, "readonly", async (tx) => {
+    // The settings are read in the same transaction as the records, so the file is one moment's state.
+    const { data, unit, targets } = await adapter.transaction([...DATA_STORES, "meta"], "readonly", async (tx) => {
       const snapshot = {};
       for (const section of DATA_STORES) snapshot[section] = await tx.getAll(section);
-      return snapshot;
+      return {
+        data: snapshot,
+        unit: (await tx.get("meta", SETTINGS_META_KEYS.unit))?.value,
+        targets: (await tx.get("meta", SETTINGS_META_KEYS.targets))?.value,
+      };
     });
     const sorted = {};
     // An exercise saved before schema version 2 has no defaultRestSeconds, and one saved before version 3 none of
@@ -303,12 +347,21 @@ export function createBackup(adapter) {
     for (const section of DATA_STORES) {
       sorted[section] = data[section].sort(byId).map((record) => withSortedKeys(complete(section, record)));
     }
+    // What the app shows is what travels: an unchosen or damaged unit is the default, and damaged targets read as
+    // the default range (the same rules as store.getPreferredUnit and getMuscleTargets). Muscles in sorted order,
+    // min before max, so equal settings always serialize equally.
+    const muscleTargets = normalizeTargets(targets);
+    const settings = {
+      muscleTargets: Object.fromEntries(Object.keys(muscleTargets).sort().map((id) => [id, { max: muscleTargets[id].max, min: muscleTargets[id].min }])),
+      preferredUnit: WEIGHT_UNITS.includes(unit) ? unit : DEFAULT_PREFERRED_UNIT,
+    };
     const text = JSON.stringify({
       app: APP_MARKER,
       exportFormat: EXPORT_FORMAT,
       schemaVersion: SCHEMA_VERSION,
       exportedAt,
       data: sorted,
+      settings,
     });
     return { text, exportedAt };
   }
@@ -426,13 +479,14 @@ export function createBackup(adapter) {
   // Replaces ALL existing data with the file's contents, templates included. Nothing is merged: a file from
   // before schema version 4 (no templates section) leaves no templates.
   // The schema version and lastExportAt in meta are left alone; neither is
-  // read from the file. The session's planned sets, running timer and continued workout are removed.
+  // read from the file. A file with a settings section replaces the kg/lb unit and the weekly targets ({} clears
+  // them); a file without one (made before 0.24) leaves both as they are. The session's planned sets, running timer and continued workout are removed.
   // Resolves with the counts of imported records.
   async function importFromText(text, { confirmReplace, maxBytes } = {}) {
     if (confirmReplace !== true) {
       fail("Import replaces all existing data; confirmReplace: true is required");
     }
-    const { records, counts } = parseBackup(text, { maxBytes });
+    const { records, counts, settings } = parseBackup(text, { maxBytes });
 
     // One transaction: clear everything, then write the file's records. If
     // anything throws, the adapter rolls it all back. Only tx.* calls are
@@ -451,6 +505,10 @@ export function createBackup(adapter) {
       await tx.delete("meta", CONTINUED_WORKOUT_KEY);
       // Whatever catalog state there was belongs to the replaced data, so a later sync must run again.
       await tx.delete("meta", CATALOG_VERSION_META_KEY);
+      if (settings !== null) {
+        await tx.put("meta", { key: SETTINGS_META_KEYS.unit, value: settings.preferredUnit });
+        await tx.put("meta", { key: SETTINGS_META_KEYS.targets, value: settings.muscleTargets });
+      }
     });
     return counts;
   }

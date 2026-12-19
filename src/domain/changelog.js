@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.24",
+    date: "2026-12-19",
+    lines: [
+      "Backups now include your kg/lb choice and your weekly set targets, and an import puts them back.",
+      "Backups made before this version still import, and leave the settings on this phone as they are.",
+    ],
+  },
+  {
     version: "0.23",
     date: "2026-12-19",
     lines: [

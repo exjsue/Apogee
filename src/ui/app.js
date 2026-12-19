@@ -306,12 +306,14 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
       rerenderInBackground: renderInBackground,
       // The import itself already removed the planned sets and the running timer
       // (in its own transaction); this resets what the screens remember.
-      resetAfterImport: () => {
+      resetAfterImport: async () => {
         if (typeof state.log.stopTicker === "function") state.log.stopTicker();
         if (typeof state.log.stopElapsed === "function") state.log.stopElapsed();
         state.log = freshLogState();
         state.history = freshHistoryState();
         askPickerFocus(null); // the fresh log state had no focus request either
+        // A file with settings replaced the kg/lb unit, which is read once at start; the targets are read on each use.
+        state.unit = await services.logger.getPreferredUnit();
       },
     };
     let content;
