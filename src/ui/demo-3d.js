@@ -75,7 +75,9 @@ function createViewer(THREE, parts, lookup, follow) {
       void main() {
         if (flat_ > 0.5) { gl_FragColor = vec4(1.0); return; }
         vec3 base = ${joints ? `mix(${vec(CONTEXT)}, ${vec(SILVER)}, step(0.5, vArm))` : context ? vec(CONTEXT) : `mix(${vec(SILVER)}, mix(${vec(HELPS)}, ${vec(WORKING)}, works), max(works, helps) * mix(0.75, 1.0, clamp(6.0 * vFade, 0.0, 1.0)))`};
-        gl_FragColor = vec4(lit(base) * max(0.26, 1.0 - 1.27 * vAo) * (1.0 - 0.32 * vSeam), 1.0);
+        // The helping colour keeps more of its light in the shade: dark, its pale rose would pass for the working red.
+        float shade = mix(max(0.26, 1.0 - 1.27 * vAo), 1.0, 0.6 * helps);
+        gl_FragColor = vec4(lit(base) * shade * (1.0 - 0.32 * vSeam), 1.0);
         #include <colorspace_fragment>
       }`,
   });
@@ -236,10 +238,15 @@ function createViewer(THREE, parts, lookup, follow) {
     else if (part.on === "chest") {
       movers.push(({ chest }) => place(mesh, rotate(chest.turn, x), rotate(chest.turn, y), rotate(chest.turn, z), add(rotate(chest.turn, sub(offset, chest.from)), chest.to)));
     } else if (part.on === "stack") {
-      movers.push((_, pose, rest) => place(mesh, x, y, z, add(offset, [0, rest.hand.at[1] - pose.hand.at[1], 0])));
+      const { from } = demo.equipment.find(({ shape }) => shape === "cable");
+      const drawn = ({ hand }) => length(sub([0, hand.at[1], hand.at[2]], from));
+      movers.push((_, pose, rest) => place(mesh, x, y, z, add(offset, [0, Math.max(0, drawn(pose) - drawn(rest)), 0])));
     } else if (part.on === "hand") {
       const other = make();
-      movers.push((_, { hand }) => [[mesh, 1], [other, -1]].forEach(([one, side]) => {
+      // `only: "l"` or "r": in one hand alone (the x > 0 or the x < 0 side; the pose's `other` is the x < 0 hand)
+      if (part.only === "l") other.visible = false;
+      if (part.only === "r") mesh.visible = false;
+      movers.push((_, pose) => [[mesh, 1, pose.hand], [other, -1, pose.other?.hand ?? pose.hand]].forEach(([one, side, hand]) => {
         const flip = ([a, b, c]) => [a * side, b, c];
         const bar = unit(flip(hand.bar)), up = unit(sub([0, 1, 0], scale(bar, dot([0, 1, 0], bar))));
         place(one, bar, up, cross(bar, up), add(flip(hand.at), scale(bar, offset[0])));

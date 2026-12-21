@@ -112,9 +112,12 @@ const mirrorTurn = ([x, y, z, w]) => [x, -y, -z, w];
 //   elbow                                 the direction the elbows point to (same frame as the hand)
 //   foot: { at, turn, pitch }, knee       the ankle, how far the toes turn out and point down (degrees), the knees' direction
 //   grip                                  0 an open hand to 1 a closed one
+//   other                                 optional: the same names, for the side with x < 0 where it does something else
+//                                         (one-sided work, a lunge), written as if it were the side with x > 0
 // All for the side with x > 0. Returns { bones: Map name -> { turn, from, to } }, `from` being the joint at rest and `to`
 // where it goes, and missed: how far a hand or foot stayed from its target (0 when it was reached).
-export function solvePose(pose) {
+export function solvePose(whole) {
+  const pose = whole; // the trunk's; inside the loop below `pose` is the one for the side being solved
   const bones = {};
   const put = (name, turn, from, to) => { bones[name] = { turn, from, to }; };
   const carry = (bone, point) => add(rotate(bones[bone].turn, sub(point, bones[bone].from)), bones[bone].to);
@@ -126,6 +129,8 @@ export function solvePose(pose) {
   let missed = 0;
   for (const side of ["l", "r"]) {
     const flip = side === "r";
+    // `other`: what differs on the x < 0 side (hand, elbow, foot, knee, shrug, protract, grip), written as if for x > 0.
+    const pose = flip && whole.other !== undefined ? { ...whole, ...whole.other } : whole;
     const own = {}; // this side's bones, solved as if it were x > 0
     const set = (name, turn, from, to) => { own[name] = { turn, from, to }; };
     const at = (bone, point) => { const b = own[bone] ?? bones[bone]; return add(rotate(b.turn, sub(point, b.from)), b.to); };

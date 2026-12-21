@@ -45,6 +45,24 @@ test("demos: hands and feet stay on their targets, limbs keep their length and n
   }
 });
 
+test("demos: what turns about a joint keeps that joint still, half way too", () => {
+  const drift = (id, bone) => {
+    const at = Array.from({ length: STEPS + 1 }, (_, i) => solvePose(demoPose(DEMOS[id], i / STEPS)).bones[bone].to);
+    return Math.max(...at.map((point) => length(sub(point, at[STEPS / 2]))));
+  };
+  for (const id of ["seed-dumbbell-curl", "seed-triceps-pushdown"]) assert.ok(drift(id, "foreSwing.l") < 0.07, `${id}: the elbow moves`);
+  for (let i = 0; i <= STEPS; i++) { // the raise is done by the shoulder: the elbow keeps its slight bend
+    const { bones } = solvePose(demoPose(DEMOS["seed-dumbbell-lateral-raise"], i / STEPS));
+    assert.ok(length(sub(bones["armSwing.l"].to, bones["hand.l"].to)) > 0.93 * (LIMBS.arm + LIMBS.fore), `the raise folds the arm at ${i}/${STEPS}`);
+  }
+});
+
+test("demos: a pose's `other` is for the x < 0 side alone", () => {
+  const { bones } = solvePose(demoPose(DEMOS.Split_Squat_with_Dumbbells, 1));
+  assert.ok(bones["foot.l"].to[0] > 0 && bones["foot.l"].to[2] > 0.3, "the front foot");
+  assert.ok(bones["foot.r"].to[0] < 0 && bones["foot.r"].to[2] < -0.6, "the back foot");
+});
+
 test("demos: a repetition starts and ends at rest, reaches the far end, and repeats without a jump", () => {
   for (const demo of Object.values(DEMOS)) {
     const total = demoSeconds(demo);
