@@ -1,0 +1,66 @@
+// The 3D exercise demos: a wrong one teaches bad form, so every moment of every movement is checked for what can go wrong
+// without anyone seeing it: a hand that lets go, a foot that leaves the floor, a joint that jumps, a bone that stretches.
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import zlib from "node:zlib";
+import { DEMOS, demoPhase, demoPose, demoSeconds } from "../src/domain/exercise-demos.js";
+import { BONES, LIMBS, solvePose, writeBones, sub, length } from "../src/domain/body-rig.js";
+import { SEED_EXERCISES } from "../src/domain/seed.js";
+import { CATALOG } from "../src/catalog/catalog.js";
+import { RIG_POINTS, RIG_DEFLATED_BASE64 } from "../assets/body/body-rig.js";
+
+const STEPS = 60;
+
+test("demos: each one belongs to a shown exercise that has muscles, and has written steps", () => {
+  const known = new Map([...SEED_EXERCISES, ...CATALOG].map((exercise) => [exercise.id, exercise]));
+  for (const [id, demo] of Object.entries(DEMOS)) {
+    assert.ok(known.has(id), `${id} is not an exercise`);
+    assert.notEqual(known.get(id).retired, true, id);
+    assert.ok(known.get(id).primaryMuscles.length > 0, id);
+    assert.ok(demo.steps.length >= 3, id);
+  }
+});
+
+test("demos: hands and feet stay on their targets, limbs keep their length and nothing jumps", () => {
+  for (const [id, demo] of Object.entries(DEMOS)) {
+    let before = null;
+    for (let i = 0; i <= STEPS; i++) {
+      const { bones, missed } = solvePose(demoPose(demo, i / STEPS));
+      assert.ok(missed < 0.002, `${id}: a hand or foot is ${missed.toFixed(3)} from its target at ${i}/${STEPS}`);
+      for (const side of ["l", "r"]) {
+        const at = (name) => bones[`${name}.${side}`].to;
+        for (const [a, b, long] of [["armSwing", "foreSwing", LIMBS.arm], ["foreSwing", "hand", LIMBS.fore], ["thighSwing", "shin", LIMBS.thigh], ["shin", "foot", LIMBS.shin]]) {
+          assert.ok(Math.abs(length(sub(at(a), at(b))) - long) < 0.002, `${id}: ${a} to ${b} changed length`);
+        }
+      }
+      if (before !== null) for (const name of BONES) {
+        const same = Math.abs(bones[name].turn.reduce((sum, x, k) => sum + x * before[name].turn[k], 0));
+        const degrees = 2 * Math.acos(Math.min(1, same)) * 180 / Math.PI;
+        assert.ok(degrees < 12, `${id}: ${name} turns ${degrees.toFixed(0)} degrees in one step at ${i}/${STEPS}`);
+      }
+      before = bones;
+      assert.ok(writeBones({ bones }).every(Number.isFinite), id);
+    }
+  }
+});
+
+test("demos: a repetition starts and ends at rest, reaches the far end, and repeats without a jump", () => {
+  for (const demo of Object.values(DEMOS)) {
+    const total = demoSeconds(demo);
+    assert.equal(demoPhase(demo, 0), 0);
+    assert.equal(demoPhase(demo, demo.time.out + 0.01), 1);
+    assert.ok(demoPhase(demo, total - 0.001) < 0.001);
+    assert.ok(Math.abs(demoPhase(demo, 0.7) - demoPhase(demo, 0.7 + 3 * total)) < 1e-9);
+  }
+});
+
+test("demos: every point of the body follows known bones, by shares that add up to the whole", () => {
+  const data = zlib.inflateSync(Buffer.from(RIG_DEFLATED_BASE64, "base64"));
+  assert.equal(data.length, RIG_POINTS * 8);
+  for (let i = 0; i < RIG_POINTS; i++) {
+    let sum = 0;
+    for (let k = 0; k < 4; k++) { assert.ok(data[i * 4 + k] < BONES.length); sum += data[(RIG_POINTS + i) * 4 + k]; }
+    assert.equal(sum, 255, `point ${i}`);
+  }
+});

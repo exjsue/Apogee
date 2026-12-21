@@ -7252,6 +7252,38 @@ rule("new tab: Delete exercise in the three-dot menu removes an exercise with no
   }, { width: 390, height: 800 });
 });
 
+rule("new tab: How to do it is the first row of the three-dot menu of an exercise with a 3D demo and of no other; it opens over a page out of reach, draws, turns, and Escape gives focus back", async (ctx) => {
+  await withApp(ctx, async ({ root, adapter, frame }) => {
+    const doc = frame.contentDocument;
+    const forId = (name, id) => $(root, `[data-action="${name}"][data-exercise-id="${id}"]`);
+    const SQ = "seed-barbell-squat";
+    await pickExercise(root, "bench", BENCH);
+    await pickExercise(root, "squat", SQ);
+    click(await waitFor(() => forId("exercise-menu", BENCH), "the bench's three dots"));
+    await waitFor(() => forId("delete-exercise", BENCH), "the bench's menu");
+    ctx.assert.equal(forId("show-demo", BENCH), null, "no demo, no row");
+    click(forId("exercise-menu", SQ));
+    const row = await waitFor(() => forId("show-demo", SQ), "How to do it");
+    ctx.assert.equal(row, row.parentElement.firstElementChild);
+    click(row);
+    const sheet = await waitFor(() => doc.querySelector('[data-region="demo-sheet"]'), "the demo");
+    ctx.assert.equal(root.inert, true);
+    ctx.assert.equal(forId("show-demo", SQ), null, "the menu is closed");
+    await waitFor(() => !sheet.querySelector('[data-action="demo-play"]').hidden, "the figure", 20000);
+    const canvas = sheet.querySelector("canvas");
+    const drag = (type, x) => canvas.dispatchEvent(new PointerEvent(type, { pointerId: 7, clientX: x, clientY: 300, bubbles: true }));
+    ctx.assert.equal(sheet.querySelector('[data-action="demo-reset"]').hidden, true);
+    drag("pointerdown", 100); drag("pointermove", 160); drag("pointerup", 160);
+    ctx.assert.equal(sheet.querySelector('[data-action="demo-reset"]').hidden, false, "turned: the view can be put back");
+    sheet.querySelector('[data-action="demo-close"]').dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    await waitFor(() => doc.querySelector('[data-region="demo-sheet"]') === null, "the demo to go");
+    ctx.assert.equal(root.inert, false);
+    ctx.assert.equal(doc.activeElement, forId("exercise-menu", SQ));
+    ctx.assert.deepEqual(await rawCounts(adapter), { workouts: 0, entries: 0, sets: 0 }, "nothing is stored");
+    ctx.assert.equal(errorText(root), "");
+  }, { width: 390, height: 800 });
+});
+
 rule("new tab: Discard is a trash icon beside Finish in the title row, in sight after scrolling, and its question opens under that row", async (ctx) => {
   await withApp(ctx, async ({ root, frame }) => {
     const win = frame.contentWindow;

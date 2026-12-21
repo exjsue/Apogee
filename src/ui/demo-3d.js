@@ -1,0 +1,355 @@
+// Draws an exercise demo: the app's 3D body doing the movement, with its equipment, the working muscles in colour. The
+// body and its lighting are the Body tab's own (loadBodyFiles in src/ui/body-3d.js); how the body follows its skeleton
+// is in assets/body/body-rig.js, the movements are in src/domain/exercise-demos.js. Everything is worked out on the
+// device; the page makes no request of its own.
+//
+// One viewer and one WebGL context, made when the first demo opens and kept. It draws only while its canvas is in the
+// page and the page is shown. A drag turns and tilts, two fingers zoom and move, as in the Body tab.
+
+import { loadBodyFiles, fromBase64, muscleOfMesh, SILVER, CONTEXT, vec } from "./body-3d.js";
+import { BONES, solvePose, writeBones, rotate, add, sub, scale, unit, length, dot, cross } from "../domain/body-rig.js";
+import { demoPhase, demoPose, demoSeconds } from "../domain/exercise-demos.js";
+
+const DEG = Math.PI / 180;
+const FOV = 28;
+const TILT_MAX = 85 * DEG, TILT_MIN = -10 * DEG; // from below there is only the floor to see
+const ZOOM_MAX = 4;
+// As in the Body tab.
+const DRAG_RADIANS_PER_PX = 0.012, DRAG_TILT_PER_PX = 0.008, TILT_DEAD = 0.4, DPR_CAP = 3;
+const WORKING = "E5702C", HELPS = "E3B778"; // not one of the Body tab's three status colours: here a colour says "works", not "how much"
+const COLOURS = { steel: "A9AFB8", iron: "2A2D33", frame: "5A606A", pad: "1D1F23" };
+const SHADOW_SIZE = 256, SHADOW_SPAN = 1.5; // the floor shadow: texels, and how far it reaches from the middle
+
+let loading = null;
+export function loadDemo3d() {
+  loading ??= (async () => {
+    const [{ THREE, parts, lookup }, rig] = await Promise.all([loadBodyFiles(), import("../../assets/body/body-rig.js")]);
+    const stream = new Blob([fromBase64(rig.RIG_DEFLATED_BASE64)]).stream().pipeThrough(new DecompressionStream("deflate"));
+    const follow = new Uint8Array(await new Response(stream).arrayBuffer());
+    if (follow.length !== rig.RIG_POINTS * 8 || rig.RIG_POINTS !== parts.reduce((n, part) => n + part.position.length / 3, 0)) throw new Error("the skeleton does not fit the body");
+    return createViewer(THREE, parts, lookup, follow);
+  })();
+  loading.catch(() => { loading = null; }); // opened again: tried again
+  return loading;
+}
+
+function createViewer(THREE, parts, lookup, follow) {
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, DPR_CAP));
+  const canvas = renderer.domElement;
+  canvas.setAttribute("role", "img");
+
+  const shadowTarget = new THREE.WebGLRenderTarget(SHADOW_SIZE, SHADOW_SIZE, { depthBuffer: false });
+  const Texture = shadowTarget.texture.constructor; // the bundle has no Texture export
+  const lut = new Texture(new ImageData(new Uint8ClampedArray(lookup.rgba), lookup.width, lookup.height));
+  Object.assign(lut, { minFilter: 1006, magFilter: 1006, generateMipmaps: false, flipY: true, needsUpdate: true }); // 1006: LinearFilter
+
+  const shared = { lut: { value: lut }, bones: { value: new Float32Array(BONES.length * 8) }, flat: { value: 0 } };
+  const lighting = `uniform sampler2D lut; uniform float flat_; varying vec3 vNormal;
+    vec3 lit(vec3 base) {
+      vec3 L = texture2D(lut, 0.5 + 0.496 * normalize(vNormal).xy).rgb;
+      vec3 light = base * (1.25 * L.r) + ${vec("FFF9F1")} * (0.25 * L.g) + ${vec("C2E3FC")} * L.b;
+      return min(light, vec3(0.78)) + 0.22 * (1.0 - exp(-max(light - 0.78, 0.0) / 0.22));
+    }`;
+  // Dual quaternion skinning: a joint keeps its thickness when it bends or twists.
+  // The model's elbow caps have a ragged edge that shows when the arm bends: drawn like the muscles around them.
+  const bodyMaterial = (context, joints) => new THREE.ShaderMaterial({
+    uniforms: { lut: shared.lut, bones: shared.bones, flat_: shared.flat, works: { value: 0 }, helps: { value: 0 } },
+    vertexShader: `attribute float ao; attribute float fade; attribute float seam; attribute vec4 bone; attribute vec4 share;
+      uniform vec4 bones[${BONES.length * 2}];
+      varying vec3 vNormal; varying float vAo; varying float vFade; varying float vSeam; varying float vArm;
+      vec3 turned(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+      void main() {
+        vec4 q = vec4(0.0), d = vec4(0.0), first = bones[int(bone.x) * 2];
+        for (int k = 0; k < 4; k++) {
+          int at = int(bone[k]) * 2;
+          float w = dot(bones[at], first) < 0.0 ? -share[k] : share[k];
+          q += w * bones[at]; d += w * bones[at + 1];
+        }
+        float size = length(q); q /= size; d /= size;
+        vec3 p = turned(q, position) + 2.0 * (q.w * d.xyz - d.w * q.xyz + cross(q.xyz, d.xyz));
+        vNormal = normalMatrix * turned(q, normal); vAo = ao; vFade = fade; vSeam = seam; vArm = step(1.0, position.y);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      }`,
+    fragmentShader: `${lighting} uniform float works; uniform float helps; varying float vAo; varying float vFade; varying float vSeam; varying float vArm;
+      void main() {
+        if (flat_ > 0.5) { gl_FragColor = vec4(1.0); return; }
+        vec3 base = ${joints ? `mix(${vec(CONTEXT)}, ${vec(SILVER)}, step(0.5, vArm))` : context ? vec(CONTEXT) : `mix(${vec(SILVER)}, mix(${vec(HELPS)}, ${vec(WORKING)}, works), max(works, helps) * mix(0.75, 1.0, clamp(6.0 * vFade, 0.0, 1.0)))`};
+        gl_FragColor = vec4(lit(base) * max(0.26, 1.0 - 1.27 * vAo) * (1.0 - 0.32 * vSeam), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const thingMaterial = (colour) => new THREE.ShaderMaterial({
+    uniforms: { lut: shared.lut, flat_: shared.flat },
+    vertexShader: "varying vec3 vNormal; void main() { vNormal = normalMatrix * normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `${lighting} void main() {
+      if (flat_ > 0.5) { gl_FragColor = vec4(1.0); return; }
+      gl_FragColor = vec4(lit(${vec(colour)}), 1.0);
+      #include <colorspace_fragment>
+    }`,
+  });
+
+  const scene = new THREE.Scene(), world = new THREE.Group(), things = new THREE.Group();
+  scene.add(world);
+  world.add(things);
+  const muscles = [];
+  let at = 0;
+  for (const part of parts) {
+    const count = part.position.length / 3, geometry = new THREE.BufferGeometry();
+    for (const [name, array, size] of [["position", part.position, 3], ["normal", part.normal, 3], ["ao", part.ao, 1], ["fade", part.fade, 1], ["seam", part.seam, 1],
+      ["bone", follow.slice(at * 4, (at + count) * 4), 4]]) geometry.setAttribute(name, new THREE.BufferAttribute(array, size));
+    const total = follow.length / 8;
+    geometry.setAttribute("share", new THREE.BufferAttribute(follow.slice((total + at) * 4, (total + at + count) * 4), 4, true));
+    geometry.setIndex(new THREE.BufferAttribute(part.index, 1));
+    at += count;
+    const context = part.id.startsWith("ctx_");
+    const mesh = new THREE.Mesh(geometry, bodyMaterial(context, part.id === "ctx_joints"));
+    mesh.frustumCulled = false; // its resting box says nothing about where the pose puts it
+    if (!context) muscles.push({ id: muscleOfMesh(part.id), mesh });
+    world.add(mesh);
+  }
+
+  // The floor: a soft pool of light with the shadow of everything above it (drawn from straight above, then blurred).
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(2 * SHADOW_SPAN, 2 * SHADOW_SPAN), new THREE.ShaderMaterial({
+    uniforms: { shadow: { value: shadowTarget.texture } },
+    transparent: true, depthWrite: false,
+    vertexShader: "varying vec2 at; void main() { at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `uniform sampler2D shadow; varying vec2 at;
+      void main() {
+        float sum = 0.0;
+        for (int k = 0; k < 32; k++) {
+          float a = 2.39996 * float(k), r = 0.045 * sqrt((float(k) + 0.5) / 32.0);
+          sum += texture2D(shadow, at + r * vec2(cos(a), sin(a))).r;
+        }
+        float edge = 1.0 - smoothstep(0.2, 0.5, length(at - 0.5));
+        float dark = 0.7 * sum / 32.0;
+        gl_FragColor = vec4(vec3(0.11) * (1.0 - dark), edge * mix(0.6, 1.0, dark));
+      }`,
+  }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.renderOrder = -1;
+  world.add(floor);
+  // From above, looking down, the width of the floor: x to the right and -z up, as the floor's own texture runs.
+  const above = new THREE.PerspectiveCamera(FOV, 1, 0.1, 10);
+  above.position.set(0, 5, 0);
+  above.rotation.x = -Math.PI / 2;
+  above.updateMatrixWorld();
+  above.projectionMatrix.set(1 / SHADOW_SPAN, 0, 0, 0, 0, 1 / SHADOW_SPAN, 0, 0, 0, 0, -0.2, -1, 0, 0, 0, 1);
+
+  // ---- equipment ----
+  const tubeGeometry = (radius, long) => { // along x, with flat ends
+    const N = 28, positions = [], normals = [], index = [];
+    const ring = (x, r, normal) => { for (let i = 0; i <= N; i++) { const a = i / N * 2 * Math.PI, [c, s] = [Math.cos(a), Math.sin(a)]; positions.push(x, r * c, r * s); normals.push(...normal(c, s)); } };
+    const bevel = Math.min(radius, long) * 0.12, half = long / 2;
+    ring(-half + bevel, radius, (c, s) => [0, c, s]); ring(half - bevel, radius, (c, s) => [0, c, s]);
+    ring(-half, radius - bevel, () => [-1, 0, 0]); ring(half, radius - bevel, () => [1, 0, 0]);
+    const strip = (a, b) => { for (let i = 0; i < N; i++) index.push(a + i, a + i + 1, b + i, a + i + 1, b + i + 1, b + i); };
+    const ringAt = (k) => k * (N + 1);
+    strip(ringAt(0), ringAt(1)); strip(ringAt(2), ringAt(0)); strip(ringAt(1), ringAt(3));
+    for (const [k, x] of [[2, -half], [3, half]]) {
+      const middle = positions.length / 3;
+      positions.push(x, 0, 0); normals.push(Math.sign(x), 0, 0);
+      for (let i = 0; i < N; i++) index.push(middle, ...(x > 0 ? [ringAt(k) + i, ringAt(k) + i + 1] : [ringAt(k) + i + 1, ringAt(k) + i]));
+    }
+    return finish(positions, normals, index);
+  };
+  const boxGeometry = (size) => {
+    const positions = [], normals = [], index = [];
+    for (let axis = 0; axis < 3; axis++) for (const way of [-1, 1]) {
+      const [u, v] = [(axis + 1) % 3, (axis + 2) % 3], start = positions.length / 3;
+      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        const p = [0, 0, 0], n = [0, 0, 0];
+        p[axis] = way * size[axis] / 2; p[u] = a * size[u] / 2; p[v] = b * size[v] / 2; n[axis] = way;
+        // Leaning the corners' normals outwards softens the edges in the light.
+        n[u] = a * 0.12; n[v] = b * 0.12;
+        positions.push(...p); normals.push(...unit(n));
+      }
+      index.push(...(way > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]).map((i) => start + i));
+    }
+    return finish(positions, normals, index);
+  };
+  function finish(positions, normals, index) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(positions), 3));
+    geometry.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(normals), 3));
+    geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(index), 1));
+    return geometry;
+  }
+  let movers = []; // (bones, pose, k) => void, one per piece that moves
+  const place = (mesh, x, y, z, origin) => { // x, y, z: where its own directions point
+    mesh.matrixAutoUpdate = false;
+    mesh.matrix.set(x[0], y[0], z[0], origin[0], x[1], y[1], z[1], origin[1], x[2], y[2], z[2], origin[2], 0, 0, 0, 1);
+    mesh.matrixWorldNeedsUpdate = true;
+  };
+  function addThing(part) {
+    const make = () => {
+      const mesh = new THREE.Mesh(part.shape === "box" ? boxGeometry(part.size) : tubeGeometry(part.radius, part.length ?? 1), thingMaterial(COLOURS[part.colour]));
+      mesh.frustumCulled = false;
+      things.add(mesh);
+      return mesh;
+    };
+    const mesh = make(), offset = part.at ?? [0, 0, 0], tilt = (part.turn ?? 0) * DEG;
+    const x = [Math.cos(tilt), Math.sin(tilt), 0], y = [-Math.sin(tilt), Math.cos(tilt), 0], z = [0, 0, 1];
+    if (part.on === undefined) place(mesh, x, y, z, offset);
+    else if (part.on === "chest") {
+      movers.push(({ chest }) => place(mesh, rotate(chest.turn, x), rotate(chest.turn, y), rotate(chest.turn, z), add(rotate(chest.turn, sub(offset, chest.from)), chest.to)));
+    } else if (part.on === "stack") {
+      movers.push((_, pose, rest) => place(mesh, x, y, z, add(offset, [0, rest.hand.at[1] - pose.hand.at[1], 0])));
+    } else if (part.on === "hand") {
+      const other = make();
+      movers.push((_, { hand }) => [[mesh, 1], [other, -1]].forEach(([one, side]) => {
+        const flip = ([a, b, c]) => [a * side, b, c];
+        const bar = unit(flip(hand.bar)), up = unit(sub([0, 1, 0], scale(bar, dot([0, 1, 0], bar))));
+        place(one, bar, up, cross(bar, up), add(flip(hand.at), scale(bar, offset[0])));
+      }));
+    } else if (part.shape === "cable") {
+      movers.push((_, { hand }) => {
+        const to = [0, hand.at[1], hand.at[2]], line = sub(part.from, to), way = unit(line), side = unit(cross(way, [1, 0, 0]));
+        place(mesh, scale(way, length(line)), side, cross(way, side), add(to, scale(line, 0.5)));
+      });
+    } else movers.push((_, { hand }) => place(mesh, x, y, z, add([0, hand.at[1], hand.at[2]], offset)));
+  }
+
+  // ---- the view ----
+  const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 50);
+  const tanHalf = Math.tan(FOV / 2 * DEG);
+  const view = { yaw: 0, tilt: 0, zoom: 1, x: 0, y: 0 };
+  let demo = null, seconds = 0, playing = false, stageW = 1, stageH = 1, container = null, onLost = () => {}, onView = () => {};
+  const lift = new THREE.Matrix4();
+  function applyView() {
+    const { centre, width, height } = demo.view;
+    world.rotation.y = view.yaw;
+    const middle = rotate([0, Math.sin(view.yaw / 2), 0, Math.cos(view.yaw / 2)], centre);
+    const away = Math.max(height / 2 / tanHalf, width / 2 / (tanHalf * stageW / stageH)) + 0.5;
+    camera.position.set(middle[0], middle[1] + Math.sin(view.tilt) * away, middle[2] + Math.cos(view.tilt) * away);
+    camera.lookAt(...middle);
+    Object.assign(camera, { aspect: stageW / stageH, near: Math.max(0.05, away - 2.6), far: away + 2.6 });
+    camera.updateMatrixWorld();
+    camera.updateProjectionMatrix();
+    camera.projectionMatrix.premultiply(lift.set(view.zoom, 0, 0, view.x, 0, view.zoom, 0, view.y, 0, 0, 1, 0, 0, 0, 0, 1));
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+  }
+
+  let scheduled = false, last = null, lost = false, missed = 0;
+  const live = () => demo !== null && !lost && canvas.isConnected && canvas.ownerDocument.visibilityState !== "hidden";
+  function wake() {
+    if (scheduled || !live()) return;
+    scheduled = true;
+    requestAnimationFrame((t) => {
+      scheduled = false;
+      if (!live()) { last = null; return; }
+      if (playing && last !== null) seconds += Math.min(100, t - last) / 1000;
+      last = playing ? t : null;
+      render();
+      if (playing) wake();
+    });
+  }
+  function render() {
+    const pose = demoPose(demo, demoPhase(demo, seconds)), solved = solvePose(pose);
+    missed = solved.missed;
+    writeBones(solved, shared.bones.value);
+    for (const move of movers) move(solved.bones, pose, demo.rest);
+    // The floor's shadow, from above, with the figure not turned: the floor turns with it.
+    world.rotation.y = 0;
+    floor.visible = false;
+    shared.flat.value = 1;
+    renderer.setRenderTarget(shadowTarget);
+    renderer.setClearColor(0x000000, 1);
+    renderer.render(scene, above);
+    renderer.setRenderTarget(null);
+    shared.flat.value = 0;
+    floor.visible = true;
+    renderer.setClearColor(0x161618, 1);
+    applyView();
+    renderer.render(scene, camera);
+  }
+
+  const resize = () => {
+    if (container === null) return;
+    const { width, height } = container.getBoundingClientRect();
+    if (width < 1 || height < 1) return;
+    [stageW, stageH] = [width, height];
+    renderer.setSize(width, height, false);
+    wake();
+  };
+  const observer = new ResizeObserver(resize);
+
+  // ---- fingers: as in the Body tab ----
+  const pointers = new Map();
+  let press = null, spread = null;
+  const fingers = () => {
+    const [a, b] = [...pointers.values()], box = canvas.getBoundingClientRect();
+    return { apart: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), x: ((a.x + b.x) / 2 - box.left) / box.width * 2 - 1, y: 1 - ((a.y + b.y) / 2 - box.top) / box.height * 2 };
+  };
+  const start = () => {
+    spread = null;
+    press = null;
+    if (pointers.size === 1) { const [[id, p]] = pointers; press = { id, ...p, yaw: view.yaw, tilt: view.tilt }; }
+    if (pointers.size > 1) { const f = fingers(); spread = { apart: f.apart, zoom: view.zoom, x: (f.x - view.x) / view.zoom, y: (f.y - view.y) / view.zoom }; }
+  };
+  const changed = () => { onView(); wake(); };
+  canvas.addEventListener("pointerdown", (event) => {
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    try { canvas.setPointerCapture(event.pointerId); } catch { /* a synthetic test pointer cannot be captured */ }
+    start();
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    if (!pointers.has(event.pointerId)) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (spread !== null) {
+      const f = fingers();
+      view.zoom = Math.max(1, Math.min(ZOOM_MAX, spread.zoom * f.apart / spread.apart));
+      const room = view.zoom - 1; // the picture never leaves an empty edge
+      view.x = Math.max(-room, Math.min(room, f.x - spread.x * view.zoom));
+      view.y = Math.max(-room, Math.min(room, f.y - spread.y * view.zoom));
+    } else if (press !== null) {
+      const [dx, dy] = [event.clientX - press.x, event.clientY - press.y];
+      view.yaw = press.yaw + dx * DRAG_RADIANS_PER_PX;
+      view.tilt = Math.max(TILT_MIN, Math.min(TILT_MAX, press.tilt + Math.sign(dy) * Math.max(0, Math.abs(dy) - TILT_DEAD * Math.abs(dx)) * DRAG_TILT_PER_PX));
+    }
+    changed();
+  });
+  for (const type of ["pointerup", "pointercancel"]) canvas.addEventListener(type, (event) => { if (pointers.delete(event.pointerId)) start(); });
+  canvas.addEventListener("touchmove", (event) => event.preventDefault(), { passive: false });
+  canvas.addEventListener("gesturestart", (event) => event.preventDefault());
+
+  canvas.addEventListener("webglcontextlost", (event) => { event.preventDefault(); lost = true; onLost(); });
+  canvas.addEventListener("webglcontextrestored", () => { lost = false; wake(); });
+  document.addEventListener("visibilitychange", wake);
+
+  const resetView = () => { Object.assign(view, { yaw: demo.view.yaw * DEG, tilt: demo.view.tilt * DEG, zoom: 1, x: 0, y: 0 }); changed(); };
+  return {
+    canvas,
+    // Shows a demo in `stage`. primary and secondary are app muscle ids; onView is called when the person moves the view.
+    show(stage, next, { label, primary, secondary, play, onLost: lostHandler, onView: viewHandler }) {
+      for (const mesh of [...things.children]) { things.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); }
+      movers = [];
+      [demo, seconds, last, playing] = [next, 0, null, play];
+      [onLost, onView] = [lostHandler ?? (() => {}), () => {}];
+      pointers.clear();
+      demo.equipment.forEach(addThing);
+      for (const { id, mesh: { material } } of muscles) {
+        material.uniforms.works.value = primary.includes(id) ? 1 : 0;
+        material.uniforms.helps.value = secondary.includes(id) ? 1 : 0;
+      }
+      canvas.setAttribute("aria-label", label);
+      observer.disconnect();
+      container = stage;
+      stage.prepend(canvas);
+      observer.observe(stage);
+      resetView();
+      onView = viewHandler ?? (() => {});
+      resize();
+    },
+    resetView,
+    setPlaying(on) { playing = on; last = null; wake(); },
+    // For the tests and for looking at one moment: stops at `share` (0 to 1) of a repetition and draws it now.
+    drawAt(share, change = {}) {
+      playing = false;
+      seconds = share * demoSeconds(demo);
+      Object.assign(view, change);
+      render();
+      return { missed };
+    },
+  };
+}

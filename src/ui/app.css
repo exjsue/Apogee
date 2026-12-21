@@ -794,7 +794,7 @@ button.pick {
 .pick-meta { font-size: 0.875rem; color: var(--muted); }
 
 /* While the picker sheet is open the page behind it does not scroll (src/ui/workout-view.js sets the class). */
-body.sheet-open { overflow: hidden; }
+body:is(.sheet-open, .demo-open) { overflow: hidden; }
 
 /* The History tab's list only (the Templates list on the New tab shares .history-list, .pick-name and .pick-meta and is
    left as it was): each workout is a card row with its date as the title, its counts under it and a chevron at the
@@ -1826,6 +1826,25 @@ button.menu-item { width: 100%; text-align: left; background: transparent; borde
 .entry-head > .menu button:not(:disabled):active { background: var(--wash-press); transform: none; }
 .entry-head > .menu button.menu-danger { color: var(--danger); }
 .menu-guard { position: fixed; inset: 0; z-index: 3; }
+
+/* "How to do it": the sheet with an exercise's 3D demo (src/ui/demo-view.js) */
+.demo-scroll { padding: 0 16px calc(24px + env(safe-area-inset-bottom, 0px)); }
+.demo-scroll h3 { margin: 20px 0 8px; font-size: 1.0625rem; }
+.demo-stage { position: relative; height: min(56vh, 30rem); border-radius: 16px; background: #161618; overflow: hidden; touch-action: none; }
+.demo-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.demo-note { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 24px; color: #9a9aa2; text-align: center; }
+.demo-note[hidden] { display: none; }
+.demo-stage button.demo-control { position: absolute; bottom: 10px; min-height: 44px; border: 0; border-radius: 11px; background: #0b0b0ce0; box-shadow: inset 0 0 0 1px #ffffff1a; color: #ecebe4; }
+.demo-stage button.demo-play { right: 10px; display: grid; place-items: center; width: 44px; padding: 0; }
+.demo-stage button.demo-reset { left: 10px; padding: 0 14px; font-size: 0.9375rem; }
+.demo-stage button.demo-control[hidden] { display: none; }
+.demo-muscles { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 14px; }
+.demo-muscle { margin: 0; }
+.demo-muscle::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: #e5702c; }
+.demo-muscle--helps::before { background: #e3b778; }
+.demo-steps { margin: 0; padding-left: 1.5rem; list-style: decimal; }
+.demo-steps li::marker { color: var(--muted); }
+.demo-steps li { margin-bottom: 10px; line-height: 1.45; }
 
 /* the pictures of what a redraw removed, see fadeAway in motion.js */
 .ghost { position: absolute; top: 0; left: 0; width: 100%; overflow: hidden; z-index: 1; pointer-events: none; } /* under the bars; a part that looks different by its data-action or data-region has that as a was- class in its picture */
