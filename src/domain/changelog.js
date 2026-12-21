@@ -9,6 +9,7 @@ export const CHANGELOG = [
     lines: [
       "Ten more 3D demos: Barbell Bench Press, Overhead Press, Push-Up, Pull-Up, Seated Cable Row, Romanian Deadlift, Bulgarian Split Squat, Dumbbell Curl, Triceps Pushdown and Dumbbell Lateral Raise.",
       "In every demo, the color of the helping muscles stays pale in the shade, so it no longer looks like the main red.",
+      "The figures move more naturally: they breathe, and the body gives a little with the effort.",
     ],
   },
   {

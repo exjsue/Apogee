@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import zlib from "node:zlib";
-import { DEMOS, demoPhase, demoPose, demoSeconds } from "../src/domain/exercise-demos.js";
+import { DEMOS, demoPhase, demoPose, demoPoseAt, demoSeconds } from "../src/domain/exercise-demos.js";
 import { BONES, LIMBS, solvePose, writeBones, sub, length } from "../src/domain/body-rig.js";
 import { SEED_EXERCISES } from "../src/domain/seed.js";
 import { CATALOG } from "../src/catalog/catalog.js";
@@ -80,5 +80,28 @@ test("demos: every point of the body follows known bones, by shares that add up 
     let sum = 0;
     for (let k = 0; k < 4; k++) { assert.ok(data[i * 4 + k] < BONES.length); sum += data[(RIG_POINTS + i) * 4 + k]; }
     assert.equal(sum, 255, `point ${i}`);
+  }
+});
+
+test("demos: in presses and vertical pulls the forearms stay near upright for the whole repetition", () => {
+  for (const id of ["Dumbbell_Bench_Press", "seed-barbell-bench-press", "seed-overhead-press", "seed-lat-pulldown", "seed-pull-up", "Pushups"]) {
+    for (let i = 0; i <= STEPS; i++) {
+      const { bones } = solvePose(demoPose(DEMOS[id], i / STEPS));
+      const fore = sub(bones["hand.l"].to, bones["foreSwing.l"].to);
+      const tilt = Math.acos(Math.abs(fore[1]) / length(fore)) * 180 / Math.PI;
+      assert.ok(tilt < 30, `${id}: the forearm leans ${tilt.toFixed(0)} degrees at ${i}/${STEPS}`);
+    }
+  }
+});
+
+test("demos: breathing and body movement never pull a hand or foot off what it holds, and repeat without a jump", () => {
+  for (const [id, demo] of Object.entries(DEMOS)) {
+    const total = demoSeconds(demo);
+    for (let i = 0; i < 2 * STEPS; i++) {
+      const { missed } = solvePose(demoPoseAt(demo, total * i / (2 * STEPS)));
+      assert.ok(missed < 0.002, `${id}: a hand or foot is ${missed.toFixed(3)} from its target`);
+    }
+    const [end, start] = [total - 1e-4, total].map((seconds) => solvePose(demoPoseAt(demo, seconds)).bones);
+    for (const name of BONES) assert.ok(length(sub(end[name].to, start[name].to)) < 0.001, `${id}: ${name} jumps when it repeats`);
   }
 });

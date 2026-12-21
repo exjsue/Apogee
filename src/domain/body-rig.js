@@ -107,9 +107,12 @@ const mirrorTurn = ([x, y, z, w]) => [x, -y, -z, w];
 //   pelvis: { at: [x, y, z], pitch }      where the pelvis joint is, and its lean (positive: forwards)
 //   spine, chest, neck, head              forward bend at that joint, degrees, on top of the one below
 //   shrug, protract                       shoulder girdle up, and forwards, degrees
-//   hand: { at, bar, palm, frame }        where the middle of what is held is, the direction along it towards the thumb,
-//                                         and where the palm faces; frame "chest" gives them relative to the ribcage at rest
+//   hand: { at, bar, palm, frame, free }  where the middle of what is held is, the direction along it towards the thumb,
+//                                         and where the palm faces; frame "chest" gives them relative to the ribcage at rest;
+//                                         free: the palm turns with the forearm, so that the wrist stays straight
 //   elbow                                 the direction the elbows point to (same frame as the hand)
+//   upright                               1: the elbows stay under the hands as far as the arms allow, -1: above them
+//                                         (`elbow` then only decides when both would do)
 //   foot: { at, turn, pitch }, knee       the ankle, how far the toes turn out and point down (degrees), the knees' direction
 //   grip                                  0 an open hand to 1 a closed one
 //   other                                 optional: the same names, for the side with x < 0 where it does something else
@@ -142,9 +145,20 @@ export function solvePose(whole) {
     set("clavicle", girdle, J.clavicle, at("chest", J.clavicle));
     const shoulder = at("clavicle", J.shoulder);
     const bar = unit(toWorld.way(pose.hand.bar)), palm = unit(toWorld.way(pose.hand.palm));
-    const handTurn = quatFrame(HAND.thumbward, HAND.palm, bar, palm);
-    const wrist = add(toWorld.point(pose.hand.at), rotate(handTurn, sub(J.wrist, GRIP)));
-    const arm = solveLimb(shoulder, wrist, LENGTHS.arm, LENGTHS.fore, toWorld.way(pose.elbow));
+    let handTurn = quatFrame(HAND.thumbward, HAND.palm, bar, palm);
+    const reachFor = (turn) => {
+      const wrist = add(toWorld.point(pose.hand.at), rotate(turn, sub(J.wrist, GRIP)));
+      const hint = toWorld.way(pose.elbow);
+      const stacked = pose.upright === undefined ? hint : add(sub(add(wrist, [0, -pose.upright * LENGTHS.fore, 0]), shoulder), scale(unit(hint), 0.06));
+      return solveLimb(shoulder, wrist, LENGTHS.arm, LENGTHS.fore, stacked);
+    };
+    let arm = reachFor(handTurn);
+    // A free hand turns round what it holds until it is in line with the forearm. That moves the wrist, so: a few rounds.
+    if (pose.hand.free) for (let round = 0; round < 6; round++) {
+      const along = unit(without(sub(arm.end, arm.middle), bar));
+      handTurn = quatFrame(HAND.thumbward, HAND.palm, bar, cross(along, bar));
+      arm = reachFor(handTurn);
+    }
     const upper = unit(sub(arm.middle, shoulder)), fore = unit(sub(arm.end, arm.middle));
     const upperRest = sub(J.elbow, J.shoulder), foreRest = sub(J.wrist, J.elbow);
     const swing = quatMultiply(quatBetween(unit(rotate(girdle, upperRest)), upper), girdle);

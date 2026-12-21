@@ -8,7 +8,7 @@
 
 import { loadBodyFiles, fromBase64, muscleOfMesh, SILVER, CONTEXT, vec } from "./body-3d.js";
 import { BONES, JOINTS, HAND, GRIP, solvePose, writeBones, rotate, add, sub, scale, unit, length, dot, cross } from "../domain/body-rig.js";
-import { demoPhase, demoPose, demoSeconds } from "../domain/exercise-demos.js";
+import { demoPoseAt, demoSeconds } from "../domain/exercise-demos.js";
 
 const DEG = Math.PI / 180;
 const FOV = 28;
@@ -294,7 +294,7 @@ function createViewer(THREE, parts, lookup, follow) {
     });
   }
   function render() {
-    const pose = demoPose(demo, demoPhase(demo, seconds)), solved = solvePose(pose);
+    const pose = demoPoseAt(demo, seconds), solved = solvePose(pose);
     missed = solved.missed;
     writeBones(solved, shared.bones.value);
     for (const move of movers) move(solved.bones, pose, demo.rest);

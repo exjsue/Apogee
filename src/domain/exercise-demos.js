@@ -6,6 +6,8 @@
 // the time from rest to far and `back` the way back, with a short stop at each end. `via` bends the path of the hands
 // (added in full half way). `arc` names the point that the hands or the pelvis swing around, for what turns about a joint
 // (a curl about the elbows, a push-up about the toes): on a straight line between its ends the arm would fold on the way.
+// `sway` does for the body what `via` does for the hands: what a trunk does on the way, such as leaning back a little to let
+// the bar pass the face. `lowers: true` when the way out lets the weight down (for the breathing).
 // Everything not named in `far` stays as in `rest`. What one side does differently is in `other` (body-rig.js); `rest`
 // must name it for `far` to change it.
 //
@@ -47,14 +49,15 @@ export const DEMOS = Object.freeze({
   Dumbbell_Bench_Press: {
     rest: {
       pelvis: { at: [0, 0.625, 0], pitch: -90 }, spine: -5, chest: -5, neck: 10, head: 4, shrug: -4, protract: -8,
-      hand: { at: [0.215, 1.228, -0.5], bar: [-1, 0, 0.12], palm: [0.12, 0, 1] }, elbow: [0.9, -0.25, 0.45],
+      hand: { at: [0.215, 1.228, -0.5], bar: [-1, 0, 0.12], palm: [0.12, 0, 1], free: true }, upright: 1, elbow: [0.9, -0.25, 0.45],
       foot: { at: [0.23, 0.105, 0.4], turn: 14 }, knee: [0.25, 1, 0.3],
     },
     far: {
-      protract: -16,
-      hand: { at: [0.475, 0.885, -0.32], bar: [-1, 0.05, 0.4], palm: [0.4, 0, 1] }, elbow: [0.6, -1, 0.5],
+      chest: -8, neck: 12, protract: -16,
+      hand: { at: [0.475, 0.86, -0.37], bar: [-1, 0.05, 0.4], palm: [0.4, 0, 1] }, elbow: [0.6, -1, 0.5],
     },
     via: [0.05, 0, 0],
+    lowers: true,
     time: { out: 1.9, back: 1.2 },
     view: { yaw: -52, tilt: 16, centre: [0, 0.62, -0.12], width: 1.9, height: 1.75 },
     equipment: [
@@ -81,6 +84,7 @@ export const DEMOS = Object.freeze({
       foot: { at: [0.19, 0.105, -0.05], turn: 18 }, knee: [0.3, 0, 1],
     },
     far: { pelvis: { at: [0, 0.42, -0.27], pitch: 42 }, spine: 3, chest: 0, neck: -18, head: -12, knee: [0.42, 0, 1] },
+    lowers: true,
     time: { out: 1.9, back: 1.3 },
     view: { yaw: -38, tilt: 8, centre: [0, 0.98, -0.02], width: 2.1, height: 2.3 },
     equipment: [
@@ -103,11 +107,11 @@ export const DEMOS = Object.freeze({
   "seed-lat-pulldown": {
     rest: {
       pelvis: { at: [0, 0.6, 0], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 24, protract: 4,
-      hand: { at: [0.42, 1.855, 0.17], bar: [-1, 0, 0], palm: [0, 0.1, 1] }, elbow: [1, -0.4, 0.25],
+      hand: { at: [0.42, 1.855, 0.17], bar: [-1, 0, 0], palm: [0, 0.1, 1], free: true }, upright: 1, elbow: [1, -0.4, 0.4],
       foot: { at: [0.17, 0.105, 0.42], turn: 10 }, knee: [0.15, 1, 0.4],
     },
     far: {
-      shrug: -6, protract: -6,
+      chest: -4, neck: 2, shrug: -6, protract: -6,
       hand: { at: [0.42, 1.335, 0.19], bar: [-1, 0, 0], palm: [0, 0.1, 1] }, elbow: [0.35, -1, 0.1],
     },
     time: { out: 1.2, back: 1.9 },
@@ -144,13 +148,14 @@ export const DEMOS = Object.freeze({
   "seed-barbell-bench-press": {
     rest: {
       pelvis: { at: [0, 0.625, 0], pitch: -90 }, spine: -5, chest: -5, neck: 10, head: 4, shrug: -4, protract: -8,
-      hand: { at: [0.39, 1.21, -0.5], bar: [-1, 0, 0], palm: [0, 0, 1] }, elbow: [0.9, -0.25, 0.45],
+      hand: { at: [0.41, 1.2, -0.5], bar: [-1, 0, 0], palm: [0, 0, 1], free: true }, upright: 1, elbow: [0.9, -0.25, 0.45],
       foot: { at: [0.23, 0.105, 0.4], turn: 14 }, knee: [0.25, 1, 0.3],
     },
     far: {
-      protract: -16,
-      hand: { at: [0.39, 0.782, -0.34], bar: [-1, 0, 0], palm: [0, 0, 1] }, elbow: [0.4, -1, 0.6],
+      chest: -8, neck: 12, protract: -16,
+      hand: { at: [0.41, 0.788, -0.39], bar: [-1, 0, 0], palm: [0, 0, 1] }, elbow: [0.4, -1, 0.6],
     },
+    lowers: true,
     time: { out: 1.9, back: 1.2 },
     view: { yaw: -52, tilt: 16, centre: [0, 0.62, -0.12], width: 2.4, height: 1.9 },
     equipment: [
@@ -178,14 +183,15 @@ export const DEMOS = Object.freeze({
   "seed-overhead-press": {
     rest: {
       pelvis: { at: [0, 1.03, -0.03], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 4, protract: 0,
-      hand: { at: [0.28, 1.58, 0.1], bar: [-1, 0, 0], palm: [0, 0.2, 1] }, elbow: [0.5, -1, 0.9],
+      hand: { at: [0.39, 1.58, 0.1], bar: [-1, 0, 0], palm: [0, 0.2, 1], free: true }, upright: 1, elbow: [0.6, -0.4, 1],
       foot: { at: [0.13, 0.105, -0.052], turn: 8 }, knee: [0, 0, 1],
     },
     far: {
       shrug: 22, neck: -4,
-      hand: { at: [0.28, 2.33, -0.05], bar: [-1, 0, 0], palm: [0, 0.2, 1] }, elbow: [1, -1, 0.3],
+      hand: { at: [0.39, 2.3, -0.05], bar: [-1, 0, 0], palm: [0, 0.2, 1] }, elbow: [1, -0.4, 0.5],
     },
-    via: [0, 0, 0.1],
+    via: [0, 0, 0.06],
+    sway: { pelvis: { at: [0, -0.006, 0.014] }, chest: -4, neck: -7, head: -5 },
     time: { out: 1.8, back: 1.5 },
     view: { yaw: -40, tilt: 8, centre: [0, 1.22, 0], width: 1.9, height: 2.9 },
     equipment: [
@@ -204,13 +210,14 @@ export const DEMOS = Object.freeze({
   },
   "seed-dumbbell-curl": {
     rest: {
-      pelvis: { at: [0, 1.03, -0.03], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+      pelvis: { at: [0, 1.018, -0.03], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
       hand: { at: [0.33, 0.85, -0.01], bar: [1, 0, 0], palm: [0, 0, 1] }, elbow: [0.3, -1, -0.2],
       foot: { at: [0.13, 0.105, -0.052], turn: 8 }, knee: [0, 0, 1],
     },
     far: {
       hand: { at: [0.31, 1.52, 0.17], bar: [1, 0, 0], palm: [0, 0.57, -0.82] }, elbow: [0.3, -1, -0.2],
     },
+    sway: { pelvis: { at: [0, -0.004, 0.006] }, chest: -1.5, neck: 1 },
     arc: { hand: [0.285, 1.215, -0.04] },
     time: { out: 1.3, back: 2.0 },
     view: { yaw: -35, tilt: 8, centre: [0, 1.0, 0.05], width: 1.7, height: 2.2 },
@@ -225,12 +232,14 @@ export const DEMOS = Object.freeze({
   },
   "seed-triceps-pushdown": {
     rest: {
-      pelvis: { at: [0, 1.02, -0.07], pitch: 8 }, spine: 0, chest: 0, neck: -4, head: -2, shrug: 0, protract: 0,
-      hand: { at: [0.17, 1.28, 0.385], bar: [-1, 0, 0], palm: [0, -0.96, 0.28] }, elbow: [0.3, -1, -0.3],
-      foot: { at: [0.13, 0.105, -0.052], turn: 8 }, knee: [0, 0, 1],
+      pelvis: { at: [0, 1.0, -0.075], pitch: 7 }, spine: 0, chest: 0, neck: -4, head: -2, shrug: 0, protract: 0,
+      hand: { at: [0.17, 1.28, 0.385], bar: [-1, 0, 0], palm: [0, -0.96, 0.28], free: true }, elbow: [0.3, -1, -0.3],
+      foot: { at: [0.12, 0.105, 0.05], turn: 8 }, knee: [0, 0, 1],
+      other: { foot: { at: [0.13, 0.105, -0.17], turn: 14 } },
     },
     far: {
-      hand: { at: [0.17, 0.845, 0.12], bar: [-1, 0, 0], palm: [0, 0, -1] }, elbow: [0.3, -1, -0.3],
+      pelvis: { at: [0, 0.98, -0.095], pitch: 14 }, chest: 4, neck: -9, head: -4,
+      hand: { at: [0.17, 0.835, 0.12], bar: [-1, 0, 0], palm: [0, 0, -1] }, elbow: [0.3, -1, -0.3],
     },
     arc: { hand: [0.285, 1.2, 0.03] },
     time: { out: 1.2, back: 1.8 },
@@ -241,22 +250,22 @@ export const DEMOS = Object.freeze({
       ...tower({ z: 0.85, height: 2.3, pulley: 2.24, reach: 0.38 }),
     ],
     steps: [
-      "Stand close to a high cable, leaning forward a little, and hold the bar with your palms down.",
+      "Stand close to a high cable, one foot a little ahead of the other and leaning forward slightly, and hold the bar with your palms down.",
       "Start with your forearms just above level.",
       "Keep your elbows next to your sides and pointing down. They shouldn't move forward or back.",
       "Push the bar down until your arms are completely straight, and squeeze your triceps.",
       "Let the bar rise under control to where you started, without your elbows drifting forward.",
-      "Keep your shoulders down and still. Only your forearms move.",
+      "Keep your shoulders down. Your body gives a little as you push, but only your forearms move the bar.",
     ],
   },
   "seed-dumbbell-lateral-raise": {
     rest: {
-      pelvis: { at: [0, 1.03, -0.03], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
-      hand: { at: [0.31, 0.87, 0.06], bar: [0, 0, 1], palm: [-1, 0, 0] }, elbow: [0.4, 0, -1],
+      pelvis: { at: [0, 1.018, -0.03], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+      hand: { at: [0.31, 0.87, 0.06], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.4, 0, -1],
       foot: { at: [0.13, 0.105, -0.052], turn: 8 }, knee: [0, 0, 1],
     },
     far: {
-      shrug: 6,
+      pelvis: { at: [0, 1.01, -0.026], pitch: 3 }, chest: -3, neck: 1, shrug: 6,
       hand: { at: [0.912, 1.55, 0.13], bar: [-0.2, 0, 1], palm: [0, -1, 0] }, elbow: [0.2, 0.3, -1],
     },
     arc: { hand: [0.24, 1.55, -0.04] },
@@ -276,8 +285,8 @@ export const DEMOS = Object.freeze({
   },
   "seed-pull-up": {
     rest: {
-      pelvis: { at: [0, 1.197, -0.03], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 14, protract: 0,
-      hand: { at: [0.4, 2.45, -0.04], bar: [-1, 0, 0], palm: [0, 0, 1] }, elbow: [0.8, -0.2, -0.5],
+      pelvis: { at: [0, 1.207, -0.03], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 14, protract: 0,
+      hand: { at: [0.43, 2.45, -0.04], bar: [-1, 0, 0], palm: [0, 0, 1], free: true }, upright: 1, elbow: [0.8, -0.4, 0.4],
       foot: { at: [0.07, 0.46, -0.3], turn: 8 }, knee: [0, 0, 1],
     },
     far: {
@@ -302,15 +311,16 @@ export const DEMOS = Object.freeze({
   },
   Pushups: {
     rest: {
-      pelvis: { at: [0, 0.505, 0.025], pitch: 70 }, spine: 0, chest: 0, neck: -6, head: -4, shrug: 0, protract: 10, grip: 0,
-      hand: { at: [0.27, 0.037, 0.5], bar: [-1, 0, 0], palm: [0, -1, 0] }, elbow: [0.6, 0.3, -1],
-      foot: { at: [0.133, 0.21, -0.85], pitch: 60 }, knee: [0, 0.2, 1],
+      pelvis: { at: [0, 0.474, 0.034], pitch: 70 }, spine: 0, chest: 0, neck: -6, head: -4, shrug: 0, protract: 10, grip: 0,
+      hand: { at: [0.35, 0.037, 0.47], bar: [-1, 0, 0], palm: [0, -1, 0] }, upright: -1, elbow: [0.6, 0.3, -1],
+      foot: { at: [0.133, 0.21, -0.85], pitch: 60 }, knee: [0, -1, 0.2],
     },
     far: {
-      pelvis: { at: [0, 0.268, 0.071], pitch: 85 }, protract: -4,
+      pelvis: { at: [0, 0.266, 0.071], pitch: 85 }, protract: -4,
       elbow: [0.7, 0.4, -1],
     },
     arc: { pelvis: [0, 0.21, -0.85] },
+    lowers: true,
     time: { out: 1.8, back: 1.2 },
     view: { yaw: -75, tilt: 10, centre: [0, 0.45, -0.15], width: 2.7, height: 1.3 },
     equipment: [
@@ -327,14 +337,15 @@ export const DEMOS = Object.freeze({
   Split_Squat_with_Dumbbells: {
     rest: {
       pelvis: { at: [0, 0.86, -0.08], pitch: 8 }, spine: 0, chest: 0, neck: -4, head: -2, shrug: 0, protract: 0,
-      hand: { at: [0.33, 0.675, 0], bar: [0, 0, 1], palm: [-1, 0, 0] }, elbow: [0.5, -1, -0.3],
+      hand: { at: [0.33, 0.684, 0], bar: [0, 0, 1], palm: [-1, 0, 0] }, elbow: [0.5, -1, -0.3],
       foot: { at: [0.12, 0.105, 0.36], turn: 8 }, knee: [0.2, 0, 1],
       other: { foot: { at: [0.12, 0.66, -0.66], pitch: 65 }, knee: [0, -1, 0] },
     },
     far: {
       pelvis: { at: [0, 0.55, -0.05], pitch: 14 },
-      hand: { at: [0.33, 0.355, 0.06], bar: [0, 0, 1], palm: [-1, 0, 0] },
+      hand: { at: [0.33, 0.364, 0.06], bar: [0, 0, 1], palm: [-1, 0, 0] },
     },
+    lowers: true,
     time: { out: 1.9, back: 1.2 },
     view: { yaw: -80, tilt: 8, centre: [0, 0.75, -0.1], width: 2.5, height: 2.0 },
     equipment: [
@@ -357,14 +368,15 @@ export const DEMOS = Object.freeze({
   "seed-romanian-deadlift": {
     rest: {
       pelvis: { at: [0, 1.015, -0.04], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
-      hand: { at: [0.3, 0.86, 0.11], bar: [-1, 0, 0], palm: [0, 0, -1] }, elbow: [0.3, -1, -0.3],
+      hand: { at: [0.3, 0.86, 0.11], bar: [-1, 0, 0], palm: [0, 0, -1], free: true }, elbow: [0.3, -1, -0.3],
       foot: { at: [0.12, 0.105, -0.05], turn: 8 }, knee: [0, 0, 1],
     },
     far: {
       pelvis: { at: [0, 0.95, -0.29], pitch: 70 }, neck: -14, head: -8,
-      hand: { at: [0.3, 0.445, 0.13], bar: [-1, 0, 0], palm: [0, 0, -1] },
+      spine: 2, hand: { at: [0.3, 0.445, 0.045], bar: [-1, 0, 0], palm: [0, 0, -1] },
     },
     via: [0, 0.065, 0],
+    lowers: true,
     time: { out: 2.0, back: 1.6 },
     view: { yaw: -112, tilt: 8, centre: [0, 0.95, 0], width: 1.9, height: 2.3 },
     equipment: [
@@ -384,11 +396,11 @@ export const DEMOS = Object.freeze({
   Seated_Cable_Rows: {
     rest: {
       pelvis: { at: [0, 0.52, -0.25], pitch: 8 }, spine: 0, chest: 0, neck: -4, head: -2, shrug: 2, protract: 10,
-      hand: { at: [0.075, 0.9, 0.52], bar: [0, 1, 0], palm: [-1, 0, 0] }, elbow: [1, -0.5, 0],
+      hand: { at: [0.075, 0.9, 0.503], bar: [0, 1, 0], palm: [-1, 0, 0], free: true }, elbow: [1, -0.5, 0],
       foot: { at: [0.13, 0.25, 0.57], pitch: -75, turn: 4 }, knee: [0, 1, 0.3],
     },
     far: {
-      pelvis: { pitch: 0 }, spine: 0, protract: -12, shrug: -4,
+      pelvis: { pitch: 0 }, chest: -3, neck: -2, protract: -12, shrug: -4,
       hand: { at: [0.1, 0.8, -0.08], bar: [0, 1, 0], palm: [-1, 0, 0] }, elbow: [1, 0, -1],
     },
     time: { out: 1.2, back: 2.0 },
@@ -452,13 +464,36 @@ function around(centre, a, b, k) {
 
 // The pose `k` of the way from rest to far, for solvePose.
 export function demoPose(demo, k) {
-  const { rest, far, via, arc } = demo;
+  const { rest, far, via, arc, sway } = demo;
   const pose = between(rest, far, k);
   if (arc?.pelvis !== undefined) pose.pelvis.at = around(arc.pelvis, rest.pelvis.at, far.pelvis.at, k);
   if (arc?.hand !== undefined) {
     pose.hand.at = around(arc.hand, rest.hand.at, far.hand.at, k);
     for (const way of ["bar", "palm"]) pose.hand[way] = around([0, 0, 0], rest.hand[way], far.hand[way], k);
   }
-  if (via !== undefined) pose.hand.at = pose.hand.at.map((x, i) => x + 4 * k * (1 - k) * via[i]);
+  const middle = 4 * k * (1 - k);
+  if (via !== undefined) pose.hand.at = add(pose.hand.at, scale(via, middle));
+  if (sway !== undefined) for (const [name, by] of Object.entries(sway)) {
+    if (name === "pelvis") pose.pelvis = { at: add(pose.pelvis.at, scale(by.at ?? [0, 0, 0], middle)), pitch: pose.pelvis.pitch + (by.pitch ?? 0) * middle };
+    else pose[name] = (pose[name] ?? 0) + by * middle;
+  }
+  return pose;
+}
+
+// The pose `seconds` into the exercise, alive: the trunk and head follow the arms and legs a moment later, and the figure
+// breathes, in on the way that lets the weight down and out on the way that moves it. Hands and feet stay where they are.
+const LAG = 0.1, FOLLOWS = ["spine", "chest", "neck", "head", "protract"];
+export function demoPoseAt(demo, seconds) {
+  const pose = demoPose(demo, demoPhase(demo, seconds)), later = demoPose(demo, demoPhase(demo, seconds - LAG));
+  for (const name of FOLLOWS) pose[name] = later[name];
+  const total = demoSeconds(demo), { out } = demo.time;
+  const share = (((seconds % total) + total) % total);
+  const first = share < out + HOLD.far; // breath: 1 full, 0 empty, over the two halves of a repetition
+  const part = first ? share / (out + HOLD.far) : (share - out - HOLD.far) / (total - out - HOLD.far);
+  const wave = (1 - Math.cos(Math.PI * part)) / 2;
+  const full = first === (demo.lowers === true) ? wave : 1 - wave;
+  pose.chest -= 2.2 * full;
+  pose.neck += 1.6 * full;
+  pose.shrug += 1.5 * full;
   return pose;
 }
