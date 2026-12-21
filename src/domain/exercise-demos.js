@@ -11,6 +11,9 @@
 // each hand, along what it holds), "chest" (moves with the ribcage, placed at rest) or "stack" (rises as the hands go
 // down). Nothing named: it stands still.
 //
+// Form: each exercise is researched before its demo is built, and shows the best form found, with John's own choice first
+// where sources differ. The findings and their sources are in the Hypertrophy Evidence Reference, "Exercise form".
+//
 // Lengths: the body is 2 tall, so 1 is about 90 cm.
 
 const dumbbell = [
@@ -29,7 +32,7 @@ export const DEMOS = Object.freeze({
     },
     far: {
       protract: -16,
-      hand: { at: [0.5, 0.93, -0.38], bar: [-1, 0.05, 0.3], palm: [0.3, 0, 1] }, elbow: [0.8, -0.5, 0.5],
+      hand: { at: [0.475, 0.885, -0.32], bar: [-1, 0.05, 0.4], palm: [0.4, 0, 1] }, elbow: [0.6, -1, 0.5],
     },
     via: [0.05, 0, 0],
     time: { out: 1.9, back: 1.2 },
@@ -46,7 +49,7 @@ export const DEMOS = Object.freeze({
     steps: [
       "Lie on a flat bench with your feet flat on the floor and a dumbbell in each hand, held over your shoulders.",
       "Pull your shoulder blades back and down, and keep them there for the whole set.",
-      "Lower the dumbbells slowly to the sides of your chest. Keep your elbows at about 45 to 60 degrees from your body, not straight out.",
+      "Lower the dumbbells slowly until they are level with your chest and you feel a stretch across it. Keep your elbows at about 45 to 60 degrees from your body, not straight out.",
       "Keep your forearms upright, so that each dumbbell stays over its elbow.",
       "Press up and slightly in until your arms are straight, without knocking the dumbbells together.",
     ],
@@ -57,7 +60,7 @@ export const DEMOS = Object.freeze({
       hand: { at: [0.45, 1.58, -0.163], bar: [-1, 0, 0], palm: [0, -0.25, 1], frame: "chest" }, elbow: [0.15, -1, -0.5],
       foot: { at: [0.19, 0.105, -0.05], turn: 18 }, knee: [0.3, 0, 1],
     },
-    far: { pelvis: { at: [0, 0.5, -0.31], pitch: 42 }, spine: 3, chest: 0, neck: -18, head: -12, knee: [0.42, 0, 1] },
+    far: { pelvis: { at: [0, 0.42, -0.27], pitch: 42 }, spine: 3, chest: 0, neck: -18, head: -12, knee: [0.42, 0, 1] },
     time: { out: 1.9, back: 1.3 },
     view: { yaw: -38, tilt: 8, centre: [0, 0.98, -0.02], width: 2.1, height: 2.3 },
     equipment: [
@@ -71,26 +74,26 @@ export const DEMOS = Object.freeze({
       "Stand with your feet about shoulder width apart and your toes turned out a little.",
       "Take a breath and tighten your middle, then sit down and back, bending your hips and knees together.",
       "Keep your whole foot on the floor and your knees in line with your toes.",
-      "Go down until your thighs are about level with the floor, or as deep as you can with a flat back.",
+      "Go down until your hips are just below your knees, or as deep as you can with a flat back and your heels down.",
       "Drive up through the middle of your feet until you stand tall.",
     ],
   },
   "seed-lat-pulldown": {
     rest: {
-      pelvis: { at: [0, 0.6, 0], pitch: -4 }, spine: 0, chest: 0, neck: -4, head: -6, shrug: 24, protract: 4,
-      hand: { at: [0.44, 1.85, 0.1], bar: [-1, 0, 0], palm: [0, 0.1, 1] }, elbow: [1, -0.4, 0.25],
+      pelvis: { at: [0, 0.6, 0], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 24, protract: 4,
+      hand: { at: [0.42, 1.855, 0.17], bar: [-1, 0, 0], palm: [0, 0.1, 1] }, elbow: [1, -0.4, 0.25],
       foot: { at: [0.17, 0.105, 0.42], turn: 10 }, knee: [0.15, 1, 0.4],
     },
     far: {
-      pelvis: { pitch: -13 }, chest: -6, neck: 0, head: -4, shrug: -6, protract: -14,
-      hand: { at: [0.44, 1.1, 0.13], bar: [-1, 0, 0], palm: [0, 0.2, 1] }, elbow: [0.5, -1, -0.15],
+      shrug: -6, protract: -6,
+      hand: { at: [0.42, 1.335, 0.19], bar: [-1, 0, 0], palm: [0, 0.1, 1] }, elbow: [0.35, -1, 0.1],
     },
     time: { out: 1.2, back: 1.9 },
     view: { yaw: 148, tilt: 10, centre: [0, 1.13, 0.12], width: 1.7, height: 2.5 },
     equipment: [
       { shape: "tube", radius: 0.014, length: 0.84, on: "hands", colour: "steel" },
       ...both({ shape: "tube", radius: 0.014, length: 0.2, at: [0.51, -0.035, 0], turn: -20, on: "hands", colour: "steel" }),
-      { shape: "cable", radius: 0.006, from: [0, 2.24, 0.12], on: "hands", colour: "steel" },
+      { shape: "cable", radius: 0.006, from: [0, 2.24, 0.18], on: "hands", colour: "steel" },
       { shape: "box", size: [0.36, 0.07, 0.36], at: [0, 0.455, -0.03], colour: "pad" },
       { shape: "box", size: [0.07, 0.42, 0.07], at: [0, 0.21, -0.03], colour: "frame" },
       { shape: "box", size: [0.07, 0.05, 0.9], at: [0, 0.025, 0.4], colour: "frame" },
@@ -100,7 +103,7 @@ export const DEMOS = Object.freeze({
       ...both({ shape: "box", size: [0.06, 2.3, 0.08], at: [0.27, 1.15, 0.86], colour: "frame" }),
       { shape: "box", size: [0.6, 0.07, 0.08], at: [0, 2.3, 0.86], colour: "frame" },
       { shape: "box", size: [0.07, 0.06, 0.82], at: [0, 2.3, 0.49], colour: "frame" },
-      { shape: "tube", radius: 0.05, length: 0.03, at: [0, 2.24, 0.17], colour: "steel" },
+      { shape: "tube", radius: 0.05, length: 0.03, at: [0, 2.24, 0.23], colour: "steel" },
       { shape: "box", size: [0.6, 0.05, 0.1], at: [0, 0.025, 0.86], colour: "frame" },
       ...both({ shape: "tube", radius: 0.009, length: 2.25, at: [0.1, 1.15, 0.86], turn: 90, colour: "steel" }),
       ...Array.from({ length: 5 }, (_, i) => ({ shape: "box", size: [0.3, 0.045, 0.12], at: [0, 0.3 + i * 0.05, 0.86], on: "stack", colour: "iron" })),
@@ -108,9 +111,9 @@ export const DEMOS = Object.freeze({
     ],
     steps: [
       "Sit with your thighs under the pads and hold the bar a little wider than your shoulders, palms facing away.",
-      "Start with your arms straight and your chest up. Lean back slightly and stay there.",
-      "Pull your shoulder blades down first, then bring your elbows down towards your sides.",
-      "Bring the bar to your upper chest, never behind your neck.",
+      "Sit fully upright with your arms straight. Stay upright for the whole set, without leaning back.",
+      "Pull your elbows down towards your sides, keeping them under your hands.",
+      "Stop when the bar is level with your chin, or your neck at the lowest. Always bring it down in front of you, never behind your neck.",
       "Let the bar rise slowly until your arms are straight and you feel the stretch along your sides.",
     ],
   },

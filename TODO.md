@@ -166,7 +166,7 @@
 
 ## Exercise demos and exercise info (added 2026-12-21)
 - [ ] 3D demos, step 1: the three-exercise test ("How to do it" in the three-dot menu). **Verify on iPhone:** the shoulders, hips and elbows up close, whether it runs smoothly, turning and zooming, pulling the sheet down, and that the Body tab still works after a demo was open (two WebGL contexts).
-- [ ] The form in each demo and its written steps were written by Claude from general knowledge, not taken from a source: someone who lifts should look at each one before it ships.
+- Rule (John, 2026-12-21): a demo shows the most optimal form. Before an exercise's demo is built, its form is researched and the findings go in the Hypertrophy Evidence Reference, section "Exercise form", with study evidence kept apart from biomechanics and coaching opinion. Done for the first three; the rest go with their batch.
 - [ ] 3D demos, step 2, if the test passes: the 170 exercises in common-exercises.js, then the rest family by family, stretches last. An exercise without a demo shows no row. Needed first: poses that differ left and right (lunges, one-arm work), a body that lies face down or hangs, and shared equipment.
 - [ ] Later (John, 2026-12-21): the demo's sheet gets tabs, as in Strong (About, History, Charts, Records): the demo and steps, this exercise's past sets, its estimated 1RM graph (now only in the Body tab) and its records.
 - [ ] Later (John, 2026-12-21): a place that lists all exercises, with the ones you do, each opening that same sheet. Decide whether it is a fifth tab.

@@ -1840,8 +1840,8 @@ button.menu-item { width: 100%; text-align: left; background: transparent; borde
 .demo-stage button.demo-control[hidden] { display: none; }
 .demo-muscles { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 14px; }
 .demo-muscle { margin: 0; }
-.demo-muscle::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: #e5702c; }
-.demo-muscle--helps::before { background: #e3b778; }
+.demo-muscle::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: #f0664f; }
+.demo-muscle--helps::before { background: #f2afa3; }
 .demo-steps { margin: 0; padding-left: 1.5rem; list-style: decimal; }
 .demo-steps li::marker { color: var(--muted); }
 .demo-steps li { margin-bottom: 10px; line-height: 1.45; }
