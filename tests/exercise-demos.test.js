@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import zlib from "node:zlib";
 import { DEMOS, demoPhase, demoPose, demoPoseAt, demoSeconds } from "../src/domain/exercise-demos.js";
-import { BONES, LIMBS, solvePose, writeBones, sub, length } from "../src/domain/body-rig.js";
+import { BONES, LIMBS, solvePose, writeBones, sub, dot, rotate, length } from "../src/domain/body-rig.js";
 import { SEED_EXERCISES } from "../src/domain/seed.js";
 import { CATALOG } from "../src/catalog/catalog.js";
 import { RIG_POINTS, RIG_DEFLATED_BASE64 } from "../assets/body/body-rig.js";
@@ -103,5 +103,14 @@ test("demos: breathing and body movement never pull a hand or foot off what it h
     }
     const [end, start] = [total - 1e-4, total].map((seconds) => solvePose(demoPoseAt(demo, seconds)).bones);
     for (const name of BONES) assert.ok(length(sub(end[name].to, start[name].to)) < 0.001, `${id}: ${name} jumps when it repeats`);
+  }
+});
+
+test("demos: at the bottom of a bench press and a push-up the elbows are as far from the body as the steps say", () => {
+  for (const [id, least, most] of [["Dumbbell_Bench_Press", 45, 60], ["seed-barbell-bench-press", 45, 60], ["Pushups", 40, 50]]) {
+    const { bones } = solvePose(demoPose(DEMOS[id], 1));
+    const arm = sub(bones["foreSwing.l"].to, bones["armSwing.l"].to), down = rotate(bones.chest.turn, [0, -1, 0]);
+    const angle = Math.acos(dot(arm, down) / length(arm)) * 180 / Math.PI;
+    assert.ok(angle >= least && angle <= most, `${id}: ${angle.toFixed(0)} degrees`);
   }
 });

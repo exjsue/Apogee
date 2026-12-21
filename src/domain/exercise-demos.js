@@ -54,7 +54,7 @@ export const DEMOS = Object.freeze({
     },
     far: {
       chest: -8, neck: 12, protract: -16,
-      hand: { at: [0.475, 0.86, -0.37], bar: [-1, 0.05, 0.4], palm: [0.4, 0, 1] }, elbow: [0.6, -1, 0.5],
+      hand: { at: [0.455, 0.86, -0.35], bar: [-1, 0.05, 0.4], palm: [0.4, 0, 1] }, elbow: [0, -0.3, 1],
     },
     via: [0.05, 0, 0],
     lowers: true,
@@ -148,12 +148,12 @@ export const DEMOS = Object.freeze({
   "seed-barbell-bench-press": {
     rest: {
       pelvis: { at: [0, 0.625, 0], pitch: -90 }, spine: -5, chest: -5, neck: 10, head: 4, shrug: -4, protract: -8,
-      hand: { at: [0.41, 1.2, -0.5], bar: [-1, 0, 0], palm: [0, 0, 1], free: true }, upright: 1, elbow: [0.9, -0.25, 0.45],
+      hand: { at: [0.4, 1.2, -0.5], bar: [-1, 0, 0], palm: [0, 0, 1], free: true }, upright: 1, elbow: [0.9, -0.25, 0.45],
       foot: { at: [0.23, 0.105, 0.4], turn: 14 }, knee: [0.25, 1, 0.3],
     },
     far: {
       chest: -8, neck: 12, protract: -16,
-      hand: { at: [0.41, 0.788, -0.39], bar: [-1, 0, 0], palm: [0, 0, 1] }, elbow: [0.4, -1, 0.6],
+      hand: { at: [0.4, 0.788, -0.385], bar: [-1, 0, 0], palm: [0, 0, 1] }, elbow: [0, -0.3, 1],
     },
     lowers: true,
     time: { out: 1.9, back: 1.2 },
@@ -312,12 +312,12 @@ export const DEMOS = Object.freeze({
   Pushups: {
     rest: {
       pelvis: { at: [0, 0.474, 0.034], pitch: 70 }, spine: 0, chest: 0, neck: -6, head: -4, shrug: 0, protract: 10, grip: 0,
-      hand: { at: [0.35, 0.037, 0.47], bar: [-1, 0, 0], palm: [0, -1, 0] }, upright: -1, elbow: [0.6, 0.3, -1],
+      hand: { at: [0.4, 0.037, 0.485], bar: [-1, 0, 0], palm: [0, -1, 0] }, upright: -1, elbow: [0.6, 0.3, -1],
       foot: { at: [0.133, 0.21, -0.85], pitch: 60 }, knee: [0, -1, 0.2],
     },
     far: {
       pelvis: { at: [0, 0.266, 0.071], pitch: 85 }, protract: -4,
-      elbow: [0.7, 0.4, -1],
+      elbow: [1, 0.3, -0.2],
     },
     arc: { pelvis: [0, 0.21, -0.85] },
     lowers: true,
