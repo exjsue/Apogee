@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.26",
+    date: "2026-12-21",
+    lines: [
+      "How to do it: a 3D demo you can turn and zoom, with the working muscles in color and written steps. It is the first row of the exercise's three-dot menu.",
+      "The first three: Dumbbell Bench Press, Barbell Back Squat and Lat Pulldown. More are on the way.",
+    ],
+  },
+  {
     version: "0.25",
     date: "2026-12-19",
     lines: [

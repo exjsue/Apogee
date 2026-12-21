@@ -15,6 +15,9 @@
 // Form: each exercise is researched before its demo is built, and shows the best form found, with John's own choice first
 // where sources differ. The findings and their sources are in the Hypertrophy Evidence Reference, "Exercise form".
 //
+// `warning`: one or two short sentences in a box above the steps, only for free-weight lifts where a mistake or a failed
+// rep can hurt you (not every exercise, or nobody reads them). Researched like the form.
+//
 // Lengths: the body is 2 tall, so 1 is about 90 cm.
 
 const dumbbell = [
@@ -37,7 +40,7 @@ export const DEMOS = Object.freeze({
     },
     via: [0.05, 0, 0],
     time: { out: 1.9, back: 1.2 },
-    view: { yaw: -52, tilt: 16, centre: [0, 0.62, -0.12], width: 1.5, height: 1.45 },
+    view: { yaw: -52, tilt: 16, centre: [0, 0.62, -0.12], width: 1.9, height: 1.75 },
     equipment: [
       ...dumbbell,
       { shape: "box", size: [0.3, 0.07, 1.22], at: [0, 0.463, -0.4], colour: "pad" },
@@ -71,13 +74,15 @@ export const DEMOS = Object.freeze({
       ...both({ shape: "tube", radius: 0.028, length: 0.3, at: [0.9, 1.58, -0.163], on: "chest", colour: "steel" }),
     ],
     steps: [
+      "Use a rack, with its safety bars just below your lowest point. If you can't get back up, lower the bar onto them.",
       "Rest the bar on your upper back, not on your neck. Hold it just outside your shoulders.",
       "Stand with your feet about shoulder width apart and your toes turned out a little.",
       "Take a breath and tighten your middle, then sit down and back, bending your hips and knees together.",
       "Keep your whole foot on the floor and your knees in line with your toes.",
-      "Go down until your hips are just below your knees, or as deep as you can with a flat back and your heels down.",
+      "Go only as deep as you can with your heels down and your back flat, and stop before either one gives. The goal is hips just below your knees.",
       "Drive up through the middle of your feet until you stand tall.",
     ],
+    warning: "Stop before your heels lift or your back rounds. Start with an empty bar.",
   },
   "seed-lat-pulldown": {
     rest: {

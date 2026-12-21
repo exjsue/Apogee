@@ -13,7 +13,7 @@ import { demoPhase, demoPose, demoSeconds } from "../domain/exercise-demos.js";
 const DEG = Math.PI / 180;
 const FOV = 28;
 const TILT_MAX = 85 * DEG, TILT_MIN = -10 * DEG; // from below there is only the floor to see
-const ZOOM_MAX = 4;
+const ZOOM_MIN = 0.6, ZOOM_MAX = 4; // 1: the view the demo opens with
 // As in the Body tab.
 const DRAG_RADIANS_PER_PX = 0.012, DRAG_TILT_PER_PX = 0.008, TILT_DEAD = 0.4, DPR_CAP = 3;
 const WORKING = "F0664F", HELPS = "F2AFA3"; // not one of the Body tab's three status colours: here a colour says "works", not "how much"
@@ -340,8 +340,8 @@ function createViewer(THREE, parts, lookup, follow) {
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (spread !== null) {
       const f = fingers();
-      view.zoom = Math.max(1, Math.min(ZOOM_MAX, spread.zoom * f.apart / spread.apart));
-      const room = view.zoom - 1; // the picture never leaves an empty edge
+      view.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, spread.zoom * f.apart / spread.apart));
+      const room = Math.abs(view.zoom - 1); // closer: the picture never leaves an empty edge; further away: it stays whole
       view.x = Math.max(-room, Math.min(room, f.x - spread.x * view.zoom));
       view.y = Math.max(-room, Math.min(room, f.y - spread.y * view.zoom));
     } else if (press !== null) {

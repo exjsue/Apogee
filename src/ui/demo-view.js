@@ -44,6 +44,9 @@ export function openDemo({ root, exercise, load, onClose }) {
       h("div", { class: "sheet-scroll demo-scroll" },
         stage,
         h("div", { class: "demo-muscles" }, muscle("works", "Works", exercise.primaryMuscles), muscle("helps", "Helps", exercise.secondaryMuscles)),
+        demo.warning === undefined ? null : h("div", { class: "demo-warning", role: "note" },
+          svgIcon("warning", { size: 22 }),
+          h("p", {}, h("strong", {}, "Warning"), demo.warning)),
         h("h3", {}, "How to do it"),
         h("ol", { class: "demo-steps" }, demo.steps.map((step) => h("li", {}, step))))));
   const backdrop = h("div", { class: "sheet-backdrop", "aria-hidden": "true", onClick: () => close() });
