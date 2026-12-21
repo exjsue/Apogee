@@ -71,7 +71,7 @@ export const JOINTS = Object.freeze({
 const J = JOINTS;
 // The hand's own directions at rest (it hangs with its palm to the front): along the knuckles towards the thumb, along
 // the fingers, and out of the palm.
-const HAND = (() => {
+export const HAND = (() => {
   const along = unit(sub(J.fingertips, J.knuckles));
   const thumbward = unit(without([0.91, 0, 0.41], along));
   return { along, thumbward, palm: cross(along, thumbward) };

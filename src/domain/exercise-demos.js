@@ -9,7 +9,8 @@
 // Equipment is a list of simple shapes: { shape: "box" | "tube", size, at, colour } where a tube lies along x unless
 // `axis` says otherwise. `on` ties it to something that moves: "hands" (the middle between both hands), "hand" (one in
 // each hand, along what it holds), "chest" (moves with the ribcage, placed at rest) or "stack" (rises as the hands go
-// down). Nothing named: it stands still.
+// down). Nothing named: it stands still. { shape: "straps" } is a pair of lifting straps, on the wrists and round the bar:
+// John wants them on the back exercises that are held by a bar or handle. Their written step says that they are optional.
 //
 // Form: each exercise is researched before its demo is built, and shows the best form found, with John's own choice first
 // where sources differ. The findings and their sources are in the Hypertrophy Evidence Reference, "Exercise form".
@@ -93,6 +94,7 @@ export const DEMOS = Object.freeze({
     equipment: [
       { shape: "tube", radius: 0.014, length: 0.84, on: "hands", colour: "steel" },
       ...both({ shape: "tube", radius: 0.014, length: 0.2, at: [0.51, -0.035, 0], turn: -20, on: "hands", colour: "steel" }),
+      { shape: "straps", colour: "strap" },
       { shape: "cable", radius: 0.006, from: [0, 2.24, 0.18], on: "hands", colour: "steel" },
       { shape: "box", size: [0.36, 0.07, 0.36], at: [0, 0.455, -0.03], colour: "pad" },
       { shape: "box", size: [0.07, 0.42, 0.07], at: [0, 0.21, -0.03], colour: "frame" },
@@ -115,6 +117,7 @@ export const DEMOS = Object.freeze({
       "Pull your elbows down towards your sides, keeping them under your hands.",
       "Stop when the bar is level with your chin, or your neck at the lowest. Always bring it down in front of you, never behind your neck.",
       "Let the bar rise slowly until your arms are straight and you feel the stretch along your sides.",
+      "Lifting straps, as shown, are optional. Use them if your grip gives out before your back does.",
     ],
   },
 });

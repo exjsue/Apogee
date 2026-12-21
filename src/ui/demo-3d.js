@@ -7,7 +7,7 @@
 // page and the page is shown. A drag turns and tilts, two fingers zoom and move, as in the Body tab.
 
 import { loadBodyFiles, fromBase64, muscleOfMesh, SILVER, CONTEXT, vec } from "./body-3d.js";
-import { BONES, solvePose, writeBones, rotate, add, sub, scale, unit, length, dot, cross } from "../domain/body-rig.js";
+import { BONES, JOINTS, HAND, GRIP, solvePose, writeBones, rotate, add, sub, scale, unit, length, dot, cross } from "../domain/body-rig.js";
 import { demoPhase, demoPose, demoSeconds } from "../domain/exercise-demos.js";
 
 const DEG = Math.PI / 180;
@@ -17,7 +17,7 @@ const ZOOM_MAX = 4;
 // As in the Body tab.
 const DRAG_RADIANS_PER_PX = 0.012, DRAG_TILT_PER_PX = 0.008, TILT_DEAD = 0.4, DPR_CAP = 3;
 const WORKING = "F0664F", HELPS = "F2AFA3"; // not one of the Body tab's three status colours: here a colour says "works", not "how much"
-const COLOURS = { steel: "A9AFB8", iron: "2A2D33", frame: "5A606A", pad: "1D1F23" };
+const COLOURS = { steel: "A9AFB8", iron: "2A2D33", frame: "5A606A", pad: "1D1F23", strap: "141518" };
 const SHADOW_SIZE = 256, SHADOW_SPAN = 1.5; // the floor shadow: texels, and how far it reaches from the middle
 
 let loading = null;
@@ -168,6 +168,35 @@ function createViewer(THREE, parts, lookup, follow) {
     }
     return finish(positions, normals, index);
   };
+  // A skin over a row of ellipses: each is [middle, one half axis, the other half axis].
+  const sweepGeometry = (rings) => {
+    const N = 24, positions = [], normals = [], index = [];
+    rings.forEach(([middle, a, b], k) => {
+      const wide = length(a), thick = length(b);
+      for (let i = 0; i <= N; i++) {
+        const [c, s] = [Math.cos(i / N * 2 * Math.PI), Math.sin(i / N * 2 * Math.PI)];
+        positions.push(...add(middle, add(scale(a, c), scale(b, s))));
+        normals.push(...unit(add(scale(a, c / wide ** 2), scale(b, s / thick ** 2))));
+        if (k > 0 && i < N) { const now = k * (N + 1) + i, was = now - N - 1; index.push(was, was + 1, now, was + 1, now + 1, now); }
+      }
+    });
+    return finish(positions, normals, index);
+  };
+  // Lifting straps: a padded cuff round the wrist, webbing over the heel of the hand, and its turns round the bar. Made
+  // on the resting body, then carried by the bones like the body itself.
+  const strapPieces = () => {
+    const fore = unit(sub(JOINTS.wrist, JOINTS.elbow)), wide = unit(sub([1, 0, 0], scale(fore, fore[0]))), deep = cross(fore, wide);
+    const cuff = [[-0.042, 0.03], [-0.04, 0.0375], [-0.034, 0.0395], [-0.004, 0.036], [0.003, 0.034], [0.005, 0.027]]
+      .map(([s, r]) => [add(JOINTS.wrist, add(scale(fore, s), scale(wide, -0.002))), scale(wide, r), scale(deep, r - 0.003)]);
+    const { along, thumbward, palm } = HAND;
+    const web = [[-0.012, 0.034], [0.012, 0.033], [0.05, 0.026], [0.09, 0.012]]
+      .map(([s, out]) => [add(JOINTS.wrist, add(scale(along, s), scale(palm, out))), scale(thumbward, 0.015), scale(palm, 0.003)]);
+    const turns = [];
+    for (let k = 0; k < 5; k++) for (const [s, r] of [[0, 0.0165], [0.003, 0.0205], [0.025, 0.0205], [0.028, 0.0165]]) {
+      turns.push([add(GRIP, scale(thumbward, -0.073 + k * 0.028 + s)), scale(along, r), scale(palm, r)]);
+    }
+    return [["foreTwist", cuff], ["hand", web], ["hand", turns]];
+  };
   function finish(positions, normals, index) {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(positions), 3));
@@ -181,7 +210,20 @@ function createViewer(THREE, parts, lookup, follow) {
     mesh.matrix.set(x[0], y[0], z[0], origin[0], x[1], y[1], z[1], origin[1], x[2], y[2], z[2], origin[2], 0, 0, 0, 1);
     mesh.matrixWorldNeedsUpdate = true;
   };
+  function addStraps(colour) {
+    for (const [bone, rings] of strapPieces()) for (const [side, way] of [["l", 1], ["r", -1]]) {
+      const mesh = new THREE.Mesh(sweepGeometry(rings), thingMaterial(COLOURS[colour]));
+      mesh.material.side = 2; // DoubleSide: its open ends, and the mirrored half
+      mesh.frustumCulled = false;
+      things.add(mesh);
+      movers.push((bones) => {
+        const { turn, from, to } = bones[`${bone}.${side}`];
+        place(mesh, rotate(turn, [way, 0, 0]), rotate(turn, [0, 1, 0]), rotate(turn, [0, 0, 1]), sub(to, rotate(turn, from)));
+      });
+    }
+  }
   function addThing(part) {
+    if (part.shape === "straps") return addStraps(part.colour);
     const make = () => {
       const mesh = new THREE.Mesh(part.shape === "box" ? boxGeometry(part.size) : tubeGeometry(part.radius, part.length ?? 1), thingMaterial(COLOURS[part.colour]));
       mesh.frustumCulled = false;
