@@ -12,6 +12,9 @@ import {
   formatRest, parseRestEntry, previewRestEntry, restToDigits, pieGeometry, isRunning, remainingSeconds, fractionRemaining,
 } from "../domain/rest-timer.js";
 import { pulse, showError } from "./motion.js";
+import { hasDemo } from "../domain/exercise-demos.js";
+import { openDemo } from "./demo-view.js";
+import { loadDemo3d } from "./demo-3d.js";
 
 // Runs an action; a failure becomes the message shown at the top of the view.
 export async function perform(ctx, action) {
@@ -520,6 +523,15 @@ function defaultRestEditor(ctx, block) {
   );
 }
 
+// Opens the exercise's 3D demo over the app and closes the menu under it; closing the demo puts focus on the three dots.
+async function showDemo(ctx, root, exerciseId) {
+  const log = ctx.state.log;
+  const exercise = (await ctx.services.logger.readExercises()).find(({ id }) => id === exerciseId);
+  log.menuExerciseId = null;
+  await ctx.rerender();
+  openDemo({ root, exercise, load: loadDemo3d, onClose: () => root.querySelector(`[data-action="exercise-menu"][data-exercise-id="${CSS.escape(exerciseId)}"]`)?.focus({ preventScroll: true }) });
+}
+
 // The exercise's name and its three-dot menu.
 function blockHeader(ctx, block, blocks, position) {
   const log = ctx.state.log;
@@ -573,6 +585,14 @@ function blockHeader(ctx, block, blocks, position) {
     const menu = h(
       "div",
       { class: "menu", role: "menu", "data-enter": `menu:${block.exerciseId}` },
+      hasDemo(block.exerciseId) ? button("How to do it", {
+        class: "menu-item",
+        role: "menuitem",
+        "data-action": "show-demo",
+        "data-exercise-id": block.exerciseId,
+        "aria-label": `How to do ${block.exerciseName}`,
+        onClick: (event) => showDemo(ctx, event.currentTarget.closest("#view").parentElement, block.exerciseId),
+      }) : null,
       moveExercise("up", position - 1),
       moveExercise("down", position + 1),
       button("Reorder sets", {

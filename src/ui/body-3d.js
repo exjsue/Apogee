@@ -154,10 +154,10 @@ export async function decodePng(bytes) {
 
 // Alloy README colours, sRGB hex; the shader mixes in linear RGB and encodes to sRGB once at the end.
 const STATUS_COLOURS = { under: "467ED0", in: "22B6A0", over: "A55E88" };
-const SILVER = "D2D7DE";
+export const SILVER = "D2D7DE";
 // Everything that is not a muscle to train (head, hands, feet, shins, joints, core): clearly darker than an untrained
 // muscle, so that nobody expects a tap on it to do something.
-const CONTEXT = "3E444D";
+export const CONTEXT = "3E444D";
 const STATUS_EDGE = 0.75; // the status share at a muscle's border; full from _FADE 1/6 in (the README's softer rim)
 const DIM = 0.855;
 const SILVER_FADE = 0.8; // with a muscle selected, the others fade this far to silver (and back on close)
@@ -212,11 +212,26 @@ const STANDARD = bezier(0.2, 0, 0, 1);
 const SMOOTH = bezier(0.4, 0, 0.2, 1);
 
 const linear = (hex) => hex.match(/../g).map((k) => { const x = parseInt(k, 16) / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
-const vec = (hex) => `vec3(${linear(hex).map((v) => v.toFixed(9)).join(", ")})`;
+export const vec = (hex) => `vec3(${linear(hex).map((v) => v.toFixed(9)).join(", ")})`;
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 // The selection outline's 12 taps on a circle of r device px, in top-left pixel coordinates, rounded as the reference
 // (id.cjs) rounds them; the shader flips y for WebGL's bottom-left fragment coordinates.
 const taps = (r) => Array.from({ length: 12 }, (_, k) => [Math.round(r * Math.cos(k * Math.PI / 6)), -Math.round(r * Math.sin(k * Math.PI / 6))]);
+
+// The files both 3D figures use (this one and the exercise demos, src/ui/demo-3d.js), loaded and read once.
+let files = null;
+export function loadBodyFiles() {
+  files ??= (async () => {
+    const [THREE, model, lighting] = await Promise.all([
+      import("../../vendor/three-bundle.min.js"), import("../../assets/body/body-alloy-glb.js"), import("../../assets/body/body-alloy-lighting.js"),
+    ]);
+    const parts = parseGlb(fromBase64(model.BODY_GLB_BASE64));
+    joinParts(parts, "traps", "neck");
+    return { THREE, parts, lookup: await decodePng(fromBase64(lighting.LIGHTING_PNG_BASE64)) };
+  })();
+  return files;
+}
+export const fromBase64 = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 
 let loading = null;
 let renderers = 0; // WebGL contexts made, for the tests: one for the app's lifetime
@@ -225,11 +240,8 @@ let renderers = 0; // WebGL contexts made, for the tests: one for the app's life
 // draws 2D.
 export function loadBody3d() {
   loading ??= (async () => {
-    const [THREE, model, lighting] = await Promise.all([
-      import("../../vendor/three-bundle.min.js"), import("../../assets/body/body-alloy-glb.js"), import("../../assets/body/body-alloy-lighting.js"),
-    ]);
-    const base64 = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
-    return createViewer(THREE, parseGlb(base64(model.BODY_GLB_BASE64)), await decodePng(base64(lighting.LIGHTING_PNG_BASE64)));
+    const { THREE, parts, lookup } = await loadBodyFiles();
+    return createViewer(THREE, parts, lookup);
   })();
   return loading;
 }
@@ -352,7 +364,6 @@ function createViewer(THREE, parts, lookup) {
   scene.add(stage);
   const body = new THREE.Group();
   scene.add(body);
-  joinParts(parts, "traps", "neck");
   const meshes = new Map(); // id -> mesh
   const codeOf = new Map(parts.map(({ id }, index) => [id, index + 1]));
   parts.forEach((part, index) => {

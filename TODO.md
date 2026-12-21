@@ -164,6 +164,16 @@
 - [ ] Sets with no reps (deferred, stored-data step, needs explicit approval with diffs per the 2026-10-23 decision): allow checking a set with weight and no reps (reps null), update requireReps, createWorkSet, import validation and the export format, decide on a schema version, then add volume and estimated-1RM with the exclusion of such sets. Until then checkSet and editSet refuse blank reps.
 - [ ] Focus the weight field when the set edit form opens (currently a second tap is needed on a phone). Try after a week of real use.
 
+## Exercise demos and exercise info (added 2026-12-21)
+- [ ] 3D demos, step 1: live with three exercises since 0.26 (John passed the look and the form in the preview). **Verify on iPhone, in the app:** zooming out, the Warning box on the squat, the shoulders, hips and elbows up close, whether it runs smoothly, turning and zooming, pulling the sheet down, and that the Body tab still works after a demo was open (two WebGL contexts).
+- Rule (John, 2026-12-21): a demo shows the most optimal form. Before an exercise's demo is built, its form is researched and the findings go in the Hypertrophy Evidence Reference, section "Exercise form", with study evidence kept apart from biomechanics and coaching opinion. Done for the first three; the rest go with their batch.
+- Rule (John, 2026-12-21): in the demos of back exercises held by a bar or handle (rows, pulldowns and the like) the figure wears lifting straps ({ shape: "straps" }), and a step says they are optional.
+- Rule (John, 2026-12-21): a free-weight compound where a mistake or a failed rep can hurt you (back squat now; later barbell bench press, deadlifts, overhead press and the like) gets a `warning`: one or two short sentences in the compact box above the steps, researched like the form. Machines and light lifts get none, so that it keeps its weight.
+- When the body model changes (assets/body/body-alloy-glb.js): the demos use the same file, but run node tools/build-body-rig.mjs afterwards and update its pin. If the proportions changed, first measure JOINTS in src/domain/body-rig.js again, then look at every demo (hands on the bar, feet on the floor, straps on the wrists).
+- [ ] 3D demos, step 2, if the test passes: the 170 exercises in common-exercises.js, then the rest family by family, stretches last. An exercise without a demo shows no row. Needed first: poses that differ left and right (lunges, one-arm work), a body that lies face down or hangs, and shared equipment.
+- [ ] Later (John, 2026-12-21): the demo's sheet gets tabs, as in Strong (About, History, Charts, Records): the demo and steps, this exercise's past sets, its estimated 1RM graph (now only in the Body tab) and its records.
+- [ ] Later (John, 2026-12-21): a place that lists all exercises, with the ones you do, each opening that same sheet. Decide whether it is a fifth tab.
+
 ## Body feature (added 2026-10-25; the Body tab shows the last 7 days from real workouts, step 4)
 - [ ] 1. Read-only check of the exercise catalog's muscle ids against the diagram's regions.
 - [x] 2. Domain function (no DOM) for per-muscle training load, with tests (src/domain/muscle-load.js, tests/muscle-load.test.js; not imported by the app yet, so step 3 must run node tools/build-sw-manifest.js when it imports it).

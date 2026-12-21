@@ -1,0 +1,202 @@
+// The skeleton of the 3D body (assets/body/body-alloy-glb.js) and the solver that turns a described pose into one rigid
+// move per bone. Pure: no DOM, no three.js. Used by the exercise demos (src/domain/exercise-demos.js says how the body
+// moves, src/ui/demo-3d.js draws it) and by tools/build-body-rig.mjs, which works out how much each point of the body
+// follows each bone (assets/body/body-rig.js).
+//
+// Space: the body's own. It is 2 tall with its feet on y = 0, looks towards +z, and its two halves mirror each other in
+// x = 0. The tables below are for the side with x > 0; the other side is solved as its mirror image.
+//
+// A pose is described by where things must be, not by joint angles: where the hands hold, where the feet stand. The arms
+// and legs are then solved with two-bone inverse kinematics, so hands stay on a bar and feet on the floor at every moment.
+
+// ---- small vector and quaternion maths: arrays [x, y, z] and [x, y, z, w] ----
+export const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+export const scale = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const length = (a) => Math.hypot(a[0], a[1], a[2]);
+export const unit = (a) => scale(a, 1 / (length(a) || 1));
+const without = (a, axis) => sub(a, scale(axis, dot(a, axis))); // the part of a at right angles to a unit axis
+
+export const quatMultiply = (a, b) => [
+  a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+  a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+  a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+  a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+];
+export const quatAxis = (axis, degrees) => {
+  const half = degrees * Math.PI / 360, s = Math.sin(half);
+  return [axis[0] * s, axis[1] * s, axis[2] * s, Math.cos(half)];
+};
+export const rotate = (q, v) => {
+  const t = scale(cross(q, v), 2);
+  return add(add(v, scale(t, q[3])), cross(q, t));
+};
+const conjugate = (q) => [-q[0], -q[1], -q[2], q[3]];
+// The shortest turn that takes one unit direction to another.
+function quatBetween(from, to) {
+  const w = 1 + dot(from, to);
+  if (w < 1e-6) return quatAxis(unit(Math.abs(from[0]) < 0.9 ? cross(from, [1, 0, 0]) : cross(from, [0, 1, 0])), 180);
+  const q = [...cross(from, to), w], size = Math.hypot(...q);
+  return q.map((x) => x / size);
+}
+// The turn that takes the frame (direction a, second direction b) to (a2, b2); b need not be square to a.
+function quatFrame(a, b, a2, b2) {
+  const first = quatBetween(unit(a), unit(a2));
+  const axis = unit(a2);
+  const was = unit(without(rotate(first, b), axis)), want = unit(without(b2, axis));
+  const angle = Math.atan2(dot(cross(was, want), axis), dot(was, want)) * 180 / Math.PI;
+  return quatMultiply(quatAxis(axis, angle), first);
+}
+// The part of a turn q that is a twist about a unit axis (given after the turn).
+function twistAbout(q, axis) {
+  const p = dot(q, axis), size = Math.hypot(p, q[3]) || 1;
+  return [axis[0] * p / size, axis[1] * p / size, axis[2] * p / size, q[3] / size];
+}
+
+// ---- the skeleton, measured on the model ----
+export const CENTRE_BONES = Object.freeze(["pelvis", "spine", "chest", "neck", "head"]);
+export const SIDE_BONES = Object.freeze(["clavicle", "armSwing", "armTwist", "foreSwing", "foreTwist", "hand", "fingers1", "fingers2",
+  "thumb1", "thumb2", "thighSwing", "thighTwist", "shin", "foot"]);
+export const BONES = Object.freeze([...CENTRE_BONES, ...SIDE_BONES.map((name) => `${name}.l`), ...SIDE_BONES.map((name) => `${name}.r`)]); // .l: x > 0
+
+export const JOINTS = Object.freeze({
+  pelvis: [0, 1.03, -0.03], spine: [0, 1.12, -0.05], chest: [0, 1.3, -0.055], neck: [0, 1.62, -0.045], head: [0, 1.77, -0.02],
+  clavicle: [0.03, 1.57, -0.02], shoulder: [0.24, 1.545, -0.045], elbow: [0.284, 1.215, -0.036], wrist: [0.322, 0.945, 0.012],
+  knuckles: [0.334, 0.852, 0.036], fingers: [0.336, 0.806, 0.047], fingertips: [0.338, 0.752, 0.061],
+  thumb: [0.352, 0.905, 0.042], thumbMiddle: [0.386, 0.864, 0.076], thumbTip: [0.4, 0.822, 0.097],
+  hip: [0.092, 1.01, -0.03], knee: [0.115, 0.545, -0.024], ankle: [0.133, 0.105, -0.052], toes: [0.158, 0.02, 0.15],
+});
+const J = JOINTS;
+// The hand's own directions at rest (it hangs with its palm to the front): along the knuckles towards the thumb, along
+// the fingers, and out of the palm.
+export const HAND = (() => {
+  const along = unit(sub(J.fingertips, J.knuckles));
+  const thumbward = unit(without([0.91, 0, 0.41], along));
+  return { along, thumbward, palm: cross(along, thumbward) };
+})();
+// The middle of a held bar, at rest.
+export const GRIP = Object.freeze(add(add(J.knuckles, scale(HAND.palm, 0.03)), scale(HAND.along, 0.006)));
+// Closing the thumb: its first part goes round the near side of the bar, its second back over the fingers.
+const inHand = (along, thumbward, palm) => unit(add(add(scale(HAND.along, along), scale(HAND.thumbward, thumbward)), scale(HAND.palm, palm)));
+const THUMB = {
+  first: quatBetween(unit(sub(J.thumbMiddle, J.thumb)), inHand(0.3, -0.1, 0.95)),
+  second: quatBetween(unit(sub(J.thumbTip, J.thumbMiddle)), inHand(0.75, -0.6, 0.1)),
+};
+const partOf = (q, k) => { const angle = 2 * Math.acos(Math.min(1, q[3])); return quatAxis(unit(q.slice(0, 3)), angle * k * 180 / Math.PI); };
+const LENGTHS = { arm: length(sub(J.elbow, J.shoulder)), fore: length(sub(J.wrist, J.elbow)), thigh: length(sub(J.knee, J.hip)), shin: length(sub(J.ankle, J.knee)) };
+export const LIMBS = Object.freeze(LENGTHS);
+const HINGE = { elbow: [-0.985, -0.1, 0.14], knee: [1, 0, 0] }; // which way each hinge turns when it bends
+
+// Two bones from `from` to `to`, the middle joint towards `pole`. Out of reach: stretched straight at the target.
+export function solveLimb(from, to, first, second, pole) {
+  const line = sub(to, from), direction = unit(line);
+  const reach = Math.min(length(line), (first + second) * 0.9995);
+  const along = (first * first - second * second + reach * reach) / (2 * reach);
+  const side = unit(without(pole, direction));
+  const out = Math.sqrt(Math.max(0, first * first - along * along));
+  const middle = add(from, add(scale(direction, along), scale(side, out)));
+  return { middle, end: add(from, scale(direction, reach)), hinge: cross(side, direction), missed: Math.max(0, length(line) - reach) };
+}
+
+const mirrorPoint = ([x, y, z]) => [-x, y, z];
+const mirrorTurn = ([x, y, z, w]) => [x, -y, -z, w];
+
+// Solves a pose:
+//   pelvis: { at: [x, y, z], pitch }      where the pelvis joint is, and its lean (positive: forwards)
+//   spine, chest, neck, head              forward bend at that joint, degrees, on top of the one below
+//   shrug, protract                       shoulder girdle up, and forwards, degrees
+//   hand: { at, bar, palm, frame }        where the middle of what is held is, the direction along it towards the thumb,
+//                                         and where the palm faces; frame "chest" gives them relative to the ribcage at rest
+//   elbow                                 the direction the elbows point to (same frame as the hand)
+//   foot: { at, turn, pitch }, knee       the ankle, how far the toes turn out and point down (degrees), the knees' direction
+//   grip                                  0 an open hand to 1 a closed one
+// All for the side with x > 0. Returns { bones: Map name -> { turn, from, to } }, `from` being the joint at rest and `to`
+// where it goes, and missed: how far a hand or foot stayed from its target (0 when it was reached).
+export function solvePose(pose) {
+  const bones = {};
+  const put = (name, turn, from, to) => { bones[name] = { turn, from, to }; };
+  const carry = (bone, point) => add(rotate(bones[bone].turn, sub(point, bones[bone].from)), bones[bone].to);
+  const bend = (degrees) => quatAxis([1, 0, 0], degrees);
+  put("pelvis", bend(pose.pelvis.pitch), J.pelvis, pose.pelvis.at);
+  for (const [name, parent] of [["spine", "pelvis"], ["chest", "spine"], ["neck", "chest"], ["head", "neck"]]) {
+    put(name, quatMultiply(bones[parent].turn, bend(pose[name] ?? 0)), J[name], carry(parent, J[name]));
+  }
+  let missed = 0;
+  for (const side of ["l", "r"]) {
+    const flip = side === "r";
+    const own = {}; // this side's bones, solved as if it were x > 0
+    const set = (name, turn, from, to) => { own[name] = { turn, from, to }; };
+    const at = (bone, point) => { const b = own[bone] ?? bones[bone]; return add(rotate(b.turn, sub(point, b.from)), b.to); };
+    // The trunk is symmetrical (it only bends forwards), so its mirror image is itself.
+    const chest = bones.chest.turn, pelvis = bones.pelvis.turn;
+    const toWorld = pose.hand.frame === "chest" ? { point: (p) => at("chest", p), way: (v) => rotate(chest, v) } : { point: (p) => p, way: (v) => v };
+
+    const girdle = quatMultiply(chest, quatMultiply(quatAxis([0, 0, 1], pose.shrug ?? 0), quatAxis([0, 1, 0], -(pose.protract ?? 0))));
+    set("clavicle", girdle, J.clavicle, at("chest", J.clavicle));
+    const shoulder = at("clavicle", J.shoulder);
+    const bar = unit(toWorld.way(pose.hand.bar)), palm = unit(toWorld.way(pose.hand.palm));
+    const handTurn = quatFrame(HAND.thumbward, HAND.palm, bar, palm);
+    const wrist = add(toWorld.point(pose.hand.at), rotate(handTurn, sub(J.wrist, GRIP)));
+    const arm = solveLimb(shoulder, wrist, LENGTHS.arm, LENGTHS.fore, toWorld.way(pose.elbow));
+    const upper = unit(sub(arm.middle, shoulder)), fore = unit(sub(arm.end, arm.middle));
+    const upperRest = sub(J.elbow, J.shoulder), foreRest = sub(J.wrist, J.elbow);
+    const swing = quatMultiply(quatBetween(unit(rotate(girdle, upperRest)), upper), girdle);
+    set("armSwing", swing, J.shoulder, shoulder);
+    set("armTwist", quatFrame(upperRest, HINGE.elbow, upper, arm.hinge), J.shoulder, shoulder);
+    const foreTurn = quatFrame(foreRest, HINGE.elbow, fore, arm.hinge);
+    set("foreSwing", foreTurn, J.elbow, arm.middle);
+    const rolled = twistAbout(quatMultiply(handTurn, conjugate(foreTurn)), fore);
+    set("foreTwist", quatMultiply(rolled, foreTurn), J.elbow, arm.middle);
+    set("hand", handTurn, J.wrist, arm.end);
+    const grip = pose.grip ?? 1;
+    const curl = quatAxis(scale(HAND.thumbward, -1), 1);
+    const curlBy = (degrees) => quatAxis(unit(curl.slice(0, 3)), degrees * grip);
+    set("fingers1", quatMultiply(handTurn, curlBy(68)), J.knuckles, at("hand", J.knuckles));
+    set("fingers2", quatMultiply(own.fingers1.turn, curlBy(100)), J.fingers, at("fingers1", J.fingers));
+    set("thumb1", quatMultiply(handTurn, partOf(THUMB.first, grip)), J.thumb, at("hand", J.thumb));
+    set("thumb2", quatMultiply(handTurn, partOf(THUMB.second, grip)), J.thumbMiddle, at("thumb1", J.thumbMiddle));
+
+    const hip = at("pelvis", J.hip);
+    const footTurn = quatMultiply(quatAxis([0, 1, 0], pose.foot.turn ?? 0), bend(pose.foot.pitch ?? 0));
+    const leg = solveLimb(hip, pose.foot.at, LENGTHS.thigh, LENGTHS.shin, pose.knee);
+    const thigh = unit(sub(leg.middle, hip)), shin = unit(sub(leg.end, leg.middle));
+    const thighRest = sub(J.knee, J.hip), shinRest = sub(J.ankle, J.knee);
+    set("thighSwing", quatMultiply(quatBetween(unit(rotate(pelvis, thighRest)), thigh), pelvis), J.hip, hip);
+    set("thighTwist", quatFrame(thighRest, HINGE.knee, thigh, leg.hinge), J.hip, hip);
+    set("shin", quatFrame(shinRest, HINGE.knee, shin, leg.hinge), J.knee, leg.middle);
+    set("foot", footTurn, J.ankle, leg.end);
+    missed = Math.max(missed, arm.missed, leg.missed);
+
+    for (const [name, bone] of Object.entries(own)) {
+      bones[`${name}.${side}`] = flip ? { turn: mirrorTurn(bone.turn), from: mirrorPoint(bone.from), to: mirrorPoint(bone.to) } : bone;
+    }
+  }
+  return { bones, missed };
+}
+
+// The bone each one's turn is compared with, so that both describe the same way round (q and -q are the same turn, but
+// what is between two of them is not).
+const NEAR = { spine: "pelvis", chest: "spine", neck: "chest", head: "neck", clavicle: "chest", armSwing: "clavicle", armTwist: "armSwing", foreSwing: "armTwist",
+  foreTwist: "foreSwing", hand: "foreTwist", fingers1: "hand", fingers2: "fingers1", thumb1: "hand", thumb2: "thumb1", thighSwing: "pelvis", thighTwist: "thighSwing",
+  shin: "thighTwist", foot: "shin" };
+
+// The solved bones as dual quaternions for the drawing: 8 numbers per bone in the order of BONES (the turn, then the
+// move), written into `out`.
+export function writeBones({ bones }, out = new Float32Array(BONES.length * 8)) {
+  const used = {};
+  BONES.forEach((name, i) => {
+    const { turn, from, to } = bones[name];
+    const [base, side] = name.split(".");
+    const near = NEAR[base];
+    const other = near === undefined ? null : used[near] ?? used[`${near}.${side}`];
+    const sign = other && turn.reduce((sum, x, k) => sum + x * other[k], 0) < 0 ? -1 : 1;
+    const q = turn.map((x) => x * sign);
+    used[name] = q;
+    const move = sub(to, rotate(turn, from));
+    out.set(q, i * 8);
+    out.set(quatMultiply([...move, 0], q).map((x) => x / 2), i * 8 + 4);
+  });
+  return out;
+}
