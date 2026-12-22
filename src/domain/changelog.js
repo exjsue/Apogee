@@ -4,10 +4,18 @@
 
 export const CHANGELOG = [
   {
-    version: "0.45",
+    version: "0.46",
     date: "2026-12-22",
     lines: [
       "23 more 3D demos for bench press variations: wide grip, powerlifting, paused, tempo, Spoto, dead, banded, chains, board and pin presses, reverse grip, neck and guillotine presses, close-grip floor press, Larsen, feet-up, cambered bar, Swiss bar and EZ-bar.",
+    ],
+  },
+  {
+    version: "0.45",
+    date: "2026-12-22",
+    lines: [
+      "Nine more 3D demos for the legs and hips.",
+      "Deadlifts: Conventional, Sumo and Trap Bar. Glutes: Hip Thrust, Barbell Glute Bridge and Glute Bridge. Calves: Standing and Seated Calf Raise.",
     ],
   },
   {
