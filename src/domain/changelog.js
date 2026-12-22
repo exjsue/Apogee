@@ -4,11 +4,26 @@
 
 export const CHANGELOG = [
   {
-    version: "0.80",
+    version: "0.82",
     date: "2026-12-22",
     lines: [
       "How-to demos for 106 more deadlift, hip and calf exercises: deadlift variations (deficit, snatch grip, axle bar, bands, chains, Smith machine, trap bar, dumbbell, kettlebell and cable), Romanian and single-leg deadlifts, good mornings, hip thrusts and glute bridges (single-leg, B-stance, Smith, cable, machine), leg curls, hip abduction and adduction on the machine and cable, and standing, seated and bodyweight calf raises.",
       "Not everything has a demo: side-lying and hands-and-knees exercises, walks, bands on the thighs or ankles, the landmine calf raise and a few machines are left out.",
+    ],
+  },
+  {
+    version: "0.81",
+    date: "2026-12-22",
+    lines: [
+      "13 more 3D demos for the arms: incline and recline cable curls, cable concentration curl, plate, reverse plate and waiter curls, banded EZ-bar curl, Tate press and more triceps extensions.",
+    ],
+  },
+  {
+    version: "0.80",
+    date: "2026-12-22",
+    lines: [
+      "Added 3D how-to demos for 127 more arm exercises: curls (dumbbell, barbell, EZ bar, cable, band, incline, preacher, spider and machine), wrist curls and triceps work (skull crushers, overhead extensions, pushdowns and kickbacks).",
+      "Alternating curls show one arm at a time.",
     ],
   },
   {

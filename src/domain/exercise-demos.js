@@ -45,6 +45,7 @@
 
 import { add, sub, scale, dot, length } from "./body-rig.js";
 import { armDemos } from "./exercise-demos-arms.js";
+import { armsMoreDemos } from "./exercise-demos-arms-more.js";
 import { backMoreDemos } from "./exercise-demos-back-more.js";
 import { chestMoreDemos } from "./exercise-demos-chest-more.js";
 import { explosiveDemos } from "./exercise-demos-explosive.js";
@@ -180,6 +181,8 @@ const landmine = (() => {
     { shape: "tube", radius: 0.035, ends: [[-0.05, 0.05, -1.6], [0.05, 0.05, -1.6]], colour: "frame" },
   ];
 })();
+
+const ARM_DEMOS = armDemos({ dumbbell, both, tower, inclineBench, smithRails, levers, rowSeat, landmine });
 
 const CORE_DEMOS = {
   Dumbbell_Bench_Press: {
@@ -1185,11 +1188,12 @@ const CORE_DEMOS = {
       "Lifting straps, as shown, are recommended here, so that your grip doesn't give out before your back does. You can do it without them.",
     ],
   },
-  ...armDemos({ dumbbell, both, tower, inclineBench, smithRails, levers, rowSeat, landmine }),
+  ...ARM_DEMOS,
   ...LEG_DEMOS,
   ...torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, levers, tower }),
   ...twistDemos({ both, dumbbell }),
   ...chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRails, levers, tower }),
+  ...armsMoreDemos({ both, dumbbell, tower, inclineBench, smithRails, levers, arms: ARM_DEMOS }),
   ...shoulderMoreDemos({ both, dumbbell, longBar, inclineBench, smithRails, levers, tower, landmine }),
 };
 // Variations of the back exercises are made from the demos above, so they are added after them.
