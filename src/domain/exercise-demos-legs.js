@@ -66,13 +66,13 @@ const LEVER = { on: "lever", by: "foot", pivot: [0.53, 0.47] };
 const LEG_EXTENSION_MACHINE = [
   ...leaningPad({ sections: [[0.48, -0.46, -0.04], [0.42, -0.05, 0.2], [0.34, 0.19, 0.46]], face: [0, 0.98, -0.12], pitch: 78, role: "back" }),
   { shape: "box", size: [0.44, 0.13, 0.66], at: [0, 0.4, 0.13], pitch: -5, round: 0.055, colour: "cushion", role: "seat" },
-  ...footFrame({ back: -0.45, front: 0.72, across: 0.7, colour: "alloy" }),
-  // The frame: on the stack side (x < 0) a thick upright rises from the feet to the pivot hub, carrying the lever. On the near
-  // side the leg only holds up the seat, and sits further back, under it.
-  { shape: "tube", radius: 0.055, ends: [[-0.33, 0.07, 0.72], [-0.33, 0.53, 0.46]], colour: "alloy" },
+  ...footFrame({ back: -0.45, front: 0.22, across: 0.7, colour: "alloy" }),
+  // The frame sits behind the roller, which is out in front of it: on the stack side (x < 0) a thick upright rises from the
+  // feet to the pivot hub, carrying the lever. On the near side the leg only holds up the seat.
+  { shape: "tube", radius: 0.055, ends: [[-0.33, 0.07, 0.22], [-0.33, 0.53, 0.46]], colour: "alloy" },
   { shape: "tube", radius: 0.045, ends: [[-0.33, 0.53, 0.46], [-0.3, 0.33, -0.12]], colour: "alloy" },
   { shape: "tube", radius: 0.045, ends: [[0.3, 0.36, 0.34], [0.3, 0.33, -0.12]], colour: "alloy" },
-  { shape: "tube", radius: 0.05, ends: [[0.33, 0.07, 0.4], [0.3, 0.36, 0.3]], colour: "alloy" },
+  { shape: "tube", radius: 0.05, ends: [[0.33, 0.07, 0.22], [0.3, 0.36, 0.34]], colour: "alloy" },
   ...pair({ shape: "tube", radius: 0.045, ends: [[0.3, 0.33, -0.12], [0.3, 0.07, -0.42]], colour: "alloy" }),
   { shape: "tube", radius: 0.04, length: 0.6, at: [0, 0.3, -0.1], colour: "alloy" },
   ...pair({ shape: "tube", radius: 0.022, ends: [[0.3, 0.36, 0.0], [0.3, 0.62, 0.0]], colour: "alloy" }),

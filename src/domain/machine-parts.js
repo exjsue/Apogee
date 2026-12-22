@@ -58,13 +58,17 @@ export function weightStack({ at: [x, z], width = 0.48, depth = 0.56, height = 1
 }
 
 // A floor frame: two foot bars across (front and back) on rubber feet, and a rail along the middle between them.
-export function footFrame({ back, front, across = 0.6, rail = 0.07, colour = "frame" }) {
-  const bar = (z) => [
-    { shape: "box", size: [across, 0.06, 0.09], at: [0, 0.04, z], round: 0.025, colour },
-    ...pair({ shape: "box", size: [0.13, 0.03, 0.17], at: [across / 2 - 0.02, 0.015, z], round: 0.014, colour: "trim" }),
-  ];
+export function footFrame({ back, front, across = 0.6, rail = 0.07, colour = "frame", frontSide }) {
+  // `frontSide`: -1 or 1 for a front bar that reaches out to that side only, from the middle rail
+  const bar = (z, side) => {
+    const wide = side === undefined ? across : across / 2, middle = side === undefined ? 0 : side * across / 4, ends = side === undefined ? [-1, 1] : [side];
+    return [
+      { shape: "box", size: [wide, 0.06, 0.09], at: [middle, 0.04, z], round: 0.025, colour },
+      ...ends.map((end) => ({ shape: "box", size: [0.13, 0.03, 0.17], at: [end * (across / 2 - 0.02), 0.015, z], round: 0.014, colour: "trim" })),
+    ];
+  };
   return [
-    ...bar(back), ...bar(front),
+    ...bar(back), ...bar(front, frontSide),
     { shape: "box", size: [rail, 0.07, front - back], at: [0, 0.055, (front + back) / 2], round: 0.03, colour },
   ];
 }
