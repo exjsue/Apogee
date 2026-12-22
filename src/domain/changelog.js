@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.67",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 55 more core exercises: crunch and sit-up variations, reverse crunch, V-up, hanging and captain's chair knee and leg raises, flutter and scissor kicks, lying windshield wiper, dead bug, bird dog, weighted and long-lever planks, shoulder taps, body saw, hollow hold, L-sit, barbell and ball rollouts, weighted and seated twists, cable and band chops, band Pallof press, side bends, side plank hip dip and neck work.",
+      "Not everything has a demo: machines, many cable, ball and suspension variants, and the hardest holds are left out for now.",
+    ],
+  },
+  {
     version: "0.66",
     date: "2026-12-22",
     lines: [
