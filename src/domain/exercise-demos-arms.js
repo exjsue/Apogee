@@ -3,6 +3,7 @@
 // exercise-demos.js calls armDemos() with the equipment helpers that it defines (this file imports nothing from it, which
 // would be a cycle) and adds what comes back to DEMOS.
 
+import { overheadHand, BOTH_HANDS } from "./exercise-demos-arms-more.js";
 import { solvePose, add, scale, unit, LIMBS } from "./body-rig.js";
 
 const DEG = Math.PI / 180;
@@ -473,8 +474,8 @@ export const armDemos = ({ dumbbell, both, tower, inclineBench, smithRails, leve
         ],
         steps: [
           "Stand with your back to a low cable, one foot a little ahead of the other and leaning forward slightly. Hold the ends of a rope with your palms facing each other.",
-          "Raise your arms overhead, with your elbows pointing up and close to your ears, and lower the rope behind your head until your elbows are bent about 90 degrees or a little more.",
-          "Keep your upper arms still and your elbows pointing forward and up. Only your forearms move.",
+          "Raise your arms overhead, with your elbows pointing up and a little out to the sides, and lower the rope behind your head as far as your elbows comfortably bend. Arm lengths differ: for most people, the hands end about level with the back of the head.",
+          "Keep your upper arms almost still. Your elbows may come in a little as you straighten your arms.",
           "Straighten your elbows to push the rope up and forward until your arms are straight, and squeeze your triceps.",
           "Lower it back behind your head under control. Brace your middle so that your lower back doesn't arch.",
         ],
@@ -540,11 +541,11 @@ export const armDemos = ({ dumbbell, both, tower, inclineBench, smithRails, leve
       };
     })(),
     Seated_Triceps_Press: (() => {
-      const body = { pelvis: { at: [0, 0.6, 0], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 6, protract: 0, foot: { at: [0.17, 0.105, 0.42], turn: 10 }, knee: [0.15, 1, 0.4] };
-      const hand = forearm({ elbow: elbowOf({ ...body, shrug: 12 }, [-0.45, 1, 0.45]), x: 0.07, from: 205, to: 116, bar: [1, 0, 0], palm: [0, -1, 0] });
+      const body = { pelvis: { at: [0, 0.6, 0], pitch: 0 }, spine: 0, chest: 0, neck: 8, head: 4, shrug: 6, protract: 0, foot: { at: [0.17, 0.105, 0.42], turn: 10 }, knee: [0.15, 1, 0.4] };
+      const hand = overheadHand({ shoulder: shoulderOf({ ...body, shrug: 14 }), x: 0.07, xUp: 0.09, ...BOTH_HANDS, bar: [1, 0, 0], palm: [0, -1, 0] });
       return {
-        rest: { ...body, hand: hand.rest, elbow: [0.8, 1, 0.45] },
-        far: { shrug: 12, hand: hand.far },
+        rest: { ...body, hand: hand.rest, elbow: hand.poles[0] },
+        far: { shrug: 14, hand: hand.far, elbow: hand.poles[1] },
         arc: { hand: hand.arc }, roll: hand.roll,
         stance: "seated", rides: true,
         effort: { chest: -1, neck: 2, head: 2, shrug: 2 },
@@ -552,20 +553,20 @@ export const armDemos = ({ dumbbell, both, tower, inclineBench, smithRails, leve
         view: { yaw: -45, tilt: 8, centre: [0, 1.2, 0], width: 2.0, height: 2.4 },
         equipment: [
           { shape: "tube", radius: 0.1, length: 0.05, at: [0, 0.07, 0], turn: 90, on: "hands", colour: "iron" },
-          { shape: "tube", radius: 0.016, length: 0.2, at: [0, -0.07, 0], turn: 90, on: "hands", colour: "steel" },
-          { shape: "tube", radius: 0.1, length: 0.05, at: [0, -0.2, 0], turn: 90, on: "hands", colour: "iron" },
+          { shape: "tube", radius: 0.016, length: 0.17, at: [0, -0.055, 0], turn: 90, on: "hands", colour: "steel" },
+          { shape: "tube", radius: 0.1, length: 0.05, at: [0, -0.17, 0], turn: 90, on: "hands", colour: "iron" },
           { shape: "box", size: [0.36, 0.07, 0.36], at: [0, 0.455, -0.03], colour: "pad" },
           { shape: "box", size: [0.07, 0.42, 0.07], at: [0, 0.21, -0.03], colour: "frame" },
-          { shape: "box", size: [0.3, 0.8, 0.07], at: [0, 1.0, -0.2], colour: "pad" },
-          { shape: "box", size: [0.07, 1.4, 0.05], at: [0, 0.7, -0.26], colour: "frame" },
+          { shape: "box", size: [0.3, 0.55, 0.07], at: [0, 0.875, -0.2], colour: "pad" }, // low enough for the dumbbell to come down behind it
+          { shape: "box", size: [0.07, 1.1, 0.05], at: [0, 0.55, -0.26], colour: "frame" },
           { shape: "box", size: [0.5, 0.05, 0.07], at: [0, 0.025, -0.03], colour: "frame" },
         ],
         steps: [
           "Sit on a bench with a back pad, with your feet flat on the floor, and hold one dumbbell upright with both hands cupped under its top plate.",
-          "Raise it overhead with your arms straight. Keep your elbows pointing up and close to your ears, and your ribs down.",
-          "Lower the dumbbell behind your head by bending only your elbows, until they are bent about 90 degrees or a little more.",
+          "Raise it overhead with your arms straight. Let your elbows point up and a little out to the sides, and keep your ribs down.",
+          "Lower the dumbbell behind your head by bending only your elbows, as far as they comfortably go. How far that is depends on the length of your arms.",
           "Straighten your elbows to push it back up until your arms are straight, and squeeze your triceps.",
-          "Keep your upper arms still and your back against the pad. Use a weight you can control behind your head.",
+          "Keep your upper arms almost still and your back against the pad. Use a weight you can control behind your head.",
         ],
       };
     })(),

@@ -479,7 +479,7 @@ const BODY_FILES = {
   "vendor/three-bundle.min.js": "9fd44fb128efff4855a7c223a39e3a79b5fae795e1bb18f6d9c9bdb725343ba7",
   "assets/body/body-alloy-glb.js": "e502653bb9263f4fef5bbe6ff716425927e0a287f4996ffed2a791e68f7ee02f",
   "assets/body/body-alloy-lighting.js": "61eb80bfd2c0aec3fc56ca1626261f70c8caa559bb72f09516c4493334b6842f",
-  "assets/body/body-rig.js": "4583698f617cf8c93f332c67e9b2e09c26e6b66b36a7d4eb00abe06598f1674c", // tools/build-body-rig.mjs
+  "assets/body/body-rig.js": "92d4271f283b9a15bb0871f28770170ffac9cfb2ba95a8574ac76d5baac36277", // tools/build-body-rig.mjs
 };
 
 // Returns what the bundle must not contain.
