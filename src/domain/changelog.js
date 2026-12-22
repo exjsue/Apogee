@@ -4,11 +4,19 @@
 
 export const CHANGELOG = [
   {
-    version: "0.71",
+    version: "0.72",
     date: "2026-12-22",
     lines: [
       "How-to demos for 42 stretches: neck, arms, chest, back, calves, hamstrings, hips and floor stretches.",
       "A stretch moves into position and then holds it, and the steps say about how long to stay. Foam rolling and the rest of the stretches come next.",
+    ],
+  },
+  {
+    version: "0.71",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 11 more exercises: band hip extension and flexion, the isometric chest squeeze, plate pinch, standing plate hand squeeze, one-arm hang, balance board, Superman, Cocoons, Bottoms Up and the crossover reverse lunge. Holds stay in position for a few seconds; the steps say how long to hold for real.",
+      "Not built yet: stomach vacuum (nothing to show), isometric wipers and other moves that change sides, and the ball work.",
     ],
   },
   {

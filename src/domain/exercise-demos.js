@@ -51,6 +51,7 @@ import { explosiveDemos } from "./exercise-demos-explosive.js";
 import { coreMoreDemos } from "./exercise-demos-core-more.js";
 import { coreLastDemos } from "./exercise-demos-core-last.js";
 import { coreRestDemos } from "./exercise-demos-core-rest.js";
+import { holdsDemos } from "./exercise-demos-holds.js";
 import { LEG_DEMOS } from "./exercise-demos-legs.js";
 import { shoulderMoreDemos } from "./exercise-demos-shoulders-more.js";
 import { squatsMoreDemos } from "./exercise-demos-squats-more.js";
@@ -1187,6 +1188,7 @@ const CORE_DEMOS = {
 };
 // Variations of the back exercises are made from the demos above, so they are added after them.
 const CORE_MORE = coreMoreDemos(CORE_DEMOS, { both, dumbbell, longBar, tower, levers });
+const SQUATS_MORE = squatsMoreDemos(CORE_DEMOS, { both, dumbbell, longBar, smithRails, levers, tower, landmine });
 const CORE_REST = coreRestDemos({ ...CORE_DEMOS, ...CORE_MORE }, { both, dumbbell, longBar, tower, levers, landmine });
 const CORE_LAST = coreLastDemos({ ...CORE_DEMOS, ...CORE_MORE, ...CORE_REST }, { both, dumbbell, longBar, tower, levers, landmine });
 export const DEMOS = Object.freeze({
@@ -1195,16 +1197,17 @@ export const DEMOS = Object.freeze({
   ...CORE_MORE,
   ...CORE_REST,
   ...CORE_LAST,
-  ...squatsMoreDemos(CORE_DEMOS, { both, dumbbell, longBar, smithRails, levers, tower, landmine }),
+  ...SQUATS_MORE,
   ...explosiveDemos(CORE_DEMOS, { both, dumbbell, longBar, inclineBench, smithRails, levers, tower, landmine }),
   ...stretchDemos(),
+  ...holdsDemos(CORE_DEMOS, { both }, { ...CORE_MORE, ...CORE_REST, ...CORE_LAST, ...SQUATS_MORE }),
 });
 
 export const hasDemo = (exerciseId) => Object.hasOwn(DEMOS, exerciseId);
 
 export const HOLD = { far: 0.25, rest: 0.5 }; // seconds stopped at each end
-// `hold`: seconds stopped at the far end, in place of HOLD.far (a stretch is held; the steps say how long for real).
-export const holdOf = (demo) => demo.hold ?? HOLD.far;
+// A demo of a hold (an isometric, a hang) can name `time.hold`: seconds that it stays at the far end, longer than the short stop.
+export const holdOf = ({ time }) => time.hold ?? HOLD.far;
 export const demoSeconds = (demo) => demo.time.out + holdOf(demo) + demo.time.back + HOLD.rest;
 
 // Where something is, 0 to 1, that gets up to speed in the first part `up` of the time and slows down in the last `down`.
@@ -1222,9 +1225,9 @@ export function demoPhase(demo, seconds) {
   const t = ((seconds % demoSeconds(demo)) + demoSeconds(demo)) % demoSeconds(demo);
   const [going, coming] = demo.alternates ? [LOWER, LOWER] : demo.lowers ? [LOWER, DRIVE] : [DRIVE, LOWER];
   if (t < out) return run(t / out, ...going);
-  const hold = holdOf(demo);
-  if (t < out + hold) return 1;
-  if (t < out + hold + back) return 1 - run((t - out - hold) / back, ...coming);
+  const stay = holdOf(demo);
+  if (t < out + stay) return 1;
+  if (t < out + stay + back) return 1 - run((t - out - stay) / back, ...coming);
   return 0;
 }
 

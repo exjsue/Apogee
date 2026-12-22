@@ -1,5 +1,5 @@
 // Demos for the stretches and foam rolling exercises (John's batch, 2026-12-22). A stretch is moved into and then held:
-// `hold` (exercise-demos.js) keeps the figure at the far pose for a few seconds of the loop, and each demo's steps say how long
+// `time.hold` (exercise-demos.js) keeps the figure at the far pose for a few seconds of the loop, and each demo's steps say how long
 // to hold it for real. What the research supports: stretching for range of motion works at any common dose (a meta-analysis
 // found no link between total stretch time or weekly frequency and the gain), foam rolling gives about the same range-of-motion
 // gain as stretching for a minute or two, and both should feel like a strong but tolerable pull, not pain. Sources and
@@ -142,8 +142,9 @@ export function stretchDemos() {
     const a = arms ? armsFrom(arms, d.legs ?? null) : {};
     SHOULDER = [0.24, 1.545, -0.045];
     return {
-      lowers: false, stance: "standing", effort: {}, time: { out: 2.2, back: 1.6 }, hold: 4, equipment: [],
-      ...Object.fromEntries(Object.entries(d).filter(([k]) => k !== "extraThrough" && k !== "legs")),
+      lowers: false, stance: "standing", effort: {}, equipment: [],
+      ...Object.fromEntries(Object.entries(d).filter(([k]) => k !== "extraThrough" && k !== "legs" && k !== "time")),
+      time: { out: 2.2, back: 1.6, hold: 4, ...(d.time ?? {}) },
       rest: merge(merge(STAND, rest), a.rest ?? {}), far: merge(far, a.far ?? {}),
       ...(a.through || d.extraThrough ? { through: [...(a.through ?? []), ...(d.extraThrough ?? [])].sort((x, y) => x[0] - y[0]) } : {}),
     };
