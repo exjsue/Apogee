@@ -59,7 +59,7 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
   ];
   const steps = {
     wide: [
-      `${setup} Hold the bar wider than normal, about a hand's width further out on each side. Don't go much wider than that: it loads your shoulders more and gains nothing for your chest.`,
+      `${setup} Hold the bar wider than normal, with your index fingers on the rings of the bar at most (about 81 cm apart). Don't go wider than that: it loads your shoulders more and gains nothing for your chest.`,
       blades,
       "Lower the bar slowly to the middle of your chest, with your elbows at about 60 to 75 degrees from your body. They flare more than with a normal grip.",
       touch,
@@ -77,7 +77,7 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
   const lowerNormal = "Lower the bar slowly to the lower part of your chest, with your elbows at about 45 to 60 degrees from your body, not straight out.";
 
   const demos = {
-    "Wide-Grip_Barbell_Bench_Press": barbellPress({ x: 0.46, rest: 1.17, elbow: [0.35, -0.3, 1], steps: steps.wide }),
+    "Wide-Grip_Barbell_Bench_Press": barbellPress({ x: 0.405, rest: 1.17, elbow: [0.35, -0.3, 1], steps: steps.wide }),
     "Bench_Press_-_Powerlifting": barbellPress({ steps: [
       `${setup} Your feet go flat under your knees, or a little further back, and you keep them there. Hold the bar a little wider than your shoulders, within the marks on the bar.`,
       "Pull your shoulder blades back and down, push your chest up and keep a natural arch in your upper back. Your buttocks stay on the bench. Unrack the bar over your shoulders.",
@@ -178,8 +178,8 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
     "Press the bar up and slightly forward until your arms are straight over your shoulders.",
     "This works the upper chest and the front of the shoulders, but it is not a safer or better version of a bench press, and many lifters never need it.",
   ], warning: neckWarning });
-  demos.Barbell_Guillotine_Bench_Press = barbellPress({ x: 0.46, rest: 1.17, far: [0.8, -0.52], elbow: [1, -0.4, 0.7], restElbow: [0.9, -0.25, 0.3], steps: [
-    `${setup} Hold the bar wider than your shoulders, about one and a half times their width.`,
+  demos.Barbell_Guillotine_Bench_Press = barbellPress({ x: 0.405, rest: 1.17, far: [0.8, -0.52], elbow: [1, -0.4, 0.7], restElbow: [0.9, -0.25, 0.3], steps: [
+    `${setup} Hold the bar wider than your shoulders, with your index fingers no wider than the rings (about 81 cm apart).`,
     blades,
     "Lower the bar slowly towards the base of your neck, just above your collarbones, with your elbows flared out wide, at about 80 to 90 degrees from your body.",
     "Stop as soon as the bar is a finger's width from your skin. Keep your forearms upright.",
@@ -327,8 +327,8 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
     "Touch lightly, without bouncing. Press up until your arms are straight, with your feet and shoulder blades staying put.",
     "Turn the bar back onto its hooks when you are done. The close grip works the triceps more.",
   ] });
-  demos["apogee-smith-machine-wide-grip-bench-press"] = smithFlatPress({ x: 0.46, rest: 1.17, elbow: [0.35, -0.3, 1], steps: [
-    `${smithSet} Lie back with your feet flat on the floor, and hold the bar about one and a half times your shoulder width apart.`,
+  demos["apogee-smith-machine-wide-grip-bench-press"] = smithFlatPress({ x: 0.405, rest: 1.17, elbow: [0.35, -0.3, 1], steps: [
+    `${smithSet} Lie back with your feet flat on the floor, and hold the bar wider than your shoulders, no wider than the rings (about 81 cm apart).`,
     "Pull your shoulder blades back and down, and keep them there for the whole set. Turn the bar to unhook it.",
     "Lower the bar slowly to the middle of your chest, with your elbows at about 60 to 75 degrees from your body.",
     "Touch lightly, without bouncing. Press up until your arms are straight. Turn the bar back onto its hooks when you are done.",
@@ -378,8 +378,8 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
   const DECLINE_BODY = { ...BENCH_BODY, pelvis: { at: [0, 0.78, 0], pitch: -110 }, foot: { at: [0.13, 0.64, 0.62], turn: 14 }, knee: [0.2, 1, 0.1] };
   const declineView = { yaw: -52, tilt: 14, centre: [0, 0.78, -0.1], width: 2.5, height: 2.0 };
   const declineWarning = "Use a spotter or safety bars: with your head low, a failed rep is harder to get out from under. Keep your thumbs around the bar.";
-  demos["Wide-Grip_Decline_Barbell_Bench_Press"] = barbellPress({ x: 0.46, rest: 1.16, far: [0.8, -0.3], body: DECLINE_BODY, bench: declineBench, view: declineView, restElbow: [0.9, -0.25, 0.45], elbow: [0.35, -0.3, 1], warning: declineWarning, steps: [
-    "Set the bench to a slight decline, about 15 to 30 degrees, and hook your legs in at the high end. Lie back with your eyes under the bar and hold it about one and a half times your shoulder width apart.",
+  demos["Wide-Grip_Decline_Barbell_Bench_Press"] = barbellPress({ x: 0.405, rest: 1.16, far: [0.8, -0.3], body: DECLINE_BODY, bench: declineBench, view: declineView, restElbow: [0.9, -0.25, 0.45], elbow: [0.35, -0.3, 1], warning: declineWarning, steps: [
+    "Set the bench to a slight decline, about 15 to 30 degrees, and hook your legs in at the high end. Lie back with your eyes under the bar and hold it wider than your shoulders, no wider than the rings (about 81 cm apart).",
     blades,
     "Lower the bar slowly to the lower part of your chest, with your elbows at about 60 to 75 degrees from your body.",
     touch,
