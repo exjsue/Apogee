@@ -47,6 +47,7 @@ import { armDemos } from "./exercise-demos-arms.js";
 import { backMoreDemos } from "./exercise-demos-back-more.js";
 import { chestMoreDemos } from "./exercise-demos-chest-more.js";
 import { LEG_DEMOS } from "./exercise-demos-legs.js";
+import { shoulderMoreDemos } from "./exercise-demos-shoulders-more.js";
 import { squatsMoreDemos } from "./exercise-demos-squats-more.js";
 import { torsoDemos } from "./exercise-demos-torso.js";
 import { twistDemos } from "./exercise-demos-twist.js";
@@ -1176,6 +1177,7 @@ const CORE_DEMOS = {
   ...torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, levers, tower }),
   ...twistDemos({ both, dumbbell }),
   ...chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRails, levers, tower }),
+  ...shoulderMoreDemos({ both, dumbbell, longBar, inclineBench, smithRails, levers, tower, landmine }),
 };
 // Variations of the back exercises are made from the demos above, so they are added after them.
 export const DEMOS = Object.freeze({
