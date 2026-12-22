@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.43",
+    date: "2026-12-22",
+    lines: [
+      "Eight more 3D demos: Russian Twist, Cable Wood Chop (High to Low), Side Plank, Dumbbell Side Bend, Bicycle Crunch, Neck Curl (Plate), Muscle Up and Jefferson Curl.",
+      "The figure can now turn and bend sideways, so many more exercises can follow.",
+    ],
+  },
+  {
     version: "0.42",
     date: "2026-12-22",
     lines: [

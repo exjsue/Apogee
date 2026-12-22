@@ -222,3 +222,35 @@ test("demos: on a machine whose lever turns with the feet, the feet go round the
     }
   }
 });
+
+test("demos: an exercise that goes from side to side is the same on both sides, and really turns the ribs against the hips", () => {
+  const turned = (bones) => { // how far the front of the ribcage has gone round from the front of the hips, about the spine
+    const [hips, ribs, up] = [rotate(bones.pelvis.turn, [1, 0, 0]), rotate(bones.chest.turn, [1, 0, 0]), rotate(bones.chest.turn, [0, 1, 0])];
+    return Math.asin(Math.max(-1, Math.min(1, -(up[0] * (hips[1] * ribs[2] - hips[2] * ribs[1]) + up[1] * (hips[2] * ribs[0] - hips[0] * ribs[2]) + up[2] * (hips[0] * ribs[1] - hips[1] * ribs[0]))))) * 180 / Math.PI;
+  };
+  const alternating = Object.entries(DEMOS).filter(([, { alternates }]) => alternates);
+  assert.ok(alternating.length >= 2);
+  for (const [id, demo] of alternating) for (let i = 0; i <= STEPS / 2; i++) {
+    const [one, other] = [i / STEPS, 1 - i / STEPS].map((k) => solvePose(demoPose(demo, k)).bones);
+    if (i === 0) assert.ok(Math.abs(turned(one)) > 25 && turned(one) * turned(other) < 0, `${id}: turns ${turned(one).toFixed(0)} and ${turned(other).toFixed(0)} degrees`);
+    for (const name of BONES) {
+      const twin = name.endsWith(".l") ? name.replace(".l", ".r") : name.replace(".r", ".l"), [x, y, z] = other[twin].to;
+      assert.ok(length(sub(one[name].to, [-x, y, z])) < 1e-6, `${id}: ${name} is not mirrored at ${i}/${STEPS}`);
+    }
+  }
+});
+
+test("demos: a side bend goes straight to the side, towards the dumbbell, without leaning forwards or turning", () => {
+  const demo = DEMOS.Dumbbell_Side_Bend, { bones } = solvePose(demoPose(demo, 1)), up = rotate(bones.chest.turn, [0, 1, 0]), across = rotate(bones.chest.turn, [1, 0, 0]);
+  assert.ok(up[0] > 0.45 && demo.equipment.every(({ only }) => only === "l"), "bends towards x > 0, where the dumbbell is");
+  assert.ok(Math.abs(up[2]) < 0.05 && Math.abs(across[2]) < 0.05);
+});
+
+test("demos: a movement with poses on the way passes them: the muscle-up goes over the bar and the Jefferson curl starts at the neck", () => {
+  const over = DEMOS.Muscle_Up, bar = over.rest.hand.at[1];
+  for (let i = 0; i <= STEPS; i++) assert.ok(length(sub(demoPose(over, i / STEPS).hand.at, over.rest.hand.at)) < 1e-9, "the hands leave the bar");
+  const shoulder = (k) => solvePose(demoPose(over, k)).bones["armSwing.l"].to;
+  assert.ok(shoulder(0)[1] < bar - 0.5 && shoulder(1)[1] > bar + 0.5 && shoulder(0.5)[2] < -0.3, "under the bar, behind it, above it");
+  const early = demoPose(DEMOS["apogee-jefferson-curl"], 0.3);
+  assert.ok(early.neck > 20 && early.spine < 10 && early.pelvis.pitch < 5, "the neck bends first, the hips last");
+});
