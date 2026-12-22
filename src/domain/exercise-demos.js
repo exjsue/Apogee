@@ -1199,6 +1199,12 @@ const between = (a, b, k) => {
   return a;
 };
 
+// A direction turned about the x axis, `degrees`, positive: from +z towards +y.
+const rollAboutX = ([x, y, z], degrees) => {
+  const [c, s] = [Math.cos(degrees * Math.PI / 180), Math.sin(degrees * Math.PI / 180)];
+  return [x, y * c + z * s, z * c - y * s];
+};
+
 // From a to b around a centre: the direction turns evenly, the distance changes evenly.
 function around(centre, a, b, k) {
   const [from, to] = [sub(a, centre), sub(b, centre)], [near, far] = [length(from), length(to)];
@@ -1215,7 +1221,9 @@ export function demoPose(demo, k) {
   if (arc?.pelvis !== undefined) pose.pelvis.at = around(arc.pelvis, rest.pelvis.at, far.pelvis.at, k);
   if (arc?.hand !== undefined) {
     pose.hand.at = around(arc.hand, rest.hand.at, far.hand.at, k);
-    for (const way of ["bar", "palm"]) pose.hand[way] = around([0, 0, 0], rest.hand[way], far.hand[way], k);
+    // `roll`: degrees that the hand turns about the x axis, as a forearm does about its elbow (what is held at an angle to x,
+    // such as an EZ bar, then turns about x as well, not along the shortest way between its two ends)
+    for (const way of ["bar", "palm"]) pose.hand[way] = demo.roll === undefined ? around([0, 0, 0], rest.hand[way], far.hand[way], k) : rollAboutX(rest.hand[way], demo.roll * k);
   }
   if (step !== undefined) { // a foot that steps: it lifts and lands by `at` of the way, then stays put while the body goes on
     const { side = "l", at = 0.5, lift = 0.1 } = step, j = Math.min(1, k / at), ease = j * j * (3 - 2 * j);
