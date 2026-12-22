@@ -44,6 +44,7 @@
 
 import { add, sub, scale, dot, length } from "./body-rig.js";
 import { armDemos } from "./exercise-demos-arms.js";
+import { armsMoreDemos } from "./exercise-demos-arms-more.js";
 import { chestMoreDemos } from "./exercise-demos-chest-more.js";
 import { LEG_DEMOS } from "./exercise-demos-legs.js";
 import { torsoDemos } from "./exercise-demos-torso.js";
@@ -164,6 +165,8 @@ const landmine = (() => {
     { shape: "tube", radius: 0.035, ends: [[-0.05, 0.05, -1.6], [0.05, 0.05, -1.6]], colour: "frame" },
   ];
 })();
+
+const ARM_DEMOS = armDemos({ dumbbell, both, tower, inclineBench, smithRails, levers, rowSeat, landmine });
 
 export const DEMOS = Object.freeze({
   Dumbbell_Bench_Press: {
@@ -1169,11 +1172,12 @@ export const DEMOS = Object.freeze({
       "Lifting straps, as shown, are recommended here, so that your grip doesn't give out before your back does. You can do it without them.",
     ],
   },
-  ...armDemos({ dumbbell, both, tower, inclineBench, smithRails, levers, rowSeat, landmine }),
+  ...ARM_DEMOS,
   ...LEG_DEMOS,
   ...torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, levers, tower }),
   ...twistDemos({ both, dumbbell }),
   ...chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRails, levers, tower }),
+  ...armsMoreDemos({ both, dumbbell, tower, inclineBench, smithRails, levers, arms: ARM_DEMOS }),
 });
 
 export const hasDemo = (exerciseId) => Object.hasOwn(DEMOS, exerciseId);
