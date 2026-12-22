@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.75",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 7 more core exercises: the Bosu ball cable crunch with side bends, suspended fallout, suspended reverse crunch, the cable neck curl and extension, the Copenhagen side bend and the 45 degree side bend.",
+      "Still left: kettlebell windmills, the ball pike and pull-in, Landmine 180s, and the side-lying neck and jackknife moves, plus the machines that have no photo.",
+    ],
+  },
+  {
     version: "0.74",
     date: "2026-12-22",
     lines: [
