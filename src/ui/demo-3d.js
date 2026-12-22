@@ -7,7 +7,7 @@
 // page and the page is shown. A drag turns and tilts, two fingers zoom and move, as in the Body tab.
 
 import { loadBodyFiles, fromBase64, muscleOfMesh, SILVER, CONTEXT, vec } from "./body-3d.js";
-import { BONES, JOINTS, HAND, GRIP, solvePose, writeBones, rotate, add, sub, scale, unit, length, dot, cross } from "../domain/body-rig.js";
+import { BONES, JOINTS, HAND, GRIP, solvePose, writeBones, rotate, quatAxis, add, sub, scale, unit, length, dot, cross } from "../domain/body-rig.js";
 import { demoSeconds } from "../domain/exercise-demos.js";
 import { demoPoseAt } from "../domain/demo-motion.js";
 
@@ -221,8 +221,9 @@ function createViewer(THREE, parts, lookup, follow) {
     mesh.matrix.set(x[0], y[0], z[0], origin[0], x[1], y[1], z[1], origin[1], x[2], y[2], z[2], origin[2], 0, 0, 0, 1);
     mesh.matrixWorldNeedsUpdate = true;
   };
-  function addStraps(colour) {
+  function addStraps({ colour, only }) {
     for (const [bone, rings] of strapPieces()) for (const [side, way] of [["l", 1], ["r", -1]]) {
+      if (only !== undefined && only !== side) continue;
       const mesh = new THREE.Mesh(sweepGeometry(rings), thingMaterial(COLOURS[colour]));
       mesh.material.side = 2; // DoubleSide: its open ends, and the mirrored half
       mesh.frustumCulled = false;
@@ -234,18 +235,31 @@ function createViewer(THREE, parts, lookup, follow) {
     }
   }
   function addThing(part) {
-    if (part.shape === "straps") return addStraps(part.colour);
+    if (part.shape === "straps") return addStraps(part);
+    const { ends } = part, long = ends === undefined ? part.length ?? 1 : length(sub(ends[1], ends[0]));
     const make = () => {
-      const mesh = new THREE.Mesh(part.shape === "box" ? boxGeometry(part.size) : tubeGeometry(part.radius, part.length ?? 1), thingMaterial(COLOURS[part.colour]));
+      const mesh = new THREE.Mesh(part.shape === "box" ? boxGeometry(part.size) : tubeGeometry(part.radius, long), thingMaterial(COLOURS[part.colour]));
       mesh.frustumCulled = false;
       things.add(mesh);
       return mesh;
     };
-    const mesh = make(), offset = part.at ?? [0, 0, 0], tilt = (part.turn ?? 0) * DEG;
-    const x = [Math.cos(tilt), Math.sin(tilt), 0], y = [-Math.sin(tilt), Math.cos(tilt), 0], z = [0, 0, 1];
+    const mesh = make(), offset = ends === undefined ? part.at ?? [0, 0, 0] : scale(add(...ends), 0.5), tilt = (part.turn ?? 0) * DEG;
+    const lean = quatAxis([1, 0, 0], part.pitch ?? 0);
+    let [x, y, z] = [[Math.cos(tilt), Math.sin(tilt), 0], [-Math.sin(tilt), Math.cos(tilt), 0], [0, 0, 1]].map((way) => rotate(lean, way));
+    if (ends !== undefined) {
+      x = unit(sub(ends[1], ends[0]));
+      y = unit(cross(Math.abs(x[2]) < 0.9 ? [0, 0, 1] : [0, 1, 0], x));
+      z = cross(x, y);
+    }
     if (part.on === undefined) place(mesh, x, y, z, offset);
     else if (part.on === "chest") {
       movers.push(({ chest }) => place(mesh, rotate(chest.turn, x), rotate(chest.turn, y), rotate(chest.turn, z), add(rotate(chest.turn, sub(offset, chest.from)), chest.to)));
+    } else if (part.on === "lever") { // turns about the pivot as far as the hands have gone round it since the rest pose
+      const [py, pz] = part.pivot, angle = ({ hand }) => Math.atan2(hand.at[2] - pz, hand.at[1] - py) / DEG;
+      movers.push((_, pose, rest) => {
+        const by = quatAxis([1, 0, 0], angle(pose) - angle(rest)), pivot = [0, py, pz];
+        place(mesh, rotate(by, x), rotate(by, y), rotate(by, z), add(rotate(by, sub(offset, pivot)), pivot));
+      });
     } else if (part.on === "stack") {
       const { from } = demo.equipment.find(({ shape }) => shape === "cable");
       const drawn = ({ hand }) => length(sub([0, hand.at[1], hand.at[2]], from));

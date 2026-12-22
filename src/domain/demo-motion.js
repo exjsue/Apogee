@@ -11,7 +11,7 @@
 // The movement itself stays exact: the feet, and hands on something fixed, do not leave their place.
 
 import { demoPhase, demoPose, demoSeconds, HOLD } from "./exercise-demos.js";
-import { add, sub, scale, length, LIMBS, trunkOf, solvePose } from "./body-rig.js";
+import { add, sub, scale, dot, length, quatAxis, rotate, LIMBS, trunkOf, solvePose } from "./body-rig.js";
 
 // How much each kind of stance lets the body wander: sideways shift of the hips, [turn, lean] of hips, chest and head
 // (degrees), and how much the knees stir.
@@ -19,6 +19,7 @@ const STANCES = {
   standing: { shift: 0.012, pelvis: [1.8, 1.0], chest: [1.7, -1.2], head: [4, 1.5], knees: 0 },
   seated: { shift: 0, pelvis: [0.4, 0.3], chest: [1.8, 1.1], head: [3.5, 1.5], knees: 0.03 },
   lying: { shift: 0, pelvis: [0, 0.5], chest: [0.8, 0.8], head: [2.5, 1.5], knees: 0.1 },
+  supported: { shift: 0, pelvis: [0.3, 0.4], chest: [0.8, 0.6], head: [2.5, 1.5], knees: 0 }, // face down on a bench
   hanging: { shift: 0.012, pelvis: [3.5, 1.6], chest: [0.6, -1.2], head: [3, 1], knees: 0 },
   plank: { shift: 0.004, pelvis: [0.5, 1.2], chest: [0.4, -0.6], head: [2.5, 1.5], knees: 0 },
 };
@@ -74,7 +75,7 @@ export function demoPoseAt(demo, seconds, loose = 1) {
       + (effort[name] ?? 0) * works[name];
   }
   for (const name of ["shrug", "protract"]) pose[name] += (effort[name] ?? 0) * works[name];
-  pose.chest -= (stance === "lying" ? 1.5 : 2.5) * breath;
+  pose.chest -= (stance === "lying" || stance === "supported" ? 1.5 : 2.5) * breath;
   pose.neck += 2 * breath;
   pose.shrug += 2 * breath;
 
@@ -107,7 +108,8 @@ export function demoPoseAt(demo, seconds, loose = 1) {
   if (stance === "lying") { // the upper back and the head stay on the bench: the ribs rise between them and the hips
     const { rest } = demo;
     pose.neck = rest.neck + 0.9 * (rest.spine + rest.chest - pose.spine - pose.chest) + 2 * works.neck;
-    pose.pelvis.at = add(pose.pelvis.at, [0, top(rest)[1] - top(pose)[1], 0]);
+    const off = rotate(quatAxis([1, 0, 0], rest.pelvis.pitch), [0, 0, 1]); // straight away from the bench, flat or inclined
+    pose.pelvis.at = add(pose.pelvis.at, scale(off, dot(sub(top(rest), top(pose)), off)));
   }
   if (demo.rides) { // what is held goes where the shoulders go
     const [x, y, z] = scale(sub(top(pose), top(base)), 0.9);
@@ -116,7 +118,8 @@ export function demoPoseAt(demo, seconds, loose = 1) {
     if (free) {
       const late = demoPose(demo, demoPhase(demo, seconds - 0.06)).hand;
       const stray = [0.006 * drift(3.7, 1), 0, 0.008 * drift(4.9, 2)];
-      pose.other = { ...pose.other, hand: { ...late, at: add(add(late.at, [-x, y, z]), stray) } };
+      // A hand that does something else (it leans on a bench) stays where it is.
+      if (demo.rest.other?.hand === undefined) pose.other = { ...pose.other, hand: { ...late, at: add(add(late.at, [-x, y, z]), stray) } };
     }
   }
 

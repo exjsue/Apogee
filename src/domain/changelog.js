@@ -4,6 +4,16 @@
 
 export const CHANGELOG = [
   {
+    version: "0.29",
+    date: "2026-12-22",
+    lines: [
+      "Fourteen more 3D demos, 32 in all.",
+      "Incline presses: dumbbell, barbell, Smith machine and plate-loaded machine.",
+      "Rows: Barbell, One-Arm Dumbbell, Landmine T-Bar, Smith Machine, Chest-Supported Dumbbell, Inverted, Iso-Lateral, Iso-Lateral Low, Machine (Horizontal Grip) and Plate-Loaded High Row.",
+      "The \"Lifting straps recommended\" tag is now on every row and pulldown that has a demo.",
+    ],
+  },
+  {
     version: "0.28",
     date: "2026-12-22",
     lines: [
