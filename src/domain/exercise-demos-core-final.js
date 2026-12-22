@@ -309,6 +309,33 @@ export function coreFinalDemos(base, { both, dumbbell, longBar, tower, levers, l
     ],
   });
 
+  // ---- side jackknife: lying on one side, the upper body and both straight legs lift towards each other, bending the waist sideways ----
+  const jack = (lift) => ({
+    pelvis: { at: [0, 0.27, -0.03], pitch: 0 },
+    twist: { pelvis: [0, 90], spine: [0, -lift * 0.45], chest: [0, -lift * 0.4], neck: [0, -lift * 0.15], head: [0, 0] },
+  });
+  demos.Side_Jackknife = vary(SIDE, {
+    rest: {
+      ...jack(0), spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+      hand: () => ({ at: [0.12, 1.9, 0.0], bar: [0, 0, 1], palm: [-1, 0, 0], frame: "head", free: true }), elbow: [1, 0, 0.2], grip: 0.3,
+      foot: { at: [0.84, 0.14, 0.05], turn: 0, lean: -90 }, knee: [0, 0, 1],
+      other: { hand: { at: [0.5, 0.11, 0.22], bar: [-1, 0, 0], palm: [0, -1, 0] }, elbow: [0.2, 0.3, 1], grip: 0.3, shrug: 0, foot: { at: [-0.84, 0.12, 0.05], turn: 0, lean: 90 }, knee: [0, 0, 1] },
+    },
+    far: { ...jack(40), foot: { at: [0.72, 0.45, 0.05], turn: 0, lean: -90 }, other: { foot: { at: [-0.72, 0.43, 0.05], turn: 0, lean: 90 } } },
+    lowers: false,
+    stance: "plank",
+    time: { out: 1.8, back: 2.0 },
+    view: { yaw: -15, tilt: 14, centre: [0, 0.3, 0], width: 2.6, height: 1.6 },
+    equipment: [{ shape: "box", size: [2.4, 0.02, 1.0], at: [0, 0.01, 0.05], colour: "pad" }],
+    steps: [
+      "Lie on your side on a mat with your legs straight and together. Reach your lower arm along the floor above your head, and put your top hand lightly behind your head.",
+      "Tighten your stomach and bend sideways at your waist, lifting your upper body and both legs off the floor towards each other.",
+      "Stop when you have lifted as far as you can without rolling forwards or back, and hold for a moment. Your hips stay stacked.",
+      "Lower slowly, under control, until you are almost back on the floor, and go again. Do all your reps on one side, then switch.",
+      "Don't pull on your head or neck with your hand. If this is too hard, lift only your legs or only your upper body.",
+    ],
+  });
+
   void both; void dumbbell; void longBar; void tower; void levers; void landmine; void mat; void up;
   return demos;
 }
