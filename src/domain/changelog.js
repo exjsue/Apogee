@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.68",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 21 fast and unsorted exercises: kettlebell and dumbbell swings, clean and snatch pulls and shrugs, thrusters, kettlebell cleans and snatches, the kettlebell sumo high pull, the low-to-high cable chop, the flared-elbow incline row and the Svend press.",
+      "Jumps, throws, carries, sled work, catches under a bar and holds are left out: the figure can't show them yet.",
+    ],
+  },
+  {
     version: "0.67",
     date: "2026-12-22",
     lines: [
