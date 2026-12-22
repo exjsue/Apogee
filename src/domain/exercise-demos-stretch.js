@@ -45,11 +45,14 @@ function followForearm(h, pole, before) {
   }
   const fingers = unit(sub(h.at, r.middle));
   let best = null;
-  for (const face of h.faces ? [h.faces] : [before, ...FACES]) {
-    const palm = sub(face, scale(fingers, dot(face, fingers)));
-    if (length(palm) < 0.5) continue;
-    const unitPalm = unit(palm), score = dot(unitPalm, before);
-    if (best === null || score > best.score + 1e-9) best = { palm: unitPalm, score };
+  for (const faces of [h.faces ? [h.faces] : [], [before, ...FACES]]) {
+    for (const face of faces) {
+      const palm = sub(face, scale(fingers, dot(face, fingers)));
+      if (length(palm) < 0.5) continue;
+      const unitPalm = unit(palm), score = dot(unitPalm, before);
+      if (best === null || score > best.score + 1e-9) best = { palm: unitPalm, score };
+    }
+    if (best !== null) break;
   }
   const { faces, ...rest } = h;
   return { hand: { ...rest, bar: unit(cross(best.palm, fingers)), palm: best.palm, free: false }, palm: best.palm };
@@ -655,5 +658,110 @@ export function stretchDemos() {
       ],
     });
   }
+
+  // ---- on hands and knees ----
+  const QUAD = { pelvis: { at: [0, 0.55, 0], pitch: 88 }, spine: 0, chest: 0, neck: -4, head: -2, shrug: 0, protract: 6, grip: 0.01, foot: { at: [0.12, 0.2, -0.41], turn: 0, pitch: 80 }, knee: [0.1, -1, 0.3] };
+  const QUAD_HAND = hand(0.19, 0.075, 0.5, null, [0, -1, 0], { faces: [0, -1, 0], grip: 0.01 });
+  const QUAD_ARMS = [[0, [QUAD_HAND, [1, 0, -0.1]], [QUAD_HAND, [1, 0, -0.1]]], [1, [QUAD_HAND, [1, 0, -0.1]], [QUAD_HAND, [1, 0, -0.1]]]];
+  const mat4 = { shape: "box", size: [0.9, 0.02, 2.6], at: [0, 0.01, -0.15], colour: "pad" };
+  const onFours = (d) => stretch({ stance: "plank", view: { yaw: -70, tilt: 14, centre: [0, 0.45, 0.0], width: 2.3, height: 1.4 }, equipment: [mat4], ...d });
+  demos.Cat_Stretch = onFours({
+    arms: QUAD_ARMS,
+    rest: { ...QUAD, spine: -2, chest: -3, neck: -4, head: -2 },
+    far: { pelvis: { at: [0, 0.55, 0], pitch: 94 }, spine: 7, chest: 9, neck: 10, head: 6, protract: 12 },
+    time: { out: 2.4, back: 2.0 },
+    steps: [
+      "Start on your hands and knees, with your hands under your shoulders and your knees under your hips.",
+      "Pull your belly in and round your whole spine towards the ceiling, tucking your tailbone and letting your head drop.",
+      "Press the floor away from you to round your upper back more. You should feel a gentle stretch along your back.",
+      "Hold for about 15 seconds, breathing slowly, then return to a flat back. Move slowly: this is not a stretch to force.",
+    ],
+  });
+  // child's pose: sitting back on the heels, the arms reaching forward along the floor
+  {
+    const kneeling = { pelvis: { at: [0, 0.3, -0.56], pitch: 70 }, spine: 8, chest: 10, neck: 10, head: 8, protract: 10, foot: { at: [0.11, 0.11, -0.62], turn: 0, pitch: 90 }, knee: [0.2, 0.2, 1] };
+    demos.Childs_Pose = onFours({
+      arms: [[0, [QUAD_HAND, [1, 0, -0.1]], [QUAD_HAND, [1, 0, -0.1]]], [0.55, [hand(0.2, 0.07, 0.55, null, [0, -1, 0], { faces: [0, -1, 0], grip: 0.01 }), [1, -0.1, -0.1]], [hand(0.2, 0.07, 0.55, null, [0, -1, 0], { faces: [0, -1, 0], grip: 0.01 }), [1, -0.1, -0.1]]], [1, [hand(0.2, 0.06, 0.46, null, [0, -1, 0], { faces: [0, -1, 0], grip: 0.01 }), [1, -0.2, -0.1]], [hand(0.2, 0.06, 0.46, null, [0, -1, 0], { faces: [0, -1, 0], grip: 0.01 }), [1, -0.2, -0.1]]]],
+      rest: { ...QUAD },
+      far: kneeling,
+      time: { out: 2.6, back: 2.0 },
+      view: { yaw: -80, tilt: 12, centre: [0, 0.3, 0.0], width: 2.3, height: 1.3 },
+      steps: [
+        "Start on your hands and knees, then walk your hands forward in front of you.",
+        "Sit your buttocks back towards your heels, letting your chest sink towards the floor and your arms reach forward along it.",
+        "Rest your forehead on the floor, and let your whole back relax as you breathe into it. Take your knees wider apart if that is more comfortable.",
+        "Stay for about 30 seconds or longer, breathing slowly, then walk your hands back to come up.",
+      ],
+    });
+  }
+
+  // ---- sitting on the floor ----
+  const SEAT = {
+    pelvis: { at: [0, 0.14, 0], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+    foot: { at: [0.1, 0.12, 0.885], turn: 4, pitch: -20 }, knee: [0, 1, 0],
+  };
+  const seatLong = { foot: SEAT.foot, knee: SEAT.knee };
+  const seated = (d) => stretch({ stance: "seated", view: { yaw: -80, tilt: 12, centre: [0, 0.4, 0.3], width: 2.4, height: 1.6 }, equipment: [mat], ...d });
+  const SEAT_HAND = [hand(0.27, 0.056, 0.02, null, [0, -1, 0], { faces: [0, -1, 0], grip: 0.2 }), [0.2, 0.2, -1]];
+  const FOLD = { pelvis: { at: [0, 0.14, 0], pitch: 66 }, spine: 8, chest: 10, neck: 8, head: 6, protract: 6 };
+  // a forward fold from the hips with the hands taken to a place found from the far pose
+  const fold = ({ l, r, lift = {}, hands, view, steps }) => {
+    const farPose = { ...SEAT, ...FOLD, ...l, other: r ?? seatLong, ...lift };
+    const at = (bone, off = [0, 0, 0]) => add(jointOf(farPose, bone), off);
+    const t = hands(at);
+    const arm = (h, mirror) => (h === undefined ? SEAT_HAND : [hand(mirror ? -h.at[0] : h.at[0], h.at[1], h.at[2], null, [-1, 0, 0], { grip: h.grip ?? 0.6 }), h.dir ?? [1, -0.5, 0.1]]);
+    return seated({ arms: [[0, SEAT_HAND, SEAT_HAND], [0.5, [hand(0.25, 0.15, 0.35), [1, -0.5, 0]], [hand(0.25, 0.15, 0.35), [1, -0.5, 0]]], [1, arm(t.l, false), arm(t.r, true)]],
+      rest: { ...SEAT, ...(r ? { other: r } : {}) }, far: { ...FOLD, ...lift }, ...(view ? { view } : {}), steps });
+  };
+  demos.Seated_Hamstring_and_Calf_Stretch = fold({
+    l: { foot: { at: [0.1, 0.16, 0.88], turn: 4, pitch: -45 }, knee: [0, 1, 0] },
+    hands: (at) => ({ l: { at: at("foot.l", [0.0, 0.07, 0.1]), dir: [1, -0.6, 0] }, r: { at: at("foot.l", [0.0, 0.07, 0.1]).map((v, i) => (i === 0 ? -v : v)), dir: [1, -0.6, 0] } }),
+    steps: [
+      "Sit on the floor with both legs straight in front of you, and loop a belt or towel round the ball of one foot.",
+      "Lean forward a little from your hips and pull the toes of that foot back with the belt (the figure holds the foot with its hands).",
+      "Keep your back long and the knee straight. You should feel the stretch in the back of the thigh and the calf.",
+      "Hold for about 20 to 30 seconds, breathing slowly, then swap legs.",
+    ],
+  });
+  demos.Seated_Calf_Stretch = fold({
+    l: { foot: { at: [0.1, 0.16, 0.88], turn: 4, pitch: -45 }, knee: [0, 1, 0] },
+    r: { foot: { at: [0.2, 0.105, 0.42], turn: 0 }, knee: [0.4, 1, 0] },
+    lift: { pelvis: { at: [0, 0.14, 0], pitch: 50 }, spine: 4, chest: 5, neck: 3, head: 2 },
+    hands: (at) => ({ l: { at: at("foot.l", [0.0, 0.07, 0.1]), dir: [1, -0.6, 0] }, r: { at: at("foot.l", [0.0, 0.07, 0.1]).map((v, i) => (i === 0 ? -v : v)), dir: [1, -0.6, 0] } }),
+    steps: [
+      "Sit up tall on a mat with one knee bent and that foot flat on the floor, to steady your trunk.",
+      "Straighten the other leg and pull your toes towards you, with a band or towel or with your hand if you can reach.",
+      "Keep your knee straight and your back tall. You should feel the stretch in the calf.",
+      "Hold for about 10 to 20 seconds, breathing slowly, then swap legs.",
+    ],
+  });
+  demos.Seated_Floor_Hamstring_Stretch = fold({
+    l: seatLong,
+    r: { foot: { at: [0.1, 0.1, 0.3], turn: 0 }, knee: [1, 0.05, 0] },
+    hands: (at) => ({ l: { at: at("foot.l", [0.0, 0.07, 0.1]) }, r: { at: at("foot.l", [0.0, 0.07, 0.1]).map((v, i) => (i === 0 ? -v : v)) } }),
+    steps: [
+      "Sit on a mat with one leg straight in front of you and the other knee bent out to the side, the foot against your inner thigh.",
+      "Lean forward from your hips, with a long back, and reach for the ankle of the straight leg until you feel a stretch in the hamstring.",
+      "Don't round your back to reach further: go as far as you can with your chest lifted.",
+      "Hold for about 15 seconds, breathing slowly, then swap legs.",
+    ],
+  });
+  demos.Seated_Hamstring = { ...demos.Seated_Floor_Hamstring_Stretch, steps: [
+    "Sit with your legs straight in front of you.",
+    "Lean forward from your hips and reach towards your feet. The exercise is described with a partner bracing your shoulders as you push back against them; the figure shows the plain stretch, which gave range-of-motion gains that did not differ significantly from partner-assisted stretching in a 2023 meta-analysis.",
+    "Keep your back long and don't force it.",
+    "Hold for about 20 to 30 seconds, breathing slowly.",
+  ] };
+  demos.The_Straddle = fold({
+    l: { foot: { at: [0.62, 0.12, 0.62], turn: 20, pitch: -20 }, knee: [0, 1, 0] },
+    r: { foot: { at: [0.62, 0.12, 0.62], turn: 20, pitch: -20 }, knee: [0, 1, 0] },
+    hands: (at) => ({ l: { at: [0.16, 0.06, 0.88], grip: 0.2 }, r: { at: [-0.16, 0.06, 0.88].map((v, i) => (i === 0 ? 0.16 : v)), grip: 0.2 } }),
+    steps: [
+      "Sit upright with your legs stretched out in front of you in a wide V.",
+      "Put your hands on the floor in front of you and walk them forward, leaning from your hips with a long back.",
+      "Stop where you feel the stretch along the inside of your thighs and the back of your legs. Keep your knees pointing at the ceiling.",
+      "Hold for about 10 to 20 seconds, breathing slowly.",
+    ],
+  });
   return demos;
 }
