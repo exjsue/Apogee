@@ -12,6 +12,10 @@ const smithRails = (z, off = -0.12) => [
   ...both({ shape: "box", size: [0.07, 0.05, 0.2], at: [0.62, 2.15, z + off / 2], colour: "frame" }),
   { shape: "box", size: [1.31, 0.07, 0.07], at: [0, 2.17, z + off], colour: "frame" },
 ];
+const dumbbells = [
+  { shape: "tube", radius: 0.016, length: 0.17, on: "hand", colour: "steel" },
+  ...both({ shape: "tube", radius: 0.07, length: 0.085, at: [0.115, 0, 0], on: "hand", colour: "iron" }),
+];
 const bothEnds = (part) => [part, { ...part, ends: part.ends.map(([x, y, z]) => [-x, y, z]) }];
 // A barbell on the ribcage (placed at rest), with `big` plates each side.
 const barOnChest = (at) => [
@@ -24,8 +28,8 @@ const barOnChest = (at) => [
 // The 45 degree leg press: the sled runs up a slope that points `up` forward, the seat back leans against its own slope.
 const PRESS = (() => {
   const angle = Math.PI / 4, u = [0, Math.sin(angle), Math.cos(angle)], down = [0, -Math.sin(angle), Math.cos(angle)];
-  const hip = [0.09, 0.42, -0.6], on = (s, side = 0, off = 0) => [side, hip[1] + s * u[1] + off * down[1], hip[2] + s * u[2] + off * down[2]];
-  const back = 50 * Math.PI / 180, torso = [0, Math.sin(back), -Math.cos(back)], facing = [0, Math.cos(back), Math.sin(back)];
+  const hip = [0.09, 0.36, -0.6], on = (s, side = 0, off = 0) => [side, hip[1] + s * u[1] + off * down[1], hip[2] + s * u[2] + off * down[2]];
+  const back = 40 * Math.PI / 180, torso = [0, Math.sin(back), -Math.cos(back)], facing = [0, Math.cos(back), Math.sin(back)];
   const along = (s, off) => [0, hip[1] + s * torso[1] + off * facing[1], hip[2] + s * torso[2] + off * facing[2]];
   const near = 0.68, far = 0.85, sled = 0.125; // ankle distance from the hip, and the sole's plate beyond the ankle
   const ankle = (s, side) => on(s, side);
@@ -45,13 +49,13 @@ const slope = ({ ankle, top, bottom, plateTilt }) => {
 };
 const V = slope({ ankle: [0.2, 0.27, 0], top: [0.09, 0.95, -0.46], bottom: [0.09, 0.6, -0.4], plateTilt: 15 });
 const PEND = slope({ ankle: [0.2, 0.27, 0], top: [0.09, 0.95, -0.5], bottom: [0.09, 0.6, -0.36], plateTilt: 15 });
-const HACK = slope({ ankle: [0.2, 0.27, 0], top: [0.09, 0.93, -0.55], bottom: [0.09, 0.6, -0.33], plateTilt: 20 });
+const HACK = slope({ ankle: [0.2, 0.27, 0], top: [0.09, 0.93, -0.55], bottom: [0.09, 0.64, -0.29], plateTilt: 35 });
 
 export const LEG_DEMOS = {
   "seed-leg-press": {
     rest: {
-      pelvis: { at: [0, PRESS.hip[1] + 0.02, PRESS.hip[2]], pitch: -40 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
-      hand: { at: [0.33, 0.5, -0.68], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.5, -1, -0.3],
+      pelvis: { at: [0, PRESS.hip[1] + 0.02, PRESS.hip[2]], pitch: -50 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+      hand: { at: [0.33, 0.44, -0.68], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.5, -1, -0.3],
       foot: { at: PRESS.ankle(PRESS.far, 0.19), turn: 12, pitch: -135 }, knee: [0.3, 0.6, -0.5],
     },
     far: { foot: { at: PRESS.ankle(PRESS.near, 0.19), turn: 12, pitch: -135 } },
@@ -61,13 +65,13 @@ export const LEG_DEMOS = {
     time: { out: 2.0, back: 1.4 },
     view: { yaw: -85, tilt: 6, centre: [0, 0.68, -0.15], width: 2.1, height: 1.6 },
     equipment: [
-      { shape: "box", size: [0.5, 0.07, 0.95], at: PRESS.along(0.4, -0.12), pitch: 50, colour: "pad" },
+      { shape: "box", size: [0.5, 0.07, 0.95], at: PRESS.along(0.4, -0.12), pitch: 40, colour: "pad" },
       { shape: "box", size: [0.4, 0.08, 0.5], at: [0, PRESS.hip[1] - 0.15, PRESS.hip[2] + 0.02], colour: "pad" },
       ...both({ shape: "box", size: [0.05, 0.4, 0.05], at: [0.3, 0.2, PRESS.hip[2] + 0.02], colour: "frame" }),
       ...bothEnds({ shape: "tube", radius: 0.025, ends: [PRESS.on(-0.3, 0.42, 0.3), PRESS.on(1.4, 0.42, 0.3)], colour: "frame" }),
       { shape: "box", size: [0.9, 0.05, 0.06], at: [0, 0.03, PRESS.hip[2] - 0.2], colour: "frame" },
       // the sled: its plate, the arms behind it that carry the weights, and the weights
-      { shape: "box", size: [0.62, 0.6, 0.04], at: PRESS.on(PRESS.far + PRESS.sled), pitch: -45, on: "feet", colour: "frame" },
+      { shape: "box", size: [0.72, 0.78, 0.04], at: PRESS.on(PRESS.far + PRESS.sled, 0, 0.1), pitch: -45, on: "feet", colour: "frame" },
       ...bothEnds({ shape: "tube", radius: 0.025, ends: [PRESS.on(PRESS.far + PRESS.sled, 0.4, 0.28), PRESS.on(PRESS.far + PRESS.sled, 0.4, -0.2)], on: "feet", colour: "steel" }),
       ...both({ shape: "tube", radius: 0.14, length: 0.04, at: [0.52, ...PRESS.on(PRESS.far + PRESS.sled, 0, 0.3).slice(1)], turn: 0, on: "feet", colour: "iron" }),
       ...both({ shape: "tube", radius: 0.12, length: 0.04, at: [0.57, ...PRESS.on(PRESS.far + PRESS.sled, 0, 0.3).slice(1)], turn: 0, on: "feet", colour: "iron" }),
@@ -210,7 +214,7 @@ export const LEG_DEMOS = {
     rest: {
       pelvis: HACK.pelvis(HACK.top), spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
       hand: { at: [0.3, 1.42, 0.1], bar: [0, 0, 1], palm: [-1, 0, 0], frame: "chest", free: true }, elbow: [0.5, -1, -0.3],
-      foot: { at: HACK.ankle, turn: 18, pitch: -20 }, knee: [0.3, 0.3, 1],
+      foot: { at: HACK.ankle, turn: 18, pitch: -35 }, knee: [0.3, 0.3, 1],
     },
     far: { pelvis: HACK.pelvis(HACK.bottom) },
     lowers: true,
@@ -223,7 +227,7 @@ export const LEG_DEMOS = {
       ...both({ shape: "box", size: [0.17, 0.07, 0.24], at: [0.19, 1.63, -0.04], on: "chest", colour: "pad" }),
       ...bothEnds({ shape: "tube", radius: 0.014, ends: [[0.32, 1.42, 0.0], [0.32, 1.42, 0.2]], on: "chest", colour: "steel" }),
       ...both({ shape: "tube", radius: 0.16, length: 0.05, at: [0.34, 1.0, -0.34], on: "chest", colour: "iron" }),
-      { shape: "box", size: [0.62, 0.04, 0.7], at: [0, HACK.sole[1] - 0.019, HACK.sole[2] + 0.007], pitch: -20, colour: "frame" },
+      { shape: "box", size: [0.7, 0.04, 0.8], at: [0, HACK.sole[1] - 0.033, HACK.sole[2] + 0.023], pitch: -35, colour: "frame" },
       ...both({ shape: "box", size: [0.05, 0.25, 0.05], at: [0.28, 0.12, 0.05], colour: "frame" }),
       ...bothEnds({ shape: "tube", radius: 0.025, ends: [HACK.at(HACK.bottom, -0.6, -0.3, 0.34), HACK.at(HACK.top, 1.1, -0.3, 0.34)], colour: "frame" }),
       ...bothEnds({ shape: "tube", radius: 0.02, ends: [HACK.at(HACK.bottom, -0.6, -0.3, 0.34), [0.34, 0.02, -0.9]], colour: "frame" }),
@@ -304,7 +308,7 @@ export const LEG_DEMOS = {
   "apogee-belt-squat": {
     rest: {
       pelvis: { at: [0, 1.315, 0.055], pitch: 3 }, spine: 0, chest: 0, neck: -2, head: -2, shrug: 0, protract: 0,
-      hand: { at: [0.26, 1.15, 0.2], bar: [0, 0, 1], palm: [-1, 0, 0], frame: "chest", free: true }, elbow: [0.5, -1, -0.3],
+      hand: { at: [0.27, 1.4, 0.27], bar: [0, 0, 1], palm: [-1, 0, 0] }, elbow: [0.6, -0.5, 0.1],
       foot: { at: [0.2, 0.405, -0.05], turn: 20 }, knee: [0.3, 0, 1],
     },
     far: { pelvis: { at: [0, 0.7, -0.2], pitch: 30 }, spine: 2, chest: 0, neck: -12, head: -9, knee: [0.45, 0, 1] },
@@ -318,12 +322,13 @@ export const LEG_DEMOS = {
       { shape: "tube", radius: 0.012, ends: [[0, 0.99, 0.0], [0, 0.35, 0.0]], on: "pelvis", colour: "steel" },
       { shape: "tube", radius: 0.14, length: 0.05, at: [0, 0.3, 0.0], turn: 90, on: "pelvis", colour: "iron" },
       { shape: "tube", radius: 0.12, length: 0.04, at: [0, 0.25, 0.0], turn: 90, on: "pelvis", colour: "iron" },
-      ...bothEnds({ shape: "tube", radius: 0.012, ends: [[0.26, 1.08, 0.1], [0.26, 1.08, 0.32]], on: "chest", colour: "steel" }),
+      ...bothEnds({ shape: "tube", radius: 0.014, ends: [[0.27, 1.4, 0.19], [0.27, 1.4, 0.39]], colour: "steel" }),
+      ...bothEnds({ shape: "tube", radius: 0.025, ends: [[0.3, 0.05, 0.4], [0.3, 1.4, 0.4]], colour: "frame" }),
       ...both({ shape: "box", size: [0.4, 0.3, 0.8], at: [0.32, 0.15, -0.05], colour: "frame" }),
     ],
     steps: [
       "Fasten the belt snugly round your hips, and stand with a foot on each platform, a little wider than your shoulders, toes turned out a little. The weight hangs from the belt between the platforms.",
-      "Hold the handles for balance. Stand tall.",
+      "Hold the handles in front of you for balance. Stand tall.",
       "Sit down and back, bending your hips and knees together, until your thighs are about level with the floor or a little below. Keep your whole foot on the floor and your knees in line with your toes.",
       "Your back carries no weight, so you can stay upright and go as deep as your heels allow.",
       "Drive up through the middle of your feet until you stand tall.",
@@ -384,5 +389,203 @@ export const LEG_DEMOS = {
       "Straighten your legs until your knees are fully extended, squeezing your thighs at the top.",
       "Lower slowly, under control, until your knees are bent to about a right angle. Keep your hips on the seat.",
     ],
+  },
+  Dumbbell_Lunges: {
+    rest: {
+      pelvis: { at: [0, 1.015, 0.055], pitch: 3 }, spine: 0, chest: 0, neck: -2, head: -2, shrug: 0, protract: 0,
+      hand: { at: [0.3, 0.84, 0.05], bar: [0, 0, 1], palm: [-1, 0, 0] }, elbow: [0.5, -1, -0.3],
+      foot: { at: [0.12, 0.105, -0.05], turn: 8 }, knee: [0.2, 0, 1],
+      other: { foot: { at: [0.12, 0.105, -0.05], turn: 8, pitch: 0 }, knee: [0.2, 0, 1] },
+    },
+    far: {
+      pelvis: { at: [0, 0.68, 0.27], pitch: 6 }, neck: -4, head: -2,
+      hand: { at: [0.3, 0.5, 0.27], bar: [0, 0, 1], palm: [-1, 0, 0] },
+      foot: { at: [0.12, 0.105, 0.66], turn: 8 },
+      other: { foot: { at: [0.12, 0.2, -0.3], turn: 8, pitch: 50 }, knee: [0.1, -1, 0.3] },
+    },
+    step: { side: "l", at: 0.55, lift: 0.12 },
+    lowers: true,
+    stance: "standing", rides: true,
+    effort: { pelvis: { at: [0, 0, 0.012], pitch: 4 }, spine: 2, neck: -4, head: -3 },
+    time: { out: 2.0, back: 1.3 },
+    view: { yaw: -80, tilt: 8, centre: [0, 0.75, 0.15], width: 2.6, height: 2.0 },
+    equipment: dumbbells,
+    steps: [
+      "Stand tall with a dumbbell in each hand at your sides and your feet about hip width apart.",
+      "Take a long step forward with one foot and plant it flat, with your torso upright, leaning a little forward at most.",
+      "Lower straight down until your front thigh is about level with the floor and your back knee is just above the floor. Keep your front knee in line with your toes and your front heel down.",
+      "Push through the middle of your front foot to step back to where you started.",
+      "Alternate legs, or finish one side before you swap.",
+    ],
+  },
+  Dumbbell_Rear_Lunge: {
+    rest: {
+      pelvis: { at: [0, 1.015, 0.055], pitch: 3 }, spine: 0, chest: 0, neck: -2, head: -2, shrug: 0, protract: 0,
+      hand: { at: [0.3, 0.84, 0.05], bar: [0, 0, 1], palm: [-1, 0, 0] }, elbow: [0.5, -1, -0.3],
+      foot: { at: [0.12, 0.105, -0.05], turn: 8 }, knee: [0.2, 0, 1],
+      other: { foot: { at: [0.12, 0.105, -0.05], turn: 8, pitch: 0 }, knee: [0.2, 0, 1] },
+    },
+    far: {
+      pelvis: { at: [0, 0.69, 0.0], pitch: 6 }, neck: -4, head: -2,
+      hand: { at: [0.3, 0.52, 0.0], bar: [0, 0, 1], palm: [-1, 0, 0] },
+      other: { foot: { at: [0.12, 0.2, -0.6], turn: 8, pitch: 55 }, knee: [0.1, -1, 0.3] },
+    },
+    step: { side: "r", at: 0.55, lift: 0.12 },
+    lowers: true,
+    stance: "standing", rides: true,
+    effort: { pelvis: { at: [0, 0, 0.012], pitch: 4 }, spine: 2, neck: -4, head: -3 },
+    time: { out: 2.0, back: 1.3 },
+    view: { yaw: -80, tilt: 8, centre: [0, 0.75, -0.2], width: 2.6, height: 2.0 },
+    equipment: dumbbells,
+    steps: [
+      "Stand tall with a dumbbell in each hand at your sides and your feet about hip width apart.",
+      "Take a long step back with one foot and land on the ball of it, with your torso upright, leaning a little forward at most.",
+      "Lower straight down until your front thigh is about level with the floor and your back knee is just above the floor. Keep your front heel down and your front knee in line with your toes.",
+      "Push through the middle of your front foot and bring your back foot forward to stand.",
+      "Alternate legs, or finish one side before you swap.",
+    ],
+  },
+  "apogee-dumbbell-walking-lunge": {
+    rest: {
+      pelvis: { at: [0, 1.015, 0.055], pitch: 3 }, spine: 0, chest: 0, neck: -2, head: -2, shrug: 0, protract: 0,
+      hand: { at: [0.3, 0.84, 0.05], bar: [0, 0, 1], palm: [-1, 0, 0] }, elbow: [0.5, -1, -0.3],
+      foot: { at: [0.12, 0.105, -0.05], turn: 8 }, knee: [0.2, 0, 1],
+      other: { foot: { at: [0.12, 0.105, -0.05], turn: 8, pitch: 0 }, knee: [0.2, 0, 1] },
+    },
+    far: {
+      pelvis: { at: [0, 0.68, 0.27], pitch: 6 }, neck: -4, head: -2,
+      hand: { at: [0.3, 0.5, 0.27], bar: [0, 0, 1], palm: [-1, 0, 0] },
+      foot: { at: [0.12, 0.105, 0.66], turn: 8 },
+      other: { foot: { at: [0.12, 0.2, -0.3], turn: 8, pitch: 50 }, knee: [0.1, -1, 0.3] },
+    },
+    step: { side: "l", at: 0.55, lift: 0.14 },
+    lowers: true,
+    stance: "standing", rides: true,
+    effort: { pelvis: { at: [0, 0, 0.012], pitch: 4 }, spine: 2, neck: -4, head: -3 },
+    time: { out: 2.0, back: 1.3 },
+    view: { yaw: -80, tilt: 8, centre: [0, 0.75, 0.15], width: 2.6, height: 2.0 },
+    equipment: dumbbells,
+    steps: [
+      "Stand tall with a dumbbell in each hand at your sides.",
+      "Take a long step forward, plant the foot flat and lower straight down until your front thigh is about level with the floor and your back knee is just above it.",
+      "Keep your torso upright, your front heel down and your front knee in line with your toes.",
+      "Push through the middle of your front foot and bring your back foot through to take the next step forward with the other leg. The demo shows one step and the return; to walk, keep stepping forward in the same way.",
+    ],
+  },
+  Barbell_Lunge: {
+    rest: {
+      pelvis: { at: [0, 1.015, 0.055], pitch: 3 }, spine: 0, chest: 0, neck: -2, head: -2, shrug: 3, protract: -14,
+      hand: { at: [0.45, 1.58, -0.163], bar: [-1, 0, 0], palm: [0, -0.25, 1], frame: "chest" }, elbow: [0.15, -1, -0.5],
+      foot: { at: [0.12, 0.105, -0.05], turn: 8 }, knee: [0.2, 0, 1],
+      other: { foot: { at: [0.12, 0.105, -0.05], turn: 8, pitch: 0 }, knee: [0.2, 0, 1] },
+    },
+    far: {
+      pelvis: { at: [0, 0.68, 0.27], pitch: 8 }, neck: -6, head: -4,
+      foot: { at: [0.12, 0.105, 0.66], turn: 8 },
+      other: { foot: { at: [0.12, 0.2, -0.3], turn: 8, pitch: 50 }, knee: [0.1, -1, 0.3] },
+    },
+    step: { side: "l", at: 0.55, lift: 0.12 },
+    lowers: true,
+    stance: "standing",
+    effort: { pelvis: { at: [0, 0, 0.012], pitch: 4 }, spine: 2, chest: 2, neck: -4, head: -3 },
+    time: { out: 2.0, back: 1.3 },
+    view: { yaw: -80, tilt: 8, centre: [0, 0.9, 0.1], width: 2.6, height: 2.3 },
+    equipment: barOnChest([0, 1.58, -0.163]),
+    steps: [
+      "Use a rack, with its safety bars just below your lowest point. Rest the bar on your upper back, not on your neck, and hold it just outside your shoulders.",
+      "Take a long step forward with one foot and plant it flat, with your torso upright, leaning a little forward at most.",
+      "Lower straight down until your front thigh is about level with the floor and your back knee is just above the floor. Keep your front heel down and your front knee in line with your toes.",
+      "Push through the middle of your front foot to step back to where you started.",
+      "Alternate legs, or finish one side before you swap.",
+    ],
+    warning: "If you lose your balance, let the bar go back and drop it behind you onto the safety bars. Start with an empty bar.",
+  },
+  Dumbbell_Step_Ups: {
+    rest: {
+      pelvis: { at: [0, 0.99, 0.05], pitch: 6 }, spine: 0, chest: 0, neck: -3, head: -2, shrug: 0, protract: 0,
+      hand: { at: [0.3, 0.85, 0.05], bar: [0, 0, 1], palm: [-1, 0, 0] }, elbow: [0.5, -1, -0.3],
+      foot: { at: [0.12, 0.555, 0.35], turn: 6 }, knee: [0.1, 0.3, 1],
+      other: { foot: { at: [0.12, 0.105, -0.1], turn: 6, pitch: 0 }, knee: [0.1, 0, 1] },
+    },
+    far: {
+      pelvis: { at: [0, 1.43, 0.3], pitch: 0 }, neck: 0, head: 0,
+      hand: { at: [0.3, 1.29, 0.3], bar: [0, 0, 1], palm: [-1, 0, 0] },
+      other: { foot: { at: [0.12, 0.75, 0.18], turn: 6, pitch: 20 }, knee: [0.1, 0, 1] },
+    },
+    lowers: false,
+    stance: "standing", rides: true,
+    effort: { pelvis: { at: [0, 0.006, 0.01], pitch: 2 }, spine: 1, neck: -2, head: -2 },
+    time: { out: 1.6, back: 1.6 },
+    view: { yaw: -75, tilt: 8, centre: [0, 0.85, 0.2], width: 2.4, height: 2.1 },
+    equipment: [
+      ...dumbbells,
+      { shape: "box", size: [0.6, 0.45, 0.6], at: [0, 0.225, 0.43], colour: "pad" },
+    ],
+    steps: [
+      "Stand in front of a box or bench that is about knee height, with a dumbbell in each hand. Put one foot flat on the box, fully on it.",
+      "Press through the whole foot of the leg on the box, not by pushing off the other foot, and stand up tall on the box.",
+      "Bring the other foot up only to tap the box or hang beside it, then control the way down.",
+      "Lower slowly with the leg on the box until your other foot touches the floor, then repeat. Finish one side before you swap.",
+    ],
+  },
+  "apogee-pistol-squat": {
+    rest: {
+      pelvis: { at: [0.1, 1.02, 0.0], pitch: 0 }, spine: 0, chest: 0, neck: -2, head: -2, shrug: 0, protract: 0,
+      hand: { at: [0.1, 1.62, 0.53], bar: [0, 0, 1], palm: [-1, 0, 0], frame: "chest", free: true }, elbow: [0.3, -0.3, 0.2],
+      foot: { at: [0.12, 0.105, -0.05], turn: 8 }, knee: [0.2, 0, 1],
+      other: { foot: { at: [0.1, 0.5, 0.6], turn: 0, pitch: 0 }, knee: [0, 0, 1] },
+    },
+    far: {
+      pelvis: { at: [0.1, 0.42, -0.25], pitch: 52 }, neck: -14, head: -10, knee: [0.3, 0, 1],
+      other: { foot: { at: [0.1, 0.45, 0.62], turn: 0, pitch: 0 }, knee: [0, 0, 1] },
+    },
+    lowers: true,
+    stance: "standing",
+    effort: { pelvis: { at: [0, 0.01, -0.01], pitch: 5 }, spine: 2, neck: -4, head: -3 },
+    time: { out: 2.4, back: 1.8 },
+    view: { yaw: -70, tilt: 8, centre: [0, 0.85, 0.2], width: 2.4, height: 2.1 },
+    equipment: [],
+    steps: [
+      "Stand on one leg with the other leg held straight out in front of you, and your arms out in front for balance.",
+      "Sit down and back on your standing leg, keeping the free leg straight and off the floor.",
+      "Keep your whole standing foot on the floor and your knee in line with your toes. Go as deep as you can with your heel down.",
+      "Drive up through the middle of your standing foot until you stand tall. Finish one side before you swap.",
+    ],
+    warning: "Hold on to a post or rack if you are not sure of your balance, and work down to full depth over several weeks.",
+  },
+  "Smith_Single-Leg_Split_Squat": {
+    rest: {
+      pelvis: { at: [0, 0.86, -0.08], pitch: 8 }, spine: 0, chest: 0, neck: -2, head: -2, shrug: 3, protract: -14,
+      hand: { at: [0.45, 1.423, -0.09], bar: [-1, 0, 0], palm: [0, -0.25, 1] }, elbow: [0.15, -1, -0.5],
+      foot: { at: [0.12, 0.105, 0.36], turn: 8 }, knee: [0.2, 0, 1],
+      other: { foot: { at: [0.12, 0.66, -0.66], pitch: 65 }, knee: [0, -1, 0] },
+    },
+    far: {
+      pelvis: { at: [0, 0.55, -0.05], pitch: 14 },
+      hand: { at: [0.45, 1.116, -0.09], bar: [-1, 0, 0], palm: [0, -0.25, 1] },
+    },
+    lowers: true,
+    stance: "standing", rides: true,
+    effort: { pelvis: { at: [0, 0, 0.012], pitch: 4 }, spine: 2, neck: -4, head: -3 },
+    time: { out: 1.9, back: 1.2 },
+    view: { yaw: -80, tilt: 8, centre: [0, 0.9, -0.3], width: 2.8, height: 2.4 },
+    equipment: [
+      { shape: "tube", radius: 0.015, length: 2.1, on: "hands", colour: "steel" },
+      ...both({ shape: "tube", radius: 0.25, length: 0.05, at: [0.78, 0, 0], on: "hands", colour: "iron" }),
+      ...both({ shape: "tube", radius: 0.2, length: 0.04, at: [0.83, 0, 0], on: "hands", colour: "iron" }),
+      ...smithRails(-0.09, -0.12),
+      { shape: "box", size: [0.3, 0.06, 0.9], at: [0, 0.42, -1.03], colour: "pad" },
+      ...[-0.7, -1.36].flatMap((z) => [
+        { shape: "box", size: [0.06, 0.4, 0.06], at: [0, 0.2, z], colour: "frame" },
+        { shape: "box", size: [0.4, 0.04, 0.07], at: [0, 0.02, z], colour: "frame" },
+      ]),
+    ],
+    steps: [
+      "Set a low bench behind the machine, and the bar a little below shoulder height. Step under the bar so that it rests on your upper back, and hold it just outside your shoulders.",
+      "Put the toes of one foot on the bench behind you and the other foot far enough in front of the bar that your front shin stays about upright at the bottom.",
+      "Turn your hands to unhook the bar. Lower straight down until your front thigh is about level with the floor, with your front knee in line with your toes and your front heel down.",
+      "Push through the middle of your front foot to stand back up. Finish one side before you swap, and hook the bar back on when you are done.",
+    ],
+    warning: "Know where the hooks and safety stops are before you start, and set them just below your lowest point.",
   },
 };

@@ -4,12 +4,20 @@
 
 export const CHANGELOG = [
   {
-    version: "0.35",
+    version: "0.36",
     date: "2026-12-22",
     lines: [
       "Thirteen more 3D demos for biceps and forearms.",
       "Curls: Cable, EZ-Bar, Rope Hammer, Reverse Barbell, Incline Dumbbell, Recline Dumbbell, Preacher, Machine Preacher, Spider, Bayesian Cable and Concentration.",
       "Wrist curls: the barbell and dumbbell ones, palms up, over a bench.",
+    ],
+  },
+  {
+    version: "0.35",
+    date: "2026-12-22",
+    lines: [
+      "Seven more 3D demos, for lunges and single-leg work: Dumbbell Lunge, Reverse Lunge, Walking Lunge, Barbell Lunge, Step-Up, Pistol Squat and Smith Machine Split Squat.",
+      "The Leg Press, Hack Squat and Belt Squat are redrawn after photos of the real machines: a flatter seat back, a steeper foot plate on the hack squat, and handles in front on the belt squat.",
     ],
   },
   {
