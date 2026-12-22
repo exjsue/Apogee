@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.55",
+    date: "2026-12-22",
+    lines: [
+      "Ten more 3D demos for the hips and lower legs.",
+      "Thigh Abductor and Adductor, Pull-Through, Reverse Hyperextension, One-Legged Cable Kickback, Machine Glute Kickback, Cable Hip Flexion, Machine Hip Thrust, Calf Press on the Leg Press and the Tibialis Raise.",
+    ],
+  },
+  {
     version: "0.54",
     date: "2026-12-22",
     lines: [
