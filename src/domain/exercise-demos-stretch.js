@@ -133,22 +133,23 @@ const merge = (a, b) => { // `b` laid over `a`, part by part
   return out;
 };
 
+// the common part of every stretch: held at the far pose, nothing to lift
+export const stretch = ({ arms, rest = {}, far = {}, ...d }) => {
+  const base = merge(merge(STAND, rest), far); // where the shoulder is at the end of the movement, for planning the arms
+  SHOULDER = solvePose({ ...base, hand: STAND.hand }).bones["armSwing.l"].to;
+  const a = arms ? armsFrom(arms, d.legs ?? null) : {};
+  SHOULDER = [0.24, 1.545, -0.045];
+  return {
+    lowers: false, stance: "standing", effort: {}, equipment: [],
+    ...Object.fromEntries(Object.entries(d).filter(([k]) => k !== "extraThrough" && k !== "legs" && k !== "time")),
+    time: { out: 2.2, back: 1.6, hold: 4, ...(d.time ?? {}) },
+    rest: merge(merge(STAND, rest), a.rest ?? {}), far: merge(far, a.far ?? {}),
+    ...(a.through || d.extraThrough ? { through: [...(a.through ?? []), ...(d.extraThrough ?? [])].sort((x, y) => x[0] - y[0]) } : {}),
+  };
+};
+export { hand, armsFrom, merge, STAND };
 export function stretchDemos() {
   const demos = {};
-  // the common part of every stretch: held at the far pose, nothing to lift
-  const stretch = ({ arms, rest = {}, far = {}, ...d }) => {
-    const base = merge(merge(STAND, rest), far); // where the shoulder is at the end of the movement, for planning the arms
-    SHOULDER = solvePose({ ...base, hand: STAND.hand }).bones["armSwing.l"].to;
-    const a = arms ? armsFrom(arms, d.legs ?? null) : {};
-    SHOULDER = [0.24, 1.545, -0.045];
-    return {
-      lowers: false, stance: "standing", effort: {}, equipment: [],
-      ...Object.fromEntries(Object.entries(d).filter(([k]) => k !== "extraThrough" && k !== "legs" && k !== "time")),
-      time: { out: 2.2, back: 1.6, hold: 4, ...(d.time ?? {}) },
-      rest: merge(merge(STAND, rest), a.rest ?? {}), far: merge(far, a.far ?? {}),
-      ...(a.through || d.extraThrough ? { through: [...(a.through ?? []), ...(d.extraThrough ?? [])].sort((x, y) => x[0] - y[0]) } : {}),
-    };
-  };
   const HD = { frame: "head" }, PV = { frame: "pelvis" };
   const BEHIND_HEAD = hand(0.04, 1.79, -0.11, null, [-1, 0, 0], HD);
   const IN_FRONT = hand(0.2, 1.3, 0.22);
