@@ -22,6 +22,9 @@
 // Form: each exercise is researched before its demo is built, and shows the best form found, with John's own choice first
 // where sources differ. The findings and their sources are in the Hypertrophy Evidence Reference, "Exercise form".
 //
+// `strapsRecommended`: shows the tag "Lifting straps recommended"; only where the evidence says grip ends the set early (Romanian deadlifts),
+// and then the demo must wear straps. Elsewhere the steps call them optional.
+//
 // `warning`: one or two short sentences in a box above the steps, only for free-weight lifts where a mistake or a failed
 // rep can hurt you (not every exercise, or nobody reads them). Researched like the form.
 //
@@ -409,15 +412,167 @@ export const DEMOS = Object.freeze({
       { shape: "tube", radius: 0.015, length: 2.1, on: "hands", colour: "steel" },
       ...both({ shape: "tube", radius: 0.22, length: 0.05, at: [0.78, 0, 0], on: "hands", colour: "iron" }),
       ...both({ shape: "tube", radius: 0.17, length: 0.04, at: [0.83, 0, 0], on: "hands", colour: "iron" }),
+      { shape: "straps", colour: "strap" },
     ],
+    strapsRecommended: true,
     steps: [
       "Stand with your feet about hip width apart, holding the bar in front of your thighs, just outside them, with your knees slightly bent.",
       "Keep your back flat and your shoulders down, and push your hips back as if closing a door behind you with them.",
       "Let the bar slide down your thighs and shins, staying close to your legs, until you feel a strong stretch in the back of your thighs. For most people that's between just below the knees and the middle of the shins.",
       "Keep your knees at the same slight bend. Don't squat down.",
       "Drive your hips forward and stand tall, squeezing your buttocks at the top.",
+      "Lifting straps, as shown, are recommended here, because your grip usually gives out before your hamstrings do. You can do it without them.",
     ],
     warning: "Stop before your back rounds, even if the bar is still high. Start light.",
+  },
+  "Chin-Up": {
+    rest: {
+      pelvis: { at: [0, 1.207, -0.03], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 14, protract: 0,
+      hand: { at: [0.26, 2.45, 0.05], bar: [-1, 0, 0], palm: [0, 0, -1], free: true }, upright: 1, elbow: [0.8, -0.4, 0.4],
+      foot: { at: [0.07, 0.46, -0.3], turn: 8 }, knee: [0, 0, 1],
+    },
+    far: {
+      pelvis: { at: [0, 1.76, -0.06], pitch: -10 }, spine: -3, chest: -5, neck: 8, head: 6, shrug: -6, protract: -4,
+      foot: { at: [0.07, 1.09, -0.38], turn: 8 }, elbow: [0.4, -1, 0.1],
+    },
+    stance: "hanging",
+    effort: { pelvis: { at: [0, 0, 0.02], pitch: -4 }, spine: -2, chest: -2, neck: 1, head: 3 },
+    time: { out: 1.9, back: 2.0 },
+    view: { yaw: 148, tilt: 6, centre: [0, 1.36, 0], width: 1.9, height: 3 },
+    equipment: [
+      { shape: "tube", radius: 0.017, length: 1.3, at: [0, 2.45, 0.05], colour: "steel" },
+      { shape: "straps", colour: "strap" },
+      ...both({ shape: "box", size: [0.07, 2.5, 0.07], at: [0.68, 1.25, 0.05], colour: "frame" }),
+      ...both({ shape: "box", size: [0.1, 0.04, 0.8], at: [0.68, 0.02, 0.05], colour: "frame" }),
+    ],
+    steps: [
+      "Hold the bar with your palms facing you, about shoulder width apart. Hang with your arms fully straight.",
+      "Underhand is shown because it is the usual chin-up grip. Studies find little difference in which muscles work with palms facing you or away, so use whichever feels better on your shoulders and elbows.",
+      "Pull your shoulder blades down, then pull your elbows down and slightly forward towards your ribs.",
+      "Keep going until your chin is over the bar. Don't kick or swing.",
+      "Lower yourself under control until your arms are completely straight again.",
+      "Lifting straps, as shown, are optional. Use them if your grip gives out before your back does.",
+    ],
+  },
+  Hammer_Curls: {
+    rest: {
+      pelvis: { at: [0, 1.018, -0.03], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+      hand: { at: [0.33, 0.85, -0.01], bar: [0, 0, 1], palm: [-1, 0, 0] }, elbow: [0.3, -1, -0.2],
+      foot: { at: [0.13, 0.105, -0.052], turn: 8 }, knee: [0, 0, 1],
+    },
+    far: {
+      hand: { at: [0.31, 1.52, 0.17], bar: [0, 0.57, -0.82], palm: [-1, 0, 0] }, elbow: [0.3, -1, -0.2],
+    },
+    sway: { pelvis: { at: [0, -0.004, 0.006] }, chest: -1.5, neck: 1 },
+    arc: { hand: [0.285, 1.215, -0.04] },
+    stance: "standing", rides: true,
+    effort: { pelvis: { at: [0, -0.012, 0.022], pitch: -1 }, chest: -1, neck: 3, head: 3, shrug: 4, protract: 3 },
+    time: { out: 1.3, back: 2.0 },
+    view: { yaw: -35, tilt: 8, centre: [0, 1.0, 0.05], width: 1.7, height: 2.2 },
+    equipment: [...dumbbell],
+    steps: [
+      "Stand tall with a dumbbell in each hand, arms straight at your sides and palms facing each other, as if holding a hammer.",
+      "Keep your elbows next to your sides and your upper arms still.",
+      "Curl the dumbbells up until your forearms are close to your shoulders, keeping your palms facing each other all the way.",
+      "Lower them under control until your arms are straight again.",
+      "Don't swing or lean back to get the weight up. If you have to, it's too heavy.",
+    ],
+  },
+  Barbell_Curl: {
+    rest: {
+      pelvis: { at: [0, 1.018, -0.03], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+      hand: { at: [0.26, 0.875, 0.12], bar: [1, 0, 0], palm: [0, 0, 1] }, elbow: [0.3, -1, -0.2],
+      foot: { at: [0.13, 0.105, -0.052], turn: 8 }, knee: [0, 0, 1],
+    },
+    far: {
+      hand: { at: [0.26, 1.52, 0.18], bar: [1, 0, 0], palm: [0, 0.57, -0.82] }, elbow: [0.3, -1, -0.2],
+    },
+    sway: { pelvis: { at: [0, -0.004, 0.006] }, chest: -1.5, neck: 1 },
+    arc: { hand: [0.25, 1.215, -0.02] },
+    stance: "standing", rides: true,
+    effort: { pelvis: { at: [0, -0.012, 0.022], pitch: -1 }, chest: -1, neck: 3, head: 3, shrug: 4, protract: 3 },
+    time: { out: 1.3, back: 2.0 },
+    view: { yaw: -35, tilt: 8, centre: [0, 1.0, 0.05], width: 1.7, height: 2.2 },
+    equipment: [
+      { shape: "tube", radius: 0.015, length: 2.1, on: "hands", colour: "steel" },
+      ...both({ shape: "tube", radius: 0.14, length: 0.05, at: [0.78, 0, 0], on: "hands", colour: "iron" }),
+    ],
+    steps: [
+      "Stand tall holding a barbell with your palms facing forward, about shoulder width apart, arms straight in front of your thighs.",
+      "Keep your elbows next to your sides and your upper arms still.",
+      "Curl the bar up until your forearms are close to your shoulders, and squeeze your biceps.",
+      "Lower it under control until your arms are straight again. Don't cut the bottom short.",
+      "Don't swing or lean back to get the weight up. If you have to, it's too heavy.",
+    ],
+  },
+  "Close-Grip_Barbell_Bench_Press": {
+    rest: {
+      pelvis: { at: [0, 0.625, 0], pitch: -90 }, spine: -5, chest: -5, neck: 10, head: 4, shrug: -4, protract: -8,
+      hand: { at: [0.25, 1.2, -0.5], bar: [-1, 0, 0], palm: [0, 0, 1], free: true }, upright: 1, elbow: [0.9, -0.25, 0.45],
+      foot: { at: [0.23, 0.105, 0.4], turn: 14 }, knee: [0.25, 1, 0.3],
+    },
+    far: {
+      protract: -16,
+      hand: { at: [0.25, 0.788, -0.30], bar: [-1, 0, 0], palm: [0, 0, 1] }, elbow: [1, -1, 0.3],
+    },
+    via: [0, 0.05, 0.08],
+    lowers: true,
+    stance: "lying",
+    effort: { chest: -1.5, neck: 1, head: 2, shrug: 4 },
+    time: { out: 1.9, back: 1.2 },
+    view: { yaw: -52, tilt: 16, centre: [0, 0.62, -0.12], width: 2.4, height: 1.9 },
+    equipment: [
+      { shape: "tube", radius: 0.015, length: 2.2, on: "hands", colour: "steel" },
+      ...both({ shape: "tube", radius: 0.22, length: 0.05, at: [0.8, 0, 0], on: "hands", colour: "iron" }),
+      ...both({ shape: "tube", radius: 0.17, length: 0.04, at: [0.85, 0, 0], on: "hands", colour: "iron" }),
+      { shape: "box", size: [0.3, 0.07, 1.22], at: [0, 0.463, -0.4], colour: "pad" },
+      { shape: "box", size: [0.07, 0.05, 1.1], at: [0, 0.4, -0.4], colour: "frame" },
+      ...[0.08, -0.88].flatMap((z) => [
+        { shape: "box", size: [0.06, 0.38, 0.06], at: [0, 0.2, z], colour: "frame" },
+        { shape: "box", size: [0.46, 0.04, 0.07], at: [0, 0.02, z], colour: "frame" },
+      ]),
+      ...both({ shape: "box", size: [0.06, 1.3, 0.06], at: [0.55, 0.65, -1.0], colour: "frame" }),
+      ...both({ shape: "box", size: [0.06, 0.06, 0.2], at: [0.55, 1.3, -0.93], colour: "frame" }),
+    ],
+    steps: [
+      "Lie on a flat bench with your eyes under the bar and your feet flat on the floor. Hold the bar with your hands about shoulder width apart, which is narrower than a normal bench press.",
+      "Pull your shoulder blades back and down, and keep them there for the whole set. Unrack the bar over your shoulders.",
+      "Lower the bar slowly to the lower part of your chest, keeping your elbows closer to your body than in a normal bench press.",
+      "Keep your forearms upright, so that the bar stays over your elbows. Touch your chest lightly, without bouncing.",
+      "Press the bar up until your arms are straight, with your feet and shoulder blades staying put.",
+    ],
+    warning: "Use a spotter, or safety bars just below chest height. Keep your thumbs around the bar.",
+  },
+  "apogee-dumbbell-romanian-deadlift": {
+    rest: {
+      pelvis: { at: [0, 1.015, -0.04], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+      hand: { at: [0.27, 0.86, 0.1], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.3, -1, -0.3],
+      foot: { at: [0.12, 0.105, -0.05], turn: 8 }, knee: [0, 0, 1],
+    },
+    far: {
+      pelvis: { at: [0, 0.95, -0.29], pitch: 70 }, neck: -14, head: -8,
+      spine: 2, hand: { at: [0.27, 0.445, 0.045], bar: [0, 0, 1], palm: [-1, 0, 0] },
+    },
+    via: [0, 0.065, 0],
+    lowers: true,
+    stance: "standing", rides: true,
+    effort: { pelvis: { at: [0, 0.004, 0.012], pitch: 3 }, spine: 2, chest: 3, neck: -5, head: -3, shrug: 2 },
+    time: { out: 2.0, back: 1.6 },
+    view: { yaw: -112, tilt: 8, centre: [0, 0.95, 0], width: 1.9, height: 2.3 },
+    equipment: [
+      ...dumbbell,
+      { shape: "straps", colour: "strap" },
+    ],
+    strapsRecommended: true,
+    steps: [
+      "Stand with your feet about hip width apart, a dumbbell in each hand in front of your thighs, with your knees slightly bent.",
+      "Keep your back flat and your shoulders down, and push your hips back as if closing a door behind you with them.",
+      "Let the dumbbells slide down your thighs and shins, staying close to your legs, until you feel a strong stretch in the back of your thighs. For most people that's between just below the knees and the middle of the shins.",
+      "Keep your knees at the same slight bend. Don't squat down.",
+      "Drive your hips forward and stand tall, squeezing your buttocks at the top.",
+      "Lifting straps, as shown, are recommended here, because your grip usually gives out before your hamstrings do. You can do it without them.",
+    ],
+    warning: "Stop before your back rounds, even if the dumbbells are still high. Start light.",
   },
   Seated_Cable_Rows: {
     rest: {

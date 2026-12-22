@@ -51,7 +51,7 @@ test("demos: what turns about a joint keeps that joint still, half way too", () 
     const at = Array.from({ length: STEPS + 1 }, (_, i) => solvePose(demoPose(DEMOS[id], i / STEPS)).bones[bone].to);
     return Math.max(...at.map((point) => length(sub(point, at[STEPS / 2]))));
   };
-  for (const id of ["seed-dumbbell-curl", "seed-triceps-pushdown"]) assert.ok(drift(id, "foreSwing.l") < 0.07, `${id}: the elbow moves`);
+  for (const id of ["seed-dumbbell-curl", "Hammer_Curls", "Barbell_Curl", "seed-triceps-pushdown"]) assert.ok(drift(id, "foreSwing.l") < 0.07, `${id}: the elbow moves`);
   for (let i = 0; i <= STEPS; i++) { // the raise is done by the shoulder: the elbow keeps its slight bend
     const { bones } = solvePose(demoPose(DEMOS["seed-dumbbell-lateral-raise"], i / STEPS));
     assert.ok(length(sub(bones["armSwing.l"].to, bones["hand.l"].to)) > 0.93 * (LIMBS.arm + LIMBS.fore), `the raise folds the arm at ${i}/${STEPS}`);
@@ -85,7 +85,7 @@ test("demos: every point of the body follows known bones, by shares that add up 
 });
 
 test("demos: in presses and vertical pulls the forearms stay near upright for the whole repetition", () => {
-  for (const id of ["Dumbbell_Bench_Press", "seed-barbell-bench-press", "seed-overhead-press", "seed-lat-pulldown", "seed-pull-up", "Pushups"]) {
+  for (const id of ["Dumbbell_Bench_Press", "seed-barbell-bench-press", "seed-overhead-press", "seed-lat-pulldown", "seed-pull-up", "Chin-Up", "Close-Grip_Barbell_Bench_Press", "Pushups"]) {
     for (let i = 0; i <= STEPS; i++) {
       const { bones } = solvePose(demoPose(DEMOS[id], i / STEPS));
       const fore = sub(bones["hand.l"].to, bones["foreSwing.l"].to);
@@ -117,7 +117,7 @@ test("demos: at the bottom of a bench press and a push-up the elbows are as far 
 });
 
 test("demos: the body moves with the effort, but never teaches leaning back or swinging the weight up", () => {
-  const still = { "seed-overhead-press": 9, "seed-dumbbell-curl": 7, "seed-dumbbell-lateral-raise": 7, "seed-lat-pulldown": 6, Seated_Cable_Rows: 6 };
+  const still = { "seed-overhead-press": 9, "seed-dumbbell-curl": 7, Hammer_Curls: 7, Barbell_Curl: 7, "seed-dumbbell-lateral-raise": 7, "seed-lat-pulldown": 6, Seated_Cable_Rows: 6 };
   for (const [id, most] of Object.entries(still)) {
     const total = demoSeconds(DEMOS[id]);
     for (let i = 0; i < 6 * STEPS; i++) { // several repetitions: no two are the same
@@ -135,5 +135,15 @@ test("demos: with the wandering off, the same moment of every repetition is the 
       const [first, later] = [share, share + 5].map((at) => solvePose(demoPoseAt(demo, at * total, 0)).bones);
       for (const name of BONES) assert.ok(length(sub(first[name].to, later[name].to)) < 1e-6, `${id}: ${name} differs at ${share}`);
     }
+  }
+});
+
+test("demos: the \"lifting straps recommended\" tag only goes on a demo whose figure wears straps and whose steps say so", () => {
+  const tagged = Object.entries(DEMOS).filter(([, demo]) => demo.strapsRecommended === true);
+  assert.ok(tagged.length >= 2);
+  for (const [id, demo] of tagged) {
+    assert.ok(demo.equipment.some(({ shape }) => shape === "straps"), `${id}: tagged but the figure has no straps`);
+    assert.ok(demo.steps.some((step) => /straps.*recommended/.test(step)), `${id}: the steps do not say straps are recommended`);
+    assert.ok(!demo.steps.some((step) => /straps.*optional/.test(step)), `${id}: the steps still call straps optional`);
   }
 });

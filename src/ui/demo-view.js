@@ -87,6 +87,7 @@ export function openDemo({ root, exercise, load, onClose }) {
         stage,
         controls,
         h("div", { class: "demo-muscles" }, muscle("works", "Works", exercise.primaryMuscles), muscle("helps", "Helps", exercise.secondaryMuscles)),
+        demo.strapsRecommended === true ? h("p", { class: "demo-tag", "data-region": "demo-straps-tag" }, "Lifting straps recommended") : null,
         demo.warning === undefined ? null : h("div", { class: "demo-warning", role: "note" },
           svgIcon("warning", { size: 22 }),
           h("p", {}, h("strong", {}, "Warning"), demo.warning)),
