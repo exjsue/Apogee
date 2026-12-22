@@ -18,7 +18,8 @@ const ZOOM_MIN = 0.6, ZOOM_MAX = 4; // 1: the view the demo opens with
 // As in the Body tab.
 const DRAG_RADIANS_PER_PX = 0.012, DRAG_TILT_PER_PX = 0.008, TILT_DEAD = 0.4, DPR_CAP = 3;
 const WORKING = "F0664F", HELPS = "F2AFA3"; // not one of the Body tab's three status colours: here a colour says "works", not "how much"
-const COLOURS = { steel: "A9AFB8", iron: "2A2D33", frame: "5A606A", pad: "1D1F23", strap: "E4DFD2" };
+// cushion: the upholstery of a machine (pads, seats, backs); shell: its covers and weight-stack housing; trim: dark plastic and rubber
+const COLOURS = { steel: "A9AFB8", iron: "2A2D33", frame: "5A606A", pad: "1D1F23", strap: "E4DFD2", cushion: "3A4558", shell: "3B4049", trim: "15171A" };
 const SETTLE = 0.35; // seconds the body takes to stop, or start, wandering
 const SHADOW_SIZE = 256, SHADOW_SPAN = 1.5; // the floor shadow: texels, and how far it reaches from the middle
 
@@ -179,6 +180,28 @@ function createViewer(THREE, parts, lookup, follow) {
     }
     return finish(positions, normals, index);
   };
+  // A padded box: `round` is the radius of its edges and corners (a seat, a back pad, a housing). Each face is a grid whose lines
+  // crowd towards the edges; every point is pushed onto the rounded surface from the box inside.
+  const roundBoxGeometry = (size, round) => {
+    const positions = [], normals = [], index = [], half = size.map((v) => v / 2), r = Math.min(round, ...half);
+    const stations = (h) => (h - r < 1e-6 ? [-h, 0, h] : [-h, -h + 0.3 * r, -h + 0.7 * r, -h + r, h - r, h - 0.7 * r, h - 0.3 * r, h]);
+    for (let axis = 0; axis < 3; axis++) for (const way of [-1, 1]) {
+      const [u, v] = [(axis + 1) % 3, (axis + 2) % 3], us = stations(half[u]), vs = stations(half[v]), start = positions.length / 3;
+      for (const b of vs) for (const a of us) {
+        const p = [0, 0, 0];
+        p[axis] = way * half[axis]; p[u] = a; p[v] = b;
+        const inner = p.map((x, k) => Math.max(-(half[k] - r), Math.min(half[k] - r, x))), d = sub(p, inner);
+        const n = length(d) < 1e-9 ? (() => { const f = [0, 0, 0]; f[axis] = way; return f; })() : unit(d);
+        positions.push(...add(inner, scale(n, r))); normals.push(...n);
+      }
+      const row = us.length;
+      for (let j = 0; j < vs.length - 1; j++) for (let i = 0; i < row - 1; i++) {
+        const [a, b, c, d] = [start + j * row + i, start + j * row + i + 1, start + (j + 1) * row + i + 1, start + (j + 1) * row + i];
+        index.push(...(way > 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c]));
+      }
+    }
+    return finish(positions, normals, index);
+  };
   // A skin over a row of ellipses: each is [middle, one half axis, the other half axis].
   const sweepGeometry = (rings) => {
     const N = 24, positions = [], normals = [], index = [];
@@ -243,7 +266,7 @@ function createViewer(THREE, parts, lookup, follow) {
     if (part.shape === "straps") return addStraps(part);
     const { ends } = part, long = ends === undefined ? part.length ?? 1 : length(sub(ends[1], ends[0]));
     const make = () => {
-      const mesh = new THREE.Mesh(part.shape === "box" ? boxGeometry(part.size) : tubeGeometry(part.radius, long), thingMaterial(COLOURS[part.colour]));
+      const mesh = new THREE.Mesh(part.shape === "box" ? (part.round ? roundBoxGeometry(part.size, part.round) : boxGeometry(part.size)) : tubeGeometry(part.radius, long), thingMaterial(COLOURS[part.colour]));
       mesh.frustumCulled = false;
       things.add(mesh);
       return mesh;

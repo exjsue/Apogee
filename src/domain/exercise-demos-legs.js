@@ -3,6 +3,8 @@
 // which exercise-demos.js adds to DEMOS. Form and its sources: the Hypertrophy Evidence Reference, "Exercise form".
 // Lengths: the body is 2 tall, so 1 is about 90 cm.
 
+import { pair, leaningPad, roller, weightStack, footFrame } from "./machine-parts.js";
+
 const both = (part) => [part, { ...part, at: [-part.at[0], part.at[1], part.at[2]], turn: part.turn === undefined ? undefined : -part.turn }];
 // Vertical rails for a bar that only goes up and down, and the frame that holds them, `off` in front of them or behind.
 const smithRails = (z, off = -0.12) => [
@@ -57,6 +59,27 @@ const slope = ({ ankle, top, bottom, plateTilt }) => {
 const V = slope({ ankle: [0.2, 0.27, 0], top: [0.09, 0.95, -0.46], bottom: [0.09, 0.6, -0.4], plateTilt: 15 });
 const PEND = slope({ ankle: [0.2, 0.27, 0], top: [0.09, 0.95, -0.5], bottom: [0.09, 0.6, -0.36], plateTilt: 15 });
 const HACK = slope({ ankle: [0.2, 0.27, 0], top: [0.09, 0.93, -0.55], bottom: [0.09, 0.64, -0.29], plateTilt: 35 });
+
+// The leg extension machine, made from photos of the real one: a padded back and seat with thickness on a frame with feet,
+// a housed weight stack behind, a lever with a hub at each knee and a thick shin roller. The lever pivot is [y, z] = [0.53, 0.47].
+const LEVER = { on: "lever", by: "foot", pivot: [0.53, 0.47] };
+const LEG_EXTENSION_MACHINE = [
+  leaningPad({ across: 0.42, long: 0.9, face: [0, 1.0, -0.2], pitch: 78, role: "back" }),
+  { shape: "box", size: [0.42, 0.12, 0.52], at: [0, 0.405, 0.09], round: 0.05, colour: "cushion", role: "seat" },
+  ...footFrame({ back: -0.42, front: 0.7, across: 0.62 }),
+  { shape: "tube", radius: 0.04, ends: [[0, 0.07, 0.15], [0, 0.35, 0.12]], colour: "frame" },
+  { shape: "tube", radius: 0.04, ends: [[0, 0.07, -0.3], [0, 0.55, -0.3]], colour: "frame" },
+  { shape: "box", size: [0.08, 0.5, 0.06], at: [0, 0.82, -0.36], pitch: 12, round: 0.02, colour: "frame" },
+  { shape: "box", size: [0.14, 0.1, 0.3], at: [0, 1.28, -0.5], round: 0.03, colour: "frame" },
+  ...pair({ shape: "tube", radius: 0.022, ends: [[0.27, 0.45, 0.06], [0.3, 0.62, 0.0]], colour: "frame" }),
+  ...pair({ shape: "tube", radius: 0.017, ends: [[0.3, 0.62, -0.08], [0.3, 0.62, 0.08]], colour: "trim" }),
+  ...pair({ shape: "tube", radius: 0.05, length: 0.07, at: [0.27, 0.53, 0.47], colour: "shell" }),
+  ...pair({ shape: "tube", radius: 0.03, ends: [[0.22, 0.53, 0.47], [0.22, 0.16, 0.5]], ...LEVER, colour: "frame" }),
+  ...roller({ length: 0.34, at: [0, 0.16, 0.5], lever: LEVER }),
+  { shape: "tube", radius: 0.012, length: 0.5, at: [0, 0.16, 0.5], ...LEVER, colour: "steel" },
+  { shape: "tube", radius: 0.035, length: 0.5, at: [0, 0.53, 0.47], colour: "steel" },
+  ...weightStack({ at: [0, -0.68] }),
+];
 
 export const LEG_DEMOS = {
   "seed-leg-press": {
@@ -379,18 +402,7 @@ export const LEG_DEMOS = {
     effort: { neck: 0, head: 0 },
     time: { out: 1.5, back: 1.9 },
     view: { yaw: -80, tilt: 6, centre: [0, 0.75, 0.2], width: 2.1, height: 1.8 },
-    equipment: [
-      { shape: "box", size: [0.45, 0.07, 0.9], at: [0, 1.0, -0.2], pitch: 78, colour: "pad" },
-      { shape: "box", size: [0.4, 0.08, 0.5], at: [0, 0.43, 0.1], colour: "pad" },
-      { shape: "box", size: [0.07, 0.4, 0.07], at: [0, 0.2, 0.0], colour: "frame" },
-      { shape: "box", size: [0.08, 0.06, 1.0], at: [0, 0.03, 0.15], colour: "frame" },
-      { shape: "box", size: [0.5, 0.06, 0.08], at: [0, 0.03, 0.6], colour: "frame" },
-      ...bothEnds({ shape: "tube", radius: 0.022, ends: [[0.22, 0.53, 0.47], [0.22, 0.16, 0.5]], on: "lever", by: "foot", pivot: [0.53, 0.47], colour: "frame" }),
-      { shape: "tube", radius: 0.045, length: 0.3, at: [0, 0.16, 0.5], on: "lever", by: "foot", pivot: [0.53, 0.47], colour: "pad" },
-      { shape: "tube", radius: 0.035, length: 0.5, at: [0, 0.53, 0.47], colour: "steel" },
-      ...Array.from({ length: 4 }, (_, i) => ({ shape: "box", size: [0.3, 0.045, 0.12], at: [0, 0.2 + i * 0.05, -0.55], colour: "iron" })),
-      { shape: "box", size: [0.07, 0.5, 0.07], at: [0.17, 0.3, -0.55], colour: "frame" },
-    ],
+    equipment: LEG_EXTENSION_MACHINE,
     steps: [
       "Set the seat so that your knees line up with the machine's pivot, and the pad sits on your lower shins, just above your ankles. Hold the handles at the sides of the seat.",
       "Straighten your legs until your knees are fully extended, squeezing your thighs at the top.",

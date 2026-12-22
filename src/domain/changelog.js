@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.83",
+    date: "2026-12-22",
+    lines: [
+      "The leg extension machine in its 3D demo now looks like the real one: padded seat and back, a housed weight stack, a frame on feet, a lever with hubs and a thick shin roller. More machines to follow.",
+    ],
+  },
+  {
     version: "0.82",
     date: "2026-12-22",
     lines: [
