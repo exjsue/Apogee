@@ -36,6 +36,7 @@
 
 import { add, sub, scale, dot, length } from "./body-rig.js";
 import { LEG_DEMOS } from "./exercise-demos-legs.js";
+import { torsoDemos } from "./exercise-demos-torso.js";
 
 const dumbbell = [
   { shape: "tube", radius: 0.016, length: 0.17, on: "hand", colour: "steel" },
@@ -1144,6 +1145,7 @@ export const DEMOS = Object.freeze({
     ],
   },
   ...LEG_DEMOS,
+  ...torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, levers }),
 });
 
 export const hasDemo = (exerciseId) => Object.hasOwn(DEMOS, exerciseId);
