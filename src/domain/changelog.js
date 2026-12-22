@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.68",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 15 more core exercises: standing and kneeling cable crunches (also with a twist), lying cable crunch, cable Russian twists, Pallof press with rotation, the high-pulley side bend, ball crunch, decline oblique and reverse crunch, floor oblique crunch, press sit-up, banded sit-up and the GHD sit-up.",
+      "Machines (ab crunch, rotary torso, neck and the like) are still left out until they can be drawn from photos of the real machine.",
+    ],
+  },
+  {
     version: "0.67",
     date: "2026-12-22",
     lines: [
