@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.37",
+    date: "2026-12-22",
+    lines: [
+      "Seven more 3D demos for the chest: Dumbbell Fly, three Cable Flyes (high to low, low to high and mid height), Machine Chest Fly, Pec Deck and Dumbbell Pullover.",
+    ],
+  },
+  {
     version: "0.36",
     date: "2026-12-22",
     lines: [
