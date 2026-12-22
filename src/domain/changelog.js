@@ -4,11 +4,158 @@
 
 export const CHANGELOG = [
   {
-    version: "0.61",
+    version: "0.80",
     date: "2026-12-22",
     lines: [
       "Added 3D how-to demos for 127 more arm exercises: curls (dumbbell, barbell, EZ bar, cable, band, incline, preacher, spider and machine), wrist curls and triceps work (skull crushers, overhead extensions, pushdowns and kickbacks).",
       "Alternating curls show one arm at a time.",
+    ],
+  },
+  {
+    version: "0.79",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 2 more stretches: iron crosses (face down, the bent leg swung across the back) and the chest stretch on a stability ball.",
+      "Left out: the all fours quad stretch, the kneeling forearm stretch, Looking At Ceiling and the World's Greatest Stretch, because the figure can't show them honestly yet.",
+    ],
+  },
+  {
+    version: "0.78",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 24 more stretches and mobility moves: side-lying groin and quad stretches, the side-lying floor stretch, the iliotibial band, lat and peroneal foam rolls, lying and seated groin work, chair and wall stretches, leg swings, the runner's stretch and groiners.",
+      "Left out for now: the joint circles, the stretches that need a belt held to the foot, and the ones that need a partner to lift your arms.",
+    ],
+  },
+  {
+    version: "0.77",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 5 more stretches: the kneeling hip flexor stretch, the lying quad stretch, the half locust, the belt hip flexor and quad stretch, and the lower back curl.",
+      "Where the exercise is described with a partner or a belt, the steps say so and the figure uses its own hand or a drawn belt.",
+    ],
+  },
+  {
+    version: "0.76",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 5 more core exercises: the kettlebell windmill, the double kettlebell windmill, the stability ball pike, the stability ball pull-in and the side jackknife.",
+      "Left out for now: the advanced windmill, Landmine 180s, the medicine ball full twist, the neck side flexion and harness neck moves, and the machines with no photo.",
+    ],
+  },
+  {
+    version: "0.75",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 7 more core exercises: the Bosu ball cable crunch with side bends, suspended fallout, suspended reverse crunch, the cable neck curl and extension, the Copenhagen side bend and the 45 degree side bend.",
+      "Still left: kettlebell windmills, the ball pike and pull-in, Landmine 180s, and the side-lying neck and jackknife moves, plus the machines that have no photo.",
+    ],
+  },
+  {
+    version: "0.74",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 7 foam rolling exercises: quadriceps, hamstrings, calves, feet, lower back, upper back and the deep buttock muscle. The roller stays put and the body slides over it.",
+      "The steps say how long to roll and how hard to press.",
+    ],
+  },
+  {
+    version: "0.73",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 41 stretches: neck, arms, chest, back, calves, hamstrings, hips and floor stretches.",
+      "A stretch moves into position and then holds it, and the steps say about how long to stay. Foam rolling and the rest of the stretches come next.",
+    ],
+  },
+  {
+    version: "0.72",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for two ab machines, drawn from the maker's photos: the plate-loaded ab crunch and the ab and oblique crunch machine.",
+      "The other core machines are still left out: no photo of the real machine could be found for them.",
+    ],
+  },
+  {
+    version: "0.71",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 11 more exercises: band hip extension and flexion, the isometric chest squeeze, plate pinch, standing plate hand squeeze, one-arm hang, balance board, Superman, Cocoons, Bottoms Up and the crossover reverse lunge. Holds stay in position for a few seconds; the steps say how long to hold for real.",
+      "Not built yet: stomach vacuum (nothing to show), isometric wipers and other moves that change sides, and the ball work.",
+    ],
+  },
+  {
+    version: "0.70",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 4 more core exercises: Roman chair sit-up, cable dead bug, seated cable crunch and cable reverse crunch.",
+      "Machines and the hardest moves (windmills, ball pike, suspension work) are still left out.",
+    ],
+  },
+  {
+    version: "0.69",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 14 more core exercises: standing and kneeling cable crunches (also with a twist), lying cable crunch, cable Russian twists, Pallof press with rotation, the high-pulley side bend, ball crunch, decline oblique and reverse crunch, floor oblique crunch, press sit-up, banded sit-up and the GHD sit-up.",
+      "Machines (ab crunch, rotary torso, neck and the like) are still left out until they can be drawn from photos of the real machine.",
+    ],
+  },
+  {
+    version: "0.68",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 21 fast and unsorted exercises: kettlebell and dumbbell swings, clean and snatch pulls and shrugs, thrusters, kettlebell cleans and snatches, the kettlebell sumo high pull, the low-to-high cable chop, the flared-elbow incline row and the Svend press.",
+      "Jumps, throws, carries, sled work, catches under a bar and holds are left out: the figure can't show them yet.",
+    ],
+  },
+  {
+    version: "0.67",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 55 more core exercises: crunch and sit-up variations, reverse crunch, V-up, hanging and captain's chair knee and leg raises, flutter and scissor kicks, lying windshield wiper, dead bug, bird dog, weighted and long-lever planks, shoulder taps, body saw, hollow hold, L-sit, barbell and ball rollouts, weighted and seated twists, cable and band chops, band Pallof press, side bends, side plank hip dip and neck work.",
+      "Not everything has a demo: machines, many cable, ball and suspension variants, and the hardest holds are left out for now.",
+    ],
+  },
+  {
+    version: "0.66",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 124 more squat-family exercises: back squat variations (low bar, wide, narrow, paused, tempo, speed, chains, bands, safety bar), front, goblet, Zercher and overhead squats, Smith machine squats, leg presses, hack squats and other squat machines, lunges, split squats, step-ups, single-leg squats and leg extensions.",
+      "Not everything has a demo: jumps, holds, and exercises where a band or cable attaches to the leg are left out.",
+    ],
+  },
+  {
+    version: "0.65",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for the last 10 shoulder exercises: leaning dumbbell and cable lateral raises, seated incline-back raise, bent-arm side raise, behind-the-back cable raise, one-dumbbell front raise, band pull-apart, landmine lateral raise, half-kneeling landmine press and the Poliquin raise. The landmine presses now have the holder in front of you, as in the gym.",
+    ],
+  },
+  {
+    version: "0.64",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 8 more back exercises: assisted pull-ups and chin-ups (machine and band), alternating kettlebell row, kneeling high cable row, cable Kelso shrug and the iso-lateral low row with horizontal handles.",
+    ],
+  },
+  {
+    version: "0.63",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 39 more shoulder exercises: kettlebell presses, push presses and jerks, front raises overhead, band and plate lateral raises, chest-supported and cable rear delt work, rear delt rows, Y raises and the pin press.",
+    ],
+  },
+  {
+    version: "0.62",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 56 more rows: barbell, dumbbell, seal, T-bar, cable, machine and inverted rows.",
+    ],
+  },
+  {
+    version: "0.61",
+    date: "2026-12-22",
+    lines: [
+      "3D how-to demos for 80 shoulder exercises: overhead presses (dumbbell, barbell, Smith, cable, band, machine, landmine, push press), lateral and front raises, rear delt raises and flyes, face pulls, upright rows and rotator cuff work.",
     ],
   },
   {
