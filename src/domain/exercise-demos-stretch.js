@@ -6,7 +6,7 @@
 // the biomechanics notes: Hypertrophy Evidence Reference, "Exercise form". Same data as exercise-demos.js.
 // Lengths: the body is 2 tall, so 1 is about 90 cm.
 
-import { add, sub, scale, dot, cross, unit, length, solveLimb, LIMBS } from "./body-rig.js";
+import { add, sub, scale, dot, cross, unit, length, solveLimb, solvePose, LIMBS } from "./body-rig.js";
 
 const mat = { shape: "box", size: [1.0, 0.02, 2.4], at: [0, 0.01, -0.35], colour: "pad" };
 
@@ -16,6 +16,8 @@ const STAND = {
   hand: { at: [0.31, 0.87, 0.06], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.4, 0, -1],
   foot: { at: [0.13, 0.105, -0.052], turn: 8 }, knee: [0, 0, 1],
 };
+// The pelvis at depth z, high enough that a leg whose foot is at ankleZ (flat on the floor) is straight (`bend`: how straight, 1 = fully).
+const pelvisOver = (z, ankleZ, pitch = 0, bend = 0.995, x = 0.13) => ({ at: [0, 0.125 + Math.sqrt((0.905 * bend) ** 2 - (z - ankleZ) ** 2 - (0.092 - x) ** 2), z], pitch });
 const SIDE_ARM = { at: [0.31, 0.87, 0.06], bar: [0, 0, 1], palm: [-1, 0, 0], free: true };
 
 
@@ -23,7 +25,7 @@ const SIDE_ARM = { at: [0.31, 0.87, 0.06], bar: [0, 0, 1], palm: [-1, 0, 0], fre
 // Where the arm goes is a path of key poses (`through`). Each key gives, for the arm on the x > 0 side (`l`) and the one on the
 // x < 0 side (`r`, written as if it were on the x > 0 side), where the hand is and which way the upper arm points. The elbow is then
 // made to lie that way (a bare "elbow points out" on a straight-line hand path makes the arm flip when the hand passes the shoulder).
-const SHOULDER = [0.24, 1.545, -0.045];
+let SHOULDER = [0.24, 1.545, -0.045]; // where the shoulder is while the arms of one demo are planned (see `stretch`)
 const poleOf = (hand, dir) => { // the part of the wanted upper-arm direction that is at right angles to the line from shoulder to hand
   const line = unit(sub(hand.at, SHOULDER)), want = unit(dir), side = sub(want, scale(line, dot(want, line)));
   return length(side) < 0.2 ? add(side, scale([0, -1, 0], 0.5)) : side;
@@ -87,19 +89,37 @@ function armPath(list, ts) {
     }
     const pole = add(scale(e1, Math.cos(angle)), scale(e2, Math.sin(angle)));
     const model = list[Math.max(0, ts.findIndex((x) => x >= t - 1e-9))][0];
-    const here = followForearm({ ...model, at }, pole, before);
+    const grip = curveAt(ts, list.map(([h]) => [h.grip ?? 1, 0, 0]), t)[0];
+    const here = followForearm({ ...model, at, grip }, pole, before);
     before = here.palm;
     out.push([x, { hand: here.hand, elbow: pole }]);
   }
   return out;
 }
 const both2 = (l, r) => ({ ...l, other: r });
+// The legs along their keys [[t, { foot: { at, turn, pitch }, knee, other: { foot, knee } }], ...], at moment x (as for the arms).
+const legAt = (keys, x) => {
+  const ts = keys.map(([t]) => t), side = (get) => {
+    const foot = get(keys[0][1]).foot, at = curveAt(ts, keys.map(([, k]) => get(k).foot.at), x);
+    const num = (name) => curveAt(ts, keys.map(([, k]) => [get(k).foot[name] ?? 0, 0, 0]), x)[0];
+    const knee = unit(curveAt(ts, keys.map(([, k]) => unit(get(k).knee)), x));
+    return { foot: { ...foot, at, turn: num("turn"), pitch: num("pitch") }, knee };
+  };
+  const l = side((k) => k), r = side((k) => k.other ?? k);
+  return { ...l, other: r };
+};
 // keys: [[t, l, r], ...] with t the share of the way out (rest is first with t 0, the far pose last with t 1); l and r are
 // [hand, dir] for the arm on the x > 0 side and the one on the x < 0 side (written as if it were on the x > 0 side).
-const armsFrom = (raw) => {
+// `legs`: keys for the legs the same way, when they have to pass poses on the way.
+const armsFrom = (raw, legs = null) => {
   const ts = raw.map(([t]) => t);
   const left = armPath(raw.map(([, l]) => l), ts), right = armPath(raw.map(([, , r]) => r), ts);
-  const pose = (n) => both2(left[n][1], right[n][1]);
+  const pose = (n) => {
+    const own = both2(left[n][1], right[n][1]);
+    if (legs === null) return own;
+    const leg = legAt(legs, left[n][0]);
+    return { ...own, ...leg, other: { ...own.other, ...leg.other } };
+  };
   return { rest: pose(0), far: pose(SAMPLES), through: left.slice(1, -1).map(([t], n) => [t, pose(n + 1)]) };
 };
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -114,15 +134,17 @@ export function stretchDemos() {
   const demos = {};
   // the common part of every stretch: held at the far pose, nothing to lift
   const stretch = ({ arms, rest = {}, far = {}, ...d }) => {
-    const a = arms ? armsFrom(arms) : {};
+    const base = merge(merge(STAND, rest), far); // where the shoulder is at the end of the movement, for planning the arms
+    SHOULDER = solvePose({ ...base, hand: STAND.hand }).bones["armSwing.l"].to;
+    const a = arms ? armsFrom(arms, d.legs ?? null) : {};
+    SHOULDER = [0.24, 1.545, -0.045];
     return {
       lowers: false, stance: "standing", effort: {}, time: { out: 2.2, back: 1.6 }, hold: 4, equipment: [],
-      ...d,
-      rest: merge(merge(STAND, a.rest ?? {}), rest), far: merge(a.far ?? {}, far),
-      ...(a.through ? { through: a.through } : {}),
+      ...Object.fromEntries(Object.entries(d).filter(([k]) => k !== "extraThrough" && k !== "legs")),
+      rest: merge(merge(STAND, rest), a.rest ?? {}), far: merge(far, a.far ?? {}),
+      ...(a.through || d.extraThrough ? { through: [...(a.through ?? []), ...(d.extraThrough ?? [])].sort((x, y) => x[0] - y[0]) } : {}),
     };
   };
-
   const HD = { frame: "head" }, PV = { frame: "pelvis" };
   const BEHIND_HEAD = hand(0.04, 1.79, -0.11, null, [-1, 0, 0], HD);
   const IN_FRONT = hand(0.2, 1.3, 0.22);
@@ -303,11 +325,11 @@ export function stretchDemos() {
   const ON_HIP = (side = "l") => [hand(0.186, 1.07, 0.03, null, [-1, 0, 0], { frame: "pelvis", free: false, grip: 0.25 }), [1, 0.1, -0.7]];
   const HIP_FRAME_HANG = [hand(0.31, 0.87, 0.06, null, [-1, 0, 0], { frame: "pelvis" }), [0.4, 0, -1]];
   demos.Standing_Lateral_Stretch = stretch({
-    arms: [[0, HANG, HIP_FRAME_HANG], [0.4, [IN_FRONT, [0.7, -0.5, -0.2]], [hand(0.25, 1.05, 0.1, null, [-1, 0, 0], { frame: "pelvis" }), [1, 0.1, -0.7]]],
-      [0.75, [hand(0.25, 1.75, 0.1), [0.2, 0.9, 0.4]], ON_HIP()],
-      [1, [hand(0.06, 1.9, 0.02), [0.25, 0.9, 0.35]], ON_HIP()]],
+    arms: [[0, HANG, HIP_FRAME_HANG], [0.3, [IN_FRONT, [0.7, -0.5, -0.2]], [hand(0.25, 1.05, 0.1, null, [-1, 0, 0], { frame: "pelvis" }), [1, 0.1, -0.7]]],
+      [0.8, [hand(0.25, 1.75, 0.1), UP_ELBOW], ON_HIP()],
+      [1, [hand(0.12, 1.8, -0.04), UP_ELBOW], ON_HIP()]],
     rest: { foot: { at: [0.2, 0.105, -0.052], turn: 8 } },
-    far: { twist: { spine: [0, 10], chest: [0, 14], neck: [0, 4] }, pelvis: { at: [0.03, 1.018, -0.03], pitch: 0 } },
+    far: { twist: { spine: [0, 7], chest: [0, 9], neck: [0, 3] }, pelvis: { at: [0.02, 1.018, -0.03], pitch: 0 } },
     view: { yaw: -10, tilt: 8, centre: [0, 1.1, 0], width: 2.6, height: 2.9 },
     steps: [
       "Stand with your feet a little wider than your hips and your knees slightly bent. Put one hand on your hip and lift the other arm, hand resting behind your head.",
@@ -367,5 +389,271 @@ export function stretchDemos() {
       "This is a warm-up movement for before training, not a held stretch.",
     ],
   });
+
+  // ---- standing legs ----
+  const wall = [{ shape: "box", size: [1.8, 2.2, 0.06], at: [0, 1.1, 0.78], colour: "frame" }];
+  const WALL_HANDS = (y) => [hand(0.2, y, 0.72, [0, 1, 0]), [0.3, -1, -0.2]];
+  const wallArms = (y) => [[0, WALL_HANDS(y), WALL_HANDS(y)], [1, WALL_HANDS(y), WALL_HANDS(y)]];
+  // calf stretch, hands on a wall: the back leg is straight and its heel stays down, the front knee is bent
+  demos.Calf_Stretch_Hands_Against_Wall = stretch({
+    arms: wallArms(1.4),
+    rest: {
+      pelvis: pelvisOver(0.08, -0.3, 8), foot: { at: [0.13, 0.105, -0.3], turn: 0 }, knee: [0, 0, 1],
+      other: { foot: { at: [0.13, 0.105, 0.3], turn: 0 }, knee: [0, 0, 1] },
+    },
+    far: {
+      pelvis: pelvisOver(0.17, -0.3, 24), spine: 0, chest: 0, neck: -10, head: -6,
+      other: { foot: { at: [0.13, 0.105, 0.3], turn: 0 }, knee: [0, 0, 1] },
+    },
+    equipment: wall,
+    view: { yaw: -80, tilt: 8, centre: [0, 1.0, 0.3], width: 2.8, height: 2.5 },
+    steps: [
+      "Stand facing a wall, a little further than an arm's length away, with one foot well behind you and the other forward. Put both hands on the wall at about chest height.",
+      "Keep the back leg straight and press its heel into the floor. Bend the front knee and lean towards the wall until you feel the stretch in the calf of the back leg. Your head, hip and back heel should stay in one line.",
+      "Point both feet straight at the wall. If your heel lifts, step the foot a little closer.",
+      "Hold for about 30 seconds, breathing slowly, then swap legs. A strong pull in the calf is right; pain behind the knee or in the Achilles tendon is not.",
+    ],
+  });
+  // forearms on the wall, both legs back
+  demos.Calf_Stretch_Elbows_Against_Wall = stretch({
+    arms: [[0, [hand(0.15, 1.45, 0.7, [0, 1, 0]), [0.5, -1, -0.2]], [hand(0.15, 1.45, 0.7, [0, 1, 0]), [0.5, -1, -0.2]]], [1, [hand(0.15, 1.45, 0.7, [0, 1, 0]), [0.5, -1, -0.2]], [hand(0.15, 1.45, 0.7, [0, 1, 0]), [0.5, -1, -0.2]]]],
+    rest: { pelvis: pelvisOver(0.05, -0.25, 6), foot: { at: [0.13, 0.105, -0.25], turn: 0 }, knee: [0, 0, 1], other: { foot: { at: [0.13, 0.105, -0.25], turn: 0 }, knee: [0, 0, 1] } },
+    far: { pelvis: pelvisOver(0.2, -0.25, 26), neck: -12, head: -6 },
+    equipment: wall,
+    view: { yaw: -80, tilt: 8, centre: [0, 1.0, 0.3], width: 2.8, height: 2.5 },
+    steps: [
+      "Stand facing a wall a couple of feet away, and lean on it on your forearms, with your feet side by side.",
+      "Keep both heels on the floor and your legs straight, and let your hips move towards the wall until you feel the stretch in both calves.",
+      "Stepping your feet further from the wall makes it stronger, closer makes it easier.",
+      "Hold for about 20 to 30 seconds, breathing slowly.",
+    ],
+  });
+  const HIP = (sideHand = "l") => hand(0.186, 1.07, 0.03, [0, 0.85, 0.5], [-1, 0, 0], { frame: "pelvis", free: false, grip: 0.25 });
+  const hips = [HIP(), [1, 0.1, -0.7]];
+  const hipsBoth = [[0, HANG, HANG], [0.5, [{ ...HIP() }, [1, 0.1, -0.7]], [{ ...HIP() }, [1, 0.1, -0.7]]], [1, [{ ...HIP() }, [1, 0.1, -0.7]], [{ ...HIP() }, [1, 0.1, -0.7]]]];
+  demos.Standing_Soleus_And_Achilles_Stretch = stretch({
+    arms: hipsBoth,
+    rest: { foot: { at: [0.13, 0.105, -0.35], turn: 0 }, knee: [0, 0, 1], other: { foot: { at: [0.13, 0.105, 0.2], turn: 0 }, knee: [0, 0, 1] }, pelvis: { at: [0, 0.96, -0.1], pitch: 0 } },
+    far: { pelvis: { at: [0, 0.86, -0.04], pitch: 6 } },
+    view: { yaw: -80, tilt: 8, centre: [0, 0.9, 0], width: 2.4, height: 2.5 },
+    steps: [
+      "Stand with your feet hip width apart, one foot a little ahead of the other, both pointing forward.",
+      "Bend both knees and keep the back heel on the floor, until you feel the stretch low in the calf, just above the heel. Keep your hips level and your chest tall.",
+      "Hold for about 20 to 30 seconds, breathing slowly, then swap sides. Bending the knee shifts the stretch from the upper calf to the lower calf and the Achilles tendon.",
+    ],
+  });
+
+  // heel on a step, toes up, leaning forward from the hips to hold the toes
+  const stepBox = [{ shape: "box", size: [0.5, 0.15, 0.4], at: [0, 0.075, 0.5], colour: "pad" }];
+  demos.Standing_Gastrocnemius_Calf_Stretch = stretch({
+    arms: [[0, HANG, HIP_AT(0.1)], [0.55, [hand(0.2, 0.9, 0.3), [0.5, -1, 0.2]], [hand(0.1, 1.0, 0.0), [1, 0, -0.5]]], [1, [hand(0.16, 0.6, 0.42), [0.5, -1, 0]], [hand(0.1, 0.9, 0.05), [1, 0, -0.5]]]],
+    rest: { pelvis: { at: [0, 1.0, -0.1], pitch: 0 }, foot: { at: [0.13, 0.235, 0.4], turn: 0, pitch: -28 }, knee: [0, 0, 1], other: { foot: { at: [0.13, 0.105, -0.1], turn: 0 }, knee: [0, 0, 1] } },
+    far: { pelvis: { at: [0, 0.99, -0.02], pitch: 66 }, spine: 6, chest: 6, neck: 4, head: 2, other: { foot: { at: [0.13, 0.105, -0.1], turn: 0 }, knee: [0, 0, 1] } },
+    equipment: [{ shape: "box", size: [0.5, 0.15, 0.4], at: [0, 0.075, 0.4], colour: "pad" }],
+    view: { yaw: -85, tilt: 8, centre: [0, 0.8, 0.2], width: 2.6, height: 2.5 },
+    steps: [
+      "Stand in front of a low step or a stair. Put the heel of one foot on it with the leg straight and your toes pointing up.",
+      "Lean forward from your hips, keeping your back straight, and take hold of your toes with your hand. Keep your other knee slightly bent and put your free hand on your thigh or hip.",
+      "Pull your toes gently towards your shin until you feel the stretch in the calf and the back of the knee. Don't round your back to reach.",
+      "Hold for about 20 to 30 seconds, breathing slowly, then swap legs.",
+    ],
+  });
+  function HIP_AT(y) { return [{ ...HIP() }, [1, 0.1, -0.7]]; }
+  demos.Standing_Hamstring_and_Calf_Stretch = stretch({
+    arms: [[0, HANG, HIP_AT()], [0.6, [hand(0.2, 0.8, 0.3), [0.5, -1, 0.2]], [{ ...HIP() }, [1, 0.1, -0.7]]], [1, [hand(0.16, 0.5, 0.36), [0.5, -1, 0]], [{ ...HIP() }, [1, 0.1, -0.7]]]],
+    rest: { pelvis: { at: [0, 0.97, -0.15], pitch: 0 }, foot: { at: [0.13, 0.14, 0.22], turn: 0, pitch: -30 }, knee: [0, 0, 1], other: { foot: { at: [0.13, 0.105, -0.2], turn: 0 }, knee: [0, 0, 1] } },
+    far: { pelvis: { at: [0, 0.93, -0.1], pitch: 62 }, spine: 6, chest: 6, neck: 4, head: 2 },
+    view: { yaw: -85, tilt: 8, centre: [0, 0.8, 0.2], width: 2.6, height: 2.5 },
+    steps: [
+      "Stand with one foot forward, that heel on the floor, toes pulled up, and the leg straight. Bend your back knee a little. A belt or towel looped round the front foot can do the pulling; the figure uses its hand.",
+      "Lean forward from your hips with a straight back until you feel the stretch in the back of the front thigh and the calf.",
+      "Pull your toes gently back. If you feel it behind the knee more than in the muscle, ease off.",
+      "Hold for about 20 to 30 seconds, breathing slowly, then swap legs.",
+    ],
+  });
+  demos.Standing_Toe_Touches = stretch({
+    arms: [[0, HANG, HANG], [1, [hand(0.27, 0.6, 0.22), [0.4, -1, -0.2]], [hand(0.27, 0.6, 0.22), [0.4, -1, -0.2]]]],
+    far: { pelvis: { at: [0, 1.0, -0.2], pitch: 80 }, spine: 6, chest: 8, neck: 18, head: 12 },
+    time: { out: 3.2, back: 2.2 },
+    view: { yaw: -80, tilt: 8, centre: [0, 0.9, 0], width: 2.6, height: 2.5 },
+    steps: [
+      "Stand with your feet hip width apart and a little space in front and behind you.",
+      "Bend forward from your hips, keeping your legs straight but your knees soft, and let your upper body hang down in front of you.",
+      "Let your arms and head hang heavy. Don't force your hands to the floor: relaxing into it works better than straining.",
+      "Hold for about 10 to 20 seconds, breathing slowly. Come up slowly, rolling up through your back with your head last.",
+    ],
+  });
+  demos.Standing_Hip_Flexors = stretch({
+    arms: hipsBoth,
+    rest: { pelvis: { at: [0, 0.98, 0.0], pitch: 0 }, foot: { at: [0.13, 0.105, 0.3], turn: 0 }, knee: [0, 0, 1], other: { foot: { at: [0.13, 0.15, -0.4], turn: 0, pitch: 30 }, knee: [0, 0, 1] } },
+    far: { pelvis: { at: [0, 0.82, 0.12], pitch: -6 }, other: { foot: { at: [0.13, 0.2, -0.45], turn: 0, pitch: 55 }, knee: [0, 0, 1] } },
+    view: { yaw: -85, tilt: 8, centre: [0, 0.8, 0], width: 2.6, height: 2.4 },
+    steps: [
+      "Stand tall with one foot in front of the other, a stride apart, and your hands on your hips.",
+      "Bend both knees, lift the back heel, and tuck your tailbone under as you press your hips forward and down.",
+      "Keep your chest up and don't arch your lower back. You should feel the stretch at the front of the back leg's hip.",
+      "Hold for about 20 to 30 seconds, breathing slowly, then swap sides.",
+    ],
+  });
+
+  // ---- on the floor, on the back ----
+  // the hand on the floor (an arm along the side): the start for a hand that later takes hold of a leg
+  const FLOOR_HAND = [hand(0.27, 0.056, 0.02, [0, 0, 1], [0, -1, 0], { faces: [0, -1, 0], grip: 0.2 }), [0.2, 0.2, -1]];
+  // The body lying on its back with the head towards -z, legs straight towards +z, arms by the sides.
+  const SUPINE = {
+    pelvis: { at: [0, 0.14, 0], pitch: -90 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+    foot: { at: [0.1, 0.13, 0.86], turn: 4, pitch: 20 }, knee: [0, 1, 0],
+  };
+  const FLOOR_ARMS = [[0, FLOOR_HAND, FLOOR_HAND], [1, FLOOR_HAND, FLOOR_HAND]]; // both hands on the floor by the sides
+  const floor = (d) => stretch({ stance: "lying", view: { yaw: -80, tilt: 14, centre: [0, 0.35, 0.1], width: 2.4, height: 1.4 }, equipment: [mat], ...d });
+  const KNEE_UP = (x, y, z) => ({ at: [x, y, z], turn: 4 });
+  // both knees to the chest, hands holding behind the knees
+  // `legThrough`: the poses of the legs on the way (feet slide in with the knees bent, then the knees come up to the chest)
+  const legsIn = (t, foot, knee) => [t, { foot, knee, other: { foot, knee } }];
+  demos.Hug_Knees_To_Chest = floor({
+    arms: [[0, FLOOR_HAND, FLOOR_HAND], [0.5, [hand(0.2, 0.3, -0.2), [1, 0.2, 0]], [hand(0.2, 0.3, -0.2), [1, 0.2, 0]]], [1, [hand(0.14, 0.5, -0.27, null, [-1, 0, 0], { grip: 0.8 }), [1, -0.3, 0.1]], [hand(0.14, 0.5, -0.27, null, [-1, 0, 0], { grip: 0.8 }), [1, -0.3, 0.1]]]],
+    rest: { ...SUPINE },
+    far: { foot: { at: [0.11, 0.33, 0.12], turn: 4, pitch: 10 }, knee: [0, 0.5, -1], neck: 10, head: 4, chest: 6, other: { foot: { at: [0.11, 0.33, 0.12], turn: 4, pitch: 10 }, knee: [0, 0.5, -1] } },
+    legs: [[0, { foot: SUPINE.foot, knee: SUPINE.knee }], [0.4, { foot: { at: [0.1, 0.11, 0.5], turn: 4 }, knee: [0, 1, 0.2] }], [1, { foot: { at: [0.11, 0.33, 0.12], turn: 4, pitch: 10 }, knee: [0, 0.5, -1] }]],
+    steps: [
+      "Lie on your back and pull both knees up towards your chest.",
+      "Hold behind your knees, not over the kneecaps, and draw them gently towards your shoulders until you feel a stretch across your lower back and buttocks.",
+      "Keep your head and shoulders relaxed on the floor.",
+      "Hold for about 20 to 30 seconds, breathing slowly. Lower your feet to the floor one at a time when you are done.",
+    ],
+  });
+
+  // where a joint of a planned pose is (`bone` like "shin.l": the knee), for putting a hand on a part of the body
+  const jointOf = (pose, bone) => solvePose({ ...merge(STAND, pose), hand: STAND.hand }).bones[bone].to;
+  const mirrorX = ([x, y, z]) => [-x, y, z];
+  const near = (p, d) => add(p, d);
+  const LEG_UP = (foot, knee) => ({ foot, knee });
+  // one knee to the chest, both hands round the shin
+  {
+    const bent = { foot: { at: [0.11, 0.33, 0.12], turn: 4, pitch: 10 }, knee: [0, 0.5, -1] };
+    const farPose = { ...SUPINE, ...bent, other: { foot: SUPINE.foot, knee: SUPINE.knee }, neck: 10, head: 4, chest: 6 };
+    const kneeL = jointOf(farPose, "shin.l");
+    const grab = near(kneeL, [0.0, 0.0, 0.1]);
+    demos.One_Knee_To_Chest = floor({
+      arms: [[0, FLOOR_HAND, FLOOR_HAND], [0.5, [hand(0.2, 0.3, -0.2), [1, 0.2, 0]], [hand(0.2, 0.3, -0.2), [1, 0.2, 0]]],
+        [1, [hand(...grab, null, [-1, 0, 0], { grip: 0.8 }), [1, -0.3, 0.1]], [hand(-grab[0], grab[1], grab[2], null, [-1, 0, 0], { grip: 0.8 }), [1, -0.3, 0.1]]]],
+      legs: [[0, { foot: SUPINE.foot, knee: SUPINE.knee, other: { foot: SUPINE.foot, knee: SUPINE.knee } }],
+        [0.4, { foot: { at: [0.1, 0.11, 0.5], turn: 4 }, knee: [0, 1, 0.2], other: { foot: SUPINE.foot, knee: SUPINE.knee } }],
+        [1, { ...bent, other: { foot: SUPINE.foot, knee: SUPINE.knee } }]],
+      rest: { ...SUPINE },
+      far: { neck: 10, head: 4, chest: 6 },
+      steps: [
+        "Lie on your back with one leg straight along the floor.",
+        "Pull the other knee up towards your chest, holding just below the knee joint to protect the kneecap, and tug it gently towards your nose.",
+        "Keep the straight leg relaxed on the floor and your lower back and head down. You should feel the stretch in the buttock and lower back of the bent leg and the front of the hip of the straight leg.",
+        "Hold for about 20 to 30 seconds, breathing slowly, then swap legs.",
+      ],
+    });
+  }
+
+  // a floor stretch from its far pose: `legs` keys, hands as a function of the joints of the far pose, the rest as for `floor`
+  const STRAIGHT = { foot: SUPINE.foot, knee: SUPINE.knee };
+  const slide = { foot: { at: [0.1, 0.11, 0.5], turn: 4 }, knee: [0, 1, 0.2] }; // knee bent, foot flat: the way into most of them
+  const fromFloor = ({ l, r, lift = {}, hands, steps, view, name }) => {
+    const farPose = { ...SUPINE, ...l, other: r ?? STRAIGHT, ...lift };
+    const targets = hands(farPose, (bone, off = [0, 0, 0]) => add(jointOf(farPose, bone), off));
+    const grab = (p, mirror) => [mirror ? -p[0] : p[0], p[1], p[2]];
+    const [tl, tr, gl, gr] = [targets.l, targets.r, targets.l && targets.l.grip, targets.r && targets.r.grip];
+    const arm = (t, mirror, dirs) => t === undefined ? [FLOOR_HAND[0], FLOOR_HAND[1]] : [hand(...grab(t.at, mirror), null, [-1, 0, 0], { grip: t.grip ?? 0.8 }), t.dir ?? [1, -0.3, 0.1]];
+    return floor({
+      arms: [[0, FLOOR_HAND, FLOOR_HAND], [0.5, [hand(0.2, 0.3, -0.2), [1, 0.2, 0]], [hand(0.2, 0.3, -0.2), [1, 0.2, 0]]], [1, arm(tl, false), arm(tr, true)]],
+      legs: [[0, { ...STRAIGHT, other: STRAIGHT }], [0.4, { ...slide, other: r ? slide : STRAIGHT }], [1, { ...l, other: r ?? STRAIGHT }]],
+      rest: { ...SUPINE }, far: lift, ...(view ? { view } : {}), steps,
+    });
+  };
+  // knee across the body, the opposite hand holding it down, the arm of that side out on the floor
+  const ACROSS = { foot: { at: [-0.3, 0.2, 0.48], turn: 4 }, knee: [-1, 0.6, 0] };
+  demos.Knee_Across_The_Body = fromFloor({
+    l: ACROSS,
+    hands: (pose, at) => ({ r: { at: at("shin.l", [0.0, -0.02, 0.04]) }, l: undefined }),
+    steps: [
+      "Lie on your back with one leg straight. Bend the other knee and bring it across your body.",
+      "Hold the knee down towards the floor with the opposite hand, and put your other arm out to the side. Turn your head towards that arm if it is comfortable.",
+      "The knee doesn't need to touch the floor. Keep both shoulders on the floor.",
+      "Hold for about 20 to 30 seconds, breathing slowly, then swap sides.",
+    ],
+  });
+  demos.Lying_Crossover = { ...demos.Knee_Across_The_Body, steps: [
+    "Lie on your back with your legs straight. Cross one leg over your body with the knee bent, aiming the knee at the floor on the other side.",
+    "The exercise is described with a partner who holds your shoulder down and guides the knee; the figure holds the knee down with its own hand, which works the same way.",
+    "Keep both shoulders on the floor. The knee doesn't need to touch the floor.",
+    "Hold for about 20 to 30 seconds, breathing slowly, then swap sides.",
+  ] };
+  // ankle over the other knee ("figure four"), both hands round the lower leg to draw it in
+  {
+    const rKnee = { foot: { at: [0.11, 0.32, 0.12], turn: 4 }, knee: [0, 0.5, -1] };
+    const lCross = { foot: { at: [-0.12, 0.66, -0.06], turn: 4, pitch: 0 }, knee: [1, 0.2, -0.3] };
+    const figure = fromFloor({
+      l: lCross, r: rKnee,
+      lift: { neck: 10, head: 4, chest: 8 },
+      hands: (pose, at) => ({ l: { at: at("shin.r", [0.0, 0.0, 0.08]).map((v, i) => (i === 0 ? -v : v)) }, r: { at: at("shin.r", [0.0, 0.0, 0.08]) } }),
+      steps: [
+        "Lie on your back with your knees bent and your feet flat on the floor. Rest the ankle of one foot on the opposite knee.",
+        "Hold behind the thigh of the supporting leg, or round its shin, and draw both legs towards your chest until you feel the stretch in the buttock of the crossed leg.",
+        "Relax your neck and shoulders. Keep the crossed foot flexed to protect the knee.",
+        "Hold for about 20 to 30 seconds, breathing slowly, then swap legs.",
+      ],
+    });
+    demos.Ankle_On_The_Knee = figure;
+    demos.Lying_Glute = { ...figure, steps: [
+      "Lie on your back with your knees bent. Lift one leg and rotate it so that the ankle rests over the opposite knee, the lower leg across your body.",
+      "The exercise is described with a partner who holds your knee and ankle in place; the figure draws the supporting leg in with its own hands, which works the same way.",
+      "Keep the crossed foot flexed to protect the knee, and your neck and shoulders relaxed.",
+      "Hold for about 20 to 30 seconds, breathing slowly, then swap legs.",
+    ] };
+  }
+
+  // ---- leg up, hands behind the thigh ----
+  const UP_LEG = { foot: { at: [0.1, 0.9, -0.12], turn: 4, pitch: -20 }, knee: [0, 0.3, -1] };
+  const hamstringFrom = (r, steps) => fromFloor({
+    l: UP_LEG, r, lift: { neck: 8, head: 2, chest: 10 },
+    hands: (pose, at) => ({ l: { at: at("shin.l", [0.05, -0.17, 0.06]), dir: [1, -0.4, 0.2] }, r: { at: at("shin.l", [-0.05, -0.17, 0.06]), dir: [1, -0.4, 0.2] } }),
+    steps,
+  });
+  const HAMSTRING_STEPS = [
+    "Lie on your back. Bend one knee with the foot flat on the floor, or keep that leg straight, and lift the other leg towards the ceiling.",
+    "Hold behind that thigh, or use a belt or towel round the ball of the foot, and draw the leg gently towards you with the knee as straight as you can keep it.",
+    "Press the lower back and the other leg into the floor. Pulling your toes towards you adds to the calf; relaxing them keeps the stretch in the hamstring.",
+    "Hold for about 20 to 30 seconds, breathing slowly, then swap legs. You should feel a pull in the muscle, not a sharp pain.",
+  ];
+  demos.Hamstring_Stretch = hamstringFrom(STRAIGHT, HAMSTRING_STEPS);
+  demos["Leg-Up_Hamstring_Stretch"] = hamstringFrom({ foot: { at: [-0.1, 0.105, 0.5], turn: 4 }, knee: [0, 1, 0.2] }, [
+    "Lie flat on your back, bend one knee and put that foot flat on the floor to steady your spine.",
+    "Lift the other leg and straighten the knee, so that the sole of the foot faces the ceiling or a little beyond. If the hamstring is tight you may not be able to straighten it fully, and that is fine.",
+    "Hold behind the thigh, or use a belt round the foot, and draw the leg gently towards you.",
+    "Hold for about 20 to 30 seconds, breathing slowly, then swap legs.",
+  ]);
+  demos.Lying_Hamstring = { ...demos.Hamstring_Stretch, steps: [
+    "Lie on your back with your legs straight. Lift one leg towards the ceiling.",
+    "The exercise is described with a partner who holds your ankle and braces your leg with a shoulder; the figure holds behind the thigh itself, which works the same way: the leg is brought gently towards the chest.",
+    "Keep the other leg flat on the floor and your lower back down.",
+    "Hold for about 20 to 30 seconds, breathing slowly, then swap legs.",
+  ] };
+  // 90/90: the knee bent at a right angle, the leg then straightened to the ceiling (the hands stay behind the thigh)
+  {
+    const bent90 = { foot: { at: [0.1, 0.6, 0.44], turn: 4, pitch: 0 }, knee: [0, 0.3, -1] };
+    const farPose = { ...SUPINE, ...UP_LEG, other: STRAIGHT, neck: 8, head: 2, chest: 10 };
+    const t = (bone, off) => add(jointOf(farPose, bone), off);
+    const grip = t("shin.l", [0.0, -0.17, 0.06]);
+    const hands = [hand(...grip, null, [-1, 0, 0], { grip: 0.8 }), [1, -0.4, 0.2]];
+    const handsR = [hand(-grip[0], grip[1], grip[2], null, [-1, 0, 0], { grip: 0.8 }), [1, -0.4, 0.2]];
+    demos["90_90_Hamstring"] = floor({
+      arms: [[0, hands, handsR], [1, hands, handsR]],
+      legs: [[0, { ...bent90, other: STRAIGHT }], [1, { ...UP_LEG, other: STRAIGHT }]],
+      rest: { ...SUPINE, neck: 8, head: 2, chest: 10 }, far: {},
+      hold: 2, time: { out: 2.0, back: 2.0 },
+      steps: [
+        "Lie on your back with one leg straight along the floor. Bend the other hip and knee to 90 degrees and hold behind that thigh with your hands.",
+        "Straighten the knee, pushing your heel towards the ceiling, and pause briefly at the top. The hands stay behind the thigh and keep it still.",
+        "Lower the lower leg back to the starting position under control. Do 10 to 20 slow repetitions.",
+        "This is an active stretch for the hamstrings: you feel the pull as the knee straightens, and the leg is not held at the end.",
+      ],
+    });
+  }
   return demos;
 }

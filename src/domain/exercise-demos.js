@@ -17,6 +17,7 @@
 // rest to far (a muscle-up, a spine that rolls down from the neck). What such a pose does not name is where it would be without it.
 // `twist` (body-rig.js) in rest and far turns or bends the trunk to the side; both must name the same parts.
 // `alternates: true`: rest and far are the two sides of the same movement (a Russian twist), so both ways are the work.
+// `hold`: seconds stopped at the far end instead of the usual quarter second, for a stretch that is held (src/domain/exercise-demos-stretch.js).
 // `headFree: true`: in the "lying" stance the head is off the bench and moves by itself, instead of resting on it.
 //
 // Equipment is a list of simple shapes: { shape: "box" | "tube", size, at, colour } where a tube lies along x. `turn` tilts
@@ -51,6 +52,7 @@ import { coreMoreDemos } from "./exercise-demos-core-more.js";
 import { LEG_DEMOS } from "./exercise-demos-legs.js";
 import { shoulderMoreDemos } from "./exercise-demos-shoulders-more.js";
 import { squatsMoreDemos } from "./exercise-demos-squats-more.js";
+import { stretchDemos } from "./exercise-demos-stretch.js";
 import { torsoDemos } from "./exercise-demos-torso.js";
 import { twistDemos } from "./exercise-demos-twist.js";
 
@@ -1188,12 +1190,15 @@ export const DEMOS = Object.freeze({
   ...coreMoreDemos(CORE_DEMOS, { both, dumbbell, longBar, tower, levers }),
   ...squatsMoreDemos(CORE_DEMOS, { both, dumbbell, longBar, smithRails, levers, tower, landmine }),
   ...explosiveDemos(CORE_DEMOS, { both, dumbbell, longBar, inclineBench, smithRails, levers, tower, landmine }),
+  ...stretchDemos(),
 });
 
 export const hasDemo = (exerciseId) => Object.hasOwn(DEMOS, exerciseId);
 
 export const HOLD = { far: 0.25, rest: 0.5 }; // seconds stopped at each end
-export const demoSeconds = ({ time }) => time.out + HOLD.far + time.back + HOLD.rest;
+// `hold`: seconds stopped at the far end, in place of HOLD.far (a stretch is held; the steps say how long for real).
+export const holdOf = (demo) => demo.hold ?? HOLD.far;
+export const demoSeconds = (demo) => demo.time.out + holdOf(demo) + demo.time.back + HOLD.rest;
 
 // Where something is, 0 to 1, that gets up to speed in the first part `up` of the time and slows down in the last `down`.
 const run = (x, up, down) => {
@@ -1210,8 +1215,9 @@ export function demoPhase(demo, seconds) {
   const t = ((seconds % demoSeconds(demo)) + demoSeconds(demo)) % demoSeconds(demo);
   const [going, coming] = demo.alternates ? [LOWER, LOWER] : demo.lowers ? [LOWER, DRIVE] : [DRIVE, LOWER];
   if (t < out) return run(t / out, ...going);
-  if (t < out + HOLD.far) return 1;
-  if (t < out + HOLD.far + back) return 1 - run((t - out - HOLD.far) / back, ...coming);
+  const hold = holdOf(demo);
+  if (t < out + hold) return 1;
+  if (t < out + hold + back) return 1 - run((t - out - hold) / back, ...coming);
   return 0;
 }
 
