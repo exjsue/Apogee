@@ -780,27 +780,29 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     return d;
   })();
   // the seated hip machines with their weight on plates: the same movement
-  const PLATES = [{ shape: "tube", radius: 0.2, length: 0.05, at: [0.45, 0.4, -0.55], turn: 90, colour: "iron" }, { shape: "tube", radius: 0.2, length: 0.05, at: [-0.45, 0.4, -0.55], turn: 90, colour: "iron" }];
+  // plates on the arms instead of a stack: a horn out to each side of the pads, which follow the feet
+  const PLATES = [1, -1].flatMap((side) => [0.52, 0.58].map((x) => ({ shape: "tube", radius: 0.2, length: 0.045, at: [side * x, 0.3, 0.32], on: "feet", ...(side < 0 ? { mirror: true } : {}), colour: "iron" })));
+  const loaded = (equipment) => [...equipment.filter((part) => part.role !== "stack"), ...PLATES];
   demos["apogee-plate-loaded-hip-abductors"] = vary(base.Thigh_Abductor, {
-    equipment: (equipment) => [...equipment, ...PLATES],
+    equipment: loaded,
     steps: [
       "Sit with your back against the pad and your feet on the footrests, with the pads against the outsides of your knees. Hold the handles at your sides.",
       ...base.Thigh_Abductor.steps.slice(1),
     ],
   });
   demos["apogee-plate-loaded-hip-adductors"] = vary(base.Thigh_Adductor, {
-    equipment: (equipment) => [...equipment, ...PLATES],
+    equipment: loaded,
   });
 
   // ---- leg curls ----
   const SLC = base["seed-seated-leg-curl"], LLC = base.Lying_Leg_Curls, NF = base["Floor_Glute-Ham_Raise"];
   // the weight on plates that ride on the lever instead of a stack (estimated shape: the machine has no photo)
-  const lever = (pivot, at) => ({ shape: "tube", radius: 0.2, length: 0.05, at, turn: 90, on: "lever", by: "foot", pivot, colour: "iron" });
+  const lever = (pivot, at) => ({ shape: "tube", radius: 0.17, length: 0.05, at, on: "lever", by: "foot", pivot, colour: "iron" });
   demos["apogee-plate-loaded-lying-leg-curl"] = vary(LLC, {
-    equipment: (equipment) => [...equipment, lever([0.62, -0.46], [0.3, 0.8, -0.8]), lever([0.62, -0.46], [-0.3, 0.8, -0.8])],
+    equipment: (equipment) => [...equipment.filter((part) => part.role !== "stack"), lever([0.62, -0.46], [0.37, 0.845, -0.82]), lever([0.62, -0.46], [-0.37, 0.845, -0.82])],
   });
   demos["apogee-plate-loaded-seated-leg-curl"] = vary(SLC, {
-    equipment: (equipment) => [...equipment, lever([0.53, 0.47], [0.3, 0.6, 0.98]), lever([0.53, 0.47], [-0.3, 0.6, 0.98])],
+    equipment: (equipment) => [...equipment.filter((part) => part.role !== "stack"), lever([0.61, 0.47], [0.37, 0.415, 0.86]), lever([0.61, 0.47], [-0.37, 0.415, 0.86])],
   });
   demos["apogee-iso-lateral-leg-curl"] = vary(LLC, {
     steps: [
@@ -811,7 +813,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
   });
   // one leg at a time: the other one rests where it started
   const oneLeg = (parent, rest) => vary(parent, {
-    rest: { other: { foot: { ...parent.rest.foot, at: [-parent.rest.foot.at[0], parent.rest.foot.at[1], parent.rest.foot.at[2]] }, knee: [-parent.rest.knee[0], parent.rest.knee[1], parent.rest.knee[2]] } },
+    rest: { other: { foot: parent.rest.foot, knee: parent.rest.knee } }, // written as if for x > 0
     steps: [...parent.steps, "Finish all the reps with one leg, then swap. The other leg stays on the pad."],
     ...rest,
   });
@@ -822,7 +824,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     pelvis: { at: [0, 0.99, -0.1], pitch: 14 }, spine: 0, chest: 0, neck: -3, head: -2, shrug: 0, protract: 0,
     hand: { at: [0.28, 1.1, 0.3], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.4, -1, 0],
     foot: { at: [0.12, 0.105, -0.1], turn: 4 }, knee: [0.1, 0, 1],
-    other: { foot: { at: [-0.12, 0.105, -0.1], turn: 4 }, knee: [-0.1, 0, 1] },
+    other: { foot: { at: [0.12, 0.105, -0.1], turn: 4 }, knee: [0.1, 0, 1] },
   };
   const standingCurl = ({ equipment, steps, warning }) => ({
     rest: CURL_BODY,
@@ -919,6 +921,25 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
 
   // ---- calf raises: the heels go down off an edge, then up on the balls of the feet ----
   const SCR = base["seed-standing-calf-raise"], SEAT = base.Seated_Calf_Raise, CPR = base.Calf_Press_On_The_Leg_Press_Machine, TR = base["apogee-tibialis-raise"];
+  // the plain set-ups the other calf demos start from: a step, shoulder pads and rails; a bench and a step. The machines
+  // (machines-legs.js) are drawn only for the machine demos.
+  const bothAt = (part) => [part, { ...part, at: [-part.at[0], part.at[1], part.at[2]] }];
+  const PLAIN_STANDING = [
+    { shape: "box", size: [0.6, 0.12, 0.3], at: [0, 0.06, 0.08], colour: "frame" },
+    ...bothAt({ shape: "box", size: [0.14, 0.08, 0.34], at: [0.2, 1.52, -0.05], on: "chest", colour: "pad" }),
+    ...bothAt({ shape: "box", size: [0.06, 1.1, 0.06], at: [0.4, 0.8, -0.05], on: "chest", colour: "frame" }),
+    { shape: "box", size: [0.9, 0.06, 0.06], at: [0, 1.38, -0.05], on: "chest", colour: "frame" },
+    ...bothEnds({ shape: "tube", radius: 0.014, ends: [[0.26, 1.2, 0.35], [0.26, 1.5, 0.35]], colour: "steel" }),
+  ];
+  const PLAIN_SEATED = [
+    { shape: "box", size: [0.5, 0.06, 0.4], at: [0, 0.46, -0.3], colour: "pad" },
+    { shape: "box", size: [0.5, 0.12, 0.3], at: [0, 0.06, 0.45], colour: "frame" },
+    { shape: "box", size: [0.4, 0.14, 0.4], at: [0, 0.75, 0.2], pitch: 0, colour: "pad" },
+    ...bothAt({ shape: "box", size: [0.06, 0.5, 0.06], at: [0.22, 0.5, 0.35], colour: "frame" }),
+    { shape: "box", size: [0.5, 0.05, 1.0], at: [0, 0.025, 0.1], colour: "frame" },
+  ];
+  const SCR_PLAIN = { ...base["seed-standing-calf-raise"], equipment: PLAIN_STANDING }, SEAT_PLAIN = { ...base.Seated_Calf_Raise, equipment: PLAIN_SEATED, far: { ...base.Seated_Calf_Raise.far, pelvis: { at: [0, 0.68, -0.3], pitch: 0 } } };
+
   const GM1 = base.Good_Morning;
   const STEP = { shape: "box", size: [0.6, 0.12, 0.3], at: [0, 0.06, 0.08], colour: "frame" };
   const CALF_STEPS = (setup) => [
@@ -928,7 +949,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     "Lower slowly and go back down into the stretch, with your knees straight but not locked.",
   ];
   // the weight on the back, in a rack: no machine, a step under the balls of the feet
-  demos.Standing_Barbell_Calf_Raise = vary(SCR, {
+  demos.Standing_Barbell_Calf_Raise = vary(SCR_PLAIN, {
     rest: { hand: GM1.rest.hand, elbow: GM1.rest.elbow, protract: GM1.rest.protract, shrug: GM1.rest.shrug },
     equipment: () => [STEP, ...GM1.equipment],
     steps: CALF_STEPS("Rest a bar on your upper back, not on your neck, in a rack, with the balls of your feet on a step or a plate, your heels hanging off it, and your knees straight but not locked."),
@@ -944,7 +965,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     far: { foot: { at: [0.0, 0.27, -0.05] }, pelvis: { at: [0.0, 1.18, -0.04] } },
     steps: CALF_STEPS("Set the Smith machine bar at shoulder height and rest it on your upper back, not on your neck, with the ball of one foot on a step or a plate, your heel hanging off it, and your other foot hooked behind it."),
   });
-  demos["apogee-bodyweight-calf-raise"] = vary(SCR, {
+  demos["apogee-bodyweight-calf-raise"] = vary(SCR_PLAIN, {
     rest: { hand: { at: [0.26, 1.15, 0.35] }, foot: { at: [0.12, 0.17, -0.05] } },
     equipment: () => [STEP, { shape: "tube", radius: 0.016, length: 0.5, at: [0.26, 1.15, 0.35], colour: "steel" }, { shape: "box", size: [0.06, 1.0, 0.06], at: [0.55, 0.5, 0.35], colour: "frame" }, { shape: "box", size: [0.06, 1.0, 0.06], at: [-0.55, 0.5, 0.35], colour: "frame" }],
     steps: CALF_STEPS("Stand with the balls of your feet on a step, your heels hanging off it, and your knees straight but not locked. Rest your fingertips on a rail or a wall for balance."),
@@ -954,7 +975,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     far: { foot: { at: [0.0, 0.27, -0.05] } },
     steps: CALF_STEPS("Stand on one foot, with the ball of it on a step and your heel hanging off it, your other foot hooked behind it, and your knee straight but not locked. Rest your fingertips on a rail or a wall for balance."),
   });
-  demos.Standing_Dumbbell_Calf_Raise = vary(SCR, {
+  demos.Standing_Dumbbell_Calf_Raise = vary(SCR_PLAIN, {
     rest: { hand: { at: [0.27, 0.95, 0.05], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.3, -1, -0.3], foot: { at: [0.12, 0.17, -0.05] } },
     far: { hand: { at: [0.27, 1.05, 0.05], bar: [0, 0, 1], palm: [-1, 0, 0], free: true } },
     equipment: () => [STEP, ...dumbbell],
@@ -968,7 +989,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
   });
   // machines: the same movement with the load on plates or on one leg
   demos["apogee-plate-loaded-standing-calf-raise"] = vary(SCR, {
-    equipment: (equipment) => [...equipment, ...both({ shape: "tube", radius: 0.2, length: 0.05, at: [0.55, 1.0, -0.05], on: "chest", colour: "iron" })],
+    equipment: (equipment) => [...equipment.filter((part) => part.role !== "stack"), ...both({ shape: "tube", radius: 0.2, length: 0.05, at: [0.55, 1.0, -0.05], on: "chest", colour: "iron" })],
   });
   demos["apogee-one-leg-standing-calf-raise-machine"] = vary(SCR, {
     rest: { ...hooked, foot: { at: [0.0, 0.17, -0.05] } },
@@ -976,12 +997,12 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     steps: CALF_STEPS("Stand with the shoulder pads on your shoulders and the ball of one foot on the platform, your heel hanging off it, and your other foot hooked behind it, with your knee straight but not locked."),
   });
   // seated
-  demos.Barbell_Seated_Calf_Raise = vary(SEAT, {
+  demos.Barbell_Seated_Calf_Raise = vary(SEAT_PLAIN, {
     rest: { hand: { at: [0.3, 0.74, 0.12], bar: [-1, 0, 0], palm: [0, -1, 0], free: true }, elbow: [0.3, -1, 0] },
     equipment: (equipment) => [...equipment.filter((part) => part.size === undefined || part.at[1] < 0.7), ...longBar.map((part) => ({ ...part }))],
     steps: CALF_STEPS("Sit on a bench with the balls of your feet on a step or a plate, your heels hanging off it, and a bar across your lower thighs, just above your knees, with a pad under it. Hold the bar with both hands."),
   });
-  demos["apogee-dumbbell-seated-calf-raise"] = vary(SEAT, {
+  demos["apogee-dumbbell-seated-calf-raise"] = vary(SEAT_PLAIN, {
     rest: { hand: { at: [0.2, 0.72, 0.1], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.3, -1, 0] },
     equipment: (equipment) => [...equipment.filter((part) => part.size === undefined || part.at[1] < 0.7), ...dumbbell],
     steps: CALF_STEPS("Sit on a bench with the balls of your feet on a step or a plate and your heels hanging off it. Rest a dumbbell on each lower thigh, just above your knees, and hold them there."),
@@ -1032,7 +1053,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
   ]);
   demos.Calf_Press = vary(CPR, {});
   demos["apogee-45-degree-calf-raise"] = vary(CPR, {});
-  demos["Calf_Raises_-_With_Bands"] = vary(SCR, {
+  demos["Calf_Raises_-_With_Bands"] = vary(SCR_PLAIN, {
     view: { yaw: -60, tilt: 6, centre: [0, 1.0, 0], width: 2.0, height: 2.4 },
     rest: { hand: { at: [0.22, 1.4, 0.08], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.5, -1, 0.3], foot: { at: [0.12, 0.17, -0.05] } },
     far: { hand: { at: [0.22, 1.5, 0.08], bar: [0, 0, 1], palm: [-1, 0, 0], free: true } },
@@ -1040,7 +1061,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     steps: CALF_STEPS("Stand with the balls of your feet on a step and your heels hanging off it, with the middle of a resistance band under the balls of your feet. Hold the ends at your shoulders, with your knees straight but not locked."),
   });
   // bent over, hands on a bench, a belt with plates on the hips
-  demos.Donkey_Calf_Raises = vary(SCR, {
+  demos.Donkey_Calf_Raises = vary(SCR_PLAIN, {
     rest: {
       pelvis: { at: [0, 0.98, -0.35], pitch: 84 }, neck: -12, head: -6,
       hand: { at: [0.25, 0.95, 0.3], bar: [1, 0, 0], palm: [0, -1, 0], free: true }, elbow: [0.5, -1, 0], foot: { at: [0.12, 0.17, -0.35] },
