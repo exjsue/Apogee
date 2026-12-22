@@ -17,7 +17,7 @@ const sideOf = ([x, y, z]) => [x, y, z];
 
 export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, levers }) => {
   const demos = {};
-  const ROWS = ["Upright_Barbell_Row", "Standing_Dumbbell_Upright_Row", "Dumbbell_One-Arm_Upright_Row", "apogee-wide-grip-upright-row", "Upright_Cable_Row", "apogee-rope-upright-row", "Upright_Row_-_With_Bands", "Smith_Machine_Upright_Row", "Smith_Machine_One-Arm_Upright_Row"];
+  const ROWS = ["Upright_Barbell_Row", "Standing_Dumbbell_Upright_Row", "Dumbbell_One-Arm_Upright_Row", "apogee-wide-grip-upright-row", "Upright_Cable_Row", "apogee-rope-upright-row", "Upright_Row_-_With_Bands", "Smith_Machine_Upright_Row", "Smith_Machine_One-Arm_Upright_Row", "Cable_Rope_Rear-Delt_Rows"];
 
   // ---- bodies and benches ----
   const STAND = { pelvis: { at: [0, 1.03, -0.03], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 4, protract: 0,
@@ -552,6 +552,105 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
   demos["apogee-machine-shoulder-press-neutral-grip"] = machinePress({ lean: 8, pivot: [1.9, -0.5], plates: [-0.3, -0.3], steps: machineSteps({}) });
   demos["apogee-one-arm-machine-shoulder-press"] = machinePress({ lean: 8, pivot: [1.9, -0.5], plates: [-0.3, -0.3], one: true, steps: machineSteps({ one: true }) });
 
+
+  // ---- rear delt row: seated at a cable, the rope pulled to the upper chest with the elbows out wide ----
+  const CABLE_SEAT = { pelvis: { at: [0, 0.52, -0.25], pitch: 8 }, spine: 0, chest: 0, neck: -4, head: -2, shrug: 2, protract: 10,
+    foot: { at: [0.13, 0.25, 0.57], pitch: -75, turn: 4 }, knee: [0, 1, 0.3] };
+  const SH_ROW = shoulderOf(CABLE_SEAT);
+  const rowSeat = [
+    { shape: "box", size: [0.34, 0.07, 0.42], at: [0, 0.385, -0.27], colour: "pad" },
+    { shape: "box", size: [0.08, 0.33, 0.08], at: [0, 0.19, -0.27], colour: "frame" },
+    { shape: "box", size: [0.4, 0.05, 0.08], at: [0, 0.025, -0.27], colour: "frame" },
+    { shape: "box", size: [0.08, 0.05, 1.85], at: [0, 0.025, 0.65], colour: "frame" },
+    { shape: "box", size: [0.5, 0.32, 0.04], at: [0, 0.33, 0.7], colour: "frame" },
+  ];
+  demos["Cable_Rope_Rear-Delt_Rows"] = raise({ from: { rel: [-0.1, -0.02, 0.62] }, to: { rel: [0.04, 0.1, 0.12] }, arc: false, body: CABLE_SEAT, shoulder: SH_ROW, stance: "seated",
+    grip: { bar: [0, 1, 0], palm: [-1, 0, 0] }, elbow: [0.5, -1, 0], farElbow: [1, 0.1, -0.5], equipment: [handleVertical(), ...[1, -1].map((side) => ({ shape: "cable", radius: 0.006, from: [0, SH_ROW[1], 1.35], on: "hands", side, colour: "steel" })),
+      ...tower({ z: 1.6, height: 1.7, pulley: SH_ROW[1], reach: 0.25 }), ...rowSeat],
+    farBody: { protract: -12, shrug: -2 }, effort: { chest: -1, neck: 2, head: 2 }, time: { out: 1.3, back: 1.9 }, view: { yaw: -122, tilt: 10, centre: [0, 0.8, 0.6], width: 2.6, height: 1.9 },
+    steps: ["Sit with your feet on the plate, your knees slightly bent, a rope attached to a cable at about chest height in your hands, palms facing each other, and your arms straight in front of you.",
+      "Sit tall and keep your torso still.", "Pull the rope towards your upper chest or neck, with your elbows out wide and high, level with your shoulders, and pull your hands apart at the end.",
+      "Squeeze your shoulder blades together, then let your arms straighten slowly. Don't rock back: the aim is the back of your shoulders, not your lower back.", "Use a lighter weight than for a normal row."] });
+  function handleVertical() { return { shape: "tube", radius: 0.014, ends: [[0, -0.07, 0], [0, 0.07, 0]], on: "hand", colour: "steel" }; }
+
+  // ---- machines for the side and rear delts (general shapes: no photo found) ----
+  const pecSeat = [
+    { shape: "box", size: [0.36, 0.07, 0.36], at: [0, 0.455, -0.1], colour: "pad" },
+    { shape: "box", size: [0.07, 0.42, 0.07], at: [0, 0.21, -0.1], colour: "frame" },
+    { shape: "box", size: [0.36, 0.5, 0.1], at: [0, 1.1, 0.22], colour: "pad" },
+    { shape: "box", size: [0.07, 1.4, 0.07], at: [0, 0.7, 0.4], colour: "frame" },
+    { shape: "box", size: [0.07, 0.05, 1.0], at: [0, 0.025, 0.1], colour: "frame" },
+    { shape: "box", size: [0.5, 0.05, 0.07], at: [0, 0.025, 0.4], colour: "frame" },
+    ...[1, -1].map((side) => ({ shape: "tube", radius: 0.018, ends: [[side * 0.45, 0.62, 0.45], [side * 0.2, 1.3, 0.45]], colour: "frame" })),
+  ];
+  const PEC_BODY = { pelvis: { at: [0, 0.6, -0.12], pitch: 4 }, spine: 0, chest: 0, neck: -2, head: -1, shrug: 0, protract: 6, foot: { at: [0.17, 0.105, 0.4], turn: 10 }, knee: [0.15, 1, 0.4] };
+  const SH_PEC = shoulderOf(PEC_BODY);
+  const rearMachine = (one) => raise({ from: [-0.3, 0, 1], to: [1, 0, -0.1], arc: true, body: PEC_BODY, shoulder: SH_PEC, stance: "seated", other: one ? oneArm(true) : undefined,
+    grip: { bar: [0, 1, 0], palm: [-1, 0, 0] }, farGrip: { bar: [0, 1, 0], palm: [-1, 0, 0] }, elbow: [0.5, -0.3, -0.5], farElbow: [0.3, 0.3, -1],
+    equipment: [{ shape: "tube", radius: 0.014, ends: [[0, -0.07, 0], [0, 0.07, 0]], on: "hand", colour: "steel", ...(one ? { only: "l" } : {}) }, ...pecSeat], effort: { chest: -1, neck: 1, head: 1, shrug: 2 },
+    view: { yaw: -40, tilt: 18, centre: [0, 0.95, 0.1], width: 2.4, height: 2.2 }, farBody: { protract: 6, shrug: 2 },
+    steps: ["Sit facing the machine with your chest against the pad and your feet flat on the floor. Set the seat so that the handles are level with your shoulders.",
+      "Hold the handles with your palms facing each other and your arms straight in front of you, with a slight bend in your elbows.",
+      one ? "Pull one handle out and back in a wide arc, until your arm is level with your shoulder in line with your body. Then do the other side." : "Pull both handles out and back in a wide arc, until your arms are level with your shoulders in line with your body.",
+      "Squeeze your shoulder blades together lightly, without shrugging, then let the handles come back slowly.", "Keep your chest on the pad and use a light weight."] });
+  demos.Reverse_Machine_Flyes = rearMachine(false);
+  demos["apogee-one-arm-machine-rear-delt-fly"] = rearMachine(true);
+  demos["apogee-machine-lateral-raise"] = raise({ ...lat, seated: true, equipment: [{ shape: "tube", radius: 0.045, ends: [[0, 0.02, 0.02], [0, 0.17, 0.02]], on: "hand", colour: "pad" }, ...pecSeat.slice(0, 2)],
+    grip: { bar: [0, 0, 1], palm: [-1, 0, 0] }, farGrip: { bar: [-0.2, 0, 1], palm: [0, -1, 0] },
+    steps: ["Sit upright with your back against the pad and your feet flat on the floor. Set the seat so that your shoulders are level with the machine's turning point.",
+      "Rest your forearms against the pads with your elbows bent about 90 degrees, and let your arms hang at your sides.",
+      "Raise your elbows out to the sides until your upper arms are level with your shoulders. Don't shrug.", "Lower them slowly until your arms are at your sides again.", "The machine takes the balance away, so your side delts do all the work."] });
+
+  // ---- landmine presses: one end of a bar is held at the floor behind you, the other end is pressed up and forward ----
+  const PIVOT = [0.03, -1.6];
+  const landminePress = ({ one }) => {
+    const rest = [one ? 0.12 : 0.07, 1.45, 0.45], R = Math.hypot(rest[1] - PIVOT[0], rest[2] - PIVOT[1]), a0 = Math.atan2(rest[1] - PIVOT[0], rest[2] - PIVOT[1]);
+    let a = a0;
+    while (Math.hypot(PIVOT[1] + R * Math.cos(a) - SHOULDER.stand[2], PIVOT[0] + R * Math.sin(a) - SHOULDER.stand[1]) < 0.56 && a < a0 + 1.2) a += 0.01;
+    const far = [rest[0] - 0.02, PIVOT[0] + R * Math.sin(a), PIVOT[1] + R * Math.cos(a)];
+    const at = (t) => [0, PIVOT[0] + t * Math.sin(a0), PIVOT[1] + t * Math.cos(a0)], on = { on: "lever", pivot: PIVOT };
+    return {
+      rest: { ...STAND, pelvis: { at: [0, 1.03, -0.05], pitch: 4 }, hand: { at: rest, bar: [-1, 0, 0], palm: [0, 0.3, 1], free: true }, elbow: [0.8, -0.6, 0.3], ...(one ? { other: oneArm(false).rest } : {}) },
+      far: { shrug: 16, hand: { at: far, bar: [-1, 0, 0], palm: [0, 0.3, 1] }, elbow: [1, 0, 0.6] },
+      arc: { hand: [rest[0], PIVOT[0], PIVOT[1]] },
+      stance: "standing", effort: { pelvis: { at: [0, -0.01, 0.02], pitch: -2 }, neck: -1, shrug: 4 }, time: { out: 1.7, back: 1.6 },
+      view: { yaw: -60, tilt: 10, centre: [0, 1.2, -0.3], width: 3.2, height: 2.6 },
+      equipment: [
+        { shape: "tube", radius: 0.015, ends: [at(0.03), at(R + 0.5)], colour: "steel", ...on },
+        { shape: "tube", radius: 0.14, ends: [at(R + 0.25), at(R + 0.3)], colour: "iron", ...on },
+        { shape: "tube", radius: 0.14, ends: [at(R + 0.31), at(R + 0.36)], colour: "iron", ...on },
+        { shape: "box", size: [0.3, 0.03, 0.3], at: [0, 0.015, -1.6], colour: "frame" },
+      ],
+      steps: ["Put one end of a bar in a landmine holder, or wedge it in a corner, and load the other end. Stand facing the loaded end, with your feet about shoulder width apart.",
+        one ? "Hold the end of the bar against your shoulder with one hand, your elbow in front of your side and your other arm still." : "Hold the end of the bar at your chest with both hands cupped under the sleeve, your elbows a little in front of your sides.",
+        "Brace your middle and press the bar up and forward in its arc until your arm" + (one ? " is" : "s are") + " almost straight.", "Lower it under control to your shoulder" + (one ? "" : "s") + ".",
+        "The arc follows your shoulder blade, which makes this easier on your shoulders than a straight overhead press. Don't lean back."],
+    };
+  };
+  demos["apogee-landmine-press"] = landminePress({});
+  demos["apogee-one-arm-landmine-press"] = landminePress({ one: true });
+
+  // ---- push presses: a quick dip of the knees, then the legs drive the bar up and the arms finish it ----
+  const pushPress = (base, steps, equipment, hands) => {
+    const d = press({ ...base, equipment, steps, time: { out: 1.0, back: 1.6 }, via: null,
+      warning: "Use a rack, and keep the dip short and straight down: your torso stays upright. Don't lean back to finish the rep." });
+    const dip = { pelvis: { at: [0, 0.91, -0.03], pitch: 0 }, hand: { at: [hands[0][0], hands[0][1] - 0.1, hands[0][2]] } };
+    return { ...d, through: [[0.2, dip]], effort: { pelvis: { at: [0, -0.01, 0.03], pitch: -2 }, neck: -1, shrug: 5 } };
+  };
+  demos.Push_Press = pushPress(BAR, [
+    "Stand with your feet about hip width apart, the bar resting on the front of your shoulders and your hands just outside them. Squeeze your buttocks and brace your middle.",
+    "Dip by bending your knees a little, straight down, keeping your torso upright and your heels on the floor.",
+    "Drive up hard through your legs and, as the bar leaves your shoulders, press it up with your arms until they are almost straight.",
+    "Let the bar come back to your shoulders and bend your knees to absorb it, then stand tall before the next rep.",
+    "Keep your forearms upright and move your head back a little so the bar passes your face.",
+  ], [...longBar], BAR.hands);
+  demos["apogee-dumbbell-push-press"] = pushPress(DB, [
+    "Stand with your feet about hip width apart and the dumbbells at your shoulders, palms facing forward. Squeeze your buttocks and brace your middle.",
+    "Dip by bending your knees a little, straight down, keeping your torso upright and your heels on the floor.",
+    "Drive up hard through your legs and press the dumbbells overhead until your arms are almost straight.",
+    "Lower them to your shoulders and bend your knees to absorb them, then stand tall before the next rep.",
+    "Keep your forearms upright, so that each dumbbell stays over its elbow.",
+  ], [...dumbbell], DB.hands);
 
   // John's rule: every exercise called a row gets lifting straps on the figure and the tag (upright rows and rear delt rows too).
   for (const id of ROWS) {
