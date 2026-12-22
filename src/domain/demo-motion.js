@@ -10,7 +10,7 @@
 //
 // The movement itself stays exact: the feet, and hands on something fixed, do not leave their place.
 
-import { demoPhase, demoPose, demoSeconds, valueAt, HOLD } from "./exercise-demos.js";
+import { demoPhase, demoPose, demoSeconds, valueAt, holdOf } from "./exercise-demos.js";
 import { add, sub, scale, dot, length, quatAxis, rotate, LIMBS, trunkOf, solvePose } from "./body-rig.js";
 
 // How much each kind of stance lets the body wander: sideways shift of the hips, [turn, lean] of hips, chest and head
@@ -41,10 +41,10 @@ const wave = (seconds, period, start) => 0.65 * Math.sin(2 * Math.PI * seconds /
 // What the body is doing: how hard it drives (0 to 1), how much it braces before that, and how full the lungs are.
 function doing(demo, seconds) {
   const total = demoSeconds(demo), { out, back } = demo.time, t = ((seconds % total) + total) % total;
-  const second = demo.lowers || (demo.alternates && t >= out + HOLD.far); // which half does the work now
-  const [from, long] = second ? [out + HOLD.far, back] : [0, out];
+  const second = demo.lowers || (demo.alternates && t >= out + holdOf(demo)); // which half does the work now
+  const [from, long] = second ? [out + holdOf(demo), back] : [0, out];
   const until = (start) => (((start - t) % total) + total) % total;
-  const x = (t - from) / long, before = demo.alternates ? Math.min(until(0), until(out + HOLD.far)) : until(from);
+  const x = (t - from) / long, before = demo.alternates ? Math.min(until(0), until(out + holdOf(demo))) : until(from);
   const drive = x > 0 && x < 1 ? Math.sin(Math.PI * x ** 0.7) ** 1.5 : 0;
   const brace = before < 0.5 ? Math.sin(Math.PI * before / 0.5) ** 2 : 0;
   if (demo.alternates) return { drive, brace, breath: (1 + Math.cos(2 * Math.PI * t / total)) / 2 }; // one breath a repetition

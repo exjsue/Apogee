@@ -4,11 +4,19 @@
 
 export const CHANGELOG = [
   {
-    version: "0.71",
+    version: "0.72",
     date: "2026-12-22",
     lines: [
       "How-to demos for two ab machines, drawn from the maker's photos: the plate-loaded ab crunch and the ab and oblique crunch machine.",
       "The other core machines are still left out: no photo of the real machine could be found for them.",
+    ],
+  },
+  {
+    version: "0.71",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 11 more exercises: band hip extension and flexion, the isometric chest squeeze, plate pinch, standing plate hand squeeze, one-arm hang, balance board, Superman, Cocoons, Bottoms Up and the crossover reverse lunge. Holds stay in position for a few seconds; the steps say how long to hold for real.",
+      "Not built yet: stomach vacuum (nothing to show), isometric wipers and other moves that change sides, and the ball work.",
     ],
   },
   {
