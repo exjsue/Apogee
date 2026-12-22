@@ -386,6 +386,153 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
     "Press the bar up until your arms are straight, with your shoulder blades staying put.",
     "A steeper decline gives no more for your chest and makes the bar harder to control.",
   ] });
+  // ---- dumbbells: each hand has its own path, so the grip can turn and the hands can differ ----
+  const ANGLED = { rest: { bar: [-1, 0, 0.12], palm: [0.12, 0, 1] }, far: { bar: [-1, 0.05, 0.4], palm: [0.4, 0, 1] } };
+  const NEUTRAL = { rest: { bar: [0, 0, 1], palm: [-1, 0, 0] }, far: { bar: [0, 0, 1], palm: [-1, 0, 0] } };
+  const DB_FLAT = { rest: [0.215, 1.228, -0.5], far: [0.455, 0.86, -0.35] };
+  const dbBody = (angle) => ({ ...inclineBody(angle), ...(angle === 0 ? { foot: { at: [0.23, 0.105, 0.4], turn: 14 } } : {}) });
+  const dbPress = ({ angle = 0, grip = ANGLED, x = [0.215, 0.455], flat = DB_FLAT, body, bench, via, elbow = [0, -0.3, 1], restElbow = [0.9, -0.25, 0.45],
+    one = false, steps, warning, time = { out: 1.9, back: 1.2 }, restY, farY, farZ, other }) => {
+    const r = angle / 30;
+    const rest = [x[0], restY ?? flat.rest[1] + 0.267 * r, flat.rest[2] + 0.013 * r], far = [x[1], farY ?? flat.far[1] + 0.18 * r, farZ ?? flat.far[2] - 0.035 * r];
+    const idle = { upright: undefined, hand: { at: [0.3, 0.42, -0.08], bar: [-1, 0, 0], palm: [0, -1, 0] }, elbow: [1, -0.6, 0], grip: 0, protract: 0 };
+    return {
+      rest: { ...(body ?? dbBody(angle)), hand: { at: rest, ...grip.rest, free: true }, upright: 1, elbow: restElbow, ...(one ? { other: { ...idle, ...(other ?? {}) } } : {}) },
+      far: { protract: -16, hand: { at: far, ...grip.far }, elbow },
+      ...(via === undefined ? {} : { via }),
+      lowers: true,
+      stance: "lying",
+      effort,
+      time,
+      view: angle === 0 ? { yaw: -52, tilt: 16, centre: [0, 0.62, -0.12], width: 1.9, height: 1.75 } : { yaw: -52, tilt: 12, centre: [0, 0.78, -0.12], width: 1.9, height: 2.0 },
+      equipment: [...(one ? dumbbell.map((part) => ({ ...part, only: "l" })) : dumbbell), ...(bench ?? (angle === 0 ? flatBench : inclineBench(angle)))],
+      steps,
+      ...(warning === undefined ? {} : { warning }),
+    };
+  };
+  const dbSteps = (setup2, lower, press, extra) => [
+    setup2,
+    "Pull your shoulder blades back and down, and keep them there for the whole set.",
+    lower,
+    "Keep your forearms upright, so that each dumbbell stays over its elbow.",
+    press,
+    ...(extra === undefined ? [] : [extra]),
+  ];
+  const lowerDb = "Lower the dumbbells slowly until they are level with your chest and you feel a stretch across it. Keep your elbows at about 45 to 60 degrees from your body, not straight out.";
+  const pressDb = "Press up and slightly in until your arms are straight, without knocking the dumbbells together.";
+  demos["Dumbbell_Bench_Press_with_Neutral_Grip"] = dbPress({ grip: NEUTRAL, x: [0.25, 0.4], elbow: [0.5, -0.3, 1], steps: dbSteps(
+    "Lie on a flat bench with your feet flat on the floor and a dumbbell in each hand, held over your shoulders with your palms facing each other.",
+    "Lower the dumbbells slowly until they are level with your chest and you feel a stretch across it. Keep your elbows at about 30 to 45 degrees from your body.",
+    "Press straight up until your arms are straight, keeping your palms facing each other.",
+    "The neutral grip is easier on your shoulders than a straight bar, and keeps your elbows tucked, so the triceps work more.") });
+  demos["Hammer_Grip_Incline_DB_Bench_Press"] = dbPress({ angle: 30, grip: NEUTRAL, x: [0.25, 0.4], elbow: [0.5, -0.3, 1], steps: dbSteps(
+    "Set the bench to about 30 degrees. Lie back with your feet flat on the floor and hold the dumbbells over your shoulders with your palms facing each other.",
+    "Lower the dumbbells slowly until they are level with your upper chest and you feel a stretch across it. Keep your elbows at about 30 to 45 degrees from your body.",
+    "Press straight up until your arms are straight, keeping your palms facing each other.",
+    "Don't set the bench much steeper than 30 degrees: from about 45 degrees your shoulders do more of the work and your chest less.") });
+  demos["Incline_Dumbbell_Bench_With_Palms_Facing_In"] = dbPress({ angle: 30, grip: NEUTRAL, x: [0.25, 0.5], elbow: [1, -0.2, 1], steps: dbSteps(
+    "Set the bench to about 30 degrees. Lie back with your feet flat on the floor and hold the dumbbells over your shoulders with your palms facing each other.",
+    "Lower the dumbbells slowly until they are level with your upper chest, with your elbows out to the sides, at about 60 to 75 degrees from your body.",
+    "Press up until your arms are straight, keeping your palms facing each other.",
+    "With the elbows out the upper chest works more, but your shoulders take more strain. Use a lighter weight, and don't let the elbows go below the line of your back.") });
+  demos["apogee-incline-dumbbell-bench-press-low-incline"] = dbPress({ angle: 15, steps: dbSteps(
+    "Set the bench to about 15 degrees. Lie back with your feet flat on the floor and hold the dumbbells over your shoulders.",
+    "Lower the dumbbells slowly until they are level with your chest and you feel a stretch across it. Keep your elbows at about 45 to 60 degrees from your body.",
+    pressDb,
+    "A low incline loads the upper chest more than a flat bench, with less strain on your shoulders than a steep one.") });
+  demos["apogee-high-incline-dumbbell-press"] = dbPress({ angle: 45, restY: 1.56, steps: dbSteps(
+    "Set the bench to about 45 degrees. Lie back with your feet flat on the floor and hold the dumbbells over your shoulders.",
+    "Lower the dumbbells slowly until they are level with the top of your chest, close to your collarbones. Keep your elbows at about 45 to 60 degrees from your body.",
+    pressDb,
+    "From about 45 degrees your shoulders do more of the work and your chest less: this is mostly a shoulder exercise.") });
+  demos["Close-Grip_Dumbbell_Press"] = dbPress({ grip: NEUTRAL, x: [0.1, 0.2], restY: 1.2, farZ: -0.38, elbow: [0.4, -0.3, 1], steps: dbSteps(
+    "Lie on a flat bench with your feet flat on the floor and a dumbbell in each hand over your chest, with your palms facing each other and the dumbbells touching.",
+    "Lower the dumbbells slowly to your lower chest, keeping them together and your elbows close to your body.",
+    "Press straight up until your arms are straight, keeping the dumbbells together.",
+    "Pressing the dumbbells together keeps your chest tense and puts more of the work on your triceps.") });
+  demos["apogee-incline-squeeze-press"] = dbPress({ angle: 30, grip: NEUTRAL, x: [0.1, 0.2], restY: 1.47, farZ: -0.41, elbow: [0.4, -0.3, 1], steps: dbSteps(
+    "Set the bench to about 30 degrees. Lie back with your feet flat on the floor and hold the dumbbells together over your chest, with your palms facing each other.",
+    "Lower the dumbbells slowly to your upper chest, keeping them pressed together and your elbows close to your body.",
+    "Press straight up until your arms are straight, squeezing the dumbbells together the whole time.",
+    "The squeeze keeps your chest tense all the way. The weight can be light: it feels heavier than it is.") });
+  demos["One_Arm_Dumbbell_Bench_Press"] = dbPress({ one: true, x: [0.215, 0.4], steps: dbSteps(
+    "Lie on a flat bench with your feet flat on the floor and a dumbbell in one hand over your shoulder. Rest your other hand on your hip.",
+    "Lower the dumbbell slowly until it is level with your chest and you feel a stretch across it. Keep your elbow at about 45 to 60 degrees from your body.",
+    "Press up until your arm is straight. Don't let your body twist or slide: keep your middle tight and your feet on the floor.",
+    "Finish one side before you swap. The twist you resist is part of the work.") });
+  demos["apogee-one-arm-incline-dumbbell-bench-press"] = dbPress({ one: true, angle: 30, x: [0.215, 0.4], steps: dbSteps(
+    "Set the bench to about 30 degrees. Lie back with your feet flat on the floor and a dumbbell in one hand over your shoulder. Rest your other hand on your hip.",
+    "Lower the dumbbell slowly until it is level with your upper chest and you feel a stretch across it. Keep your elbow at about 45 to 60 degrees from your body.",
+    "Press up until your arm is straight. Don't let your body twist or slide: keep your middle tight and your feet on the floor.",
+    "Finish one side before you swap.") });
+  // decline dumbbell presses
+  const declineFlat = { rest: [0.215, 1.19, -0.426], far: [0.455, 0.8, -0.3] };
+  const declineDb = (o) => dbPress({ flat: declineFlat, body: DECLINE_BODY, bench: declineBench, warning: declineWarning, ...o,
+    });
+  const declineSetup = "Set the bench to a slight decline, about 15 to 30 degrees, and hook your legs in at the high end. Lie back with a dumbbell in each hand, held over your shoulders";
+  demos["Decline_Dumbbell_Bench_Press"] = { ...declineDb({ steps: dbSteps(`${declineSetup}.`, "Lower the dumbbells slowly until they are level with the lower part of your chest. Keep your elbows at about 45 to 65 degrees from your body.", pressDb,
+    "A steeper decline gives no more for your chest and makes the weights harder to control.") }),
+    view: declineView };
+  demos["apogee-decline-dumbbell-press-neutral-grip"] = { ...declineDb({ grip: NEUTRAL, x: [0.25, 0.4], elbow: [0.5, -0.3, 1], steps: dbSteps(`${declineSetup}, with your palms facing each other.`,
+    "Lower the dumbbells slowly until they are level with the lower part of your chest. Keep your elbows at about 30 to 45 degrees from your body.",
+    "Press straight up until your arms are straight, keeping your palms facing each other.", "The neutral grip is easier on your shoulders than a straight bar.") }),
+    view: declineView };
+  // ---- alternating: one arm goes up while the other comes down ----
+  const alternating = ({ rest, far, body, bench, equipment, steps, view, restElbow = [0.9, -0.25, 0.45], elbow = [0, -0.3, 1] }) => {
+    const bottom = { at: far, ...ANGLED.far }, top = { at: [rest[0], rest[1] - 0.03, rest[2]], ...ANGLED.rest, free: true };
+    return {
+      rest: { ...body, protract: -12, hand: top, upright: 1, elbow: restElbow, other: { hand: { ...bottom, free: true }, elbow, upright: 1 } },
+      far: { hand: bottom, elbow, other: { hand: top, elbow: restElbow } },
+      via: [0.05, 0, 0], lowers: true, stance: "lying", effort, time: { out: 2.0, back: 2.0 }, view, equipment: [...equipment, ...bench], steps,
+    };
+  };
+  demos["apogee-alternating-dumbbell-bench-press"] = alternating({ rest: DB_FLAT.rest, far: DB_FLAT.far, body: BENCH_BODY, bench: flatBench, equipment: dumbbell,
+    view: { yaw: -52, tilt: 16, centre: [0, 0.62, -0.12], width: 1.9, height: 1.75 }, steps: [
+      "Lie on a flat bench with your feet flat on the floor and a dumbbell in each hand, held over your shoulders.",
+      "Pull your shoulder blades back and down, and keep them there for the whole set.",
+      "Lower one dumbbell slowly until it is level with your chest, while the other stays up. Keep your elbow at about 45 to 60 degrees from your body.",
+      "As the first one goes up and passes the second, start to lower the second.",
+      "Keep your body still: the arm that is up has to stop you from rolling to the side. Each arm works on its own.",
+    ] });
+
+  // ---- kettlebells: a weight with a handle, pressed lying on the floor or on a bench ----
+  const kettlebell = [
+    { shape: "tube", radius: 0.014, length: 0.13, on: "hand", colour: "steel" },
+    { shape: "tube", radius: 0.085, length: 0.12, on: "hand", colour: "iron" },
+  ];
+  const kbFlat = { rest: [0.215, 0.728, -0.5], far: [0.455, 0.41, -0.35] };
+  const kbFloor = (o) => ({ ...dbPress({ flat: kbFlat, body: FLOOR_BODY, bench: [mat], grip: NEUTRAL, x: [0.22, 0.4], elbow: [0.5, -0.3, 1], one: true, ...o }), view: floorView });
+  const kbOne = (part) => ({ ...part, only: "l" });
+  const kbBody = (d, equipment = kettlebell.map(kbOne)) => ({ ...d, equipment: [...equipment, mat, ...d.equipment.filter((e) => e.colour === "pad" || e.colour === "frame")].filter((e, i, all) => all.indexOf(e) === i) });
+  void kbBody;
+  const kbFloorSteps = (leg) => [
+    `Lie on the floor with a kettlebell in one hand, held by its handle over your shoulder, with your palm facing in. ${leg}`,
+    "Pull your shoulder blades back and down, and keep them there for the whole set. Rest your other hand on the floor beside you.",
+    "Lower the kettlebell slowly, with your elbow at about 30 to 45 degrees from your body, until your upper arm rests on the floor. Pause for a moment, without relaxing.",
+    "Keep your forearm upright and your wrist straight, so that the kettlebell stays over your elbow.",
+    "Press up until your arm is straight. The floor stops your elbow, which shortens the movement and keeps your shoulder from going too far back.",
+    "Finish one side before you swap.",
+  ];
+  const kbFloorDemo = (o, leg) => {
+    const d = kbFloor({ steps: kbFloorSteps(leg), ...o });
+    return { ...d, equipment: [...kettlebell.map(kbOne), mat] };
+  };
+  demos["One-Arm_Kettlebell_Floor_Press"] = kbFloorDemo({}, "Bend your knees and put your feet flat on the floor.");
+  demos["Leg-Over_Floor_Press"] = kbFloorDemo({ other: { foot: { at: [-0.4, 0.105, 0.45], turn: 0 }, knee: [-0.2, 1, 0.3] } },
+    "Bend the knee on the same side as the kettlebell and put that foot flat on the floor. Cross your other leg over your body and let that foot rest on the floor on the far side.");
+  demos["apogee-kettlebell-bench-press"] = { ...dbPress({ grip: NEUTRAL, x: [0.25, 0.4], elbow: [0.5, -0.3, 1], steps: dbSteps(
+    "Lie on a flat bench with your feet flat on the floor and a kettlebell in each hand, held by the handles over your shoulders, with your palms facing each other.",
+    "Lower the kettlebells slowly until they are level with your chest. Keep your elbows at about 30 to 45 degrees from your body.",
+    "Press straight up until your arms are straight, without knocking the kettlebells together.",
+    "The weight sits further from your hand than a dumbbell's, so your wrists and forearms work to keep it steady. Use a lighter weight than for dumbbells.") }),
+    equipment: [...kettlebell, ...flatBench] };
+  demos["Alternating_Floor_Press"] = { ...alternating({ rest: kbFlat.rest, far: kbFlat.far, body: FLOOR_BODY, bench: [mat], equipment: kettlebell, view: floorView, steps: [
+    "Lie on the floor with your knees bent and your feet flat, and a kettlebell in each hand, held by the handles over your shoulders.",
+    "Pull your shoulder blades back and down, and keep them there for the whole set.",
+    "Lower one kettlebell slowly, with your elbow at about 45 to 60 degrees from your body, until your upper arm rests on the floor, while the other stays up.",
+    "As the first one goes up and passes the second, start to lower the second.",
+    "Keep your body still: the arm that is up has to stop you from rolling to the side.",
+  ] }) };
   const smithDecline = {
     ...barbellPress({ rest: 1.19, far: [0.8, -0.36], body: DECLINE_BODY, bench: declineBench, rack: smithRails(-0.36), view: { ...declineView, centre: [0, 0.98, -0.2], height: 2.6, width: 2.6 }, warning: undefined, steps: [
       "Set the bench to a slight decline, about 15 to 30 degrees, and place it so that the bar comes down on the lower part of your chest. Try this with the empty bar first, because the rails don't let you correct it later. Set the safety stops just below chest height.",
