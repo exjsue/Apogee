@@ -4,6 +4,20 @@
 
 export const CHANGELOG = [
   {
+    version: "0.51",
+    date: "2026-12-22",
+    lines: [
+      "16 more 3D demos for chest presses on cables, bands and machines: standing, seated, flat, incline, decline, one-arm and low-to-high cable presses, band chest press, and vertical, wide, close-grip, one-arm, decline, incline and standing machine presses.",
+    ],
+  },
+  {
+    version: "0.50",
+    date: "2026-12-22",
+    lines: [
+      "16 more 3D demos for chest presses on cables, bands and machines: standing, seated, flat, incline, decline, one-arm and low-to-high cable presses, band chest press, and vertical, wide, close-grip, one-arm, decline, incline and standing machine presses.",
+    ],
+  },
+  {
     version: "0.49",
     date: "2026-12-22",
     lines: [
