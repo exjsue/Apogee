@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.56",
+    date: "2026-12-22",
+    lines: [
+      "A 3D demo for the Two-Arm Kettlebell Swing, with a quick timing that suits a swing.",
+    ],
+  },
+  {
     version: "0.55",
     date: "2026-12-22",
     lines: [
