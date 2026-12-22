@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.53",
+    date: "2026-12-22",
+    lines: [
+      "8 more 3D demos for dips: parallel bar, weighted, straight bar, ring, bench, weighted bench, assisted and plate-loaded seated dips.",
+    ],
+  },
+  {
     version: "0.52",
     date: "2026-12-22",
     lines: [
