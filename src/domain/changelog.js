@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.88",
+    date: "2026-12-22",
+    lines: [
+      "Row machines, and other plate-loaded machines built from the same parts, look more solid in the 3D demos: padded seats and chest pads, heavier frames on feet, pivot hubs and two plates a side.",
+    ],
+  },
+  {
     version: "0.87",
     date: "2026-12-22",
     lines: [
