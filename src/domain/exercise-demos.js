@@ -48,6 +48,7 @@ import { backMoreDemos } from "./exercise-demos-back-more.js";
 import { chestMoreDemos } from "./exercise-demos-chest-more.js";
 import { explosiveDemos } from "./exercise-demos-explosive.js";
 import { coreMoreDemos } from "./exercise-demos-core-more.js";
+import { coreLastDemos } from "./exercise-demos-core-last.js";
 import { coreRestDemos } from "./exercise-demos-core-rest.js";
 import { LEG_DEMOS } from "./exercise-demos-legs.js";
 import { shoulderMoreDemos } from "./exercise-demos-shoulders-more.js";
@@ -1184,11 +1185,14 @@ const CORE_DEMOS = {
 };
 // Variations of the back exercises are made from the demos above, so they are added after them.
 const CORE_MORE = coreMoreDemos(CORE_DEMOS, { both, dumbbell, longBar, tower, levers });
+const CORE_REST = coreRestDemos({ ...CORE_DEMOS, ...CORE_MORE }, { both, dumbbell, longBar, tower, levers, landmine });
+const CORE_LAST = coreLastDemos({ ...CORE_DEMOS, ...CORE_MORE, ...CORE_REST }, { both, dumbbell, longBar, tower, levers, landmine });
 export const DEMOS = Object.freeze({
   ...CORE_DEMOS,
   ...backMoreDemos(CORE_DEMOS, { both, dumbbell, longBar, inclineBench, smithRails, levers, tower, rowSeat, landmine }),
   ...CORE_MORE,
-  ...coreRestDemos({ ...CORE_DEMOS, ...CORE_MORE }, { both, dumbbell, longBar, tower, levers, landmine }),
+  ...CORE_REST,
+  ...CORE_LAST,
   ...squatsMoreDemos(CORE_DEMOS, { both, dumbbell, longBar, smithRails, levers, tower, landmine }),
   ...explosiveDemos(CORE_DEMOS, { both, dumbbell, longBar, inclineBench, smithRails, levers, tower, landmine }),
 });

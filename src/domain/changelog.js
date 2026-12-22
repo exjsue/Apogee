@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.70",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 4 more core exercises: Roman chair sit-up, cable dead bug, seated cable crunch and cable reverse crunch.",
+      "Machines and the hardest moves (windmills, ball pike, suspension work) are still left out.",
+    ],
+  },
+  {
     version: "0.69",
     date: "2026-12-22",
     lines: [
