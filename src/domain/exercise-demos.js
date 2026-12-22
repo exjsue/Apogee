@@ -35,6 +35,7 @@
 // Lengths: the body is 2 tall, so 1 is about 90 cm.
 
 import { add, sub, scale, dot, length } from "./body-rig.js";
+import { LEG_DEMOS } from "./exercise-demos-legs.js";
 
 const dumbbell = [
   { shape: "tube", radius: 0.016, length: 0.17, on: "hand", colour: "steel" },
@@ -1122,6 +1123,7 @@ export const DEMOS = Object.freeze({
       "Lifting straps, as shown, are recommended here, so that your grip doesn't give out before your back does. You can do it without them.",
     ],
   },
+  ...LEG_DEMOS,
 });
 
 export const hasDemo = (exerciseId) => Object.hasOwn(DEMOS, exerciseId);
