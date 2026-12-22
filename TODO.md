@@ -16,15 +16,13 @@
 - [ ] Publish a second version and watch the update flow on the live site: the update notice appears in the inbox, nothing changes until Reload is clicked, data survives
 
 ## Verify on iPhone (still open)
-- [ ] Test the live site in Firefox Focus (Safari and the Home Screen app have been used and checked many times)
 - [ ] Re-test persist() after installing to the Safari home screen
-- [ ] Verify file download and the file picker in Firefox Focus (an export and import round trip works on iPhone Safari; the plain-text export is the fallback)
 - [x] Check the layout, touch targets and dark mode on a real phone
-- [x] Verify crypto.randomUUID() works on both iOS browsers (needs a secure context, which Pages provides)
+- [x] Verify crypto.randomUUID() works on iPhone (needs a secure context, which Pages provides)
 - [ ] Verify the Content-Security-Policy blocks nothing the app needs on iOS (blob download, file picker, the manifest and the worker)
 - [ ] **Verify offline behavior and the update flow on iPhone Safari, installed (added to the Home Screen):** load once online, turn on airplane mode, open the installed app and check the workouts are there; then publish a new version and check the update notice in the inbox, that nothing changes until Reload, and that the data survives
 - [ ] Check whether the installed app really has storage separate from Safari's tabs (workouts logged in one must be exported and imported into the other if so), and whether the 7-day clearing of site data applies to it
-- [ ] Check offline and updates in desktop Firefox and in Firefox Focus (the end-to-end check so far ran in headless Chrome only)
+- [ ] Check offline and updates in desktop Firefox (the end-to-end check so far ran in headless Chrome only)
 - [ ] Check that the icon, name and standalone window look right on the iPhone Home Screen (apple-touch-icon is 180 px)
 - [ ] **Verify on iPhone (custom exercise menu, 2026-10-26):** with VoiceOver, the picker's three-dot button on your own exercises (announced as a menu button, collapsed or expanded), Edit exercise and Remove exercise, the Delete and Hide questions (read as an alert dialog, Keep exercise focused), the notice after a delete or hide and its Show it again button, the edit form's notice, and that focus lands on the search field after a remove and back on the three-dot button after an edit. Also that the menu opening inside the scrolling list is easy to reach with a thumb at 320 and 390 px.
 - [ ] **Verify on iPhone (Settings, Hidden exercises, 2026-10-26):** with VoiceOver, the section heading, each hidden exercise with Show again and (only when nothing uses it) Delete for good, the Delete for good question (alert dialog, Keep exercise focused), the notice after each action, and focus landing on the Hidden exercises heading afterwards. Also how long Settings takes to open with several hidden exercises and a long history (each hidden exercise reads every entry once to decide whether Delete for good is offered).
@@ -78,7 +76,7 @@
   - [x] (commit 2) The import preview gets a templates row: importing any file replaces the templates, and a file older than schema 4 leaves none.
   - [x] [A] Focus gap: when a workout is stale, the "Current workout" heading is not drawn, so focus after deleting the last template has no target and falls to the body (keyboard/VoiceOver gap, to fix later).
 - [x] Workout naming: allow naming a workout both during the session and after it is finished. Done 2026-12-15 (commit 1, live): the New tab title, a template's name, History Edit's Name field, and the name in the History list and detail (DECISIONS.md 2026-12-15).
-  - [ ] Check on the iPhone (Safari and Firefox Focus): the title button and pencil, the name form (the keyboard, Enter), and an 80-character name wrapping on the New tab and in History.
+  - [ ] Check on the iPhone: the title button and pencil, the name form (the keyboard, Enter), and an 80-character name wrapping on the New tab and in History.
 - [x] Reorder sets within an exercise mid-workout (live: "Reorder sets" with move up and down buttons).
 - [x] Reorder exercises within the current workout (live: Move up and Move down in the exercise's menu).
 - [x] A comprehensive default exercise library with custom exercises stored separately (live, library version 3). Open follow-ups are below.
@@ -91,7 +89,7 @@
   - [x] Library version 3 (0.20, 2026-12-19): the seven one-arm iso-lateral exercises are retired (library.json retired: true); their names and aliases moved to the normal versions.
   - [x] **Verify on iPhone (0.20):** passed (John, 2026-12-19).
   - [ ] tools/exercise-catalog/retired.json keeps a dropped id with its previous record, so with its previous catalogVersion, which the app's catalog check refuses once the version moves on (src/domain/builtin.js: catalogVersion must be the shipped one). Unused so far (the file is empty); library.json retired: true is the path used. Fix in emit.js before retired.json is ever used.
-  - [ ] Verify on iPhone (search step, 2026-12-15): in Safari and Firefox Focus, the picker's group rows and their variations button with VoiceOver, that the variation logged last leads its group, that alias, plural, shorthand and muscle searches find what you expect, and how fast typing in the search box feels with the full library.
+  - [ ] Verify on iPhone (search step, 2026-12-15): in Safari, the picker's group rows and their variations button with VoiceOver, that the variation logged last leads its group, that alias, plural, shorthand and muscle searches find what you expect, and how fast typing in the search box feels with the full library.
   - Seeds: done in schema v3. The 15 paired seeds keep their name and muscles and gained grouping fields from src/catalog/seed-grouping.js; seed-lat-pulldown is set by hand (pulldown, cable). Seeds have catalogVersion null: a later refresh must never treat null as older for a seed. Since 2026-12-15 the refresh rewrites a seed's name, muscles, equipment and tags from SEED_EXERCISES (owner's decision).
   - Retired entries are hidden from the picker and search and still resolve in history; ids are never deleted (tools/exercise-catalog/retired.json lists the retired ones).
   - Export stays self-contained and includes the builtin records (about 290 KB more per export): measure a real export on an iPhone after the schema step.
@@ -201,7 +199,6 @@
 - [x] Body 3D: muscle borders look slightly jagged up close (model). Done 2026-12-15: new model (Alloy-Torso.zip).
 - [x] Body 3D: little definition in the legs (model). Done 2026-12-15: new model (Alloy-Torso.zip).
 - [x] Body 3D: check the sidebar, the framing and the frame rate on the iPhone; the reference match and the timings were checked only in headless Chrome on a desktop (passed on John's iPhone, Home Screen app, 2026-12-14).
-- [ ] Body 3D: the same checks in Firefox Focus on the iPhone.
 - [x] Body 3D: check the drawing speed on the iPhone now that the pixel ratio cap is 3 (was 2; 2.25 times the pixels on a 3x screen), added 2026-12-15. Passed on John's iPhone, 2026-12-15.
 - [x] Body 3D: the neck zoom-out flash seen on iPhone with Lumen; recheck with Alloy, now that neck and traps are fitted together (passed on John's iPhone, Home Screen app, 2026-12-14).
 - [x] Body 3D: landscape is untested (passed on John's iPhone, Home Screen app, 2026-12-14).
@@ -322,7 +319,7 @@
 
 ## Chest demos left out (2026-12-22)
 - [ ] One-Arm Floor Press, pin press overhead, Extended-Range KB Floor Press, cable press around, Plyo Push-up, Plyo Kettlebell Push-ups, Incline Push-Up Depth Jump, Clock Push-Up, Hindu Push-Up, Archer Push-Up, Single-Arm Push-Up, Pseudo-Planche Push-Up, Incline Push-Up Reverse Grip, Korean Dip, Band-Assisted Dip, Around the World, Bodyweight Flyes, Ring Fly, Suspension Chest Fly: no demo yet (need explosive timing, a one-sided body shift, a hand turn or hanging straps the rig can't draw honestly).
-- [ ] **Shoulder demos (0.61, file exercise-demos-shoulders-more.js):** 80 so far: presses (dumbbell, barbell, Smith, cable, band, machine, landmine, push press), lateral and front raises, rear delt raises and flyes, face pulls, upright rows and rotator cuff work. Part 2 (0.63) added 39 more. Not built: Klokov Press, Side Laterals to Front Raise, Cuban Press, half-kneeling and machine landmine presses.
+- [ ] **Shoulder demos (0.61, file exercise-demos-shoulders-more.js):** 80 so far: presses (dumbbell, barbell, Smith, cable, band, machine, landmine, push press), lateral and front raises, rear delt raises and flyes, face pulls, upright rows and rotator cuff work. Part 2 (0.63) added 39 more and part 3 (0.65) the 10 special poses. Not built: Klokov Press, Side Laterals to Front Raise, Cuban Press, the machine landmine press.
 
 ## Arm demos left out (2026-12-22, second batch)
 52 of the 204 arm exercises still have no demo. By reason:
@@ -339,7 +336,7 @@
 - [ ] Pulldowns: Behind-the-Neck Lat Pulldown (same reason), Cable Lat Pulldown (Crossed Arms), Cross-Body Lat Pulldown, Chest-Supported Lat Pulldown (unclear what it is), One-Arm Half-Kneeling Lat Pulldown (kneeling stance).
 - [ ] The cable and lever pulldown machines other than the Hammer Strength Iso-Lateral Front Pulldown (looked at in the maker's photo) are the same general shape; the Plate-Loaded Shrug and the Machine Back Extension, the Banded Lat Pulldown's anchor and the Weighted Ball Hyperextension's ball (slices of a sphere) are estimated too.
 - [ ] **Rows, shrugs and pulldowns still left out:** Meadows Row (the bar must lie across the figure's side, the lever engine turns about x only), Machine Kelso Shrug and Calf Machine Shrug (no photo of the machine), Dumbbell Renegade Row (alternating hands in a plank), Gorilla Row, Kayak Row, D-Y Row, Straight-Bar Bench Mid Row, Sled Row (walks), Smith Machine Incline Row and One-Arm Smith Machine Row (the bar sits between the hands), Chest-Supported Cable Row, Shotgun Row, Kneeling Single-Arm High Pulley Row, One-Arm Half-Kneeling Lat Pulldown (one knee up: no stance for it), Cable Lat Pulldown (Crossed Arms), Cross-Body Lat Pulldown, Chest-Supported Lat Pulldown, the behind-the-neck, negative, archer, kipping and front-lever moves (see above).
-- [ ] Shoulder demos still not built (59, by reason, in DECISIONS.md 2026-12-22 "shoulders part 2"): explosive or combined lifts, upside-down bodies, lying or side-lying postures, multi-move reps, special poses (leaning, half-kneeling, bent arm), machines without a photo, unclear movements, stretches and a carry.
+- [ ] Shoulder demos still not built (49, by reason, in DECISIONS.md 2026-12-22 "shoulders part 2"): explosive or combined lifts, upside-down bodies, lying or side-lying postures, multi-move reps, machines without a photo, unclear movements, stretches and a carry.
 
 ## Squat and leg press demos left out (2026-12-22, src/domain/exercise-demos-squats-more.js)
 - [ ] 22 squat-family exercises have no demo, by reason: jumps (Freehand Jump Squat, Kneeling Jump Squat, Weighted Jump Squat, Jumping Split Squat); a hold (Wall Sit); band or cable on the leg or knee (Band Leg Extension, Cable Leg Extension, One-Leg Cable Leg Extension, Terminal Knee Extension, Spanish Squat: a `cable` part could be allowed to end at a foot or knee); poses not modeled (Kneeling Squat and Reverse Nordic Curl need a kneeling stance, Shrimp Squat has a hand on the foot, Jefferson Squat straddles the bar, Reverse Hack Squat and Reverse V-Squat face the pad); unknown equipment or form (Squat with Plate Movers, Super Squat Press, Step-Up Machine, Hack Squat Bulgarian Split Squat, Landmine Hack Squat); Smith Machine Lunge (same as the Smith split squat).

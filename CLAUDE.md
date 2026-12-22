@@ -23,8 +23,8 @@ The app is a PWA served from GitHub Pages and used as a Home Screen app. Current
 - Importers are isolated modules, each with sample-file tests.
 
 ## Test targets
-- Primary test browsers: iPhone Safari and Firefox Focus for iOS.
-- Verify that data persists across app restarts in both browsers before relying on it.
+- Primary test browser: iPhone Safari, including the installed Home Screen app.
+- Verify that data persists across app restarts there before relying on it.
 
 ## Testing rules (standing)
 - Keep tests focused on data safety: export/import, migrations, schema upgrades, timer logic, and anything that could silently lose or corrupt data.
