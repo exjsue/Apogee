@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.64",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 8 more back exercises: assisted pull-ups and chin-ups (machine and band), alternating kettlebell row, kneeling high cable row, cable Kelso shrug and the iso-lateral low row with horizontal handles.",
+    ],
+  },
+  {
     version: "0.63",
     date: "2026-12-22",
     lines: [
