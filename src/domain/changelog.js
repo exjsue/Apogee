@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.60",
+    date: "2026-12-22",
+    lines: [
+      "Wide-grip bench press demos now hold the bar no wider than the rings (81 cm).",
+    ],
+  },
+  {
     version: "0.59",
     date: "2026-12-22",
     lines: [
