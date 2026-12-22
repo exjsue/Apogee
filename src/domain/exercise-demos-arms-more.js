@@ -559,5 +559,45 @@ export const armsMoreDemos = ({ dumbbell, both, tower, inclineBench, smithRails,
   add1("Standing_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension", kick({ equipment: DB(false), steps: kickSteps("a dumbbell in each hand", ["Use a light weight: the triceps are working at a disadvantage here, and a heavy weight makes you swing."]) }));
   add1("apogee-cable-triceps-kickback", kick({ equipment: [handle, ...[1, -1].map((side) => ({ shape: "cable", radius: 0.006, from: [side * 0.26, 0.18, 1.1], on: "hands", side, colour: "steel" })), ...tower({ z: 1.46, height: 2.3, pulley: 0.18, reach: 0.36 })], steps: kickSteps("a handle attached to a low cable in each hand", ["The cable pulls the same all the way, so the top is no easier than the bottom."]) }));
   add1("apogee-band-triceps-kickback", kick({ equipment: [handle, ...[1, -1].map((side) => ({ shape: "cable", radius: 0.011, from: [side * 0.2, 0.04, 0.4], on: "hands", side, colour: "strap" }))], steps: kickSteps("the ends of a resistance band, with its middle under your feet,") }));
+  // ---- Second batch ----
+  // Incline and recline cable curls: the cable comes from a low pulley behind the bench
+  const behindLow = (z, parts, side) => [...parts, { shape: "cable", radius: 0.006, from: [side ? 0.3 : 0, 0.18, z], on: "hands", ...(side ? { side } : {}), colour: "steel" }, ...towerBehind({ z: 0.36 - z, height: 2.3, pulley: 0.18, reach: 0.36 })];
+  const cableInc = (angle, one) => inclineCurl({ angle, grip: "sup", one, equipment: behindLow(-1.1, one ? oneHand([handle]) : [bar], one ? 1 : undefined), steps: [
+    inclineLead(angle === 50 ? "45 to 60" : "60", one ? "a handle attached to a low cable behind the bench in one hand" : "a bar attached to a low cable behind the bench", ", palms facing forward"),
+    "Curl up without moving your elbows forward. Your upper arms stay where they are.", "Squeeze your biceps at the top, then lower under control until your arms are straight again. The cable keeps the stretch at the bottom, which is the point of this exercise.", ...(one ? ["Finish all the reps on one arm, then change."] : [])] });
+  add1("apogee-incline-cable-curl", cableInc(50, false));
+  add1("apogee-recline-cable-curl", cableInc(60, false));
+  add1("apogee-one-arm-recline-cable-curl", cableInc(60, true));
+  // Cable concentration curl: seated, the elbow against the inner thigh
+  add1("apogee-cable-concentration-curl", (() => {
+    const hand = forearm({ elbow: [0.2, 0.55, 0.21], x: 0.2, from: -86, to: 42, bar: GRIPS.ham.bar, palm: GRIPS.ham.palm });
+    return { rest: { pelvis: { at: [0, 0.6, -0.12], pitch: 58 }, spine: 3, chest: 3, neck: -10, head: -6, shrug: 0, protract: 0, hand: hand.rest, elbow: [-0.1, -0.2, -1],
+        foot: { at: [0.36, 0.105, 0.45], turn: 20 }, knee: [0.7, 0.5, 1], other: { hand: { at: [0.3, 0.64, 0.26], bar: [0, 0, 1], palm: [0, 1, 0], free: true }, elbow: [1, -0.6, -0.1], grip: 0.3 } },
+      far: { hand: hand.far }, arc: { hand: hand.arc }, roll: hand.roll, stance: "seated", rides: true, effort: { chest: -1, neck: 2, head: 2, shrug: 2 }, time: { out: 1.4, back: 2.0 },
+      view: { yaw: -35, tilt: 14, centre: [0, 0.6, 0.3], width: 2.0, height: 1.8 },
+      equipment: [...oneHand([handle]), { shape: "cable", radius: 0.006, from: [0.2, 0.18, 1.1], on: "hands", side: 1, colour: "steel" }, ...tower({ z: 1.46, height: 2.3, pulley: 0.18, reach: 0.36 }),
+        { shape: "box", size: [0.3, 0.07, 0.8], at: [0, 0.455, -0.2], colour: "pad" }, { shape: "box", size: [0.07, 0.4, 0.07], at: [0, 0.2, -0.1], colour: "frame" }, ...[0.1, -0.5].map((z) => ({ shape: "box", size: [0.46, 0.04, 0.07], at: [0, 0.02, z], colour: "frame" }))],
+      steps: ["Sit on a bench facing a low cable, with your feet wide and a handle in one hand. Lean forward and rest the back of your upper arm against the inside of your thigh, with your arm hanging straight.", "Keep your upper arm against your thigh: only your forearm moves.",
+        "Curl the handle up until your forearm is close to your shoulder, and squeeze your biceps.", "Lower slowly until your arm is straight again. The cable keeps pulling at the bottom.", "Finish all the reps on one arm, then change."] };
+  })());
+  // Plate and waiter curls: one weight held in both hands
+  const plate = [{ shape: "tube", radius: 0.2, length: 0.035, pitch: 90, on: "hands", colour: "iron" }];
+  add1("apogee-plate-curl", standing({ grip: "ham", x: 0.2, flare: 0.24, from: -60, equipment: plate, steps: [tall("a weight plate held in both hands by its edges", "in front of your thighs, thumbs on top, palms facing each other"), still,
+    "Curl the plate up until your forearms are close to your shoulders, keeping it in front of you, and squeeze your biceps.", lowerBar.replace("it", "the plate"), NO_SWING] }));
+  add1("Reverse_Plate_Curls", standing({ grip: "rev", x: 0.2, flare: 0.24, from: -60, equipment: plate, steps: [tall("a weight plate held in both hands by its edges", "in front of your thighs, palms facing down"), still,
+    "Curl the plate up until your forearms are close to your shoulders. " + wristStraight, lowerBar.replace("it", "the plate"), NO_SWING] }));
+  add1("apogee-waiter-curl", standing({ grip: "sup", x: 0.1, flare: 0.3, from: -60, equipment: [{ shape: "tube", radius: 0.016, length: 0.2, at: [0, 0.09, 0.0], turn: 90, on: "hands", colour: "steel" }, { shape: "tube", radius: 0.07, length: 0.06, at: [0, 0.22, 0], turn: 90, on: "hands", colour: "iron" }, { shape: "tube", radius: 0.07, length: 0.06, at: [0, -0.0, 0], turn: 90, on: "hands", colour: "iron" }],
+    steps: [tall("one dumbbell held upright, with both palms cupped under its top plate", "in front of you, elbows by your sides"), still, "Curl the dumbbell up until your forearms are close to your shoulders, keeping it upright and your palms cupped under it. Squeeze your biceps.", lowerDb.replace("them", "it"), NO_SWING] }));
+  add1("Close-Grip_EZ-Bar_Curl_with_Band", ezCurl({ x: 0.11, extra: [1, -1].map((side) => ({ shape: "cable", radius: 0.011, from: [side * 0.6, 0.03, -0.04], on: "hands", side, offset: [side * 0.49, 0, 0], colour: "strap" })),
+    steps: ezSteps("Stand on the middle of a resistance band and loop its ends over the ends of the bar, outside the plates. Hold the inner grips, so that your hands are close together.", "Stand tall holding an EZ bar by its angled grips") }));
+  // Triceps
+  add1("Kettlebell_Overhead_Triceps_Extension", overhead({ grip: "two", x: 0.07, dir: [-0.45, 1, 0.45], from: 205, to: 116, equipment: [{ shape: "tube", radius: 0.014, length: 0.2, at: [0, 0.0, 0], turn: 90, on: "hands", colour: "steel" }, { shape: "tube", radius: 0.085, length: 0.12, at: [0, -0.15, 0], turn: 90, on: "hands", colour: "iron" }],
+    steps: ohSteps("Stand tall holding a kettlebell upside down by its horns, or right way up by its handle, in both hands over your head with your arms straight.", ["Don't let your elbows flare out to the sides."]) }));
+  const bandBehind = [1, -1].map((side) => ({ shape: "cable", radius: 0.011, from: [side * 0.13, 0.03, -0.04], on: "hands", side, colour: "strap" }));
+  add1("Speed_Band_Overhead_Triceps", cableOh({ grip: "ham", equipment: [rope, ...bandBehind], steps: ohSteps("Stand on the middle of a resistance band with one foot ahead of the other, and hold its ends behind your head with your elbows bent and pointing up.", ["The band pulls harder the higher you go, so the top is the hardest part."]) }));
+  add1("Low_Cable_Triceps_Extension", cableOh({ grip: "rev", x: 0.12, equipment: behindCable(0.35, [{ shape: "tube", radius: 0.014, length: 0.5, on: "hands", colour: "steel" }]), steps: cohSteps("a straight bar", "low") }));
+  add1("Tate_Press", skull({ grip: "ham", x: 0.3, tilt: 0, from: 95, to: -5, equipment: DB(false), steps: [`${skullLead} Hold a dumbbell in each hand over your chest with your arms straight and your palms facing your feet.`, "Let your elbows point out to the sides, and keep your upper arms still and pointing up: only your forearms move.",
+    "Bend your elbows to lower the dumbbells until their inner ends touch your chest.", "Extend your elbows to push them back up.", "Use a weight you can control: the dumbbells are lowered towards your chest, so use a spotter on heavy sets."] }));
+  if (arms?.Machine_Triceps_Extension) add1("apogee-plate-loaded-triceps-extension", { ...arms.Machine_Triceps_Extension, steps: arms.Machine_Triceps_Extension.steps.map((t) => t.replace("handles", "handles of the plate-loaded machine")) });
   return out;
 };
