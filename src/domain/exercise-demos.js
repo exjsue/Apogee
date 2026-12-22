@@ -16,9 +16,10 @@
 // Equipment is a list of simple shapes: { shape: "box" | "tube", size, at, colour } where a tube lies along x. `turn` tilts
 // it in the plane of x and y, `pitch` then tips it about x (degrees). A tube can have `ends` instead: the two points that it
 // runs between. `on` ties it to something that moves: "hands" (the middle between both hands), "hand" (one in each hand,
-// along what it holds), "chest" (moves with the ribcage, placed at rest), "stack" (rises as the hands draw the cable out) or
+// along what it holds), "chest" or "pelvis" (moves with the ribcage or the hips, placed at rest), "stack" (rises as the hands draw the cable out) or
 // "lever" (placed at rest, turns about `pivot`, [y, z], as far as the hands go round it: their path must be an `arc` about
-// that same point). Nothing named: it stands still. { shape: "straps" } is a pair of lifting straps, on the wrists and
+// that same point; with `by: "foot"` as far as the feet go round it, and `arc: { foot }` for their path) or "feet" (moves
+// with the feet, as the sled of a leg press does). Nothing named: it stands still. { shape: "straps" } is a pair of lifting straps, on the wrists and
 // round the bar: John wants them on the back exercises that are held by a bar or handle. What is in the hands, straps too,
 // can be for one hand alone: `only: "l"` or "r".
 //
@@ -1197,6 +1198,7 @@ export function demoPose(demo, k) {
     pose.hand.at = around(arc.hand, rest.hand.at, far.hand.at, k);
     for (const way of ["bar", "palm"]) pose.hand[way] = around([0, 0, 0], rest.hand[way], far.hand[way], k);
   }
+  if (arc?.foot !== undefined) pose.foot.at = around(arc.foot, rest.foot.at, far.foot.at, k); // a leg that swings about the knee
   const middle = 4 * k * (1 - k);
   if (via !== undefined) pose.hand.at = add(pose.hand.at, scale(via, middle));
   if (sway !== undefined) for (const [name, by] of Object.entries(sway)) {
