@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.49",
+    date: "2026-12-22",
+    lines: [
+      "Fix: the resting hand in one-arm presses no longer floats.",
+    ],
+  },
+  {
     version: "0.48",
     date: "2026-12-22",
     lines: [

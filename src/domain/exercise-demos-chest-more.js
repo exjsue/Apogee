@@ -395,7 +395,7 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
     one = false, steps, warning, time = { out: 1.9, back: 1.2 }, restY, farY, farZ, other }) => {
     const r = angle / 30;
     const rest = [x[0], restY ?? flat.rest[1] + 0.267 * r, flat.rest[2] + 0.013 * r], far = [x[1], farY ?? flat.far[1] + 0.18 * r, farZ ?? flat.far[2] - 0.035 * r];
-    const idle = { upright: undefined, hand: { at: [0.3, 0.42, -0.08], bar: [-1, 0, 0], palm: [0, -1, 0] }, elbow: [1, -0.6, 0], grip: 0, protract: 0 };
+    const idle = { upright: undefined, hand: { at: [0.3, 0.42, -0.08], bar: [-1, 0, 0], palm: [0, -1, 0] }, elbow: [1, -0.6, 0], grip: 0.5, protract: 0 };
     return {
       rest: { ...(body ?? dbBody(angle)), hand: { at: rest, ...grip.rest, free: true }, upright: 1, elbow: restElbow, ...(one ? { other: { ...idle, ...(other ?? {}) } } : {}) },
       far: { protract: -16, hand: { at: far, ...grip.far }, elbow },
@@ -501,7 +501,7 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
     { shape: "tube", radius: 0.085, length: 0.12, on: "hand", colour: "iron" },
   ];
   const kbFlat = { rest: [0.215, 0.728, -0.5], far: [0.455, 0.41, -0.35] };
-  const kbFloor = (o) => ({ ...dbPress({ flat: kbFlat, body: FLOOR_BODY, bench: [mat], grip: NEUTRAL, x: [0.22, 0.4], elbow: [0.5, -0.3, 1], one: true, ...o }), view: floorView });
+  const kbFloor = (o) => ({ ...dbPress({ flat: kbFlat, body: FLOOR_BODY, bench: [mat], grip: NEUTRAL, x: [0.22, 0.4], elbow: [0.5, -0.3, 1], one: true, ...o, other: { hand: { at: [0.35, 0.02, -0.25], bar: [-1, 0, 0], palm: [0, -1, 0] }, elbow: [1, -0.5, 0], grip: 0, ...(o.other ?? {}) } }), view: floorView });
   const kbOne = (part) => ({ ...part, only: "l" });
   const kbBody = (d, equipment = kettlebell.map(kbOne)) => ({ ...d, equipment: [...equipment, mat, ...d.equipment.filter((e) => e.colour === "pad" || e.colour === "frame")].filter((e, i, all) => all.indexOf(e) === i) });
   void kbBody;
