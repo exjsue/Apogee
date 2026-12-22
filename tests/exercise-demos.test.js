@@ -206,3 +206,16 @@ test("demos: a hand that leans on a bench or the floor touches it for the whole 
     }
   }
 });
+
+test("demos: on a machine whose lever turns with the feet, the feet go round the lever's own pivot", () => {
+  const machines = Object.entries(DEMOS).filter(([, demo]) => demo.equipment.some(({ on, by }) => on === "lever" && by === "foot"));
+  assert.ok(machines.length >= 1);
+  for (const [id, demo] of machines) {
+    const total = demoSeconds(demo), [y, z] = demo.equipment.find(({ on, by }) => on === "lever" && by === "foot").pivot;
+    const from = ({ foot }) => Math.hypot(foot.at[1] - y, foot.at[2] - z), long = from(demo.rest);
+    for (let i = 0; i <= STEPS; i++) {
+      const off = Math.abs(from(demoPoseAt(demo, total * i / STEPS)) - long);
+      assert.ok(off < 0.04, `${id}: the feet are ${off.toFixed(3)} off the pad's circle at ${i}/${STEPS}`);
+    }
+  }
+});
