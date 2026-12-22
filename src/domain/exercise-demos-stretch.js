@@ -154,11 +154,14 @@ export function stretchDemos() {
   const HD = { frame: "head" }, PV = { frame: "pelvis" };
   const BEHIND_HEAD = hand(0.04, 1.79, -0.11, null, [-1, 0, 0], HD);
   const IN_FRONT = hand(0.2, 1.3, 0.22);
-  const HANG_H = [hand(0.31, 0.87, 0.06, null, [-1, 0, 0], HD), [0.4, 0, -1]];
+  // Beside and in front of the body, but given in the head's frame (HEAD_MARK in body-rig.js lies 0.05 above the head joint),
+  // so these are that much higher than they look
+  const IN_FRONT_H = hand(0.2, 1.35, 0.22, undefined, undefined, HD);
+  const HANG_H = [hand(0.31, 0.93, 0.06, null, [-1, 0, 0], HD), [0.4, 0, -1]];
 
   // ---- neck ----
   demos.Chin_To_Chest_Stretch = stretch({
-    arms: [[0, HANG_H, HANG_H], [0.3, [{ ...IN_FRONT, ...HD }, [0.7, -0.5, -0.2]], [{ ...IN_FRONT, ...HD }, [0.7, -0.5, -0.2]]],
+    arms: [[0, HANG_H, HANG_H], [0.3, [IN_FRONT_H, [0.7, -0.5, -0.2]], [IN_FRONT_H, [0.7, -0.5, -0.2]]],
       [0.65, [hand(0.3, 1.72, 0.1, null, [-1, 0, 0], HD), [0.8, 0.1, 0.5]], [hand(0.3, 1.72, 0.1, null, [-1, 0, 0], HD), [0.8, 0.1, 0.5]]],
       [1, [BEHIND_HEAD, [0.3, 0.2, 0.9]], [BEHIND_HEAD, [0.3, 0.2, 0.9]]]],
     far: { neck: 26, head: 18 },
@@ -173,8 +176,8 @@ export function stretchDemos() {
   // head to the side; the hand on that side rests over the head (the x < 0 hand), the other arm hangs
   const OVER_HEAD = hand(-0.05, 1.95, 0.02, null, [-1, 0, 0], HD);
   demos.Side_Neck_Stretch = stretch({
-    arms: [[0, [hand(0.31, 0.87, 0.06), [0.4, 0, -1]], [hand(0.31, 0.87, 0.06, null, [-1, 0, 0], HD), [0.4, 0, -1]]],
-      [0.4, [hand(0.31, 0.87, 0.06), [0.4, 0, -1]], [{ ...IN_FRONT, ...HD }, [0.7, -0.5, -0.2]]],
+    arms: [[0, [hand(0.31, 0.87, 0.06), [0.4, 0, -1]], HANG_H],
+      [0.4, [hand(0.31, 0.87, 0.06), [0.4, 0, -1]], [IN_FRONT_H, [0.7, -0.5, -0.2]]],
       [0.75, [hand(0.31, 0.87, 0.06), [0.4, 0, -1]], [hand(0.2, 1.75, 0.12, null, [-1, 0, 0], HD), [0.9, 0.2, 0.3]]],
       [1, [hand(0.33, 0.86, 0.06), [0.4, 0, -1]], [OVER_HEAD, [0.8, 0.4, -0.1]]]],
     far: { twist: { neck: [0, 14], head: [0, 12] } },
@@ -253,7 +256,7 @@ export function stretchDemos() {
   // ---- chest and front of the shoulder ----
   const behindHeadElbows = [0.9, 0, -0.4];
   demos.Behind_Head_Chest_Stretch = stretch({
-    arms: [[0, HANG_H, HANG_H], [0.3, [{ ...IN_FRONT, ...HD }, [0.7, -0.5, -0.2]], [{ ...IN_FRONT, ...HD }, [0.7, -0.5, -0.2]]],
+    arms: [[0, HANG_H, HANG_H], [0.3, [IN_FRONT_H, [0.7, -0.5, -0.2]], [IN_FRONT_H, [0.7, -0.5, -0.2]]],
       [0.65, [hand(0.3, 1.72, 0.1, null, [-1, 0, 0], HD), [0.8, 0.1, 0.5]], [hand(0.3, 1.72, 0.1, null, [-1, 0, 0], HD), [0.8, 0.1, 0.5]]],
       [1, [BEHIND_HEAD, behindHeadElbows], [BEHIND_HEAD, behindHeadElbows]]],
     far: { protract: -12, chest: -4 },

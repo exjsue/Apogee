@@ -135,7 +135,7 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
     warning: "Use a rack with safety bars set just below your lowest point. Keep your back on the pad and don't arch it to finish a rep." });
 
   // Smith machine: the bar runs on rails, so the hands go straight up.
-  const smith = (seated, extra = {}) => press({ hands: [[0.39, 1.58, 0.06], [0.39, 2.28, 0.06]], equipment: [...longBar, ...smithRails(0.06, -0.14)], seated, via: null,
+  const smith = (seated, extra = {}) => press({ hands: [[0.39, 1.58, 0.075], [0.39, 2.28, 0.075]], equipment: [...longBar, ...smithRails(0.075, -0.14)], seated, via: null,
     farElbow: [1, -0.4, 0.3], restElbow: [0.6, -0.4, 1],
     steps: [
       seated ? "Put the bench in the middle, with its back upright, so that the bar comes down just in front of your face. Try it with the empty bar first, because the rails don't let you correct it later."
@@ -151,7 +151,7 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
 
   // Behind the neck: the bar on the upper back, hands wide, elbows out to the sides under the hands. Only for those whose
   // shoulders let the arms go back without strain.
-  const BEHIND = { hands: [[0.52, 1.72, -0.13], [0.5, 2.2, -0.1]], restElbow: [0.9, -0.6, -0.3], farElbow: [1, -0.4, -0.3], via: null, equipment: [...longBar] };
+  const BEHIND = { sway: { neck: 0, head: 0 }, hands: [[0.52, 1.72, -0.145], [0.5, 2.2, -0.13]], restElbow: [0.9, -0.6, -0.3], farElbow: [1, -0.4, -0.3], via: null, equipment: [...longBar] };
   const behindSteps = (how) => [
     how === "seated" ? "Sit with your back against an upright pad, your feet flat on the floor, and rest the bar on the back of your shoulders, just below your neck."
       : how === "smith" ? "Set the bench or stand so that the bar comes down just behind your head. Rest the bar on the back of your shoulders, just below your neck. Set the safety stops there, because the rails don't let you correct it later."
@@ -164,7 +164,7 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
   const BEHIND_WARNING = "Stop if your shoulders pinch or your lower back arches. Use a light bar and keep your head still.";
   demos.Standing_Barbell_Press_Behind_Neck = press({ ...BEHIND, steps: behindSteps("standing"), warning: BEHIND_WARNING });
   demos["apogee-seated-behind-the-neck-press"] = press({ ...BEHIND, seated: true, steps: behindSteps("seated"), warning: BEHIND_WARNING });
-  demos["apogee-smith-machine-behind-the-neck-press"] = press({ ...BEHIND, seated: true, hands: [[0.52, 1.72, -0.13], [0.5, 2.2, -0.13]], equipment: [...longBar, ...smithRails(-0.13, -0.14)],
+  demos["apogee-smith-machine-behind-the-neck-press"] = press({ ...BEHIND, seated: true, hands: [[0.52, 1.72, -0.15], [0.5, 2.2, -0.15]], equipment: [...longBar, ...smithRails(-0.15, -0.14)],
     steps: behindSteps("smith"), warning: BEHIND_WARNING });
 
   // Bradford press: the bar goes from in front of the face to behind the head and back, never up to lockout.
@@ -218,7 +218,7 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
   ];
   demos["apogee-swiss-bar-overhead-press"] = press({ ...NEUTRAL_BAR, hands: [[0.2, 1.58, 0.1], [0.2, 2.28, 0.0]], equipment: swissBar, steps: neutralBarSteps("Swiss bar"),
     warning: "Don't lean back or arch your lower back to finish a rep. If it stalls, lower the bar to your shoulders." });
-  demos["apogee-trap-bar-overhead-press"] = press({ ...NEUTRAL_BAR, hands: [[0.27, 1.58, 0.08], [0.27, 2.28, 0.0]], equipment: trapBar, steps: neutralBarSteps("trap bar's handles"),
+  demos["apogee-trap-bar-overhead-press"] = press({ ...NEUTRAL_BAR, hands: [[0.27, 1.58, 0.1], [0.27, 2.28, 0.01]], sway: { neck: -3, head: -2 }, equipment: trapBar, steps: neutralBarSteps("trap bar's handles"),
     warning: "Don't lean back or arch your lower back to finish a rep. If it stalls, lower the bar to your shoulders." });
 
   // ---- cable and band presses ----
@@ -653,6 +653,8 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
   demos["apogee-half-kneeling-landmine-press"] = landminePress({ one: true, kneel: true });
 
   // ---- push presses: a quick dip of the knees, then the legs drive the bar up and the arms finish it ----
+  // The bar comes up fast from the dip, so the path bends further forward round the face than in a strict press.
+  const PAST_FACE = { via: [0, 0, 0.09] };
   const pushPress = (base, steps, equipment, hands, extra = {}) => {
     const d = press({ ...base, equipment, steps, time: { out: 1.0, back: 1.6 }, via: null, ...extra,
       warning: "Use a rack, and keep the dip short and straight down: your torso stays upright. Don't lean back to finish the rep." });
@@ -665,7 +667,7 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
     "Drive up hard through your legs and, as the bar leaves your shoulders, press it up with your arms until they are almost straight.",
     "Let the bar come back to your shoulders and bend your knees to absorb it, then stand tall before the next rep.",
     "Keep your forearms upright and move your head back a little so the bar passes your face.",
-  ], [...longBar], BAR.hands);
+  ], [...longBar], BAR.hands, PAST_FACE);
   demos["apogee-dumbbell-push-press"] = pushPress(DB, [
     "Stand with your feet about hip width apart and the dumbbells at your shoulders, palms facing forward. Squeeze your buttocks and brace your middle.",
     "Dip by bending your knees a little, straight down, keeping your torso upright and your heels on the floor.",
@@ -756,7 +758,7 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
     "As it rises, bend your knees again quickly and push yourself under it, to catch it with your arms locked out overhead.",
     "Stand up fully with the weight overhead, then lower it to your shoulders and bend your knees to absorb it. The legs do the work: the arms only lock out.",
   ];
-  demos.Power_Jerk = jerk(BAR, jerkSteps("the bar"), [...longBar], BAR.hands);
+  demos.Power_Jerk = jerk(BAR, jerkSteps("the bar"), [...longBar], BAR.hands, PAST_FACE);
   demos["Two-Arm_Kettlebell_Jerk"] = jerk(KB, jerkSteps("a kettlebell in each hand in the rack position"), KETTLEBELL, KB.hands);
   demos["Double_Kettlebell_Jerk"] = jerk(KB, jerkSteps("a kettlebell in each hand in the rack position"), KETTLEBELL, KB.hands);
   demos["One-Arm_Kettlebell_Jerk"] = jerk(KB, jerkSteps("a kettlebell in the rack position in one hand, your other arm still"), oneHand(KETTLEBELL), KB.hands, { other: oneArm(false) });

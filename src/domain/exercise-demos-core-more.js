@@ -546,7 +546,7 @@ export function coreMoreDemos(base, { both, dumbbell, longBar, tower, levers }) 
   demos["apogee-stability-ball-rollout"] = {
     ...ROLL,
     rest: { ...ROLL.rest, pelvis: { at: [0, 0.529, 0.1], pitch: 62 }, hand: { at: [0.12, 0.5, 0.46], bar: [1, 0, 0], palm: [0, -1, 0], free: true }, elbow: [0.3, -1, -0.4], grip: 0.2 },
-    far: { ...ROLL.far, pelvis: { at: [0, 0.34, 0.45], pitch: 80 }, hand: { at: [0.12, 0.5, 1.12], bar: [1, 0, 0], palm: [0, -1, 0], free: true } },
+    far: { ...ROLL.far, neck: -34, head: -16, pelvis: { at: [0, 0.34, 0.45], pitch: 80 }, hand: { at: [0.12, 0.5, 1.12], bar: [1, 0, 0], palm: [0, -1, 0], free: true } },
     via: undefined, arc: undefined,
     equipment: [ROLL.equipment[0], ...ballCentre(-0.25)],
     steps: [

@@ -230,7 +230,7 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
   ];
   const pulldown = ({ hand, restElbow, farElbow, upright, farHand, equipment, steps, time }) => vary(PD, {
     rest: { hand: { ...hand, at: hand.at }, upright, elbow: restElbow },
-    far: { hand: { at: farHand ?? [hand.at[0], 1.335, 0.19] }, elbow: farElbow },
+    far: { hand: { at: farHand ?? [hand.at[0], 1.285, 0.19] }, elbow: farElbow },
     equipment: () => equipment,
     steps,
     ...(time === undefined ? {} : { time }),
@@ -285,7 +285,7 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
   });
   demos["apogee-lat-pulldown-rope"] = pulldown({
     hand: hammerHand(0.07), restElbow: [0.5, -0.6, 0.5], farElbow: [0.4, -1, 0.3], upright: undefined,
-    farHand: [0.15, 1.335, 0.19],
+    farHand: [0.15, 1.285, 0.19],
     equipment: [
       { shape: "tube", radius: 0.02, length: 0.13, on: "hand", colour: "pad", rope: true },
       ...rig,
@@ -480,7 +480,7 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
       hand: hammerHand(0.17), upright: undefined, elbow: [0.5, -0.6, 0.5],
       other: { hand: { at: [0.2, 0.72, 0.28], bar: [-1, 0, 0], palm: [0, -1, 0], free: true }, elbow: [0.4, -1, 0.2], grip: 0.4, upright: undefined },
     },
-    far: { hand: { at: [0.17, 1.335, 0.19] }, elbow: [0.3, -1, 0.4] },
+    far: { hand: { at: [0.17, 1.285, 0.19] }, elbow: [0.3, -1, 0.4] },
     equipment: () => [
       { shape: "tube", radius: 0.014, length: 0.14, on: "hand", only: "l", colour: "steel" },
       { ...PD.equipment[4], side: 1 },
@@ -524,10 +524,10 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
   const pulldownMachine = ({ x, y = 1.855, palm, steps, restElbow = [1, -0.4, 0.4], farElbow = [0.5, -1, 0.1], upright = 1, wide = false, stack = false }) => {
     const pivot = wide ? [1.5, 1.0] : [1.6, -0.3];
     const reach = Math.hypot(y - pivot[0], 0.17 - pivot[1]);
-    const farZ = pivot[1] + (wide ? -1 : 1) * Math.sqrt(reach * reach - (1.335 - pivot[0]) ** 2);
+    const farZ = pivot[1] + (wide ? -1 : 1) * Math.sqrt(reach * reach - (1.285 - pivot[0]) ** 2);
     return vary(PD, {
       rest: { hand: { at: [x, y, 0.17], palm }, upright, elbow: restElbow },
-      far: { hand: { at: [x, 1.335, farZ], palm }, elbow: farElbow },
+      far: { hand: { at: [x, 1.285, farZ], palm }, elbow: farElbow },
       arc: { hand: [x, ...pivot] },
       equipment: () => [
         ...(wide ? widePulldown({ pivot, hand: [x, y, 0.17] }) : frontPulldown({ pivot, hand: [x, y, 0.17], stack })),

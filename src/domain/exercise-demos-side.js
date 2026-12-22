@@ -5,7 +5,7 @@
 // on the floor; the front of the body faces -x. Positions written under `other` are for the x > 0 side and mirrored.
 // Lengths: the body is 2 tall, so 1 is about 90 cm.
 
-import { add, sub, scale, dot, cross, unit, length, solvePose, rotate } from "./body-rig.js";
+import { add, sub, scale, dot, cross, unit, length, solvePose, onHead as placeOnHead } from "./body-rig.js";
 import { STAND, hand, armsFrom, merge, setShoulder } from "./exercise-demos-stretch.js";
 
 const mat = { shape: "box", size: [1.1, 0.02, 2.4], at: [0, 0.01, 0.2], colour: "pad" };
@@ -27,7 +27,7 @@ export function sideStretchDemos() {
     };
   };
   // a point given on the head at rest (the same numbers as a `frame: "head"` hand), where it is in the world when the body is posed
-  const onHead = (pose, p) => { const b = solvePose({ ...merge(STAND, pose), hand: STAND.hand }).bones.head; return add(rotate(b.turn, sub(p, b.from)), b.to); };
+  const onHead = (pose, p) => placeOnHead(solvePose({ ...merge(STAND, pose), hand: STAND.hand }).bones.head, p);
   const jointOf = (pose, bone) => solvePose({ ...merge(STAND, pose), hand: STAND.hand }).bones[bone].to;
 
   // the body on its side, x > 0 side up
@@ -300,7 +300,7 @@ export function sideStretchDemos() {
   {
     const base = { foot: { at: [0.15, 0.105, 0.5], turn: 0 }, knee: [0.1, 1, 0.1] };
     const crossed = { foot: { at: [-0.17, 0.6, 0.45], turn: 0, pitch: 0 }, knee: [1, 0.2, 0] };
-    const fold = { pelvis: { at: [0, 0.14, 0], pitch: 40 }, spine: 6, chest: 8, neck: 6, head: 4 };
+    const fold = { pelvis: { at: [0, 0.14, 0], pitch: 40 }, spine: 6, chest: 8, neck: -6, head: -4 };
     const farPose = { ...SEAT, ...base, other: crossed, ...fold };
     const ank = jointOf(farPose, "foot.r");
     const shin = [-ank[0], ank[1], ank[2]];
