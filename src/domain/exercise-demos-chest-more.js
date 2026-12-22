@@ -59,7 +59,7 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
   ];
   const steps = {
     wide: [
-      `${setup} Hold the bar wider than normal: about one and a half times your shoulder width, and no wider than the rings on the bar.`,
+      `${setup} Hold the bar wider than normal, about a hand's width further out on each side. Don't go much wider than that: it loads your shoulders more and gains nothing for your chest.`,
       blades,
       "Lower the bar slowly to the middle of your chest, with your elbows at about 60 to 75 degrees from your body. They flare more than with a normal grip.",
       touch,
