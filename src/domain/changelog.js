@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.34",
+    date: "2026-12-22",
+    lines: [
+      "Iso-Lateral Low Row and Plate-Loaded High Row demos: the machines and the grip width now follow photos of the real ones.",
+    ],
+  },
+  {
     version: "0.33",
     date: "2026-12-22",
     lines: [
