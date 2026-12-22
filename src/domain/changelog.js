@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.78",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 24 more stretches and mobility moves: side-lying groin and quad stretches, the side-lying floor stretch, the iliotibial band, lat and peroneal foam rolls, lying and seated groin work, chair and wall stretches, leg swings, the runner's stretch and groiners.",
+      "Left out for now: the joint circles, the stretches that need a belt held to the foot, and the ones that need a partner to lift your arms.",
+    ],
+  },
+  {
     version: "0.77",
     date: "2026-12-22",
     lines: [
