@@ -19,6 +19,7 @@ const ZOOM_MIN = 0.6, ZOOM_MAX = 4; // 1: the view the demo opens with
 const DRAG_RADIANS_PER_PX = 0.012, DRAG_TILT_PER_PX = 0.008, TILT_DEAD = 0.4, DPR_CAP = 3;
 const WORKING = "F0664F", HELPS = "F2AFA3"; // not one of the Body tab's three status colours: here a colour says "works", not "how much"
 const COLOURS = { steel: "A9AFB8", iron: "2A2D33", frame: "5A606A", pad: "1D1F23", strap: "141518" };
+const SETTLE = 0.35; // seconds the body takes to stop, or start, wandering
 const SHADOW_SIZE = 256, SHADOW_SPAN = 1.5; // the floor shadow: texels, and how far it reaches from the middle
 
 let loading = null;
@@ -271,7 +272,7 @@ function createViewer(THREE, parts, lookup, follow) {
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 50);
   const tanHalf = Math.tan(FOV / 2 * DEG);
   const view = { yaw: 0, tilt: 0, zoom: 1, x: 0, y: 0 };
-  let demo = null, seconds = 0, playing = false, stageW = 1, stageH = 1, container = null, onLost = () => {}, onView = () => {};
+  let demo = null, seconds = 0, playing = false, loose = 0, stageW = 1, stageH = 1, container = null, onLost = () => {}, onView = () => {}, onTime = () => {};
   const lift = new THREE.Matrix4();
   function applyView() {
     const { centre, width, height } = demo.view;
@@ -287,6 +288,7 @@ function createViewer(THREE, parts, lookup, follow) {
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   }
 
+  const share = () => (seconds / demoSeconds(demo)) % 1; // of the repetition, 0 to 1
   let scheduled = false, last = null, lost = false, missed = 0;
   const live = () => demo !== null && !lost && canvas.isConnected && canvas.ownerDocument.visibilityState !== "hidden";
   function wake() {
@@ -295,14 +297,19 @@ function createViewer(THREE, parts, lookup, follow) {
     requestAnimationFrame((t) => {
       scheduled = false;
       if (!live()) { last = null; return; }
-      if (playing && last !== null) seconds += Math.min(100, t - last) / 1000;
-      last = playing ? t : null;
+      const passed = last === null ? 0 : Math.min(100, t - last) / 1000;
+      if (playing) seconds += passed;
+      // Stopped, the body settles out of its wandering, so that the same moment always shows the same pose.
+      loose = Math.max(0, Math.min(1, loose + (playing ? passed : -passed) / SETTLE));
+      const moving = playing || loose > 0;
+      last = moving ? t : null;
       render();
-      if (playing) wake();
+      if (playing) onTime(share());
+      if (moving) wake();
     });
   }
   function render() {
-    const pose = demoPoseAt(demo, seconds), solved = solvePose(pose);
+    const pose = demoPoseAt(demo, seconds, loose), solved = solvePose(pose);
     missed = solved.missed;
     writeBones(solved, shared.bones.value);
     for (const move of movers) move(solved.bones, pose, demo.rest);
@@ -377,12 +384,13 @@ function createViewer(THREE, parts, lookup, follow) {
   const resetView = () => { Object.assign(view, { yaw: demo.view.yaw * DEG, tilt: demo.view.tilt * DEG, zoom: 1, x: 0, y: 0 }); changed(); };
   return {
     canvas,
-    // Shows a demo in `stage`. primary and secondary are app muscle ids; onView is called when the person moves the view.
-    show(stage, next, { label, primary, secondary, play, onLost: lostHandler, onView: viewHandler }) {
+    // Shows a demo in `stage`. primary and secondary are app muscle ids; onView is called when the person moves the view,
+    // onTime with how far the repetition is (0 to 1) while it plays.
+    show(stage, next, { label, primary, secondary, play, onLost: lostHandler, onView: viewHandler, onTime: timeHandler }) {
       for (const mesh of [...things.children]) { things.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); }
       movers = [];
-      [demo, seconds, last, playing] = [next, 0, null, play];
-      [onLost, onView] = [lostHandler ?? (() => {}), () => {}];
+      [demo, seconds, last, playing, loose] = [next, 0, null, play, 0];
+      [onLost, onView, onTime] = [lostHandler ?? (() => {}), () => {}, timeHandler ?? (() => {})];
       pointers.clear();
       demo.equipment.forEach(addThing);
       for (const { id, mesh: { material } } of muscles) {
@@ -399,11 +407,18 @@ function createViewer(THREE, parts, lookup, follow) {
       resize();
     },
     resetView,
-    setPlaying(on) { playing = on; last = null; wake(); },
-    // For the tests and for looking at one moment: stops at `share` (0 to 1) of a repetition and draws it now.
-    drawAt(share, change = {}) {
+    setPlaying(on) { playing = on; wake(); },
+    // Stops at `to` (0 to 1) of the repetition.
+    seek(to) {
+      const total = demoSeconds(demo);
       playing = false;
-      seconds = share * demoSeconds(demo);
+      seconds = (Math.floor(seconds / total) + Math.max(0, Math.min(0.9999, to))) * total; // the end is not yet the next start
+      wake();
+    },
+    // For the tests and for looking at one moment: stops at `at` (0 to 1) of a repetition and draws it now.
+    drawAt(at, change = {}) {
+      [playing, loose] = [false, 0];
+      seconds = at * demoSeconds(demo);
       Object.assign(view, change);
       render();
       return { missed };

@@ -1835,9 +1835,22 @@ button.menu-item { width: 100%; text-align: left; background: transparent; borde
 .demo-note { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 24px; color: #9a9aa2; text-align: center; }
 .demo-note[hidden] { display: none; }
 .demo-stage button.demo-control { position: absolute; bottom: 10px; min-height: 44px; border: 0; border-radius: 11px; background: #0b0b0ce0; box-shadow: inset 0 0 0 1px #ffffff1a; color: #ecebe4; }
-.demo-stage button.demo-play { right: 10px; display: grid; place-items: center; width: 44px; padding: 0; }
 .demo-stage button.demo-reset { left: 10px; padding: 0 14px; font-size: 0.9375rem; }
 .demo-stage button.demo-control[hidden] { display: none; }
+/* Play, and the scrubber over one repetition: a finger anywhere on its 44px moves it (demo-view.js), so the range itself takes none */
+.demo-controls { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.demo-controls[hidden] { display: none; }
+.demo-controls button.demo-play { flex: none; display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--wash); color: var(--text); }
+.demo-scrub { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; height: 44px; touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.demo-done { position: absolute; top: 19px; left: 8px; right: 8px; appearance: none; -webkit-appearance: none; width: calc(100% - 16px); height: 6px; border: 0; border-radius: 3px; background: var(--wash-hard); overflow: hidden; }
+.demo-done::-webkit-progress-bar { background: none; }
+.demo-done::-webkit-progress-value { background: var(--accent); }
+.demo-done::-moz-progress-bar { background: var(--accent); }
+.demo-range { position: relative; appearance: none; -webkit-appearance: none; width: 100%; min-height: 0; height: 22px; margin: 0; padding: 0; border: 0; background: none; pointer-events: none; }
+.demo-range::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: none; }
+.demo-range::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 22px; height: 22px; margin-top: -8px; border: 0; border-radius: 50%; background: var(--accent); box-shadow: 0 1px 4px var(--shadow); }
+.demo-range::-moz-range-track { height: 6px; border-radius: 3px; background: none; }
+.demo-range::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: var(--accent); box-shadow: 0 1px 4px var(--shadow); }
 .demo-muscles { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 14px; }
 .demo-muscle { margin: 0; }
 .demo-muscle::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: #f0664f; }

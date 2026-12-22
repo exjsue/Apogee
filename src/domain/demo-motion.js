@@ -35,7 +35,7 @@ const BODY = spring(1.7, 0.6), LEGS = spring(1.0, 0.4);
 const LATER = { pelvis: 0, spine: 0.03, chest: 0.06, shrug: 0.04, protract: 0, neck: 0.12, head: 0.16 }; // seconds after the hips
 
 // Slow, never repeating in step with the exercise.
-const drift = (seconds, period, start) => 0.65 * Math.sin(2 * Math.PI * seconds / period + start) + 0.35 * Math.sin(2 * Math.PI * seconds / (period * 0.43) + 2 * start);
+const wave = (seconds, period, start) => 0.65 * Math.sin(2 * Math.PI * seconds / period + start) + 0.35 * Math.sin(2 * Math.PI * seconds / (period * 0.43) + 2 * start);
 
 // What the body is doing: how hard it drives (0 to 1), how much it braces before that, and how full the lungs are.
 function doing(demo, seconds) {
@@ -56,7 +56,10 @@ function beyond([from, to], whole) {
   return scale(line, (far - reached) / far);
 }
 
-export function demoPoseAt(demo, seconds) {
+// The pose `seconds` into the exercise. `loose` (0 to 1) is how much the body wanders: at 0 every repetition is the same, so
+// that a moment of it always shows the same pose (the scrubber).
+export function demoPoseAt(demo, seconds, loose = 1) {
+  const drift = (period, start) => loose * wave(seconds, period, start);
   const { effort, stance } = demo, wander = STANCES[stance];
   const base = demoPose(demo, demoPhase(demo, seconds)), pose = { ...base };
   const past = (weights, later, value) => weights.reduce((sum, [ago, weight]) => sum + weight * value(seconds - later - ago), 0);
@@ -77,25 +80,25 @@ export function demoPoseAt(demo, seconds) {
 
   const at = effort.pelvis?.at ?? [0, 0, 0];
   pose.pelvis = {
-    at: add(add(base.pelvis.at, scale(at, works.pelvis)), [wander.shift * drift(seconds, 6.1, 0.4), 0, 0.4 * wander.shift * drift(seconds, 4.7, 2)]),
+    at: add(add(base.pelvis.at, scale(at, works.pelvis)), [wander.shift * drift(6.1, 0.4), 0, 0.4 * wander.shift * drift(4.7, 2)]),
     pitch: base.pelvis.pitch + (effort.pelvis?.pitch ?? 0) * works.pelvis,
   };
   const lopsided = works.chest; // the harder it is, the more one side does
   pose.twist = {
-    pelvis: [wander.pelvis[0] * drift(seconds, 7.3, 1), wander.pelvis[1] * drift(seconds, 6.1, 0.9)],
-    chest: [wander.chest[0] * (drift(seconds, 5.9, 3) + 0.3 * lopsided), wander.chest[1] * (drift(seconds, 6.1, 0.7) + 0.5 * lopsided)],
-    head: [wander.head[0] * drift(seconds, 8.3, 2.2), wander.head[1] * drift(seconds, 5.3, 4)],
+    pelvis: [wander.pelvis[0] * drift(7.3, 1), wander.pelvis[1] * drift(6.1, 0.9)],
+    chest: [wander.chest[0] * (drift(5.9, 3) + 0.3 * lopsided), wander.chest[1] * (drift(6.1, 0.7) + 0.5 * lopsided)],
+    head: [wander.head[0] * drift(8.3, 2.2), wander.head[1] * drift(5.3, 4)],
   };
 
   if (wander.knees > 0) {
-    const stir = (start) => [wander.knees * (drift(seconds, 5.1, start) + works.pelvis), 0, 0];
+    const stir = (start) => [wander.knees * (drift(5.1, start) + works.pelvis), 0, 0];
     pose.knee = add(base.knee, stir(0));
     pose.other = { ...pose.other, knee: add(base.knee, stir(2.4)) };
   }
   if (stance === "hanging") { // the legs hang from the hips: they trail behind and swing on
     const behind = (weights) => past(weights, 0, (when) => demoPose(demo, demoPhase(demo, when)).foot.at[1]);
     const trail = base.foot.at[1] - behind(LEGS);
-    const foot = (start) => ({ ...base.foot, at: add(base.foot.at, [0.012 * drift(seconds, 5.7, start), 0, -0.3 * trail + 0.02 * drift(seconds, 4.3, start / 2)]), pitch: 18 + 40 * trail });
+    const foot = (start) => ({ ...base.foot, at: add(base.foot.at, [0.012 * drift(5.7, start), 0, -0.3 * trail + 0.02 * drift(4.3, start / 2)]), pitch: 18 + 40 * trail });
     pose.foot = foot(0);
     pose.other = { ...pose.other, foot: foot(1.1) };
   }
@@ -112,7 +115,7 @@ export function demoPoseAt(demo, seconds) {
     pose.hand = { ...base.hand, at: add(base.hand.at, [free ? x : 0, y, z]) };
     if (free) {
       const late = demoPose(demo, demoPhase(demo, seconds - 0.06)).hand;
-      const stray = [0.006 * drift(seconds, 3.7, 1), 0, 0.008 * drift(seconds, 4.9, 2)];
+      const stray = [0.006 * drift(3.7, 1), 0, 0.008 * drift(4.9, 2)];
       pose.other = { ...pose.other, hand: { ...late, at: add(add(late.at, [-x, y, z]), stray) } };
     }
   }

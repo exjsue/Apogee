@@ -127,3 +127,13 @@ test("demos: the body moves with the effort, but never teaches leaning back or s
     }
   }
 });
+
+test("demos: with the wandering off, the same moment of every repetition is the same pose (the scrubber)", () => {
+  for (const [id, demo] of Object.entries(DEMOS)) {
+    const total = demoSeconds(demo);
+    for (const share of [0, 0.31, 0.5, 0.77]) {
+      const [first, later] = [share, share + 5].map((at) => solvePose(demoPoseAt(demo, at * total, 0)).bones);
+      for (const name of BONES) assert.ok(length(sub(first[name].to, later[name].to)) < 1e-6, `${id}: ${name} differs at ${share}`);
+    }
+  }
+});

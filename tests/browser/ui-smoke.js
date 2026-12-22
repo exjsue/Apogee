@@ -7287,6 +7287,40 @@ rule("new tab: How to do it is the first row of the three-dot menu of an exercis
   });
 });
 
+rule("new tab: the bar under a demo stops the movement where the finger is; Play goes on from there; arrow keys move it", async (ctx) => {
+  await withApp(ctx, async ({ root, frame }) => {
+    const doc = frame.contentDocument, SQ = "seed-barbell-squat";
+    await pickExercise(root, "squat", SQ);
+    click(await waitFor(() => $(root, `[data-action="exercise-menu"][data-exercise-id="${SQ}"]`), "the three dots"));
+    click(await waitFor(() => $(root, `[data-action="show-demo"][data-exercise-id="${SQ}"]`), "How to do it"));
+    const sheet = await waitFor(() => doc.querySelector('[data-region="demo-sheet"]'), "the demo");
+    const playButton = sheet.querySelector('[data-action="demo-play"]'), bar = sheet.querySelector('[data-region="demo-scrub"]'), range = sheet.querySelector('[data-field="demo-scrub"]');
+    await waitFor(() => bar.getBoundingClientRect().width > 0, "the bar", 20000);
+    const box = range.getBoundingClientRect(), x = (share) => box.left + 11 + (box.width - 22) * share;
+    const touch = (type, share) => bar.dispatchEvent(new PointerEvent(type, { pointerId: 9, clientX: x(share), clientY: box.top + 5, bubbles: true, cancelable: true }));
+    const near = (share) => Math.abs(Number(range.value) / 1000 - share) < 0.005;
+    touch("pointerdown", 0.2);
+    touch("pointermove", 0.6);
+    ctx.assert.ok(near(0.6), `follows the finger: ${range.value}`);
+    ctx.assert.equal(playButton.getAttribute("aria-label"), "Play", "it stopped");
+    touch("pointermove", 1.4);
+    ctx.assert.ok(near(1), "past the end: the end");
+    touch("pointermove", 0.5);
+    touch("pointerup", 0.5);
+    touch("pointermove", 0.9);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    ctx.assert.ok(near(0.5), `stays where it was let go: ${range.value}`);
+    range.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    ctx.assert.ok(near(0.51), "an arrow key moves it by a hundredth");
+    click(playButton);
+    ctx.assert.equal(playButton.getAttribute("aria-label"), "Pause");
+    await waitFor(() => Number(range.value) > 520, "the movement to go on from there", 10000);
+    click(sheet.querySelector('[data-action="demo-close"]'));
+    await waitFor(() => doc.querySelector('[data-region="demo-sheet"]') === null, "the demo to go");
+    ctx.assert.equal(errorText(root), "");
+  }, { width: 390, height: 800 });
+});
+
 rule("new tab: Discard is a trash icon beside Finish in the title row, in sight after scrolling, and its question opens under that row", async (ctx) => {
   await withApp(ctx, async ({ root, frame }) => {
     const win = frame.contentWindow;
