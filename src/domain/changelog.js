@@ -4,10 +4,31 @@
 
 export const CHANGELOG = [
   {
+    version: "0.60",
+    date: "2026-12-22",
+    lines: [
+      "3D how-to demos for 80 shoulder exercises: overhead presses (dumbbell, barbell, Smith, cable, band, machine, landmine, push press), lateral and front raises, rear delt raises and flyes, face pulls, upright rows and rotator cuff work.",
+    ],
+  },
+  {
+    version: "0.59",
+    date: "2026-12-22",
+    lines: [
+      "Fixed the wide-grip bench press steps to match the demo.",
+    ],
+  },
+  {
+    version: "0.58",
+    date: "2026-12-22",
+    lines: [
+      "48 more 3D how-to demos for the back: pull-up and chin-up variations (wide, close, neutral, V-bar, weighted, towel, rings, mixed grip, sternum, chest to bar, L-sit and scapular), lat pulldowns (wide, close, underhand, V-bar, rope, one-arm, banded and machines), shrugs (behind the back, Smith, cable, band, trap bar, Kelso and more) and back extensions (bench, ball, 45 degree and GHD).",
+    ],
+  },
+  {
     version: "0.57",
     date: "2026-12-22",
     lines: [
-      "3D how-to demos for shoulder exercises: overhead presses, lateral and front raises, rear delt raises, face pulls, upright rows and rotator cuff work.",
+      "The Machine Glute Kickback is redrawn after the Hammer Strength Hip and Glute machine (you stand upright and hold the top handle), and the Reverse Hyperextension gets its ankle roller.",
     ],
   },
   {

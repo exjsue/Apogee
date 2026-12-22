@@ -1062,9 +1062,11 @@ export const LEG_DEMOS = {
       ...both({ shape: "box", size: [0.07, 0.8, 0.07], at: [0.2, 0.4, 0.8], colour: "frame" }),
       { shape: "box", size: [0.5, 0.05, 1.2], at: [0, 0.025, 0.4], colour: "frame" },
       ...both({ shape: "box", size: [0.05, 0.05, 0.5], at: [0.26, 0.56, 0.88], colour: "frame" }),
+      // the roller behind the ankles, on the swing arm, as on the Hammer Strength Glute Ham Reverse Hyper
+      { shape: "tube", radius: 0.045, length: 0.45, at: [0, 0.22, -0.2], on: "feet", colour: "pad" },
     ],
     steps: [
-      "Lie face down on the pad, with your hips at the end of it and your legs hanging down, and hold the handles in front of you.",
+      "Lie face down on the pad, with your hips at the end of it and your legs hanging down, with the roller of the swing arm behind your ankles, and hold the handles in front of you.",
       "Keeping your legs straight, squeeze your buttocks and swing your legs up and back until they are in line with your body.",
       "Pause, then lower them slowly, letting them swing under the pad only as far as your lower back stays flat. Don't swing them with momentum.",
     ],
@@ -1168,15 +1170,26 @@ LEG_DEMOS["apogee-two-arm-kettlebell-swing"] = {
 // Hip variations built on the demos above.
 {
   const kick = LEG_DEMOS["One-Legged_Cable_Kickback"], thrust = LEG_DEMOS["seed-hip-thrust"];
+  // After the Hammer Strength Select Hip and Glute: you stand upright on its platform, hold the handle at the top and push
+  // the lever pad with the back of one leg.
   LEG_DEMOS["apogee-machine-glute-kickback"] = {
     ...kick,
+    rest: {
+      ...kick.rest,
+      pelvis: { at: [0, 1.01, -0.05], pitch: 6 },
+      hand: { at: [0.2, 1.5, 0.4], bar: [1, 0, 0], palm: [0, 0, 1], free: true }, elbow: [0.5, -1, 0],
+      foot: { at: [0.12, 0.33, 0.12], turn: 4 }, knee: [0.1, -0.3, 1],
+    },
+    far: { foot: { at: [0.12, 0.5, -0.5], turn: 4 }, knee: [0.1, 0, 1] },
+    view: { yaw: -100, tilt: 8, centre: [0, 0.85, 0.1], width: 2.4, height: 2.3 },
     equipment: [
-      ...kick.equipment,
-      { shape: "box", size: [0.4, 0.45, 0.1], at: [0, 1.25, 0.5], colour: "pad" },
+      { shape: "box", size: [0.6, 0.06, 0.6], at: [0, 0.03, 0.05], colour: "frame" },
+      { shape: "box", size: [0.1, 1.5, 0.1], at: [0, 0.78, 0.6], colour: "frame" },
+      { shape: "tube", radius: 0.017, length: 0.5, at: [0, 1.5, 0.45], colour: "steel" },
     ],
     steps: [
-      "Stand facing the machine with your chest on the pad, holding the handles, and put one foot on the footplate, with your knee bent.",
-      "Push the plate straight back and a little up with your heel, squeezing your buttock, without arching your lower back.",
+      "Stand on the platform facing the machine, upright, holding the handle at the top, and put the back of your working leg against the lever pad, with your knee slightly bent.",
+      "Push the pad back with your heel, squeezing your buttock, and keep your torso upright without arching your lower back.",
       "Bring it back slowly, under control. Finish all the reps on this side before you swap.",
     ],
   };
