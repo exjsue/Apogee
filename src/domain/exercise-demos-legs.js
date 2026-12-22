@@ -1116,6 +1116,36 @@ export const LEG_DEMOS = {
   },
 };
 
+// The fast lifts: the figure shows the controlled positions of each, with timing that suits a quick movement.
+LEG_DEMOS["apogee-two-arm-kettlebell-swing"] = {
+  rest: {
+    pelvis: { at: [0, 1.015, -0.04], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+    hand: { at: [0.06, 1.42, 0.55], bar: [1, 0, 0], palm: [0, -1, 0], free: true }, elbow: [0.1, -1, 0],
+    foot: { at: [0.22, 0.105, -0.05], turn: 18 }, knee: [0.3, 0, 1],
+  },
+  far: {
+    pelvis: { at: [0, 0.85, -0.32], pitch: 62 }, neck: -12, head: -8, spine: 2,
+    hand: { at: [0.06, 0.66, -0.02], bar: [1, 0, 0], palm: [0, -1, 0] }, knee: [0.4, 0, 1],
+  },
+  lowers: false,
+  stance: "standing", rides: true,
+  effort: { pelvis: { at: [0, 0.004, 0.012], pitch: 3 }, spine: 2, chest: 2, neck: -4, head: -3 },
+  time: { out: 0.7, back: 0.7 },
+  view: { yaw: -100, tilt: 8, centre: [0, 0.9, 0.2], width: 2.2, height: 2.3 },
+  equipment: [
+    { shape: "tube", radius: 0.016, length: 0.17, on: "hands", colour: "steel" },
+    { shape: "tube", radius: 0.1, length: 0.2, at: [0, -0.2, 0.0], turn: 90, on: "hands", colour: "iron" },
+  ],
+  steps: [
+    "Stand with your feet a little wider than your shoulders and the kettlebell on the floor a foot or so in front of you. Bend your hips back and take it with both hands, then hike it back between your legs like a football snap.",
+    "Drive your hips forward hard, standing up fast. The power comes from your hips and buttocks, not from your arms: the bell swings up to about chest height by itself.",
+    "At the top, your body is in a straight line, with your buttocks squeezed and your arms loose and straight.",
+    "Let the bell fall and swing back between your legs, pushing your hips back to meet it, with your back flat. Don't squat it down.",
+    "Keep each swing the same, and put the bell down if your back starts to round.",
+  ],
+  warning: "Hinge from your hips, not your back, and put the bell down if your back rounds. Start with a light bell.",
+};
+
 // The calf press: the leg press with the legs almost straight and only the ankles moving.
 {
   const press = LEG_DEMOS["seed-leg-press"];
