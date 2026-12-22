@@ -1295,7 +1295,7 @@ export function squatsMoreDemos(base, { both, smithRails, landmine, tower }) {
   });
   demos["apogee-reclined-leg-extension"] = vary(LE, {
     rest: { pelvis: { at: [0, 0.57, 0.0], pitch: -35 } },
-    equipment: (equipment) => equipment.map((part) => (part.role === "back" ? leaningPad({ across: 0.42, long: 0.9, face: [0, 0.91, -0.33], pitch: 55, role: "back" }) : part)),
+    equipment: (equipment) => [...equipment.filter((part) => part.role !== "back"), ...leaningPad({ sections: [[0.48, -0.46, -0.04], [0.42, -0.05, 0.2], [0.34, 0.19, 0.46]], face: [0, 0.86, -0.25], pitch: 55, role: "back" })],
     steps: LEG_STEPS("Lean back against the reclined back pad and set the seat so that your knees line up with the machine's pivot, and the pad sits on your lower shins, just above your ankles. Hold the handles at the sides of the seat.",
       ["The reclined back stretches the rectus femoris, the part of your thigh that also crosses the hip, so it works the front of your thighs through a longer range."]),
   });

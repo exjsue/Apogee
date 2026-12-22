@@ -14,12 +14,15 @@ export const pair = (part) => [part, mirrored(part)];
 // A padded box: seat, back, bolster. `size` = [across, thickness, long]; its thin side is y. `round`: the edge radius.
 export const cushion = (size, at, extra = {}) => ({ shape: "box", size, at, round: Math.min(0.05, Math.min(...size) * 0.45), colour: "cushion", ...extra });
 
-// A padded back that leans: `face` is where its front surface (the side the body rests on) is when it is `thick` thin, as in
-// the older drawings of one thin box, and the pad grows backwards from there.
-export function leaningPad({ across, long, thick = 0.12, face, pitch, ...extra }) {
-  const rad = pitch * Math.PI / 180, back = thick / 2; // the front stays where it was; the thickness grows behind it
-  const at = [face[0], face[1] - Math.cos(rad) * back, face[2] - Math.sin(rad) * back];
-  return cushion([across, thick, long], at, { pitch, round: 0.045, ...extra });
+// A padded back that leans, as a row of sections that narrow towards the top (wide at the bottom, like the real pad).
+// `face`: a point on the front surface, `pitch`: its lean as for any box (78 = 12 degrees back from upright). Each section is
+// [across, from, to]: how wide it is and how far along the slope it reaches, in metres up (+) or down (-) from `face`.
+export function leaningPad({ sections, thick = 0.12, face, pitch, ...extra }) {
+  const rad = pitch * Math.PI / 180, up = [0, Math.sin(rad), -Math.cos(rad)], out = [0, Math.cos(rad), Math.sin(rad)];
+  return sections.map(([across, from, to]) => {
+    const along = (from + to) / 2, at = [0, 1, 2].map((k) => face[k] + up[k] * along - out[k] * thick / 2);
+    return cushion([across, thick, to - from], at, { pitch, round: 0.045, ...extra });
+  });
 }
 
 // A round roller or pad on a lever: a thick upholstered tube with dark end caps.
