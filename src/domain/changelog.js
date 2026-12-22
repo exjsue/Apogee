@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.54",
+    date: "2026-12-22",
+    lines: [
+      "Added 3D how-to demos for 29 more chest flies and pullovers.",
+    ],
+  },
+  {
     version: "0.53",
     date: "2026-12-22",
     lines: [
