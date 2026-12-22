@@ -268,7 +268,7 @@ function createViewer(THREE, parts, lookup, follow) {
         const carry = ([a, b, c]) => add(add(scale(along, a), scale(up, b)), scale(out, c));
         place(mesh, carry(x), carry(y), carry(z), add(heldAt(bones), carry(offset)));
       });
-    } else if (part.on === "chest") {
+    } else if (part.on === "chest" && part.shape !== "cable") {
       movers.push(({ chest }) => place(mesh, rotate(chest.turn, x), rotate(chest.turn, y), rotate(chest.turn, z), add(rotate(chest.turn, sub(offset, chest.from)), chest.to)));
     } else if (part.on === "lever") { // turns about the pivot as far as the hands have gone round it since the rest pose
       const [py, pz] = part.pivot, angle = (pose) => { const [, y, z] = (part.by === "foot" ? pose.foot : pose.hand).at; return Math.atan2(z - pz, y - py) / DEG; };
@@ -307,6 +307,11 @@ function createViewer(THREE, parts, lookup, follow) {
       // `side`: 1 or -1 for a cable or rod to one hand (x > 0 or x < 0) instead of the middle of both; `start`: where it starts,
       // from that hand, in place of the fixed `from`; `offset`: where it ends, from that hand. `held`: to what both hands hold together.
       movers.push((bones, pose) => {
+        if (part.on === "chest") { // a band or chain from a fixed point (`from`) to a point on the ribcage (`offset`, placed at rest)
+          const { chest } = bones, to = add(rotate(chest.turn, sub(part.offset, chest.from)), chest.to), line = sub(part.from, to);
+          const way = unit(line), side = unit(cross(way, Math.abs(way[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
+          return place(mesh, scale(way, length(line)), side, cross(way, side), add(to, scale(line, 0.5)));
+        }
         const hand = part.side === -1 ? pose.other?.hand ?? pose.hand : pose.hand;
         const held = part.held ? heldAt(bones) : part.side === undefined ? [0, hand.at[1], hand.at[2]] : [part.side * hand.at[0], hand.at[1], hand.at[2]];
         const to = add(held, part.offset ?? [0, 0, 0]), start = part.start === undefined ? part.from : add(held, part.start);
