@@ -122,6 +122,13 @@ export function trunkOf(pose) {
   return bones;
 }
 
+// The shoulder blade turns up with the arm, as a person's does: of the 180 degrees from the arm hanging to the arm overhead, about 60 are
+// the blade's. Without it the upper arm folds into the shoulder (the skin tears there). This is the least the girdle rises for an upper arm
+// `from` degrees from hanging, from the trunk: nothing below 105, 14 degrees (about 5 cm) from 150. A pose's own `shrug` is kept where it is higher.
+const DEG_ = Math.PI / 180;
+const RISE = 14;
+export const riseOf = (from) => RISE * Math.max(0, Math.min(1, (from - 105) / 45));
+
 // Solves a pose:
 //   pelvis: { at: [x, y, z], pitch }      where the pelvis joint is, and its lean (positive: forwards)
 //   spine, chest, neck, head              forward bend at that joint, degrees, on top of the one below
@@ -143,7 +150,17 @@ export function trunkOf(pose) {
 // All for the side with x > 0. Returns { bones: Map name -> { turn, from, to } }, `from` being the joint at rest and `to`
 // where it goes, missed: how far a hand or foot stayed from its target (0 when it was reached), and lines:
 // for each side (l, r) from where to where its arm and its leg have to reach.
-export function solvePose(whole) {
+export function solvePose(whole, lift) {
+  if (lift === undefined) { // the shoulder girdle rises with the arm (see `riseOf`): solve once without that to see how high each arm is, then again
+    const first = solvePose(whole, { l: 0, r: 0 });
+    const up = (name) => rotate(first.bones[name].turn, [0, 1, 0]);
+    const raise = {};
+    for (const side of ["l", "r"]) {
+      const arm = unit(sub(first.bones[`foreSwing.${side}`].to, first.bones[`armSwing.${side}`].to)), trunk = up("chest");
+      raise[side] = riseOf(Math.acos(Math.max(-1, Math.min(1, -(arm[0] * trunk[0] + arm[1] * trunk[1] + arm[2] * trunk[2])))) / DEG_);
+    }
+    return raise.l === 0 && raise.r === 0 ? first : solvePose(whole, raise);
+  }
   const bones = trunkOf(whole);
   let missed = 0;
   const lines = {};
@@ -159,7 +176,7 @@ export function solvePose(whole) {
     const { frame } = pose.hand;
     const toWorld = frame !== undefined ? { point: (p) => at(frame, p), way: (v) => rotate(trunk[frame].turn, v) } : { point: (p) => p, way: (v) => v };
 
-    const girdle = quatMultiply(chest, quatMultiply(quatAxis([0, 0, 1], pose.shrug ?? 0), quatAxis([0, 1, 0], -(pose.protract ?? 0))));
+    const girdle = quatMultiply(chest, quatMultiply(quatAxis([0, 0, 1], (lift[side] > 0 ? Math.max(pose.shrug ?? 0, lift[side]) : pose.shrug ?? 0)), quatAxis([0, 1, 0], -(pose.protract ?? 0))));
     set("clavicle", girdle, J.clavicle, at("chest", J.clavicle));
     const shoulder = at("clavicle", J.shoulder);
     const bar = unit(toWorld.way(pose.hand.bar)), palm = unit(toWorld.way(pose.hand.palm));
