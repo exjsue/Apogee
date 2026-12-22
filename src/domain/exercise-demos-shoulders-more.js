@@ -7,6 +7,7 @@
 // stop at about shoulder height; rear delt work keeps the arms out at right angles to the trunk; an upright row stops with
 // the elbows at about shoulder height.
 
+import { flyColumn } from "./machines-upper.js";
 import { solvePose, add, sub, scale, unit } from "./body-rig.js";
 
 // The shoulder for a body pose (the trunk only: the hand and foot lines are dummies).
@@ -586,9 +587,22 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
   ];
   const PEC_BODY = { pelvis: { at: [0, 0.6, -0.12], pitch: 4 }, spine: 0, chest: 0, neck: -2, head: -1, shrug: 0, protract: 6, foot: { at: [0.17, 0.105, 0.4], turn: 10 }, knee: [0.15, 1, 0.4] };
   const SH_PEC = shoulderOf(PEC_BODY);
+  // the pec deck used the other way round: the chest against a pad, the column in front
+  const rearSeat = [
+    { shape: "box", size: [0.38, 0.09, 0.38], at: [0, 0.445, -0.1], round: 0.042, colour: "cushion" },
+    { shape: "box", size: [0.1, 0.38, 0.11], at: [0, 0.22, -0.1], round: 0.03, colour: "shell" },
+    { shape: "box", size: [0.34, 0.5, 0.09], at: [0, 1.1, 0.215], round: 0.04, colour: "cushion" },
+    { shape: "tube", radius: 0.042, ends: [[0, 0.05, 0.4], [0, 1.15, 0.31]], colour: "shell" },
+    { shape: "tube", radius: 0.035, ends: [[0, 1.1, 0.31], [0, 1.1, 0.25]], colour: "shell" },
+    { shape: "tube", radius: 0.04, ends: [[0, 0.05, -0.2], [0, 0.05, 0.6]], colour: "shell" },
+  ];
   const rearMachine = (one) => raise({ from: [-0.3, 0, 1], to: [1, 0, -0.1], arc: true, body: PEC_BODY, shoulder: SH_PEC, stance: "seated", other: one ? oneArm(true) : undefined,
     grip: { bar: [0, 1, 0], palm: [-1, 0, 0] }, farGrip: { bar: [0, 1, 0], palm: [-1, 0, 0] }, elbow: [0.5, -0.3, -0.5], farElbow: [0.3, 0.3, -1],
-    equipment: [{ shape: "tube", radius: 0.014, ends: [[0, -0.07, 0], [0, 0.07, 0]], on: "hand", colour: "steel", ...(one ? { only: "l" } : {}) }, ...pecSeat], effort: { chest: -1, neck: 1, head: 1, shrug: 2 },
+    equipment: [{ shape: "tube", radius: 0.014, ends: [[0, -0.07, 0], [0, 0.07, 0]], on: "hand", colour: "steel", ...(one ? { only: "l" } : {}) }, ...rearSeat, ...flyColumn({ z: 0.74 }),
+      ...(one ? [1] : [1, -1]).flatMap((side) => [
+        { shape: "cable", radius: 0.02, from: [side * 0.23, 1.97, -0.12], offset: [0, 0.86, 0], side, on: "hands", colour: "frame" },
+        { shape: "cable", radius: 0.02, start: [0, 0.86, 0], offset: [0, 0, 0], side, on: "hands", colour: "frame" },
+      ])], effort: { chest: -1, neck: 1, head: 1, shrug: 2 },
     view: { yaw: -40, tilt: 18, centre: [0, 0.95, 0.1], width: 2.4, height: 2.2 }, farBody: { protract: 6, shrug: 2 },
     steps: ["Sit facing the machine with your chest against the pad and your feet flat on the floor. Set the seat so that the handles are level with your shoulders.",
       "Hold the handles with your palms facing each other and your arms straight in front of you, with a slight bend in your elbows.",

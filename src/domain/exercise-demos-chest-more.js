@@ -4,6 +4,8 @@
 // exercise-demos.js passes in its building blocks and adds what this returns to DEMOS. The form is researched first:
 // Hypertrophy Evidence Reference, "Exercise form". Rules for what a demo is: exercise-demos.js.
 
+import { selectPress, selectPressOneArm, pressPads, pressCage, inclinePressPads, flyColumn } from "./machines-upper.js";
+
 export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRails, levers, tower }) {
   const bothEnds = (part) => [part, { ...part, ends: part.ends.map(([x, y, z]) => [-x, y, z]) }];
   const flatBench = [
@@ -650,14 +652,6 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
     "Press up until your arms are straight and your hands meet over your chest.",
     "A steeper decline gives no more for your chest.") }), view: declineView };
   // ---- machines: seated presses on a pad ----
-  const machineArms = ({ x, y, z, pivot, one }) => {
-    const arms = [
-      { shape: "tube", radius: 0.025, ends: [[x + 0.09, 0, pivot], [x + 0.09, y, z]], on: "lever", pivot: [0, pivot], colour: "frame" },
-      { shape: "tube", radius: 0.016, ends: [[x + 0.015, y, z], [x + 0.09, y, z]], on: "lever", pivot: [0, pivot], colour: "steel" },
-    ];
-    const mirrored = arms.map((part) => ({ ...part, ends: part.ends.map(([a, b, c]) => [-a, b, c]) }));
-    return [...arms, ...(one ? [] : mirrored), { shape: "box", size: [0.5, 1.3, 0.3], at: [0, 0.7, -0.78], colour: "frame" }];
-  };
   const MACHINE_ELBOW = { rest: [0.9, -0.6, -0.2], far: [0.9, -0.9, -0.3] };
   const machinePress = ({ x = 0.38, grip = { bar: [-1, 0, 0], palm: [0, 0, 1] }, restElbow = MACHINE_ELBOW.rest, elbow = MACHINE_ELBOW.far, one = false, steps, y = 0.9777 }) => ({
     rest: { ...SEAT_REST, hand: { at: [x, y, 0.5], ...grip, free: true }, elbow: restElbow,
@@ -669,7 +663,7 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
     lowers: true,
     time: { out: 1.9, back: 1.2 },
     view: { yaw: -58, tilt: 10, centre: [0, 0.95, 0.0], width: 2.3, height: 2.2 },
-    equipment: [...pressSeat, ...machineArms({ x, y, z: 0.5, pivot: 0.29, one })],
+    equipment: one ? selectPressOneArm({ x, y }) : selectPress({ x, y }),
     steps,
   });
   const machineSetup = "Set the seat so that the handles are level with the middle of your chest. Sit with your back against the pad and your feet flat on the floor.";
@@ -703,10 +697,8 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
     view: { yaw: -58, tilt: 10, centre: [0, 1.0, 0.0], width: 2.4, height: 2.6 },
     equipment: [
       ...levers({ pivot: [1.86, 0.11], hand: [0.38, 1.0, 0.55], grip: "level", plates: [-1.0, -0.6] }),
-      ...pressSeat,
-      { shape: "box", size: [0.07, 1.9, 0.07], at: [0, 0.95, -0.4], colour: "frame" },
-      { shape: "box", size: [1.0, 0.07, 0.07], at: [0, 1.88, 0.11], colour: "frame" },
-      { shape: "box", size: [0.07, 0.07, 0.55], at: [0, 1.88, -0.14], colour: "frame" },
+      ...pressPads(),
+      ...pressCage({ pivot: [1.86, 0.11] }),
     ],
     steps: [
       "Set the seat so that the handles are level with your lower chest. Sit with your back against the pad and your feet flat on the floor.",
@@ -733,15 +725,8 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
     view: { yaw: -58, tilt: 10, centre: [0, 0.92, -0.25], width: 2.3, height: 2.3 },
     equipment: [
       ...levers({ pivot: [1.75, -0.95], hand: [0.4, 1.49, 0.053], grip: "level", plates: [-0.1, 0.4] }),
-      { shape: "box", size: [0.34, 0.07, 0.36], at: [0, 0.463, 0.05], colour: "pad" },
-      { shape: "box", size: [0.3, 0.07, 0.94], at: [0, 0.87, -0.47], pitch: 55, colour: "pad" },
-      { shape: "box", size: [0.07, 0.42, 0.07], at: [0, 0.22, 0.05], colour: "frame" },
-      { shape: "box", size: [0.07, 0.05, 1.15], at: [0, 0.025, -0.43], colour: "frame" },
-      { shape: "tube", radius: 0.03, ends: [[0, 0.95, -0.6], [0, 0.95, -0.95]], colour: "frame" },
-      { shape: "box", size: [0.07, 1.75, 0.07], at: [0, 0.875, -0.98], colour: "frame" },
-      { shape: "box", size: [1.0, 0.07, 0.07], at: [0, 1.75, -0.98], colour: "frame" },
-      { shape: "box", size: [0.9, 0.05, 0.08], at: [0, 0.025, -0.98], colour: "frame" },
-      { shape: "box", size: [0.5, 0.05, 0.08], at: [0, 0.025, 0.12], colour: "frame" },
+      ...inclinePressPads(),
+      ...pressCage({ pivot: [1.75, -0.95] }),
     ],
     steps: [
       "Set the seat so that the handles are level with your upper chest. Sit with your back against the pad and your feet flat on the floor.",
@@ -1348,9 +1333,9 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
       time: { out: 1.5, back: 2.0 },
       view: { yaw: -40, tilt: 18, centre: [0, 0.95, 0.1], width: 2.4, height: 2.2 },
       equipment: [
-        ...pressSeat,
+        ...pressPads(),
         { ...handle, length: 0.17, ...(one ? { only: "l" } : {}) },
-        ...overheadPivotF,
+        ...flyColumn(),
         ...(one ? [1] : [1, -1]).flatMap((side) => [
           { shape: "cable", radius: 0.02, from: [side * 0.23, 1.97, -0.12], offset: [0, 0.88, 0], side, on: "hands", colour: "frame" },
           { shape: "cable", radius: 0.02, start: [0, 0.88, 0], offset: [0, 0, 0], side, on: "hands", colour: "frame" },
@@ -1360,11 +1345,6 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
       steps,
     };
   };
-  const overheadPivotF = [
-    { shape: "box", size: [0.62, 0.07, 0.09], at: [0, 2.0, -0.12], colour: "frame" },
-    { shape: "tube", radius: 0.025, ends: [[0, 2.0, -0.12], [0, 2.0, -0.34]], colour: "frame" },
-    { shape: "box", size: [0.07, 0.7, 0.07], at: [0, 1.65, -0.34], colour: "frame" },
-  ];
   const mSet = "Sit with your back against the pad and your feet flat on the floor, and take the handles with your arms out to the sides, a little behind your shoulders.";
   const mEnd = "Let your arms open again under control, along the same arc, until you feel a stretch across your chest. Set the stop so that it doesn't hurt the front of your shoulders.";
   demos["apogee-machine-incline-chest-fly"] = machineFlyDemo({ tilt: 1, steps: [

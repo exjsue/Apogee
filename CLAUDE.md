@@ -23,8 +23,8 @@ The app is a PWA served from GitHub Pages and used as a Home Screen app. Current
 - Importers are isolated modules, each with sample-file tests.
 
 ## Test targets
-- Primary test browsers: iPhone Safari and Firefox Focus for iOS.
-- Verify that data persists across app restarts in both browsers before relying on it.
+- Primary test browser: iPhone Safari, including the installed Home Screen app.
+- Verify that data persists across app restarts there before relying on it.
 
 ## Testing rules (standing)
 - Keep tests focused on data safety: export/import, migrations, schema upgrades, timer logic, and anything that could silently lose or corrupt data.
@@ -80,7 +80,7 @@ The app is a PWA served from GitHub Pages and used as a Home Screen app. Current
 - Live site: https://exjsue.github.io/Apogee/ and, for the browser tests, https://exjsue.github.io/Apogee/tests/browser/index.html. It is served at a subpath, so every URL and import path must stay relative. Data on the live site is separate from data on 127.0.0.1:8080 (different origin); move it with Export and Import.
 
 ## Browser test method
-How the browser suite is run without touching the owner's Chrome or phone (used since Stage 2; the driver script is not in the repo):
+How the browser suite is run without touching the owner's Chrome or phone (used since Stage 2; the driver script is tools/drive.mjs):
 1. Start the server on a spare port, not 8080: `node tools/serve.js 8098`, as its own process, and keep its PID (Start-Process -PassThru).
 2. A driver script (Node 22+, no packages) starts a new headless Chrome with a fresh profile folder from `fs.mkdtempSync` in the temp directory: `chrome.exe --user-data-dir=<that folder> --headless=new --remote-debugging-port=0 --no-first-run --no-default-browser-check --disable-extensions --window-size=800,900 about:blank`, keeping Chrome's own PID.
 3. It reads `DevToolsActivePort` from the profile folder, opens a WebSocket to the browser endpoint (Node's built-in `WebSocket`), makes a target with `Target.createTarget`, attaches with `Target.attachToTarget` (`flatten: true`), and sets the motion mode with `Emulation.setEmulatedMedia` and `features: [{ name: "prefers-reduced-motion", value: "no-preference" or "reduce" }]` before `Page.navigate` to `http://127.0.0.1:8098/tests/browser/index.html`.
