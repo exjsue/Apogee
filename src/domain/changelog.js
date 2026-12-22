@@ -4,10 +4,24 @@
 
 export const CHANGELOG = [
   {
-    version: "0.60",
+    version: "0.62",
     date: "2026-12-22",
     lines: [
       "How-to demos for 56 more rows: barbell, dumbbell, seal, T-bar, cable, machine and inverted rows.",
+    ],
+  },
+  {
+    version: "0.61",
+    date: "2026-12-22",
+    lines: [
+      "3D how-to demos for 80 shoulder exercises: overhead presses (dumbbell, barbell, Smith, cable, band, machine, landmine, push press), lateral and front raises, rear delt raises and flyes, face pulls, upright rows and rotator cuff work.",
+    ],
+  },
+  {
+    version: "0.60",
+    date: "2026-12-22",
+    lines: [
+      "Wide-grip bench press demos now hold the bar no wider than the rings (81 cm).",
     ],
   },
   {
