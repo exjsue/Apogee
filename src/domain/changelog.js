@@ -4,10 +4,18 @@
 
 export const CHANGELOG = [
   {
-    version: "0.38",
+    version: "0.39",
     date: "2026-12-22",
     lines: [
       "Three more 3D demos for the back: Barbell Shrug, Dumbbell Shrug and Rack Pull.",
+    ],
+  },
+  {
+    version: "0.38",
+    date: "2026-12-22",
+    lines: [
+      "Six more 3D demos for the back of the thigh.",
+      "Seated and lying leg curls, Stiff-Leg Deadlift (with straps), Good Morning, Nordic curl and the Glute-Ham Raise.",
     ],
   },
   {
