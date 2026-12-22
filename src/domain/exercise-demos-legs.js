@@ -3,18 +3,13 @@
 // which exercise-demos.js adds to DEMOS. Form and its sources: the Hypertrophy Evidence Reference, "Exercise form".
 // Lengths: the body is 2 tall, so 1 is about 90 cm.
 
+import { smithFrame } from "./machines-upper.js";
 import { pair, leaningPad, roller, weightStack, footFrame } from "./machine-parts.js";
 import { seatedLegCurl, lyingLegCurl, linearLegPress, hackSquat, hipMachine, standingCalf, seatedCalf, vSquat, pendulumSquat, beltSquat, gluteDrive, hipAndGlute } from "./machines-legs.js";
 
 const both = (part) => [part, { ...part, at: [-part.at[0], part.at[1], part.at[2]], turn: part.turn === undefined ? undefined : -part.turn }];
 // Vertical rails for a bar that only goes up and down, and the frame that holds them, `off` in front of them or behind.
-const smithRails = (z, off = -0.12) => [
-  ...both({ shape: "tube", radius: 0.014, length: 2.1, at: [0.62, 1.08, z], turn: 90, colour: "steel" }),
-  ...both({ shape: "box", size: [0.07, 2.2, 0.07], at: [0.62, 1.1, z + off], colour: "frame" }),
-  ...both({ shape: "box", size: [0.07, 0.05, 1.1], at: [0.62, 0.025, z], colour: "frame" }),
-  ...both({ shape: "box", size: [0.07, 0.05, 0.2], at: [0.62, 2.15, z + off / 2], colour: "frame" }),
-  { shape: "box", size: [1.31, 0.07, 0.07], at: [0, 2.17, z + off], colour: "frame" },
-];
+const smithRails = smithFrame;
 const dumbbells = [
   { shape: "tube", radius: 0.016, length: 0.17, on: "hand", colour: "steel" },
   ...both({ shape: "tube", radius: 0.07, length: 0.085, at: [0.115, 0, 0], on: "hand", colour: "iron" }),

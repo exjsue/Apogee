@@ -8,6 +8,7 @@
 //   a comfort choice (supinated or neutral) the steps say so.
 // - A curl turns the forearm about the elbow only: forearm() below gives the hand's path as a circle about it.
 
+import { preacherDesk } from "./machines-upper.js";
 import { solvePose, add, sub, scale, unit, dot, LIMBS } from "./body-rig.js";
 const sub3 = sub, dot3 = dot, cross3 = ([a, b, c], [d, e, f]) => [b * f - c * e, c * d - a * f, a * e - b * d];
 
@@ -279,14 +280,7 @@ export const armsMoreDemos = ({ dumbbell, both, tower, inclineBench, smithRails,
 
   // ---- Preacher curls: upper arms flat on a pad that slopes away ----
   const PREACHER_BODY = { pelvis: { at: [0, 0.58, -0.05], pitch: 12 }, spine: 4, chest: 4, neck: -8, head: -4, shrug: -2, protract: 0, foot: { at: [0.19, 0.105, 0.42], turn: 10 }, knee: [0.15, 1, 0.4] };
-  const PREACHER_BENCH = [
-    { shape: "box", size: [0.34, 0.06, 0.62], at: [0, 0.872, 0.15], pitch: 48.6, colour: "pad" },
-    { shape: "tube", radius: 0.025, ends: [[0, 0.04, 0.5], [0, 0.62, 0.36]], colour: "frame" },
-    { shape: "box", size: [0.36, 0.07, 0.34], at: [0, 0.435, -0.06], colour: "pad" },
-    { shape: "box", size: [0.07, 0.4, 0.07], at: [0, 0.2, -0.06], colour: "frame" },
-    { shape: "box", size: [0.07, 0.05, 1.0], at: [0, 0.025, 0.2], colour: "frame" },
-    ...[0.6, -0.25].map((z) => ({ shape: "box", size: [0.5, 0.04, 0.07], at: [0, 0.02, z], colour: "frame" })),
-  ];
+  const PREACHER_BENCH = preacherDesk();
   const preacher = ({ grip, x = 0.2, ez = false, over = false, equipment, one = false, steps }) => {
     const [c, n] = [Math.cos(25 * DEG), Math.sin(25 * DEG)];
     const g = ez ? (over ? { bar: [-c, 0, n], palm: [-n, 0, -c] } : { bar: [c, 0, n], palm: [-n, 0, c] }) : GRIPS[grip];

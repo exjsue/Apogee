@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.91",
+    date: "2026-12-22",
+    lines: [
+      "Redrawn from photos of real machines in the 3D demos: chest presses, pec deck and fly machines, biceps, triceps and preacher stations, seated and assisted dips, ab crunch and back extension machines, and the Smith machine.",
+    ],
+  },
+  {
     version: "0.90",
     date: "2026-12-22",
     lines: [
