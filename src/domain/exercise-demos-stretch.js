@@ -714,16 +714,6 @@ export function stretchDemos() {
     return seated({ arms: [[0, SEAT_HAND, SEAT_HAND], [0.5, [hand(0.25, 0.15, 0.35), [1, -0.5, 0]], [hand(0.25, 0.15, 0.35), [1, -0.5, 0]]], [1, arm(t.l, false), arm(t.r, true)]],
       rest: { ...SEAT, ...(r ? { other: r } : {}) }, far: { ...FOLD, ...lift }, ...(view ? { view } : {}), steps });
   };
-  demos.Seated_Hamstring_and_Calf_Stretch = fold({
-    l: { foot: { at: [0.1, 0.16, 0.88], turn: 4, pitch: -45 }, knee: [0, 1, 0] },
-    hands: (at) => ({ l: { at: at("foot.l", [0.0, 0.07, 0.1]), dir: [1, -0.6, 0] }, r: { at: at("foot.l", [0.0, 0.07, 0.1]).map((v, i) => (i === 0 ? -v : v)), dir: [1, -0.6, 0] } }),
-    steps: [
-      "Sit on the floor with both legs straight in front of you, and loop a belt or towel round the ball of one foot.",
-      "Lean forward a little from your hips and pull the toes of that foot back with the belt (the figure holds the foot with its hands).",
-      "Keep your back long and the knee straight. You should feel the stretch in the back of the thigh and the calf.",
-      "Hold for about 20 to 30 seconds, breathing slowly, then swap legs.",
-    ],
-  });
   demos.Seated_Calf_Stretch = fold({
     l: { foot: { at: [0.1, 0.16, 0.88], turn: 4, pitch: -45 }, knee: [0, 1, 0] },
     r: { foot: { at: [0.2, 0.105, 0.42], turn: 0 }, knee: [0.4, 1, 0] },

@@ -4,11 +4,19 @@
 
 export const CHANGELOG = [
   {
+    version: "0.73",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 41 stretches: neck, arms, chest, back, calves, hamstrings, hips and floor stretches.",
+      "A stretch moves into position and then holds it, and the steps say about how long to stay. Foam rolling and the rest of the stretches come next.",
+    ],
+  },
+  {
     version: "0.72",
     date: "2026-12-22",
     lines: [
-      "How-to demos for 42 stretches: neck, arms, chest, back, calves, hamstrings, hips and floor stretches.",
-      "A stretch moves into position and then holds it, and the steps say about how long to stay. Foam rolling and the rest of the stretches come next.",
+      "How-to demos for two ab machines, drawn from the maker's photos: the plate-loaded ab crunch and the ab and oblique crunch machine.",
+      "The other core machines are still left out: no photo of the real machine could be found for them.",
     ],
   },
   {
