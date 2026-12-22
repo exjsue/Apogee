@@ -252,10 +252,12 @@ function createViewer(THREE, parts, lookup, follow) {
       z = cross(x, y);
     }
     if (part.on === undefined) place(mesh, x, y, z, offset);
-    else if (part.on === "chest") {
+    else if (part.on === "pelvis") { // a belt: moves with the hips
+      movers.push(({ pelvis }) => place(mesh, rotate(pelvis.turn, x), rotate(pelvis.turn, y), rotate(pelvis.turn, z), add(rotate(pelvis.turn, sub(offset, pelvis.from)), pelvis.to)));
+    } else if (part.on === "chest") {
       movers.push(({ chest }) => place(mesh, rotate(chest.turn, x), rotate(chest.turn, y), rotate(chest.turn, z), add(rotate(chest.turn, sub(offset, chest.from)), chest.to)));
     } else if (part.on === "lever") { // turns about the pivot as far as the hands have gone round it since the rest pose
-      const [py, pz] = part.pivot, angle = ({ hand }) => Math.atan2(hand.at[2] - pz, hand.at[1] - py) / DEG;
+      const [py, pz] = part.pivot, angle = (pose) => { const [, y, z] = (part.by === "foot" ? pose.foot : pose.hand).at; return Math.atan2(z - pz, y - py) / DEG; };
       movers.push((_, pose, rest) => {
         const by = quatAxis([1, 0, 0], angle(pose) - angle(rest)), pivot = [0, py, pz];
         place(mesh, rotate(by, x), rotate(by, y), rotate(by, z), add(rotate(by, sub(offset, pivot)), pivot));
@@ -270,6 +272,8 @@ function createViewer(THREE, parts, lookup, follow) {
         const carry = (v) => add(add(scale(now[0], dot(v, was[0])), scale(now[1], dot(v, was[1]))), scale(now[2], dot(v, was[2])));
         place(mesh, carry(x), carry(y), carry(z), add(pose.hand.at, carry(sub(offset, rest.hand.at))));
       });
+    } else if (part.on === "feet") { // moves with the feet (the sled of a leg press)
+      movers.push((_, pose, rest) => place(mesh, x, y, z, add(offset, sub(pose.foot.at, rest.foot.at))));
     } else if (part.on === "stack") {
       const { from } = demo.equipment.find(({ shape }) => shape === "cable");
       const drawn = ({ hand }) => length(sub([0, hand.at[1], hand.at[2]], from));
