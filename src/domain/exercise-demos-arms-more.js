@@ -171,7 +171,7 @@ export const armsMoreDemos = ({ dumbbell, both, tower, inclineBench, smithRails,
   // ---- Cable curls, standing ----
   const bar = { shape: "tube", radius: 0.014, length: 0.5, on: "hands", colour: "steel" };
   const handle = { shape: "tube", radius: 0.016, length: 0.16, on: "hand", colour: "steel" };
-  const rope = { shape: "tube", radius: 0.02, length: 0.2, on: "hand", colour: "pad" };
+  const rope = { shape: "tube", radius: 0.02, length: 0.2, on: "hand", colour: "pad", rope: true };
   const cableCurl = ({ grip, one = false, parts, cross = false, steps }) => standing({ grip, one, cross, equipment: [...(one ? oneHand(parts) : parts), one ? lowCable(0.7, 1) : lowCable(), ...cableTower],
     steps, view: { yaw: -35, tilt: 8, centre: [0, 0.9, 0.3], width: 2.2, height: 2.2 } });
   const cableDown = "Lower it under control until your arms are straight. The cable keeps pulling at the bottom, where a dumbbell stops pulling, so don't rush that part.";
@@ -493,7 +493,7 @@ export const armsMoreDemos = ({ dumbbell, both, tower, inclineBench, smithRails,
     const g = { ez: { bar: [-ec, 0, es], palm: [-es, 0, -ec] }, ham: GRIPS.ham, rev: GRIPS.rev, sup: GRIPS.sup, two: { bar: [1, 0, 0], palm: [0, -1, 0] } }[grip];
     const body = seated ? OH_SEAT : OH_STAND, up = elbowOf({ ...body, shrug: body.shrug + 6 }, seated && dir[2] === 0.1 ? [-0.2, 1, 0.3] : dir);
     const hand = forearm({ elbow: up, x: x ?? up[0], from, to, bar: g.bar, palm: g.palm });
-    const rest = { ...body, hand: hand.rest, elbow: seated ? [-0.45, 1, 0.45] : [-0.4, 1, -0.1] };
+    const rest = { ...body, hand: hand.rest, elbow: seated ? [-0.05, 1, 0.45] : [-0.1, 1, -0.1] };
     if (one) rest.other = { ...(rest.other ?? {}), hand: { at: [0.3, seated ? 0.62 : 0.85, 0.0], bar: g.bar, palm: g.palm, free: true }, elbow: [0.3, -1, -0.2], grip: 0.3 };
     return { rest, far: { shrug: body.shrug + 6, hand: hand.far }, arc: { hand: hand.arc }, roll: hand.roll, stance: seated ? "seated" : "standing", rides: true,
       effort: effort ?? { pelvis: { at: [0, -0.01, 0.016], pitch: -1 }, chest: -1, neck: 2, head: 2, shrug: 2 }, time: { out: 1.3, back: 2.0 },

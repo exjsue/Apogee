@@ -239,6 +239,25 @@ function createViewer(THREE, parts, lookup, follow) {
       });
     }
   }
+  // `rope: true` on a tube held in the hand: the rope's strand from the end of the cable to that hand's grip, so both hands hold one rope.
+  // The cable's end is found the way the cable finds it (the middle of both hands, or the point it was given); the strand joins the grip's near end.
+  function addRopeStrands(part) {
+    const cable = demo.equipment.find(({ shape, on, side }) => shape === "cable" && on === "hands" && side === undefined);
+    const strands = [1, -1].map(() => {
+      const mesh = new THREE.Mesh(tubeGeometry(part.radius * 0.6, 1), thingMaterial(COLOURS[part.colour]));
+      mesh.frustumCulled = false;
+      things.add(mesh);
+      return mesh;
+    });
+    movers.push((bones, pose) => [[strands[0], 1, pose.hand], [strands[1], -1, pose.other?.hand ?? pose.hand]].forEach(([mesh, side, hand]) => {
+      const flip = ([a, b, c]) => [a * side, b, c], at = flip(hand.at), bar = unit(flip(hand.bar));
+      const end = cable === undefined || !cable.held ? [0, pose.hand.at[1], pose.hand.at[2]] : heldAt(bones);
+      const join = add(end, cable?.offset ?? [0, 0, 0]);
+      const half = (part.length ?? 0.2) / 2, near = [-half, half].map((k) => add(at, scale(bar, k + (part.offset?.[0] ?? 0)))).sort((a, b) => length(sub(a, join)) - length(sub(b, join)))[0];
+      const line = sub(join, near), way = unit(line), across = unit(cross(way, Math.abs(way[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
+      place(mesh, scale(way, length(line)), across, cross(way, across), add(near, scale(line, 0.5)));
+    }));
+  }
   function addThing(part) {
     if (part.shape === "straps") return addStraps(part);
     const { ends } = part, long = ends === undefined ? part.length ?? 1 : length(sub(ends[1], ends[0]));
@@ -308,6 +327,7 @@ function createViewer(THREE, parts, lookup, follow) {
         if (part.across) place(one, cross(bar, up), up, scale(bar, -1), where);
         else place(one, bar, up, cross(bar, up), where);
       }));
+      if (part.rope) addRopeStrands(part);
     } else if (part.shape === "cable") {
       // `side`: 1 or -1 for a cable or rod to one hand (x > 0 or x < 0) instead of the middle of both; `start`: where it starts,
       // from that hand, in place of the fixed `from`; `offset`: where it ends, from that hand. `held`: to what both hands hold together.
