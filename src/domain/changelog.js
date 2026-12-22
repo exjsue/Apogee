@@ -4,11 +4,19 @@
 
 export const CHANGELOG = [
   {
-    version: "0.67",
+    version: "0.68",
     date: "2026-12-22",
     lines: [
       "How-to demos for 105 more deadlift, hip and calf exercises: deadlift variations (deficit, snatch grip, axle bar, bands, chains, Smith machine, trap bar, dumbbell, kettlebell and cable), Romanian and single-leg deadlifts, good mornings, hip thrusts and glute bridges (single-leg, B-stance, Smith, cable, machine), leg curls, hip abduction and adduction on the machine and cable, and standing, seated and bodyweight calf raises.",
       "Not everything has a demo: side-lying and hands-and-knees exercises, walks, bands on the thighs or ankles, the landmine calf raise and a few machines are left out.",
+    ],
+  },
+  {
+    version: "0.67",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 55 more core exercises: crunch and sit-up variations, reverse crunch, V-up, hanging and captain's chair knee and leg raises, flutter and scissor kicks, lying windshield wiper, dead bug, bird dog, weighted and long-lever planks, shoulder taps, body saw, hollow hold, L-sit, barbell and ball rollouts, weighted and seated twists, cable and band chops, band Pallof press, side bends, side plank hip dip and neck work.",
+      "Not everything has a demo: machines, many cable, ball and suspension variants, and the hardest holds are left out for now.",
     ],
   },
   {

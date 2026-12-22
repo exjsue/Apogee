@@ -1077,28 +1077,38 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     ],
   });
 
-  // ---- landmine: the holder is behind you, the loaded end of the bar in front. The rep starts from the floor, so `rest` is the bottom ----
-  const LM_HAND = { at: [0.075, 0.46, 0.131], bar: [0, 0.24, 0.97], palm: [-1, 0, 0], free: true };
-  const LM_TOP = { at: [0.075, 0.865, -0.024], bar: [0, 0.47, 0.88], palm: [-1, 0, 0] };
+  // ---- landmine: you face the holder (as in the landmine presses) and hold the end of the bar in front of your thighs; the end swings about the holder. The rep starts from the floor, so `rest` is the bottom ----
+  const LM_R = 3, LM_P = [0.03, 0.12 + Math.sqrt(LM_R * LM_R - 0.43 * 0.43)];
+  const lmZ = (y) => LM_P[1] - Math.sqrt(LM_R * LM_R - (y - LM_P[0]) ** 2);
+  const lmDir = (y) => { const d = [0, LM_P[0] - y, LM_P[1] - lmZ(y)], n = Math.hypot(d[1], d[2]); return [0, d[1] / n, d[2] / n]; };
+  const LM_HAND = { at: [0.075, 0.46, lmZ(0.46)], bar: [-1, 0, 0], palm: [0, 0.3, 1], free: true };
+  const LM_TOP = { at: [0.075, 0.93, lmZ(0.93)], bar: [-1, 0, 0], palm: [0, 0.3, 1] };
+  const lmOn = { on: "lever", pivot: LM_P };
+  const lmAt = (t) => { const d = lmDir(0.46); return [0, LM_P[0] - t * d[1], LM_P[1] - t * d[2]]; };
   const landmineLift = (body, steps, extra = {}) => ({
     rest: { chest: 0, shrug: 0, protract: 0, ...body.rest, hand: LM_HAND, elbow: [0.5, -1, -0.2] },
     far: { ...body.far, hand: LM_TOP },
-    arc: { hand: [0.075, 0.03, -1.6] },
+    arc: { hand: [0.075, LM_P[0], LM_P[1]] },
     lowers: false,
     stance: "standing",
     effort: { pelvis: { at: [0, 0.004, 0.012], pitch: 3 }, spine: 2, chest: 3, neck: -5, head: -3 },
     time: { out: 1.8, back: 1.6 },
-    view: { yaw: -60, tilt: 10, centre: [0, 0.8, -0.3], width: 3.6, height: 2.4 },
-    equipment: [...landmine],
+    view: { yaw: -60, tilt: 10, centre: [0, 0.8, 0.8], width: 3.6, height: 2.4 },
+    equipment: [
+      { shape: "tube", radius: 0.015, ends: [lmAt(0.03), lmAt(LM_R + 0.1)], colour: "steel", ...lmOn },
+      { shape: "tube", radius: 0.14, ends: [lmAt(LM_R - 0.2), lmAt(LM_R - 0.15)], colour: "iron", ...lmOn },
+      { shape: "tube", radius: 0.14, ends: [lmAt(LM_R - 0.14), lmAt(LM_R - 0.09)], colour: "iron", ...lmOn },
+      { shape: "box", size: [0.3, 0.03, 0.3], at: [0, 0.015, LM_P[1]], colour: "frame" },
+    ],
     steps, ...extra,
   });
   const LM_FEET = { foot: { at: [0.27, 0.105, -0.06], turn: 18 }, knee: [0.35, 0, 1] };
-  const LM_SETUP = "Put one end of a bar in a landmine holder or a corner, and load the other end. Stand with your back to the holder, straddling the bar, with the loaded end in front of you and your feet a little wider than hip width.";
+  const LM_SETUP = "Put one end of a bar in a landmine holder or a corner, and load the other end. Stand facing the holder, at the loaded end of the bar, with your feet about hip width apart.";
   demos["apogee-landmine-deadlift"] = landmineLift({
     rest: { pelvis: { at: [0, 0.66, -0.4], pitch: 52 }, spine: 0, chest: 0, neck: -10, head: -5, shrug: 0, protract: 0, ...LM_FEET },
     far: { pelvis: { at: [0, 1.015, -0.04], pitch: 0 }, neck: 0, head: 0 },
   }, [
-    LM_SETUP + " Bend down and take the end of the bar with both hands, just behind the plates.",
+    LM_SETUP + " Bend down and take the end of the bar with both hands, just beyond the plates.",
     "Bend your knees and hinge at your hips, with your chest up and your back flat and your arms straight.",
     "Push the floor away with your legs and stand up, bringing your hips forward as your shoulders rise. The bar rises in an arc, towards your hips.",
     "Stand tall at the top, squeezing your buttocks. Lower the same way, under control, and set the bar down.",
@@ -1112,12 +1122,12 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     "Go down until you feel a strong stretch in the back of your thighs, keeping your knees at the same slight bend. Don't squat down.",
     "Drive your hips forward and stand tall, squeezing your buttocks at the top. Start each set from the bottom of the lift, and put the bar down between sets.",
   ], { sway: { pelvis: { at: [0, -0.03, 0.04], pitch: 0 } }, warning: "Stop before your back rounds, even if the bar is still high. Start light." });
-  const SLH = hinge({ hand: [0.075, 0.865, -0.024], handFar: [0.075, 0.46, 0.131], equipment: [] });
+  const SLH = hinge({ hand: [0.075, 0.93, lmZ(0.93)], handFar: [0.075, 0.46, lmZ(0.46)], equipment: [] });
   demos["apogee-landmine-single-leg-romanian-deadlift"] = landmineLift({
     rest: { ...SLH.far, hand: undefined, pelvis: { at: [-0.07, 0.85, -0.33], pitch: 62 } },
     far: { ...SLH.rest, hand: undefined },
   }, [
-    LM_SETUP + " Take the end of the bar with both hands, just behind the plates. Stand on one leg, with that knee slightly bent.",
+    LM_SETUP + " Take the end of the bar with both hands, just beyond the plates. Stand on one leg, with that knee slightly bent.",
     "Keep your back flat and your hips level, and push your hips back as you lean forward, letting your free leg swing straight back behind you and the end of the bar go down in its arc.",
     "Go down until your torso is about level with the floor, or until your back would start to round. Start each set from the bottom, and finish all the reps on this side before you swap.",
     "Drive your hips forward and stand tall, squeezing the buttock of your standing leg.",
