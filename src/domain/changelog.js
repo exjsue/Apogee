@@ -4,11 +4,18 @@
 
 export const CHANGELOG = [
   {
-    version: "0.60",
+    version: "0.61",
     date: "2026-12-22",
     lines: [
       "Added 3D how-to demos for 127 more arm exercises: curls (dumbbell, barbell, EZ bar, cable, band, incline, preacher, spider and machine), wrist curls and triceps work (skull crushers, overhead extensions, pushdowns and kickbacks).",
       "Alternating curls show one arm at a time.",
+    ],
+  },
+  {
+    version: "0.60",
+    date: "2026-12-22",
+    lines: [
+      "Wide-grip bench press demos now hold the bar no wider than the rings (81 cm).",
     ],
   },
   {
