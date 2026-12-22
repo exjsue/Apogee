@@ -7256,12 +7256,12 @@ rule("new tab: How to do it is the first row of the three-dot menu of an exercis
   await withApp(ctx, async ({ root, adapter, frame }) => {
     const doc = frame.contentDocument;
     const forId = (name, id) => $(root, `[data-action="${name}"][data-exercise-id="${id}"]`);
-    const SQ = "seed-barbell-squat";
-    await pickExercise(root, "bench", BENCH);
+    const SQ = "seed-barbell-squat", OWN = "own-exercise"; // an exercise the user made never has a demo
+    await pickExercise(root, "own exercise", OWN);
     await pickExercise(root, "squat", SQ);
-    click(await waitFor(() => forId("exercise-menu", BENCH), "the bench's three dots"));
-    await waitFor(() => forId("delete-exercise", BENCH), "the bench's menu");
-    ctx.assert.equal(forId("show-demo", BENCH), null, "no demo, no row");
+    click(await waitFor(() => forId("exercise-menu", OWN), "the own exercise's three dots"));
+    await waitFor(() => forId("delete-exercise", OWN), "the own exercise's menu");
+    ctx.assert.equal(forId("show-demo", OWN), null, "no demo, no row");
     click(forId("exercise-menu", SQ));
     const row = await waitFor(() => forId("show-demo", SQ), "How to do it");
     ctx.assert.equal(row, row.parentElement.firstElementChild);
@@ -7281,7 +7281,10 @@ rule("new tab: How to do it is the first row of the three-dot menu of an exercis
     ctx.assert.equal(doc.activeElement, forId("exercise-menu", SQ));
     ctx.assert.deepEqual(await rawCounts(adapter), { workouts: 0, entries: 0, sets: 0 }, "nothing is stored");
     ctx.assert.equal(errorText(root), "");
-  }, { width: 390, height: 800 });
+  }, {
+    width: 390, height: 800,
+    prepare: (store) => store.saveExercise(createExercise({ id: "own-exercise", name: "Own exercise", primaryMuscles: ["chest"], secondaryMuscles: [], equipmentTags: ["other"], isCustom: true })),
+  });
 });
 
 rule("new tab: Discard is a trash icon beside Finish in the title row, in sight after scrolling, and its question opens under that row", async (ctx) => {
