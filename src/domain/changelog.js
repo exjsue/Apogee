@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.57",
+    date: "2026-12-22",
+    lines: [
+      "The Machine Glute Kickback is redrawn after the Hammer Strength Hip and Glute machine (you stand upright and hold the top handle), and the Reverse Hyperextension gets its ankle roller.",
+    ],
+  },
+  {
     version: "0.56",
     date: "2026-12-22",
     lines: [
