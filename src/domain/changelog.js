@@ -4,6 +4,15 @@
 
 export const CHANGELOG = [
   {
+    version: "0.93",
+    date: "2026-12-22",
+    lines: [
+      "Dips now move like a real person: the body starts tall, tips forward on the way down with the shoulders moving ahead of the hands, and comes back up tall. Triceps, Parallel Bar, Weighted, Straight Bar, Ring and Assisted Dip.",
+      "Chest Dip: leans further forward, with the elbows out wider.",
+      "The written steps for dips no longer tell you to stay upright. Tucked elbows keep the work on your triceps.",
+    ],
+  },
+  {
     version: "0.92",
     date: "2026-12-22",
     lines: [

@@ -84,7 +84,7 @@ export function demoPoseAt(demo, seconds, loose = 1) {
   const at = effort.pelvis?.at ?? [0, 0, 0];
   pose.pelvis = {
     at: add(add(base.pelvis.at, scale(at, works.pelvis)), [wander.shift * drift(6.1, 0.4), 0, 0.4 * wander.shift * drift(4.7, 2)]),
-    pitch: base.pelvis.pitch + (effort.pelvis?.pitch ?? 0) * works.pelvis,
+    pitch: (demo.flow === undefined ? base.pelvis.pitch : past(BODY, demo.flow.pelvis, (when) => valueAt(demo, ["pelvis", "pitch"], demoPhase(demo, when)))) + (effort.pelvis?.pitch ?? 0) * works.pelvis,
   };
   const lopsided = works.chest; // the harder it is, the more one side does
   pose.twist = {
@@ -105,7 +105,7 @@ export function demoPoseAt(demo, seconds, loose = 1) {
   if (stance === "hanging") { // the legs hang from the hips: they trail behind and swing on
     const behind = (weights) => past(weights, 0, (when) => demoPose(demo, demoPhase(demo, when)).foot.at[1]);
     const trail = base.foot.at[1] - behind(LEGS);
-    const foot = (start) => ({ ...base.foot, at: add(base.foot.at, [0.012 * drift(5.7, start), 0, -0.3 * trail + 0.02 * drift(4.3, start / 2)]), pitch: 18 + 40 * trail });
+    const foot = (start) => ({ ...base.foot, at: add(base.foot.at, [0.012 * drift(5.7, start), 0, -0.3 * trail + 0.02 * drift(4.3, start / 2)]), pitch: (demo.flow === undefined ? 18 : base.foot.pitch) + 40 * trail });
     pose.foot = foot(0);
     pose.other = { ...pose.other, foot: foot(1.1) };
   }

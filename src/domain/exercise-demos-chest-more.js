@@ -4,6 +4,7 @@
 // exercise-demos.js passes in its building blocks and adds what this returns to DEMOS. The form is researched first:
 // Hypertrophy Evidence Reference, "Exercise form". Rules for what a demo is: exercise-demos.js.
 
+import { ASSISTED_DIP, DIP_BARS, STRAIGHT_BAR_DIP, TRICEPS_DIP } from "./exercise-demos-dips.js";
 import { selectPress, selectPressOneArm, pressPads, pressCage, inclinePressPads, flyColumn } from "./machines-upper.js";
 
 export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRails, levers, tower }) {
@@ -986,67 +987,42 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
   closeWide.far.other = { elbow: [0.3, 0.3, -1] };
   demos["Pushups_Close_and_Wide_Hand_Positions"] = closeWide;
   // ---- dips: parallel bars, a bar, rings; and bench dips ----
-  const DIP_BARS = [
-    ...bothEnds({ shape: "tube", radius: 0.017, ends: [[0.3, 1.15, -0.35], [0.3, 1.15, 0.35]], colour: "steel" }),
-    ...both({ shape: "box", size: [0.07, 1.2, 0.07], at: [0.3, 0.6, 0.35], colour: "frame" }),
-    ...both({ shape: "box", size: [0.07, 1.2, 0.07], at: [0.3, 0.6, -0.35], colour: "frame" }),
-    ...both({ shape: "box", size: [0.07, 0.05, 1.1], at: [0.3, 0.025, 0], colour: "frame" }),
-  ];
-  const dipChest = {
-    rest: {
-      pelvis: { at: [0, 1.405, -0.22], pitch: 28 }, spine: 0, chest: 0, neck: -6, head: -3, shrug: -2, protract: 4,
-      hand: { at: [0.3, 1.15, 0], bar: [0, 0, 1], palm: [-1, 0, 0] }, elbow: [0.9, 0.2, -1],
-      foot: { at: [0.12, 0.6, -0.5], turn: 8 }, knee: [0.1, 0, 1],
-    },
-    far: { pelvis: { at: [0, 1.14, -0.19], pitch: 36 }, protract: -2, neck: -8, elbow: [1, 0.3, -1] },
-    lowers: true,
-    stance: "hanging",
-    effort: { pelvis: { at: [0, 0, 0.02], pitch: -2 }, spine: -2, chest: -2, neck: 1, head: 3 },
-    time: { out: 1.9, back: 1.3 },
-    view: { yaw: -70, tilt: 8, centre: [0, 1.05, -0.1], width: 2.2, height: 2.6 },
-    equipment: DIP_BARS,
-  };
-  const dipUpright = {
-    ...dipChest,
-    rest: { ...dipChest.rest, pelvis: { at: [0, 1.34, -0.14], pitch: 8 }, neck: -3, head: -2, protract: 0, elbow: [0.2, 0.2, -1], foot: { at: [0.12, 0.62, -0.46], turn: 8 } },
-    far: { pelvis: { at: [0, 1.115, -0.17], pitch: 12 }, neck: -5 },
-  };
-  const dipHold = "Hold the bars with your arms straight, your hands at your sides and your thumbs along the bars.";
-  demos["Parallel_Bar_Dip"] = { ...dipUpright, steps: [
-    `${dipHold} Keep your body upright and bend your knees, so that your feet are behind you.`,
-    "Pull your shoulder blades down and back, away from your ears.",
-    "Lower yourself slowly, keeping your torso upright and your elbows pointing back, close to your body. Go down until your upper arms are about level with the floor.",
-    "Press up until your arms are straight again, and squeeze your triceps. Keep the same upright lean.",
-    "Leaning your upper body forward shifts the work to your chest. If it pinches in the front of your shoulders, stop higher up.",
+  const pressTall = "Press up until your arms are straight, and let your body come back up tall as you rise.";
+  const tipForward = "Lower yourself slowly by bending your elbows straight back, close to your body. Let your upper body tip forward as you go down, so that your shoulders move a little ahead of your hands, until your upper arms are about level with the floor.";
+  demos["Parallel_Bar_Dip"] = { ...TRICEPS_DIP, equipment: DIP_BARS, steps: [
+    "Hold the bars with your arms straight, your hands at your sides and your thumbs along the bars. Start tall, with your knees bent and your feet behind you.",
+    "Pull your shoulder blades down, away from your ears.",
+    tipForward,
+    pressTall,
+    "Leaning further forward with your elbows out to the sides shifts the work to your chest. If it pinches in the front of your shoulders, stop higher up.",
   ] };
   const weightedSteps = [
     "Put a dip belt around your waist with a weight plate hanging from its chain in front of your thighs, or hold a dumbbell between your feet.",
-    "Hold the bars with your arms straight, your hands at your sides and your thumbs along the bars. Lean your upper body forward a little and bend your knees, so that your feet are behind you.",
-    "Pull your shoulder blades down and back, away from your ears. Keep the weight still: don't let it swing.",
-    "Lower yourself slowly, keeping your elbows a little out to the sides and your torso leaning forward. Go down until your upper arms are about level with the floor, or until you feel a stretch across your chest.",
-    "Press up until your arms are straight again, keeping the same forward lean.",
+    "Hold the bars with your arms straight, your hands at your sides and your thumbs along the bars. Start tall, with your knees bent and your feet behind you.",
+    "Pull your shoulder blades down, away from your ears. Keep the weight still: don't let it swing.",
+    tipForward,
+    pressTall,
     "Add weight only when you can do 10 or more clean reps without it. If it pinches in the front of your shoulders, stop higher up.",
   ];
-  demos["apogee-weighted-dip"] = { ...dipChest, equipment: [...DIP_BARS,
-    { shape: "tube", radius: 0.006, ends: [[0, 1.076, 0.217], [0, 0.84, 0.4]], on: "pelvis", colour: "steel" },
-    { shape: "tube", radius: 0.17, ends: [[0, 0.723, 0.39], [0, 0.723, 0.42]], on: "pelvis", colour: "iron" }],
+  demos["apogee-weighted-dip"] = { ...TRICEPS_DIP, equipment: [...DIP_BARS,
+    { shape: "tube", radius: 0.006, ends: [[0, 1.03, 0.225], [0, 0.72, 0.225]], on: "pelvis", hangs: [0, 1.03, 0.12], colour: "steel" },
+    { shape: "tube", radius: 0.17, ends: [[0, 0.55, 0.21], [0, 0.55, 0.24]], on: "pelvis", hangs: [0, 1.03, 0.12], colour: "iron" }],
     steps: weightedSteps, warning: "Add weight slowly, and keep the weight still. A swinging plate can pull you off balance." };
-  demos["apogee-straight-bar-dip"] = { ...dipChest,
-    rest: { ...dipChest.rest, hand: { at: [0.3, 1.15, 0], bar: [-1, 0, 0], palm: [0, -1, 0], free: true }, grip: 0.6 },
+  demos["apogee-straight-bar-dip"] = { ...STRAIGHT_BAR_DIP,
+    rest: { ...STRAIGHT_BAR_DIP.rest, hand: { at: [0.3, 1.15, 0], bar: [-1, 0, 0], palm: [0, -1, 0], free: true }, grip: 0.6 },
     equipment: [
       { shape: "tube", radius: 0.017, length: 0.9, at: [0, 1.15, 0], colour: "steel" },
       ...both({ shape: "box", size: [0.07, 1.2, 0.07], at: [0.45, 0.6, 0], colour: "frame" }),
       ...both({ shape: "box", size: [0.07, 0.05, 0.6], at: [0.45, 0.025, 0], colour: "frame" }),
       { shape: "box", size: [0.9, 0.05, 0.07], at: [0, 0.025, 0.3], colour: "frame" }],
     steps: [
-      "Set a straight bar at about hip height, and hold it with your hands a little wider than your shoulders and your palms facing down, with your arms straight. Lean your upper body forward and bend your knees, so that your feet are behind you.",
-      "Pull your shoulder blades down and back, away from your ears.",
-      "Lower yourself slowly, keeping your elbows a little out to the sides and your torso leaning forward, until your upper arms are about level with the floor, or until you feel a stretch across your chest.",
-      "Press up until your arms are straight again, keeping the same forward lean.",
+      "Set a straight bar at about hip height, and hold it with your hands a little wider than your shoulders and your palms facing down, with your arms straight. Start tall, with the bar against the front of your hips, your knees bent and your feet behind you.",
+      "Pull your shoulder blades down, away from your ears.",
+      "Lower yourself slowly by bending your elbows back. Your upper body has to tip forward over the bar and your hips move back behind it, until your upper arms are about level with the floor.",
+      "Press up until your arms are straight, and let your body come back up tall as you rise.",
       "Your hands can't move apart like on parallel bars, so your shoulders and wrists take more strain. If it pinches in the front of your shoulders, stop higher up.",
     ] };
-  demos["Ring_Dips"] = { ...dipChest,
-    rest: { ...dipChest.rest, grip: 1, hand: { at: [0.3, 1.15, 0], bar: [0, 0, 1], palm: [-1, 0, 0] } },
+  demos["Ring_Dips"] = { ...TRICEPS_DIP,
     equipment: [
       ...both({ shape: "box", size: [0.07, 2.4, 0.07], at: [0.75, 1.2, 0], colour: "frame" }),
       { shape: "box", size: [1.5, 0.07, 0.07], at: [0, 2.4, 0], colour: "frame" },
@@ -1055,10 +1031,10 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
       { shape: "tube", radius: 0.11, length: 0.016, on: "hand", colour: "steel" }],
     view: { yaw: -70, tilt: 8, centre: [0, 1.15, -0.1], width: 2.4, height: 2.8 },
     steps: [
-      "Hang two gymnastic rings from a high anchor, with the rings about chest height. Hold the rings with your arms straight and your hands at your sides, with your palms facing each other. Lean your upper body forward and bend your knees, so that your feet are behind you.",
+      "Hang two gymnastic rings from a high anchor, with the rings about chest height. Hold the rings with your arms straight and your hands at your sides, with your palms facing each other. Start tall, with your knees bent and your feet behind you.",
       "Pull your shoulder blades down and back, and keep the rings still and close to your body, without letting them swing apart.",
-      "Lower yourself slowly, keeping your elbows close to your body, until your upper arms are about level with the floor, or until you feel a stretch across your chest.",
-      "Press up until your arms are straight again. At the top, you can turn your hands out a little to lock the rings.",
+      tipForward,
+      `${pressTall} At the top, you can turn your hands out a little to lock the rings.`,
       "The rings move, so your shoulders and chest work much harder than on bars. Be strong at normal dips before you try it, and go down only as far as is comfortable.",
     ], warning: "Rings are unstable: be strong at parallel bar dips first, and don't go so deep that your shoulders hurt." };
   // bench dips: hands on a bench behind you, feet on the floor in front
@@ -1124,16 +1100,14 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
       ],
     };
   })();
-  demos["apogee-assisted-dip"] = { ...dipChest,
-    rest: { ...dipChest.rest, foot: { at: [0.12, 0.9, -0.64], turn: 8, pitch: 0 }, knee: [0.1, 0, 1] },
-    far: { ...dipChest.far, foot: { at: [0.12, 0.635, -0.61] } },
-    equipment: [...DIP_BARS, { shape: "box", size: [0.34, 0.05, 0.5], at: [0, 0.467, 0.12], on: "pelvis", colour: "pad" },
+  demos["apogee-assisted-dip"] = { ...ASSISTED_DIP,
+    equipment: [...DIP_BARS, { shape: "box", size: [0.34, 0.05, 0.5], at: [0, -0.09, -0.1], on: "knees", colour: "pad" },
       { shape: "box", size: [0.5, 1.5, 0.3], at: [0, 0.75, -0.9], colour: "frame" }],
     steps: [
       "Set the weight so that it lifts you: the heavier the setting, the more it helps. Kneel on the pad, with your knees at its edge, and hold the bars with your arms straight and your thumbs along the bars.",
-      "Lean your upper body forward a little and pull your shoulder blades down and back, away from your ears.",
-      "Lower yourself slowly, keeping your elbows a little out to the sides and your torso leaning forward, until your upper arms are about level with the floor, or until you feel a stretch across your chest. The pad goes down with you.",
-      "Press up until your arms are straight again, keeping the same forward lean.",
+      "Start tall and pull your shoulder blades down, away from your ears.",
+      `${tipForward} The pad goes down with you.`,
+      pressTall,
       "Use less assistance as you get stronger, until you can do it without the machine.",
     ] };
   // ---- flyes lying on a bench: the arms swing about the shoulders and stay slightly bent. Values are those of the flat dumbbell fly, turned about the shoulder with the bench ----

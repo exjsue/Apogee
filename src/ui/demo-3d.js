@@ -306,7 +306,11 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
       z = cross(x, y);
     }
     if (part.on === undefined && part.shape !== "cable") place(mesh, x, y, z, offset); // a cable or band always follows the body
-    else if (part.on === "pelvis" && part.shape !== "cable") { // a belt: moves with the hips
+    else if (part.hangs !== undefined) { // a plate on a dip belt: it hangs straight down from the point `hangs` of the hips, however they lean
+      movers.push(({ pelvis }) => place(mesh, x, y, z, add(add(rotate(pelvis.turn, sub(part.hangs, pelvis.from)), pelvis.to), sub(offset, part.hangs))));
+    } else if (part.on === "knees") { // a kneeling pad: stays level under them; `at` is measured from the middle between them
+      movers.push((bones) => place(mesh, x, y, z, add(scale(add(bones["shin.l"].to, bones["shin.r"].to), 0.5), offset)));
+    } else if (part.on === "pelvis" && part.shape !== "cable") { // a belt: moves with the hips
       movers.push(({ pelvis }) => place(mesh, rotate(pelvis.turn, x), rotate(pelvis.turn, y), rotate(pelvis.turn, z), add(rotate(pelvis.turn, sub(offset, pelvis.from)), pelvis.to)));
     } else if (part.on === "head" && part.shape !== "cable") {
       movers.push(({ head }) => place(mesh, rotate(head.turn, x), rotate(head.turn, y), rotate(head.turn, z), add(rotate(head.turn, sub(offset, head.from)), head.to)));

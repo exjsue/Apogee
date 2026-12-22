@@ -4,6 +4,7 @@
 // would be a cycle) and adds what comes back to DEMOS.
 
 import { overheadHand, BOTH_HANDS } from "./exercise-demos-arms-more.js";
+import { DIP_BARS, TRICEPS_DIP } from "./exercise-demos-dips.js";
 import { preacherDesk } from "./machines-upper.js";
 import { solvePose, add, scale, unit, LIMBS } from "./body-rig.js";
 
@@ -137,12 +138,6 @@ export const armDemos = ({ dumbbell, both, tower, inclineBench, smithRails, leve
     };
   };
 
-  const DIP_BARS = [
-    ...[1, -1].map((side) => ({ shape: "tube", radius: 0.017, ends: [[side * 0.3, 1.15, -0.35], [side * 0.3, 1.15, 0.35]], colour: "steel" })),
-    ...both({ shape: "box", size: [0.07, 1.2, 0.07], at: [0.3, 0.6, 0.35], colour: "frame" }),
-    ...both({ shape: "box", size: [0.07, 1.2, 0.07], at: [0.3, 0.6, -0.35], colour: "frame" }),
-    ...both({ shape: "box", size: [0.07, 0.05, 1.1], at: [0.3, 0.025, 0], colour: "frame" }),
-  ];
   return {
     Standing_Biceps_Cable_Curl: (() => {
       const hand = forearm({ elbow: [0.26, 1.215, -0.02], x: 0.26, from: -80, to: 52, bar: [1, 0, 0], palm: [0, 0, 1] });
@@ -475,29 +470,18 @@ export const armDemos = ({ dumbbell, both, tower, inclineBench, smithRails, leve
         ],
       };
     })(),
-    "Dips_-_Triceps_Version": (() => {
-      return {
-        rest: {
-          pelvis: { at: [0, 1.34, -0.14], pitch: 8 }, spine: 0, chest: 0, neck: -3, head: -2, shrug: -2, protract: 0,
-          hand: { at: [0.3, 1.15, 0], bar: [0, 0, 1], palm: [-1, 0, 0] }, elbow: [0.2, 0.2, -1],
-          foot: { at: [0.12, 0.62, -0.46], turn: 8 }, knee: [0.1, 0, 1],
-        },
-        far: { pelvis: { at: [0, 1.115, -0.17], pitch: 12 }, neck: -5 },
-        lowers: true,
-        stance: "hanging",
-        effort: { pelvis: { at: [0, 0, 0.02], pitch: -2 }, spine: -2, chest: -2, neck: 1, head: 3 },
-        time: { out: 1.9, back: 1.3 },
-        view: { yaw: -70, tilt: 8, centre: [0, 1.05, -0.1], width: 2.2, height: 2.6 },
-        equipment: DIP_BARS,
-        steps: [
-          "Hold the bars with your arms straight, your hands at your sides and your thumbs along the bars. Keep your body upright and bend your knees, so that your feet are behind you.",
-          "Pull your shoulder blades down and back, away from your ears.",
-          "Lower yourself slowly, keeping your torso upright and your elbows pointing back, close to your body. Go down until your upper arms are about level with the floor.",
-          "Press up until your arms are straight again, and squeeze your triceps. Keep the same upright lean.",
-          "If it pinches in the front of your shoulders, stop higher up. Don't drop below that point.",
-        ],
-      };
-    })(),
+    "Dips_-_Triceps_Version": {
+      ...TRICEPS_DIP,
+      equipment: DIP_BARS,
+      steps: [
+        "Hold the bars with your arms straight, your hands at your sides and your thumbs along the bars. Start tall, with your knees bent and your feet behind you.",
+        "Pull your shoulder blades down, away from your ears.",
+        "Lower yourself slowly by bending your elbows straight back, close to your body. Let your upper body tip forward as you go down, so that your shoulders move a little ahead of your hands. Don't force yourself to stay upright.",
+        "Go down until your upper arms are about level with the floor.",
+        "Press up until your arms are straight, and let your body come back up tall as you rise.",
+        "Tucked elbows keep the work on your triceps, even with the lean. If it pinches in the front of your shoulders, stop higher up.",
+      ],
+    },
 
     Tricep_Dumbbell_Kickback: (() => {
       const body = { pelvis: { at: [0, 0.985, -0.33], pitch: 84 }, spine: 0, chest: -2, neck: -18, head: -6, shrug: 2, protract: 12, foot: { at: [0.2, 0.105, -0.36], turn: 10 }, knee: [0.1, 0, 1] };
