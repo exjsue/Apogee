@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.81",
+    date: "2026-12-22",
+    lines: [
+      "13 more 3D demos for the arms: incline and recline cable curls, cable concentration curl, plate, reverse plate and waiter curls, banded EZ-bar curl, Tate press and more triceps extensions.",
+    ],
+  },
+  {
     version: "0.80",
     date: "2026-12-22",
     lines: [

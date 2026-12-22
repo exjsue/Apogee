@@ -165,6 +165,18 @@ const ARMS_MORE_STILL_ELBOW = [
   "Standing_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension",
   "apogee-cable-triceps-kickback",
   "apogee-band-triceps-kickback",
+  "apogee-incline-cable-curl",
+  "apogee-recline-cable-curl",
+  "apogee-one-arm-recline-cable-curl",
+  "apogee-cable-concentration-curl",
+  "apogee-plate-curl",
+  "Reverse_Plate_Curls",
+  "apogee-waiter-curl",
+  "Close-Grip_EZ-Bar_Curl_with_Band",
+  "Kettlebell_Overhead_Triceps_Extension",
+  "Low_Cable_Triceps_Extension",
+  "Tate_Press",
+  "apogee-plate-loaded-triceps-extension",
 ];
 const ARMS_MORE_NO_LEAN = [
   "Standing_Dumbbell_Reverse_Curl",
@@ -263,6 +275,15 @@ const ARMS_MORE_NO_LEAN = [
   "Standing_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension",
   "apogee-cable-triceps-kickback",
   "apogee-band-triceps-kickback",
+  "apogee-cable-concentration-curl",
+  "apogee-plate-curl",
+  "Reverse_Plate_Curls",
+  "apogee-waiter-curl",
+  "Close-Grip_EZ-Bar_Curl_with_Band",
+  "Kettlebell_Overhead_Triceps_Extension",
+  "Speed_Band_Overhead_Triceps",
+  "Low_Cable_Triceps_Extension",
+  "apogee-plate-loaded-triceps-extension",
 ];
 
 test("demos: what turns about a joint keeps that joint still, half way too", () => {
