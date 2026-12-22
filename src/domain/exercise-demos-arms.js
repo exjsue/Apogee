@@ -459,7 +459,7 @@ export const armDemos = ({ dumbbell, both, tower, inclineBench, smithRails, leve
       const body = { pelvis: { at: [0, 1.005, -0.03], pitch: 10 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 4, protract: 0, foot: { at: [0.13, 0.105, 0.12], turn: 8 }, knee: [0, 0, 1] };
       const hand = forearm({ elbow: elbowOf({ ...body, shrug: 10 }, [-0.06, 1, 0.1]), x: 0.14, from: 205, to: 78, bar: [0, 0, 1], palm: [-1, 0, 0] });
       return {
-        rest: { ...body, hand: hand.rest, elbow: [-0.1, 1, -0.1], other: { foot: { at: [0.13, 0.105, -0.2], turn: 14 } } },
+        rest: { ...body, hand: hand.rest, elbow: [-0.4, 1, -0.1], other: { foot: { at: [0.13, 0.105, -0.2], turn: 14 } } },
         far: { shrug: 10, hand: hand.far },
         arc: { hand: hand.arc }, roll: hand.roll,
         stance: "standing", rides: true,
@@ -543,7 +543,7 @@ export const armDemos = ({ dumbbell, both, tower, inclineBench, smithRails, leve
       const body = { pelvis: { at: [0, 0.6, 0], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 6, protract: 0, foot: { at: [0.17, 0.105, 0.42], turn: 10 }, knee: [0.15, 1, 0.4] };
       const hand = forearm({ elbow: elbowOf({ ...body, shrug: 12 }, [-0.45, 1, 0.45]), x: 0.07, from: 205, to: 116, bar: [1, 0, 0], palm: [0, -1, 0] });
       return {
-        rest: { ...body, hand: hand.rest, elbow: [0.5, 1, 0.45] },
+        rest: { ...body, hand: hand.rest, elbow: [0.8, 1, 0.45] },
         far: { shrug: 12, hand: hand.far },
         arc: { hand: hand.arc }, roll: hand.roll,
         stance: "seated", rides: true,

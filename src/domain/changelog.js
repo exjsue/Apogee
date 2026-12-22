@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.85",
+    date: "2026-12-22",
+    lines: [
+      "Rope demos now show the rope: a strand from the end of the cable to each hand, instead of two loose handles.",
+      "Fixed overhead triceps extensions where the upper arms went into the head. The elbows now stay clear of it.",
+    ],
+  },
+  {
     version: "0.84",
     date: "2026-12-22",
     lines: [
