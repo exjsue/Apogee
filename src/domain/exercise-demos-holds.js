@@ -162,7 +162,7 @@ export function holdsDemos(base, { both }, core) {
   const mat = { shape: "box", size: [1.0, 0.02, 2.4], at: [0, 0.01, -0.35], colour: "pad" };
   const TUCK = core.Tuck_Crunch, REV = core.Reverse_Crunch, OVERHEAD = core["Crunch_-_Hands_Overhead"];
   demos.Cocoons = vary(TUCK, {
-    rest: { hand: OVERHEAD.rest.hand, elbow: OVERHEAD.rest.elbow, foot: { at: [0.1, 0.42, 0.82], turn: 4 }, knee: [0.1, 1, 0] },
+    rest: { hand: { ...OVERHEAD.rest.hand, at: [0.12, 2.13, -0.02] }, elbow: OVERHEAD.rest.elbow, foot: { at: [0.1, 0.42, 0.82], turn: 4 }, knee: [0.1, 1, 0] },
     far: { hand: { at: [0.12, 2.0, 0.12] }, elbow: [0, 1, 0.3] },
     steps: [
       "Lie on your back with your legs straight and your arms reaching back past your ears.",
