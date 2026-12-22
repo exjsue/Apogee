@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.73",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 41 stretches: neck, arms, chest, back, calves, hamstrings, hips and floor stretches.",
+      "A stretch moves into position and then holds it, and the steps say about how long to stay. Foam rolling and the rest of the stretches come next.",
+    ],
+  },
+  {
     version: "0.72",
     date: "2026-12-22",
     lines: [

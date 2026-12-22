@@ -17,6 +17,7 @@
 // rest to far (a muscle-up, a spine that rolls down from the neck). What such a pose does not name is where it would be without it.
 // `twist` (body-rig.js) in rest and far turns or bends the trunk to the side; both must name the same parts.
 // `alternates: true`: rest and far are the two sides of the same movement (a Russian twist), so both ways are the work.
+// `hold`: seconds stopped at the far end instead of the usual quarter second, for a stretch that is held (src/domain/exercise-demos-stretch.js).
 // `headFree: true`: in the "lying" stance the head is off the bench and moves by itself, instead of resting on it.
 //
 // Equipment is a list of simple shapes: { shape: "box" | "tube", size, at, colour } where a tube lies along x. `turn` tilts
@@ -55,6 +56,7 @@ import { holdsDemos } from "./exercise-demos-holds.js";
 import { LEG_DEMOS } from "./exercise-demos-legs.js";
 import { shoulderMoreDemos } from "./exercise-demos-shoulders-more.js";
 import { squatsMoreDemos } from "./exercise-demos-squats-more.js";
+import { stretchDemos } from "./exercise-demos-stretch.js";
 import { torsoDemos } from "./exercise-demos-torso.js";
 import { twistDemos } from "./exercise-demos-twist.js";
 
@@ -1199,6 +1201,7 @@ export const DEMOS = Object.freeze({
   ...SQUATS_MORE,
   ...coreMachineDemos({ ...CORE_DEMOS, ...CORE_MORE, ...CORE_REST, ...CORE_LAST }),
   ...explosiveDemos(CORE_DEMOS, { both, dumbbell, longBar, inclineBench, smithRails, levers, tower, landmine }),
+  ...stretchDemos(),
   ...holdsDemos(CORE_DEMOS, { both }, { ...CORE_MORE, ...CORE_REST, ...CORE_LAST, ...SQUATS_MORE }),
 });
 
