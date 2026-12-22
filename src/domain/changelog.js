@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.63",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 39 more shoulder exercises: kettlebell presses, push presses and jerks, front raises overhead, band and plate lateral raises, chest-supported and cable rear delt work, rear delt rows, Y raises and the pin press.",
+    ],
+  },
+  {
     version: "0.62",
     date: "2026-12-22",
     lines: [
