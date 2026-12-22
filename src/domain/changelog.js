@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.41",
+    date: "2026-12-22",
+    lines: [
+      "Four more 3D demos for the back: Straight-Arm Pulldown, Rope Straight-Arm Pulldown, Back Extension (45 degrees) and Machine Lat Pullover.",
+    ],
+  },
+  {
     version: "0.40",
     date: "2026-12-22",
     lines: [
