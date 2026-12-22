@@ -68,7 +68,7 @@ export function squatsMoreDemos(base, { both, smithRails, landmine, tower }) {
     far: { pelvis: { at: [0, 0.44, -0.2], pitch: 36 }, knee: [0.62, 0, 1] },
     steps: barSteps({
       stance: "Stand with your feet clearly wider than your shoulders and your toes turned out about 30 degrees.",
-      depth: "Push your knees out over your toes as you go down, and go as deep as you can with your heels down and your back flat. A wide stance shifts some of the work to the inner thighs and buttocks.",
+      depth: "Push your knees out over your toes as you go down, and go as deep as you can with your heels down and your back flat. A wide stance may use your buttocks a little more.",
     }),
     warning: BAR_WARNING,
   });
@@ -591,7 +591,7 @@ export function squatsMoreDemos(base, { both, smithRails, landmine, tower }) {
       ["A narrow stance lets your knees travel further forward and works the front of your thighs more."]));
   demos["apogee-leg-press-high-and-wide-feet"] = pressVariant(pressFeet({ x: 0.3, off: -0.13, turn: 30, near: 0.64, far: 0.83, knee: [0.5, 0.6, -0.5] }),
     pressSteps("Put your feet high and wide on the plate, clearly wider than your shoulders, with your toes turned out about 30 degrees.",
-      ["Feet placed high and wide bend your hips more and shift some of the work from the front of your thighs to your buttocks and inner thighs. Keep your lower back flat on the pad."]));
+      ["Feet placed high bend your hips more and shift some of the work from the front of your thighs to your buttocks. Keep your lower back flat on the pad."]));
   demos["apogee-leg-press-low-feet"] = pressVariant(pressFeet({ x: 0.17, off: 0.11, near: 0.72, far: 0.86, knee: [0.25, 0.6, -0.5] }),
     pressSteps("Put your feet low on the plate, about shoulder width apart, with your heels near its lower edge.",
       ["Feet placed low make your knees travel further forward and work the fronts of your thighs more. Keep your heels down."]));
@@ -733,7 +733,7 @@ export function squatsMoreDemos(base, { both, smithRails, landmine, tower }) {
   demos["apogee-hack-squat-wide-stance"] = vary(HK, {
     ...hackFeet(0.32, 32, [0.55, 0.3, 1]),
     steps: HACK_STEPS("Stand on the plate with your back and shoulders against the pads. Put your feet wider than your shoulders, with your toes turned out about 30 degrees.",
-      ["A wide stance shifts some of the work to the buttocks and inner thighs. Push your knees out over your toes."]),
+      ["A wide stance may use your buttocks a little more. Push your knees out over your toes."]),
     warning: HACK_WARNING,
   });
   const oneLeg = (parent, feet, other, steps, warning) => vary(parent, {
