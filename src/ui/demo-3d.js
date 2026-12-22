@@ -301,7 +301,7 @@ function createViewer(THREE, parts, lookup, follow) {
       movers.push((_, pose) => [[mesh, 1, pose.hand], [other, -1, pose.other?.hand ?? pose.hand]].forEach(([one, side, hand]) => {
         const flip = ([a, b, c]) => [a * side, b, c];
         const bar = unit(flip(hand.bar)), up = unit(sub([0, 1, 0], scale(bar, dot([0, 1, 0], bar))));
-        place(one, bar, up, cross(bar, up), add(flip(hand.at), scale(bar, offset[0])));
+        place(one, bar, up, cross(bar, up), add(add(flip(hand.at), scale(bar, offset[0])), part.shift === undefined ? [0, 0, 0] : flip(part.shift)));
       }));
     } else if (part.shape === "cable") {
       // `side`: 1 or -1 for a cable or rod to one hand (x > 0 or x < 0) instead of the middle of both; `start`: where it starts,

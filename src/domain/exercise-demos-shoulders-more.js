@@ -17,7 +17,7 @@ const sideOf = ([x, y, z]) => [x, y, z];
 
 export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, levers }) => {
   const demos = {};
-  const ROWS = ["Upright_Barbell_Row", "Standing_Dumbbell_Upright_Row", "Dumbbell_One-Arm_Upright_Row", "apogee-wide-grip-upright-row", "Upright_Cable_Row", "apogee-rope-upright-row", "Upright_Row_-_With_Bands", "Smith_Machine_Upright_Row", "Smith_Machine_One-Arm_Upright_Row", "Cable_Rope_Rear-Delt_Rows"];
+  const ROWS = ["apogee-dumbbell-rear-delt-row", "Barbell_Rear_Delt_Row", "Low_Pulley_Row_To_Neck", "Upright_Barbell_Row", "Standing_Dumbbell_Upright_Row", "Dumbbell_One-Arm_Upright_Row", "apogee-wide-grip-upright-row", "Upright_Cable_Row", "apogee-rope-upright-row", "Upright_Row_-_With_Bands", "Smith_Machine_Upright_Row", "Smith_Machine_One-Arm_Upright_Row", "Cable_Rope_Rear-Delt_Rows"];
 
   // ---- bodies and benches ----
   const STAND = { pelvis: { at: [0, 1.03, -0.03], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 4, protract: 0,
@@ -98,8 +98,8 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
   })();
 
   // Arnold press: starts with the palms facing you, elbows in front, and turns the hands as it presses.
-  const arnold = (seated) => {
-    const d = press({ ...DB, seated, steps: [
+  const arnold = (seated, equipment = DB.equipment) => {
+    const d = press({ ...DB, equipment, seated, steps: [
       seated ? "Set a bench with an upright back pad and sit with your back against it, your feet flat on the floor. Hold the dumbbells in front of your chest with your palms facing you and your elbows in front of you."
         : "Stand tall with the dumbbells in front of your chest, your palms facing you and your elbows in front of you.",
       "Press up and turn your hands outwards as you go, so that your palms face forward when your arms are almost straight.",
@@ -564,11 +564,12 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
     { shape: "box", size: [0.08, 0.05, 1.85], at: [0, 0.025, 0.65], colour: "frame" },
     { shape: "box", size: [0.5, 0.32, 0.04], at: [0, 0.33, 0.7], colour: "frame" },
   ];
-  demos["Cable_Rope_Rear-Delt_Rows"] = raise({ from: { rel: [-0.1, -0.02, 0.62] }, to: { rel: [0.04, 0.1, 0.12] }, arc: false, body: CABLE_SEAT, shoulder: SH_ROW, stance: "seated",
-    grip: { bar: [0, 1, 0], palm: [-1, 0, 0] }, elbow: [0.5, -1, 0], farElbow: [1, 0.1, -0.5], equipment: [handleVertical(), ...[1, -1].map((side) => ({ shape: "cable", radius: 0.006, from: [0, SH_ROW[1], 1.35], on: "hands", side, colour: "steel" })),
-      ...tower({ z: 1.6, height: 1.7, pulley: SH_ROW[1], reach: 0.25 }), ...rowSeat],
+  const rearRow = ({ pulley = SH_ROW[1], to = { rel: [0.04, 0.1, 0.12] }, steps }) => raise({ from: { rel: [-0.1, -0.02, 0.62] }, to, arc: false, body: CABLE_SEAT, shoulder: SH_ROW, stance: "seated",
+    grip: { bar: [0, 1, 0], palm: [-1, 0, 0] }, elbow: [0.5, -1, 0], farElbow: [1, 0.1, -0.5], equipment: [handleVertical(), ...[1, -1].map((side) => ({ shape: "cable", radius: 0.006, from: [0, pulley, 1.35], on: "hands", side, colour: "steel" })),
+      ...tower({ z: 1.6, height: 1.7, pulley, reach: 0.25 }), ...rowSeat],
     farBody: { protract: -12, shrug: -2 }, effort: { chest: -1, neck: 2, head: 2 }, time: { out: 1.3, back: 1.9 }, view: { yaw: -122, tilt: 10, centre: [0, 0.8, 0.6], width: 2.6, height: 1.9 },
-    steps: ["Sit with your feet on the plate, your knees slightly bent, a rope attached to a cable at about chest height in your hands, palms facing each other, and your arms straight in front of you.",
+    steps });
+  demos["Cable_Rope_Rear-Delt_Rows"] = rearRow({ steps: ["Sit with your feet on the plate, your knees slightly bent, a rope attached to a cable at about chest height in your hands, palms facing each other, and your arms straight in front of you.",
       "Sit tall and keep your torso still.", "Pull the rope towards your upper chest or neck, with your elbows out wide and high, level with your shoulders, and pull your hands apart at the end.",
       "Squeeze your shoulder blades together, then let your arms straighten slowly. Don't rock back: the aim is the back of your shoulders, not your lower back.", "Use a lighter weight than for a normal row."] });
   function handleVertical() { return { shape: "tube", radius: 0.014, ends: [[0, -0.07, 0], [0, 0.07, 0]], on: "hand", colour: "steel" }; }
@@ -631,8 +632,8 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
   demos["apogee-one-arm-landmine-press"] = landminePress({ one: true });
 
   // ---- push presses: a quick dip of the knees, then the legs drive the bar up and the arms finish it ----
-  const pushPress = (base, steps, equipment, hands) => {
-    const d = press({ ...base, equipment, steps, time: { out: 1.0, back: 1.6 }, via: null,
+  const pushPress = (base, steps, equipment, hands, extra = {}) => {
+    const d = press({ ...base, equipment, steps, time: { out: 1.0, back: 1.6 }, via: null, ...extra,
       warning: "Use a rack, and keep the dip short and straight down: your torso stays upright. Don't lean back to finish the rep." });
     const dip = { pelvis: { at: [0, 0.91, -0.03], pitch: 0 }, hand: { at: [hands[0][0], hands[0][1] - 0.1, hands[0][2]] } };
     return { ...d, through: [[0.2, dip]], effort: { pelvis: { at: [0, -0.01, 0.03], pitch: -2 }, neck: -1, shrug: 5 } };
@@ -651,6 +652,235 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
     "Lower them to your shoulders and bend your knees to absorb them, then stand tall before the next rep.",
     "Keep your forearms upright, so that each dumbbell stays over its elbow.",
   ], [...dumbbell], DB.hands);
+
+  // ======== the last shoulder demos (2026-12-22): kettlebells, jerks, overhead raises, more raises and rear delt work ========
+  // ---- kettlebells: the handle in the hand, the bell hanging below it (or above it, bottoms-up) ----
+  // `shift` moves a part on a hand in world directions (x outwards from the figure's middle): the bell hangs below the handle.
+  const bell = (shift) => ({ shape: "tube", radius: 0.095, length: 0.11, on: "hand", shift, colour: "iron" });
+  const kbHandle = { shape: "tube", radius: 0.014, length: 0.13, on: "hand", colour: "steel" };
+  const KETTLEBELL = [kbHandle, bell([0.03, -0.14, -0.04])];
+  const KETTLEBELL_UP = [kbHandle, bell([0, 0.15, 0])];
+  const oneHand = (parts) => parts.map((part) => ({ ...part, only: "l" }));
+  const KB = { ...DB_NEUTRAL, equipment: KETTLEBELL };
+  const kbSteps = ({ seated, one, alt, what = "a kettlebell" }) => [
+    (seated ? "Sit with your back against an upright pad and your feet flat on the floor. " : "Stand with your feet about hip width apart. ") + (one ? "Clean " + what + " to the rack position, " : "Hold the kettlebells in the rack position, ") + "with the handle across your palm, the bell resting on the back of your forearm, your wrist straight and your elbow tucked in front of your side.",
+    "Squeeze the handle, brace your middle and keep your ribs down.",
+    alt ? "Press one kettlebell straight up until your arm is almost straight, while the other stays in the rack position."
+      : one ? "Press it straight up until your arm is almost straight. Keep your other arm still and don't lean to the side."
+        : "Press both kettlebells straight up until your arms are almost straight.",
+    "Keep your wrist straight and your forearm upright, so that the bell stays over your elbow and doesn't pull your wrist back.",
+    alt ? "Lower it under control to the rack position, then press the other. Each rep is one side." : "Lower it under control to the rack position" + (one ? "." : ", without the bells crashing onto your forearms."),
+    seated ? BACK_ON_PAD : NO_ARCH,
+  ];
+  demos["Two-Arm_Kettlebell_Military_Press"] = press({ ...KB, steps: kbSteps({}) });
+  demos["apogee-one-arm-kettlebell-press"] = press({ ...KB, equipment: oneHand(KETTLEBELL), other: oneArm(false), steps: kbSteps({ one: true }) });
+  demos["Kettlebell_Seated_Press"] = press({ ...KB, seated: true, equipment: oneHand(KETTLEBELL), other: oneArm(true), steps: kbSteps({ one: true, seated: true }) });
+  const altKb = () => {
+    const [low, high] = KB.hands, upElbow = [1, -0.4, 0.6], downElbow = [0.7, -0.4, 1], grip = { bar: [0, 0, 1], palm: [-1, 0, 0], free: true };
+    const d = press({ ...KB, steps: kbSteps({ alt: true }), time: { out: 1.5, back: 1.5 }, via: null,
+      other: { rest: { hand: { at: low, ...grip }, elbow: downElbow, upright: 1 }, far: { hand: { at: high, ...grip }, elbow: upElbow } } });
+    return { ...d, rest: { ...d.rest, shrug: 14, hand: { ...d.rest.hand, at: high }, elbow: upElbow }, far: { ...d.far, hand: { ...d.far.hand, at: low }, elbow: downElbow, shrug: 14, neck: 0 } };
+  };
+  demos["Alternating_Kettlebell_Press"] = altKb();
+  demos["Kettlebell_Seesaw_Press"] = altKb();
+  demos["See-Saw_Press_Alternating_Side_Press"] = altKb();
+  demos["Kettlebell_Arnold_Press"] = (() => {
+    const d = arnold(false, KETTLEBELL);
+    return { ...d, steps: [
+      "Stand tall with a kettlebell in each hand in front of your chest, held by the handle with your palms facing you and your elbows in front of you.",
+      "Press up and turn your hands outwards as you go, so that your palms face forward when your arms are almost straight.",
+      "Your elbows swing out to the sides just before the top. The kettlebells end over your shoulders.",
+      "Lower them under control, turning your palms back towards you as they come down in front of your chest.",
+      "Go smoothly and use less weight than for an ordinary press: the turn makes it harder. " + NO_ARCH] };
+  })();
+  demos["apogee-bottoms-up-kettlebell-press"] = (() => {
+    const d = press({ ...KB, equipment: oneHand(KETTLEBELL_UP), other: oneArm(false), steps: [
+      "Clean a kettlebell upside down, with the bell pointing up above your fist, and hold it in the rack position with your wrist straight and your elbow in front of your side.",
+      "Squeeze the handle hard and brace your middle. The bell is only stable while your wrist stays straight.",
+      "Press it straight up until your arm is almost straight, keeping the bell level over your forearm.",
+      "Lower it under control to the rack position. Use a light kettlebell: balancing it makes your grip and the small muscles around your shoulder work much harder.",
+      NO_ARCH],
+    warning: "Start much lighter than you think and keep the bell away from your head: if it tips, let go and step away." });
+    return d;
+  })();
+
+  // ---- push presses and jerks ----
+  const driveSteps = (what) => [
+    "Stand with your feet about hip width apart and " + what + " at your shoulders. Squeeze your buttocks and brace your middle.",
+    "Dip by bending your knees a little, straight down, keeping your torso upright and your heels on the floor.",
+    "Drive up hard through your legs and, as the weight leaves your shoulders, press it up with your arms until they are almost straight.",
+    "Let it come back to your shoulders and bend your knees to absorb it, then stand tall before the next rep.",
+    "Keep your forearms upright, and don't lean back to finish the rep.",
+  ];
+  demos["One-Arm_Kettlebell_Push_Press"] = pushPress(KB, driveSteps("a kettlebell in the rack position in one hand, your other arm still"), oneHand(KETTLEBELL), KB.hands, { other: oneArm(false) });
+  demos["Double_Kettlebell_Push_Press"] = pushPress(KB, driveSteps("a kettlebell in each hand in the rack position"), KETTLEBELL, KB.hands);
+  demos["Push_Press_-_Behind_the_Neck"] = pushPress(BEHIND, [
+    "Rest the bar on the back of your shoulders, just below your neck, with your hands wide and your elbows out to the sides under the bar, and your feet about hip width apart.",
+    "Only do this if you can take your arms back that far without pain or arching your back. If not, push press in front of your head instead.",
+    "Dip by bending your knees a little, straight down, then drive up hard through your legs and press the bar straight up over the back of your head.",
+    "Lower it to the back of your shoulders and bend your knees to absorb it. Don't go lower than that.",
+    "Keep your head still and your ribs down.",
+  ], [...longBar], BEHIND.hands, { warning: BEHIND_WARNING });
+  // A jerk: dip, drive, then a second quick bend of the knees under the weight to catch it with the arms locked out, then stand up.
+  const jerk = (base, steps, equipment, hands, extra = {}) => {
+    const d = pushPress(base, steps, equipment, hands, extra);
+    const [x, y, z] = hands[1];
+    return { ...d, time: { out: 1.2, back: 1.8 }, through: [d.through[0], [0.68, { pelvis: { at: [0, 0.93, -0.03], pitch: 0 }, hand: { at: [x, y - 0.16, z] } }]],
+      warning: "Use a rack or a platform where you can drop the weight safely, and learn the dip and catch with a light load first." };
+  };
+  const jerkSteps = (what) => [
+    "Stand with your feet about hip width apart and " + what + " at your shoulders. Squeeze your buttocks and brace your middle.",
+    "Dip by bending your knees a little, straight down, keeping your torso upright.",
+    "Drive up hard through your legs so that the weight leaves your shoulders.",
+    "As it rises, bend your knees again quickly and push yourself under it, to catch it with your arms locked out overhead.",
+    "Stand up fully with the weight overhead, then lower it to your shoulders and bend your knees to absorb it. The legs do the work: the arms only lock out.",
+  ];
+  demos.Power_Jerk = jerk(BAR, jerkSteps("the bar"), [...longBar], BAR.hands);
+  demos["Two-Arm_Kettlebell_Jerk"] = jerk(KB, jerkSteps("a kettlebell in each hand in the rack position"), KETTLEBELL, KB.hands);
+  demos["Double_Kettlebell_Jerk"] = jerk(KB, jerkSteps("a kettlebell in each hand in the rack position"), KETTLEBELL, KB.hands);
+  demos["One-Arm_Kettlebell_Jerk"] = jerk(KB, jerkSteps("a kettlebell in the rack position in one hand, your other arm still"), oneHand(KETTLEBELL), KB.hands, { other: oneArm(false) });
+
+  // ---- front raises that go overhead: the arms swing forward about the shoulders until they are by the ears ----
+  const OVER = { ...front, to: [0, 0.85, 0.4], farGrip: { bar: [1, 0, 0], palm: [0, 0.3, 1] }, farElbow: [0.3, -0.2, -1], through: [[0.5, { hand: { bar: [1, 0, 0], palm: [0, -1, 0] } }]], time: { out: 1.7, back: 2.2 } };
+  const overSteps = (what, one) => [
+    "Stand tall with " + what + " in front of your thighs, palms facing your thighs, and a slight bend in your elbows.",
+    "Brace your middle and keep your ribs down.",
+    "Raise your arms straight in front of you and keep going up past eye level, until they point up and a little forward of your ears, with your palms facing forward.",
+    "Don't arch your lower back to get the weight up. If you can't get your arms overhead without it, use less weight.",
+    "Lower them under control by the same path. Your arms stay almost straight all the time.",
+  ];
+  demos["Standing_Dumbbell_Straight-Arm_Front_Delt_Raise_Above_Head"] = raise({ ...OVER, equipment: [...dumbbell], steps: overSteps("a dumbbell in each hand") });
+  demos["Standing_Front_Barbell_Raise_Over_Head"] = raise({ ...OVER, equipment: [...longBar], steps: overSteps("a barbell held with an overhand grip, hands shoulder width apart,") });
+
+  // ---- lateral raises: bands, a plate, a kettlebell, and a machine for one arm ----
+  demos["Lateral_Raise_-_With_Bands"] = raise({ ...lat, equipment: [...[1, -1].map((side) => ({ shape: "cable", radius: 0.008, from: [side * 0.13, 0.03, -0.05], on: "hands", side, colour: "frame" })), handleOn],
+    steps: lateralSteps({ extra: "Stand on the middle of a resistance band with your feet about hip width apart, and hold an end in each hand. The band gets harder the higher you go. " + NO_SWING }) });
+  demos["apogee-kettlebell-lateral-raise"] = raise({ ...lat, equipment: oneHand(KETTLEBELL), other: oneArm(false), steps: lateralSteps({ one: true }).map((x, i) => i === 0 ? "Stand tall with a kettlebell in one hand at your side, held by the handle with your palm facing in, with a slight bend in your elbow." : x) });
+  demos["apogee-plate-lateral-raise"] = raise({ ...lat, equipment: oneHand([{ shape: "tube", radius: 0.2, ends: [[-0.015, -0.2, 0], [0.015, -0.2, 0]], on: "hand", colour: "iron" }, { shape: "tube", radius: 0.014, length: 0.1, on: "hand", colour: "steel" }]), other: oneArm(false),
+    steps: lateralSteps({ one: true }).map((x, i) => i === 0 ? "Stand tall with a weight plate in one hand at your side, held by its edge between your fingers and thumb, palm facing in, with a slight bend in your elbow." : x) });
+  demos["apogee-one-arm-machine-lateral-raise"] = (() => {
+    const d = demos["apogee-machine-lateral-raise"];
+    return { ...d, rest: { ...d.rest, other: oneArm(true).rest }, far: { ...d.far, other: oneArm(true).far }, equipment: d.equipment.map((p) => p.on === "hand" ? { ...p, only: "l" } : p),
+      steps: ["Sit upright with your back against the pad and your feet flat on the floor. Set the seat so that your shoulder is level with the machine's turning point.",
+        "Rest one forearm against the pad with your elbow bent about 90 degrees and let your arm hang at your side. Your other arm stays still.",
+        "Raise your elbow out to the side until your upper arm is level with your shoulder. Don't shrug.", "Lower it slowly until your arm is at your side again, then change sides.", "The machine takes the balance away, so your side delt does the work."] };
+  })();
+  demos["Alternating_Deltoid_Raise"] = (() => {
+    const d = demos["apogee-alternating-dumbbell-front-raise"];
+    return { ...d, steps: d.steps };
+  })();
+
+  // ---- rear delts: more of the bent-over, chest-supported and cable variants ----
+  const headOf = (body) => solvePose({ elbow: [0, -1, 0], foot: { at: [0.13, 0.105, 0] }, knee: [0, 0, 1], ...body, hand: { at: [0.3, 1, 0.1], bar: [1, 0, 0], palm: [0, 0, 1] } }).bones.head.to;
+  const bandFromFeet = (x, z) => [1, -1].map((side) => ({ shape: "cable", radius: 0.008, from: [side * x, 0.03, z], on: "hands", side, colour: "frame" }));
+  demos["Back_Flyes_-_With_Bands"] = bentRear({ equipment: [...bandFromFeet(0.27, -0.06), handleOn], steps: rearSteps({ how: "Stand on the middle of a resistance band with your feet about hip width apart, holding an end in each hand. Bend your knees a little and push your hips back until your torso is leaning forward about 45 degrees.", what: "your hands" }) });
+  demos.Bent_Over_Dumbbell_Rear_Delt_Raise_With_Head_On_Bench = (() => {
+    const head = headOf(BENT);
+    const d = bentRear({ equipment: [...dumbbell, { shape: "box", size: [0.34, 0.1, 0.5], at: [0, head[1] - 0.2, head[2] + 0.15], colour: "pad" }, { shape: "box", size: [0.07, head[1] - 0.25, 0.07], at: [0, (head[1] - 0.25) / 2, head[2] + 0.15], colour: "frame" }, { shape: "box", size: [0.5, 0.05, 0.07], at: [0, 0.025, head[2] + 0.15], colour: "frame" }],
+      steps: rearSteps({ how: "Stand with your feet about hip width apart, a dumbbell in each hand, and bend forward from your hips until your forehead rests on a bench set in front of you. Your torso leans forward about 45 degrees.", what: "them" }) });
+    return d;
+  })();
+  // Chest-supported on an upright-ish bench (about 40 degrees), face down: the arms hang in front of the pad.
+  const PRONE = { pelvis: { at: [0, 0.85, -0.2], pitch: 55 }, spine: 0, chest: -3, neck: -12, head: -6, shrug: 2, protract: 12, foot: { at: [0.3, 0.195, -0.72], turn: 8, pitch: 40 }, knee: [0.2, -0.3, 1] };
+  const proneBench = [
+    { shape: "box", size: [0.26, 0.07, 0.92], at: [0, 0.75, 0.05], pitch: -37, colour: "pad" },
+    { shape: "box", size: [0.07, 0.05, 0.84], at: [0, 0.7, 0.09], pitch: -37, colour: "frame" },
+    { shape: "box", size: [0.24, 0.07, 0.26], at: [0, 0.44, -0.46], colour: "pad" },
+    { shape: "tube", radius: 0.025, ends: [[0, 0.05, 0.36], [0, 0.78, 0.25]], colour: "frame" },
+    { shape: "box", size: [0.06, 0.38, 0.06], at: [0, 0.21, -0.42], colour: "frame" },
+    { shape: "box", size: [0.07, 0.05, 0.85], at: [0, 0.045, -0.03], colour: "frame" },
+    ...[0.36, -0.42].map((z) => ({ shape: "box", size: [0.4, 0.04, 0.07], at: [0, 0.02, z], colour: "frame" })),
+  ];
+  // the arm that does not work hangs straight down from its shoulder (as the other hand's own side: x > 0)
+  const hangOther = (sh) => { const hand = { at: [sh[0], sh[1] - 0.64, sh[2]], bar: [0, 0, 1], palm: [-1, 0, 0] }; return { rest: { hand, elbow: [0, -1, 0], grip: 0.5 }, far: { hand, elbow: [0, -1, 0] } }; };
+  const proneRaise = ({ equipment, ...o }) => raise({ from: [0, -1, 0], to: [1, 0.05, -0.1], grip: REAR_HANG, farGrip: REAR_OUT, elbow: [0.3, 0, -1], farElbow: [0.2, 1, -0.4], body: PRONE, shoulder: shoulderOf(PRONE), stance: "supported", tilt: 12,
+    equipment: [...equipment, ...proneBench], effort: { chest: -1.5, neck: -1, head: 2, shrug: 1 }, view: { yaw: -112, tilt: 12, centre: [0, 0.75, -0.12], width: 2.3, height: 2.0 }, ...o });
+  const proneSteps = (what, extra) => [
+    "Set a bench to about 35 to 45 degrees and lie face down on it, with your chest against the pad and your toes on the floor, holding " + what + ".",
+    "Let your arms hang straight down, palms facing each other, with a slight bend in your elbows.",
+    "Raise your arms out to the sides, with your elbows leading, until your upper arms are level with your back.",
+    "Squeeze your shoulder blades together lightly at the top, without shrugging.",
+    extra ?? "Lower them under control. Keep your chest on the pad: use a light weight, since the rear delts are small and the swing is easy to cheat.",
+  ];
+  demos.Reverse_Flyes = proneRaise({ equipment: [...dumbbell], steps: proneSteps("a dumbbell in each hand") });
+  demos.Reverse_Flyes_With_External_Rotation = proneRaise({ equipment: [...dumbbell], farGrip: { bar: [0, 0.6, 0.8], palm: [0, 0.3, 1] },
+    steps: proneSteps("a dumbbell in each hand", "Lower them under control and turn your hands back so that your palms face each other again. Keep your chest on the pad.").map((x, i) => i === 2 ? "Raise your arms out to the sides, with your elbows leading, and turn your thumbs up and back as you go, so that your palms face forward at the top." : x) });
+  demos.Dumbbell_Lying_Rear_Lateral_Raise = proneRaise({ equipment: [...dumbbell], steps: proneSteps("a dumbbell in each hand") });
+  demos["Dumbbell_Lying_One-Arm_Rear_Lateral_Raise"] = proneRaise({ equipment: oneHand(dumbbell), steps: proneSteps("a dumbbell in one hand, your other arm hanging still").map((x, i) => i === 4 ? "Lower it under control, then change sides. Keep your chest on the pad." : x),
+    other: hangOther(shoulderOf(PRONE)) });
+
+  // Cable rear delt flies: low towers at the sides, the cables cross under the body (one-arm: one tower).
+  demos["apogee-incline-cable-rear-delt-fly"] = proneRaise({ equipment: [handleOn, ...sideTower(1), ...sideTower(-1), crossCable(1), crossCable(-1)],
+    steps: ["Set a bench to about 35 to 45 degrees and put a low pulley on each side of it. Lie face down on the bench with your chest against the pad, and take the handle from the opposite pulley in each hand, so that the cables cross under you.",
+      "Let your arms hang with a slight bend in your elbows and your palms facing each other.",
+      "Raise your arms out to the sides, with your elbows leading, until your upper arms are level with your back.",
+      "Squeeze your shoulder blades together lightly at the top, without shrugging.", "Lower them under control, so that the cables keep the tension on. Use a light weight."] });
+  const bentOne = (o) => bentRear({ equipment: [handleOn, ...sideTower(-1), crossCable(1)], other: hangOther(shoulderOf(BENT)), ...o });
+  const oneRearSteps = (how) => [how, "Let your arm hang straight down with a slight bend in your elbow, your palm facing in, and the cable crossing your body from the opposite pulley.",
+    "Raise your arm out to the side, with your elbow leading, until your upper arm is level with your back, and squeeze your shoulder blade lightly at the top.", "Lower it under control, so that the cable keeps the tension on. Finish one side before you swap, and use a light weight.", "Keep your back flat and your torso still."];
+  demos["apogee-one-arm-bent-over-cable-reverse-fly"] = bentOne({ steps: oneRearSteps("Stand sideways to a low pulley, with the handle in the hand that is farther from it. Bend your knees a little and push your hips back until your torso is leaning forward about 45 degrees.") });
+  demos["apogee-one-arm-cable-rear-delt-fly"] = bentOne({ steps: oneRearSteps("Stand sideways to a low pulley, with the handle in the hand that is farther from it. Bend your knees a little and push your hips back until your torso is leaning forward about 45 degrees.") });
+
+  // Rear delt rows: bent over, the elbows go out wide and up to the level of the back, the hands under them.
+  const rearRowBent = ({ x, from, equipment, steps }) => bentRear({ from, to: { rel: [x, -0.32, 0.08] }, arc: false, farGrip: REAR_HANG, farElbow: [1, 0, -0.3], equipment, steps, time: { out: 1.4, back: 1.9 } });
+  const rowSteps = (what, wide) => [
+    "Stand with your feet about hip width apart, " + what + ", with an overhand grip " + wide + ". Bend your knees a little and push your hips back until your torso is leaning forward about 45 degrees, with your back flat.",
+    "Let your arms hang straight down, then pull your elbows out to the sides and up, not back towards your hips.",
+    "Stop when your elbows are level with your back and your hands are under them, and squeeze your shoulder blades together.",
+    "Lower it under control until your arms are straight. Keep your torso still: the aim is the back of your shoulders, so use a lighter weight than for a normal row.",
+  ];
+  demos["apogee-dumbbell-rear-delt-row"] = rearRowBent({ x: 0.32, from: [0.15, -1, 0], equipment: [...dumbbell], steps: rowSteps("a dumbbell in each hand", "and your palms facing back") });
+  demos["Barbell_Rear_Delt_Row"] = rearRowBent({ x: 0.45, from: [0.5, -1, 0], equipment: [...longBar], steps: rowSteps("a barbell", "wider than your shoulders") });
+  demos["Low_Pulley_Row_To_Neck"] = rearRow({ pulley: 0.3, to: { rel: [0.04, 0.1, 0.12] }, steps: ["Sit with your feet on the plate and your knees slightly bent, holding a rope attached to a low pulley with your palms facing each other, and your arms straight in front of you.",
+    "Sit tall and keep your torso still.", "Pull the rope towards your neck, with your elbows out wide and high, level with your shoulders, and pull your hands apart at the end.",
+    "Squeeze your shoulder blades together, then let your arms straighten slowly. Don't rock back: the aim is the back of your shoulders, not your lower back.", "Use a lighter weight than for a normal row."] });
+
+  // Band face pull: the band is tied at about the height of your face.
+  demos["apogee-band-face-pull"] = (() => {
+    const d = demos.Face_Pull;
+    return { ...d, equipment: [...faceRope, { shape: "tube", radius: 0.03, ends: [[0, 0.3, 1.1], [0, 2.1, 1.1]], colour: "frame" },
+      ...[1, -1].map((side) => ({ shape: "cable", radius: 0.008, from: [0, 1.7, 1.1], on: "hands", side, colour: "frame" }))],
+    steps: faceSteps("Tie a resistance band to a post or a rack at about the height of your face. Stand facing it with your feet about hip width apart and step back until the band is tight.") };
+  })();
+
+  // ---- Y raises: the arms go up and out in a Y ----
+  demos["apogee-incline-dumbbell-y-raise"] = proneRaise({ to: [0.55, 0.5, 0.75], farGrip: { bar: [0, 0, 1], palm: [-1, 0.1, 0] }, farElbow: [0.5, 0.1, -0.2], reach: 0.66, equipment: [...dumbbell],
+    steps: ["Set a bench to about 35 to 45 degrees and lie face down on it, with your chest against the pad and your toes on the floor, holding a dumbbell in each hand.",
+      "Let your arms hang straight down, palms facing each other, with a slight bend in your elbows.",
+      "Raise your arms forward and out, with your thumbs up, until they make a Y in line with your body. Don't shrug.",
+      "Lower them under control. Use a very light weight: this works the lower traps and the back of your shoulders, which are small and tire quickly."] });
+
+
+  // Chest-supported lateral raise: the same bench, the arms go out to the sides a little in front of the body.
+  demos["apogee-chest-supported-lateral-raise"] = proneRaise({ to: [1, 0.05, 0.3], equipment: [...dumbbell],
+    steps: ["Set a bench to about 35 to 45 degrees and lie face down on it, with your chest against the pad and your toes on the floor, holding a dumbbell in each hand.",
+      "Let your arms hang straight down, palms facing each other, with a slight bend in your elbows.",
+      "Raise your arms out to the sides, a little in front of your body, leading with your elbows, until your hands are level with your back. Don't shrug.",
+      "Lower them under control. The pad takes your balance and your swing away, so your side delts do all the work: use a light weight."] });
+
+  // Cable Y raise: two low pulleys, the cables cross in front of the thighs and the arms go up and out in a Y.
+  demos["apogee-cable-y-raise"] = raise({ from: [-0.15, -1, 0.3], to: [0.4, 0.8, 0.35], reach: 0.6, grip: { bar: [0, 0, 1], palm: [-1, 0, 0] }, farGrip: { bar: [1, 0, 0.3], palm: [-0.3, 0.3, 1] }, farElbow: [0.6, -0.3, 0],
+    equipment: [handleOn, ...sideTower(1), ...sideTower(-1), crossCable(1), crossCable(-1)],
+    steps: ["Stand between two cable towers with the pulleys low. Take the handle from the opposite tower in each hand, so that the cables cross in front of your thighs.",
+      "Keep a slight bend in your elbows and your thumbs pointing forward and up, and brace your middle.",
+      "Raise your arms forward and out, in a Y, until they point up at about 30 degrees from your ears. Don't shrug and don't lean back.",
+      "Lower them under control, so that the cables keep the tension on. Use a light weight: this works the lower traps and the back of your shoulders.", NO_SWING] });
+
+  // Pin press: the bar starts from pins in a rack, at about the height of the forehead, so there is no help from the legs or a bounce.
+  demos["apogee-pin-press-overhead"] = (() => {
+    const pins = [1, -1].flatMap((side) => [
+      { shape: "box", size: [0.07, 2.3, 0.07], at: [side * 0.62, 1.15, -0.1], colour: "frame" },
+      { shape: "box", size: [0.25, 0.04, 0.12], at: [side * 0.56, 1.74, 0.0], colour: "frame" },
+      { shape: "box", size: [0.07, 0.05, 0.9], at: [side * 0.62, 0.025, 0.25], colour: "frame" },
+    ]);
+    return press({ hands: [[0.39, 1.82, 0.14], [0.39, 2.3, -0.05]], restElbow: [0.6, -1, 0.5], equipment: [...longBar, ...pins], time: { out: 1.8, back: 1.5 },
+      steps: ["Set the pins in a rack so that the bar rests at about the height of your forehead, and stand with your feet about hip width apart and your hands a little wider than your shoulders. Start with the bar on the pins, not in your hands.",
+        "Brace your middle and keep your ribs down. Keep your forearms upright.",
+        "Press the bar straight up, moving your head back a little so the bar passes your face, until your arms are almost straight.",
+        "Lower it under control back onto the pins and let it rest there for a moment before the next rep. Don't bounce it: the pause is what takes the help away.",
+        "Start lighter than your normal press, because the lowest part is the hardest."],
+      warning: "Set the pins and safety bars so that the bar can always be put down, and keep your ribs down: don't arch your back to start a rep." });
+  })();
 
   // John's rule: every exercise called a row gets lifting straps on the figure and the tag (upright rows and rear delt rows too).
   for (const id of ROWS) {
