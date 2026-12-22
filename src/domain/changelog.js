@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.86",
+    date: "2026-12-22",
+    lines: [
+      "Leg extension demos: your thighs now stay on the seat through the whole rep, and your calves no longer pass through its front edge.",
+    ],
+  },
+  {
     version: "0.85",
     date: "2026-12-22",
     lines: [
