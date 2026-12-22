@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.35",
+    date: "2026-12-22",
+    lines: [
+      "Seven more 3D demos, for lunges and single-leg work: Dumbbell Lunge, Reverse Lunge, Walking Lunge, Barbell Lunge, Step-Up, Pistol Squat and Smith Machine Split Squat.",
+      "The Leg Press, Hack Squat and Belt Squat are redrawn after photos of the real machines: a flatter seat back, a steeper foot plate on the hack squat, and handles in front on the belt squat.",
+    ],
+  },
+  {
     version: "0.34",
     date: "2026-12-22",
     lines: [

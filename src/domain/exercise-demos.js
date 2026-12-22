@@ -8,6 +8,7 @@
 // (a curl about the elbows, a push-up about the toes): on a straight line between its ends the arm would fold on the way.
 // `sway` does for the body what `via` does for the hands: what a trunk does on the way, such as leaning back a little to let
 // the bar pass the face. `lowers: true` when the way out lets the weight down (for the timing and the breathing).
+// `step: { side, at, lift }` makes one foot ("l": x > 0, "r": its `other`) lift by `lift` and land after `at` of the way, as in a lunge.
 // `stance` and `effort` are for src/domain/demo-motion.js, which makes the figure move like a person: how it is held up, and
 // what the body does at the hardest part of the drive. `rides: true`: what the hands hold moves along with the body.
 // Everything not named in `far` stays as in `rest`. What one side does differently is in `other` (body-rig.js); `rest`
@@ -1207,12 +1208,18 @@ function around(centre, a, b, k) {
 
 // The pose `k` of the way from rest to far, for solvePose.
 export function demoPose(demo, k) {
-  const { rest, far, via, arc, sway } = demo;
+  const { rest, far, via, arc, sway, step } = demo;
   const pose = between(rest, far, k);
   if (arc?.pelvis !== undefined) pose.pelvis.at = around(arc.pelvis, rest.pelvis.at, far.pelvis.at, k);
   if (arc?.hand !== undefined) {
     pose.hand.at = around(arc.hand, rest.hand.at, far.hand.at, k);
     for (const way of ["bar", "palm"]) pose.hand[way] = around([0, 0, 0], rest.hand[way], far.hand[way], k);
+  }
+  if (step !== undefined) { // a foot that steps: it lifts and lands by `at` of the way, then stays put while the body goes on
+    const { side = "l", at = 0.5, lift = 0.1 } = step, j = Math.min(1, k / at), ease = j * j * (3 - 2 * j);
+    const [from, to] = side === "l" ? [rest.foot, far.foot] : [rest.other.foot, far.other.foot];
+    const foot = { ...(side === "l" ? pose.foot : pose.other.foot), at: add(add(from.at, scale(sub(to.at, from.at), ease)), [0, lift * Math.sin(Math.PI * j), 0]) };
+    if (side === "l") pose.foot = foot; else pose.other = { ...pose.other, foot };
   }
   if (arc?.foot !== undefined) pose.foot.at = around(arc.foot, rest.foot.at, far.foot.at, k); // a leg that swings about the knee
   const middle = 4 * k * (1 - k);
