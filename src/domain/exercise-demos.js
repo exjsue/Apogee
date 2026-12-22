@@ -13,17 +13,21 @@
 // Everything not named in `far` stays as in `rest`. What one side does differently is in `other` (body-rig.js); `rest`
 // must name it for `far` to change it.
 //
-// Equipment is a list of simple shapes: { shape: "box" | "tube", size, at, colour } where a tube lies along x unless
-// `axis` says otherwise. `on` ties it to something that moves: "hands" (the middle between both hands), "hand" (one in
-// each hand, along what it holds; `only: "l"` or "r" for one hand alone), "chest" (moves with the ribcage, placed at
-// rest) or "stack" (rises as the hands draw the cable out). Nothing named: it stands still. { shape: "straps" } is a pair of lifting straps, on the wrists and round the bar:
-// John wants them on the back exercises that are held by a bar or handle. Their written step says that they are optional.
+// Equipment is a list of simple shapes: { shape: "box" | "tube", size, at, colour } where a tube lies along x. `turn` tilts
+// it in the plane of x and y, `pitch` then tips it about x (degrees). A tube can have `ends` instead: the two points that it
+// runs between. `on` ties it to something that moves: "hands" (the middle between both hands), "hand" (one in each hand,
+// along what it holds), "chest" (moves with the ribcage, placed at rest), "stack" (rises as the hands draw the cable out) or
+// "lever" (placed at rest, turns about `pivot`, [y, z], as far as the hands go round it: their path must be an `arc` about
+// that same point). Nothing named: it stands still. { shape: "straps" } is a pair of lifting straps, on the wrists and
+// round the bar: John wants them on the back exercises that are held by a bar or handle. What is in the hands, straps too,
+// can be for one hand alone: `only: "l"` or "r".
 //
 // Form: each exercise is researched before its demo is built, and shows the best form found, with John's own choice first
 // where sources differ. The findings and their sources are in the Hypertrophy Evidence Reference, "Exercise form".
 //
-// `strapsRecommended`: shows the tag "Lifting straps recommended"; only where the evidence says grip ends the set early (Romanian deadlifts),
-// and then the demo must wear straps. Elsewhere the steps call them optional.
+// `strapsRecommended`: shows the tag "Lifting straps recommended". On every row and pulldown, because John chose so
+// (2026-12-22; no study shows that straps help there), and on the Romanian deadlifts, where studies on deadlifts back it.
+// The figure must wear straps then, and a step recommends them. Elsewhere (pull-ups, chin-ups) the steps call them optional.
 //
 // `warning`: one or two short sentences in a box above the steps, only for free-weight lifts where a mistake or a failed
 // rep can hurt you (not every exercise, or nobody reads them). Researched like the form.
@@ -49,6 +53,89 @@ const tower = ({ z, height, pulley, reach }) => [
   ...Array.from({ length: 5 }, (_, i) => ({ shape: "box", size: [0.3, 0.045, 0.12], at: [0, 0.3 + i * 0.05, z], on: "stack", colour: "iron" })),
   ...Array.from({ length: 4 }, (_, i) => ({ shape: "box", size: [0.3, 0.045, 0.12], at: [0, 0.075 + i * 0.05, z], colour: "iron" })),
 ];
+
+// A bench with its back up at `angle` degrees: `seat` and the hinge are at the height of a flat bench.
+const inclineBench = (angle) => {
+  const [up, along] = [Math.sin(angle * Math.PI / 180), Math.cos(angle * Math.PI / 180)];
+  const back = (s, below) => [0, 0.5 + s * up - below * along, -0.09 - s * along - below * up]; // `s` along the pad, `below` its top
+  return [
+    { shape: "box", size: [0.3, 0.07, 0.3], at: [0, 0.463, 0.07], colour: "pad" },
+    { shape: "box", size: [0.3, 0.07, 0.94], at: back(0.48, 0.037), pitch: angle, colour: "pad" },
+    { shape: "box", size: [0.07, 0.05, 0.86], at: back(0.48, 0.095), pitch: angle, colour: "frame" },
+    { shape: "tube", radius: 0.025, ends: [[0, 0.06, -0.62], back(0.66, 0.1)], colour: "frame" },
+    { shape: "box", size: [0.06, 0.38, 0.06], at: [0, 0.22, 0.12], colour: "frame" },
+    { shape: "box", size: [0.07, 0.05, 0.8], at: [0, 0.045, -0.26], colour: "frame" },
+    ...[0.12, -0.64].map((z) => ({ shape: "box", size: [0.46, 0.04, 0.07], at: [0, 0.02, z], colour: "frame" })),
+  ];
+};
+// Vertical rails for a bar that only goes up and down, and the frame that holds them, `off` in front of them or behind.
+const smithRails = (z, off = -0.12) => [
+  ...both({ shape: "tube", radius: 0.014, length: 2.1, at: [0.62, 1.08, z], turn: 90, colour: "steel" }),
+  ...both({ shape: "box", size: [0.07, 2.2, 0.07], at: [0.62, 1.1, z + off], colour: "frame" }),
+  ...both({ shape: "box", size: [0.07, 0.05, 1.1], at: [0.62, 0.025, z], colour: "frame" }),
+  ...both({ shape: "box", size: [0.07, 0.05, 0.2], at: [0.62, 2.15, z + off / 2], colour: "frame" }),
+  { shape: "box", size: [1.31, 0.07, 0.07], at: [0, 2.17, z + off], colour: "frame" },
+];
+const longBar = [
+  { shape: "tube", radius: 0.015, length: 2.2, on: "hands", colour: "steel" },
+  ...both({ shape: "tube", radius: 0.22, length: 0.05, at: [0.8, 0, 0], on: "hands", colour: "iron" }),
+  ...both({ shape: "tube", radius: 0.17, length: 0.04, at: [0.85, 0, 0], on: "hands", colour: "iron" }),
+];
+// The two levers of a plate-loaded machine, one per hand, from their pivot to a handle at `hand` (the rest pose's hand).
+// `grip`: "upright" (the handle runs along the lever) or "level" (from side to side). `plates`: where on the lever's own
+// plane the weights hang, [y, z] from the pivot; they rise as the hands do their work.
+const levers = ({ pivot, hand: [x, y, z], grip, plates }) => {
+  const on = { on: "lever", pivot }, far = Math.hypot(y - pivot[0], z - pivot[1]), way = [0, (y - pivot[0]) / far, (z - pivot[1]) / far];
+  const side = x + (grip === "upright" ? 0.07 : 0.1), foot = [side, ...pivot];
+  const by = (out, along) => [out, y + along * way[1], z + along * way[2]];
+  const weights = [side, pivot[0] + plates[0], pivot[1] + plates[1]];
+  const parts = [
+    { shape: "tube", radius: 0.022, ends: [foot, by(side, grip === "upright" ? -0.09 : 0)], colour: "frame", ...on },
+    ...(grip === "upright" ? [
+      { shape: "tube", radius: 0.015, ends: [by(x, -0.09), by(x, 0.075)], colour: "steel", ...on },
+      { shape: "tube", radius: 0.016, ends: [by(x - 0.015, -0.09), by(side + 0.02, -0.09)], colour: "frame", ...on },
+    ] : [{ shape: "tube", radius: 0.015, ends: [by(x - 0.075, 0), by(side + 0.02, 0)], colour: "steel", ...on }]),
+    { shape: "tube", radius: 0.022, ends: [foot, weights], colour: "frame", ...on },
+    { shape: "tube", radius: 0.16, ends: [add(weights, [0.03, 0, 0]), add(weights, [0.11, 0, 0])], colour: "iron", ...on },
+    { shape: "tube", radius: 0.02, ends: [weights, add(weights, [0.16, 0, 0])], colour: "steel", ...on },
+    { shape: "tube", radius: 0.035, ends: [add(foot, [-0.035, 0, 0]), add(foot, [0.06, 0, 0])], colour: "steel" },
+  ];
+  const across = ([a, b, c]) => [-a, b, c];
+  return [...parts, ...parts.map((part) => ({ ...part, ends: part.ends.map(across) }))];
+};
+// The seat, chest pad and frame of a rowing machine whose levers turn at `pivot`, `side` from the middle.
+const rowSeat = ({ pivot: [y, z], side }) => [
+  { shape: "box", size: [0.36, 0.07, 0.36], at: [0, 0.455, -0.03], colour: "pad" },
+  { shape: "box", size: [0.07, 0.42, 0.07], at: [0, 0.21, -0.03], colour: "frame" },
+  { shape: "box", size: [0.24, 0.36, 0.06], at: [0, 1.0, 0.235], colour: "pad" },
+  { shape: "box", size: [0.06, 0.06, 0.1], at: [0, 0.98, 0.3], colour: "frame" },
+  { shape: "box", size: [0.05, 1.02, 0.05], at: [0, 0.51, 0.345], colour: "frame" },
+  { shape: "box", size: [0.07, 0.05, 0.7], at: [0, 0.025, 0.03], colour: "frame" },
+  { shape: "box", size: [2 * side + 0.06, 0.05, 0.07], at: [0, 0.025, -0.3], colour: "frame" },
+  ...both({ shape: "box", size: [0.06, 0.05, z + 0.4], at: [side, 0.025, (z - 0.2) / 2], colour: "frame" }),
+  ...both({ shape: "box", size: [0.05, y, 0.07], at: [side, y / 2, z], colour: "frame" }),
+];
+// How the body sits on it.
+const ROW_SEAT = {
+  pelvis: { at: [0, 0.6, 0], pitch: 4 }, spine: 0, chest: 0, neck: -3, head: -1,
+  foot: { at: [0.17, 0.105, 0.42], turn: 10 }, knee: [0.15, 1, 0.4],
+};
+
+// A bar with one end held to the floor behind the body, its plates in front, and a close-grip handle under it.
+const LANDMINE = [0.03, -1.6]; // where it turns
+const landmine = (() => {
+  const on = { on: "lever", pivot: LANDMINE }, far = Math.hypot(0.43, 1.731), at = (s, x = 0, up = 0) => [x, 0.03 + s * 0.43 / far + up, -1.6 + s * 1.731 / far];
+  return [
+    { shape: "tube", radius: 0.015, ends: [at(0.03), at(2.08)], colour: "steel", ...on },
+    { shape: "tube", radius: 0.026, ends: [at(2.07), at(2.44)], colour: "steel", ...on },
+    { shape: "tube", radius: 0.14, ends: [at(2.12), at(2.17)], colour: "iron", ...on },
+    { shape: "tube", radius: 0.14, ends: [at(2.18), at(2.23)], colour: "iron", ...on },
+    ...[0.075, -0.075].map((x) => ({ shape: "tube", radius: 0.014, ends: [at(far - 0.07, x), at(far + 0.08, x)], colour: "steel", ...on })),
+    { shape: "tube", radius: 0.012, ends: [at(far + 0.08, -0.085), at(far + 0.08, 0.085)], colour: "steel", ...on },
+    { shape: "box", size: [0.3, 0.03, 0.3], at: [0, 0.015, -1.6], colour: "frame" },
+    { shape: "tube", radius: 0.035, ends: [[-0.05, 0.05, -1.6], [0.05, 0.05, -1.6]], colour: "frame" },
+  ];
+})();
 
 export const DEMOS = Object.freeze({
   Dumbbell_Bench_Press: {
@@ -153,8 +240,9 @@ export const DEMOS = Object.freeze({
       "Pull your elbows down towards your sides, keeping them under your hands.",
       "Stop when the bar is level with your chin, or your neck at the lowest. Always bring it down in front of you, never behind your neck.",
       "Let the bar rise slowly until your arms are straight and you feel the stretch along your sides.",
-      "Lifting straps, as shown, are optional. Use them if your grip gives out before your back does.",
+      "Lifting straps, as shown, are recommended here, so that your grip doesn't give out before your back does. You can do it without them.",
     ],
+    strapsRecommended: true,
   },
   "seed-barbell-bench-press": {
     rest: {
@@ -543,6 +631,124 @@ export const DEMOS = Object.freeze({
     ],
     warning: "Use a spotter, or safety bars just below chest height. Keep your thumbs around the bar.",
   },
+  "seed-incline-dumbbell-press": {
+    rest: {
+      pelvis: { at: [0, 0.63, -0.05], pitch: -60 }, spine: -5, chest: -5, neck: 10, head: 4, shrug: -4, protract: -8,
+      hand: { at: [0.215, 1.495, -0.487], bar: [-1, 0, 0.12], palm: [0.12, 0, 1], free: true }, upright: 1, elbow: [0.9, -0.25, 0.45],
+      foot: { at: [0.23, 0.105, 0.36], turn: 14 }, knee: [0.25, 1, 0.3],
+    },
+    far: {
+      protract: -16,
+      hand: { at: [0.465, 1.04, -0.385], bar: [-1, 0.05, 0.4], palm: [0.4, 0, 1] }, elbow: [0, -0.3, 1],
+    },
+    via: [0.05, 0, 0],
+    lowers: true,
+    stance: "lying",
+    effort: { chest: -1.5, neck: 1, head: 2, shrug: 4 },
+    time: { out: 1.9, back: 1.2 },
+    view: { yaw: -52, tilt: 12, centre: [0, 0.78, -0.12], width: 1.9, height: 2.0 },
+    equipment: [...dumbbell, ...inclineBench(30)],
+    steps: [
+      "Set the bench to about 30 degrees. Lie back with your feet flat on the floor and hold the dumbbells over your shoulders.",
+      "Pull your shoulder blades back and down, and keep them there for the whole set.",
+      "Lower the dumbbells slowly until they are level with your upper chest and you feel a stretch across it. Keep your elbows at about 45 to 60 degrees from your body.",
+      "Keep your forearms upright, so that each dumbbell stays over its elbow.",
+      "Press straight up and slightly in until your arms are straight, without knocking the dumbbells together.",
+      "Don't set the bench much steeper than 30 degrees: from about 45 degrees your shoulders do more of the work and your chest less.",
+    ],
+  },
+  "Barbell_Incline_Bench_Press_-_Medium_Grip": {
+    rest: {
+      pelvis: { at: [0, 0.63, -0.05], pitch: -60 }, spine: -5, chest: -5, neck: 10, head: 4, shrug: -4, protract: -8,
+      hand: { at: [0.435, 1.457, -0.487], bar: [-1, 0, 0], palm: [0, 0, 1], free: true }, upright: 1, elbow: [0.9, -0.25, 0.45],
+      foot: { at: [0.23, 0.105, 0.36], turn: 14 }, knee: [0.25, 1, 0.3],
+    },
+    far: {
+      protract: -16,
+      hand: { at: [0.435, 1.004, -0.405], bar: [-1, 0, 0], palm: [0, 0, 1] }, elbow: [0, -0.3, 1],
+    },
+    lowers: true,
+    stance: "lying",
+    effort: { chest: -1.5, neck: 1, head: 2, shrug: 4 },
+    time: { out: 1.9, back: 1.2 },
+    view: { yaw: -52, tilt: 12, centre: [0, 0.78, -0.12], width: 2.4, height: 2.1 },
+    equipment: [
+      ...longBar, ...inclineBench(30),
+      ...both({ shape: "box", size: [0.06, 1.5, 0.06], at: [0.55, 0.75, -0.86], colour: "frame" }),
+      ...both({ shape: "box", size: [0.06, 0.06, 0.2], at: [0.55, 1.42, -0.79], colour: "frame" }),
+      { shape: "box", size: [1.16, 0.05, 0.07], at: [0, 0.025, -0.86], colour: "frame" },
+    ],
+    steps: [
+      "Set the bench to about 30 degrees. Lie back with your feet flat on the floor and hold the bar a little wider than your shoulders, no more than one and a half times their width.",
+      "Pull your shoulder blades back and down, and keep them there for the whole set. Unrack the bar over your shoulders.",
+      "Lower the bar slowly to your upper chest, a few centimeters below your collarbones, with your elbows at about 45 to 60 degrees from your body.",
+      "Keep your forearms upright, so that the bar stays over your elbows. Touch your chest lightly, without bouncing.",
+      "Press the bar up and slightly back until your arms are straight and the bar is over your shoulders again.",
+      "Don't set the bench much steeper than 30 degrees: from about 45 degrees your shoulders do more of the work and your chest less.",
+    ],
+    warning: "Use a spotter, or safety bars just below chest height. Keep your thumbs around the bar.",
+  },
+  Smith_Machine_Incline_Bench_Press: {
+    rest: {
+      pelvis: { at: [0, 0.63, -0.05], pitch: -60 }, spine: -5, chest: -5, neck: 10, head: 4, shrug: -4, protract: -8,
+      hand: { at: [0.435, 1.447, -0.405], bar: [-1, 0, 0], palm: [0, 0, 1], free: true }, upright: 1, elbow: [0.9, -0.25, 0.45],
+      foot: { at: [0.23, 0.105, 0.36], turn: 14 }, knee: [0.25, 1, 0.3],
+    },
+    far: {
+      protract: -16,
+      hand: { at: [0.435, 1.004, -0.405], bar: [-1, 0, 0], palm: [0, 0, 1] }, elbow: [0, -0.3, 1],
+    },
+    lowers: true,
+    stance: "lying",
+    effort: { chest: -1.5, neck: 1, head: 2, shrug: 4 },
+    time: { out: 1.9, back: 1.2 },
+    view: { yaw: -52, tilt: 12, centre: [0, 0.98, -0.2], width: 2.4, height: 2.6 },
+    equipment: [...longBar, ...inclineBench(30), ...smithRails(-0.405)],
+    steps: [
+      "Set the bench to about 30 degrees and place it so that the bar comes down on your upper chest, a few centimeters below your collarbones. Try this with the empty bar first, because the rails don't let you correct it later.",
+      "Set the safety stops just below chest height. Lie back with your feet flat on the floor, and hold the bar a little wider than your shoulders.",
+      "Pull your shoulder blades back and down, and keep them there for the whole set. Turn the bar to unhook it.",
+      "Lower the bar slowly to your upper chest, with your elbows at about 45 to 60 degrees from your body and under the bar. Touch lightly, without bouncing.",
+      "Press up until your arms are straight, with your feet and shoulder blades staying put. Turn the bar back onto its hooks when you are done.",
+    ],
+  },
+  Leverage_Incline_Chest_Press: {
+    rest: {
+      pelvis: { at: [0, 0.63, -0.05], pitch: -35 }, spine: -4, chest: -4, neck: 6, head: 4, shrug: -4, protract: -8,
+      hand: { at: [0.4, 1.49, 0.053], bar: [-1, 0, 0], palm: [0, -0.45, 0.89], free: true }, elbow: [0.9, -0.6, 0],
+      foot: { at: [0.21, 0.105, 0.38], turn: 14 }, knee: [0.2, 1, 0.3],
+    },
+    far: {
+      protract: -16,
+      hand: { at: [0.4, 1.08, -0.16], bar: [-1, 0, 0], palm: [0, -0.45, 0.89] }, elbow: [0.9, -0.9, 0],
+    },
+    arc: { hand: [0.4, 1.75, -0.95] },
+    lowers: true,
+    stance: "lying",
+    effort: { chest: -1.5, neck: 1, head: 2, shrug: 4 },
+    time: { out: 1.9, back: 1.2 },
+    view: { yaw: -58, tilt: 10, centre: [0, 0.92, -0.25], width: 2.3, height: 2.3 },
+    equipment: [
+      ...levers({ pivot: [1.75, -0.95], hand: [0.4, 1.49, 0.053], grip: "level", plates: [-0.1, 0.4] }),
+      { shape: "box", size: [0.34, 0.07, 0.36], at: [0, 0.463, 0.05], colour: "pad" },
+      { shape: "box", size: [0.3, 0.07, 0.94], at: [0, 0.87, -0.47], pitch: 55, colour: "pad" },
+      { shape: "box", size: [0.07, 0.42, 0.07], at: [0, 0.22, 0.05], colour: "frame" },
+      { shape: "box", size: [0.07, 0.05, 1.15], at: [0, 0.025, -0.43], colour: "frame" },
+      { shape: "tube", radius: 0.03, ends: [[0, 0.95, -0.6], [0, 0.95, -0.95]], colour: "frame" },
+      { shape: "box", size: [0.07, 1.75, 0.07], at: [0, 0.875, -0.98], colour: "frame" },
+      { shape: "box", size: [1.0, 0.07, 0.07], at: [0, 1.75, -0.98], colour: "frame" },
+      { shape: "box", size: [0.9, 0.05, 0.08], at: [0, 0.025, -0.98], colour: "frame" },
+      { shape: "box", size: [0.5, 0.05, 0.08], at: [0, 0.025, 0.12], colour: "frame" },
+    ],
+    steps: [
+      "Set the seat so that the handles are level with your upper chest. Sit with your back against the pad and your feet flat on the floor.",
+      "Pull your shoulder blades back and down against the pad, and keep them there for the whole set.",
+      "Press the handles up and forward until your arms are straight, without letting your shoulders roll forward.",
+      "Let them come back slowly until they are beside your upper chest and you feel a stretch across it.",
+      "Keep your elbows a little below your hands, at about 45 to 60 degrees from your body, and your wrists straight.",
+      "Machines differ a little in the angle of the seat and the handles. Follow the path that yours gives you.",
+    ],
+  },
   "apogee-dumbbell-romanian-deadlift": {
     rest: {
       pelvis: { at: [0, 1.015, -0.04], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
@@ -607,7 +813,313 @@ export const DEMOS = Object.freeze({
       "Pull the handle to your lower ribs, moving your elbows past your body and squeezing your shoulder blades together.",
       "Keep your torso still, without rocking back. Your back should do the work, not your swing.",
       "Let your arms straighten slowly until you feel the stretch in your back, then repeat.",
-      "Lifting straps, as shown, are optional. Use them if your grip gives out before your back does.",
+      "Lifting straps, as shown, are recommended here, so that your grip doesn't give out before your back does. You can do it without them.",
+    ],
+    strapsRecommended: true,
+  },
+  "seed-barbell-row": {
+    rest: {
+      pelvis: { at: [0, 0.9, -0.36], pitch: 70 }, spine: 2, chest: -4, neck: -12, head: -6, shrug: 0, protract: 8,
+      hand: { at: [0.41, 0.387, 0.09], bar: [-1, 0, 0], palm: [0, 0, -1], free: true }, upright: -1, elbow: [1, 0.6, -0.5],
+      foot: { at: [0.14, 0.105, -0.05], turn: 12 }, knee: [0.15, 0, 1],
+    },
+    far: {
+      chest: -6, protract: -12, shrug: -3,
+      hand: { at: [0.41, 0.84, -0.01], bar: [-1, 0, 0], palm: [0, 0, -1] },
+    },
+    stance: "standing", rides: true,
+    effort: { pelvis: { at: [0, 0.006, 0.004], pitch: -3 }, chest: -1, neck: 2, head: 2 },
+    time: { out: 1.4, back: 1.8 },
+    view: { yaw: -118, tilt: 10, centre: [0, 0.75, -0.05], width: 2.3, height: 2.0 },
+    equipment: [...longBar, { shape: "straps", colour: "strap" }],
+    strapsRecommended: true,
+    steps: [
+      "Stand with your feet about hip width apart and hold the bar a little wider than your shoulders, palms facing you.",
+      "Bend your knees slightly and push your hips back until your upper body is only a little above level with the floor. Let the bar hang under your shoulders, with your back flat.",
+      "Pull the bar to the lower part of your chest, with your elbows going up and back, at about 60 to 70 degrees from your body.",
+      "Squeeze your shoulder blades together at the top. Keep your upper body where it is, without jerking the weight up.",
+      "Lower the bar under control until your arms are straight, and let your shoulder blades spread apart.",
+      "Lifting straps, as shown, are recommended here, so that your grip doesn't give out before your back does. You can do it without them.",
+    ],
+    warning: "Stop before your back rounds. This row loads your lower back more than rows with a chest pad do, so start light.",
+  },
+  Smith_Machine_Bent_Over_Row: {
+    rest: {
+      pelvis: { at: [0, 0.9, -0.36], pitch: 66 }, spine: 2, chest: -4, neck: -11, head: -6, shrug: 0, protract: 8,
+      hand: { at: [0.4, 0.428, 0.02], bar: [-1, 0, 0], palm: [0, 0, -1], free: true }, upright: -1, elbow: [0.7, 0.7, -0.7],
+      foot: { at: [0.14, 0.105, -0.1], turn: 12 }, knee: [0.15, 0, 1],
+    },
+    far: {
+      chest: -6, protract: -12, shrug: -3,
+      hand: { at: [0.4, 0.875, 0.02], bar: [-1, 0, 0], palm: [0, 0, -1] },
+    },
+    stance: "standing",
+    effort: { pelvis: { at: [0, 0.003, 0.002], pitch: -1.5 }, chest: -1, neck: 2, head: 2 },
+    time: { out: 1.4, back: 1.8 },
+    view: { yaw: -132, tilt: 10, centre: [0, 1.05, -0.05], width: 2.5, height: 2.6 },
+    equipment: [...longBar, ...smithRails(0.02, 0.12), { shape: "straps", colour: "strap" }],
+    strapsRecommended: true,
+    steps: [
+      "Stand with your feet about hip width apart and the bar over the middle of your feet. Hold it just outside your shoulders, palms facing you.",
+      "Bend your knees slightly and push your hips back until your upper body is only a little above level with the floor. Keep your back flat.",
+      "Turn the bar to unhook it and let it hang with your arms straight.",
+      "Pull the bar straight up to the lower part of your chest, with your elbows going up and back. Stand so that the rails bring it there.",
+      "Squeeze your shoulder blades together at the top, without lifting your upper body to help.",
+      "Lower the bar under control until your arms are straight, and let your shoulder blades spread apart.",
+      "Lifting straps, as shown, are recommended here, so that your grip doesn't give out before your back does. You can do it without them.",
+    ],
+    warning: "Stop before your back rounds. Your lower back still holds you up here, so start light.",
+  },
+  "Bent_Over_Two-Arm_Long_Bar_Row": {
+    rest: {
+      pelvis: { at: [0, 0.86, -0.32], pitch: 55 }, spine: 2, chest: -3, neck: -10, head: -5, shrug: 0, protract: 8,
+      hand: { at: [0.075, 0.46, 0.131], bar: [0, 0.24, 0.97], palm: [-1, 0, 0], free: true }, elbow: [0.75, 1, -0.4],
+      foot: { at: [0.27, 0.105, -0.06], turn: 18 }, knee: [0.35, 0, 1],
+    },
+    far: {
+      chest: -5, protract: -12, shrug: -3,
+      hand: { at: [0.075, 0.865, -0.024], bar: [0, 0.47, 0.88], palm: [-1, 0, 0] }, elbow: [0.65, 1, -0.6],
+    },
+    arc: { hand: [0.075, 0.03, -1.6] },
+    stance: "standing",
+    effort: { pelvis: { at: [0, 0.005, 0.003], pitch: -2 }, chest: -1, neck: 2, head: 2 },
+    time: { out: 1.4, back: 1.8 },
+    view: { yaw: -112, tilt: 10, centre: [0, 0.68, -0.4], width: 3.1, height: 2.0 },
+    equipment: [...landmine, { shape: "straps", colour: "strap" }],
+    strapsRecommended: true,
+    steps: [
+      "Put one end of the bar in a landmine holder or a corner, and load the other end. Stand over the bar with your back to the fixed end, and hook a close-grip handle under it, just behind the plates.",
+      "Bend your knees slightly and push your hips back until your upper body leans forward about 45 degrees or a little more. Keep your back flat.",
+      "Let your arms hang straight, so that your shoulder blades spread apart.",
+      "Pull the handle to the top of your stomach, with your elbows close to your body and going back behind you.",
+      "Squeeze your shoulder blades together, then lower the bar under control until your arms are straight. Keep your upper body where it is.",
+      "Lifting straps, as shown, are recommended here, so that your grip doesn't give out before your back does. You can do it without them.",
+    ],
+    warning: "Stop before your back rounds. Use smaller plates, so that they don't hit your chest before the handle gets there.",
+  },
+  "One-Arm_Dumbbell_Row": {
+    rest: {
+      pelvis: { at: [0, 0.985, -0.33], pitch: 78 }, spine: 0, chest: -2, neck: -14, head: -6, shrug: 2, protract: 12,
+      hand: { at: [0.27, 0.37, 0.18], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, upright: -1, elbow: [0.4, 0.6, -1],
+      foot: { at: [0.2, 0.105, -0.36], turn: 10 }, knee: [0.1, 0, 1],
+      other: {
+        upright: undefined, hand: { at: [0.2, 0.487, 0.29], bar: [-1, 0, 0], palm: [0, -1, 0] }, elbow: [0.6, 0, -1], protract: 0, grip: 0,
+        foot: { at: [0.13, 0.515, -0.78], pitch: 78 }, knee: [0, -1, 0.4],
+      },
+    },
+    far: {
+      protract: -12, shrug: -4,
+      hand: { at: [0.27, 0.85, -0.11], bar: [0, 0, 1], palm: [-1, 0, 0] },
+    },
+    stance: "standing", rides: true,
+    effort: { pelvis: { at: [0, 0.004, 0], pitch: -1.5 }, chest: -1, neck: 2, head: 2, shrug: 1 },
+    time: { out: 1.4, back: 1.9 },
+    view: { yaw: -70, tilt: 12, centre: [0, 0.7, -0.15], width: 2.1, height: 1.9 },
+    equipment: [
+      ...dumbbell.map((part) => ({ ...part, only: "l" })),
+      { shape: "straps", colour: "strap", only: "l" },
+      { shape: "box", size: [0.3, 0.07, 1.2], at: [-0.17, 0.413, -0.14], colour: "pad" },
+      { shape: "box", size: [0.07, 0.05, 1.08], at: [-0.17, 0.35, -0.14], colour: "frame" },
+      ...[0.3, -0.58].flatMap((z) => [
+        { shape: "box", size: [0.06, 0.33, 0.06], at: [-0.17, 0.175, z], colour: "frame" },
+        { shape: "box", size: [0.4, 0.04, 0.07], at: [-0.17, 0.02, z], colour: "frame" },
+      ]),
+    ],
+    strapsRecommended: true,
+    steps: [
+      "Put one hand and the knee on the same side on a flat bench, with your other foot flat on the floor beside it. Standing with both feet on the floor and one hand on the bench works just as well.",
+      "Keep your back flat, with your shoulders only a little higher than your hips.",
+      "Let the dumbbell hang straight down with your palm facing in, until you feel a stretch along your side.",
+      "Pull your elbow up and back towards your hip, close to your body, until the dumbbell is beside your lower ribs.",
+      "Don't twist your body to get the weight up. Your hips and shoulders stay level.",
+      "Lower the dumbbell under control until your arm is straight. Finish one side before you swap.",
+      "Lifting straps, as shown, are recommended here, so that your grip doesn't give out before your back does. You can do it without them.",
+    ],
+  },
+  Dumbbell_Incline_Row: {
+    rest: {
+      pelvis: { at: [0, 0.85, -0.2], pitch: 55 }, spine: 0, chest: -3, neck: -12, head: -6, shrug: 2, protract: 12,
+      hand: { at: [0.27, 0.437, 0.218], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.3, 0.5, -1],
+      foot: { at: [0.3, 0.195, -0.72], turn: 8, pitch: 40 }, knee: [0.2, -0.3, 1],
+    },
+    far: {
+      protract: -12, shrug: -4,
+      hand: { at: [0.28, 0.865, -0.02], bar: [0, 0, 1], palm: [-1, 0, 0] },
+    },
+    stance: "supported", rides: true,
+    effort: { chest: -1.5, neck: -1, head: 2, shrug: 1 },
+    time: { out: 1.4, back: 1.9 },
+    view: { yaw: -112, tilt: 12, centre: [0, 0.75, -0.12], width: 2.1, height: 2.0 },
+    equipment: [
+      ...dumbbell,
+      { shape: "straps", colour: "strap" },
+      { shape: "box", size: [0.26, 0.07, 0.92], at: [0, 0.75, 0.05], pitch: -37, colour: "pad" },
+      { shape: "box", size: [0.07, 0.05, 0.84], at: [0, 0.7, 0.09], pitch: -37, colour: "frame" },
+      { shape: "box", size: [0.24, 0.07, 0.26], at: [0, 0.44, -0.46], colour: "pad" },
+      { shape: "tube", radius: 0.025, ends: [[0, 0.05, 0.36], [0, 0.78, 0.25]], colour: "frame" },
+      { shape: "box", size: [0.06, 0.38, 0.06], at: [0, 0.21, -0.42], colour: "frame" },
+      { shape: "box", size: [0.07, 0.05, 0.85], at: [0, 0.045, -0.03], colour: "frame" },
+      ...[0.36, -0.42].map((z) => ({ shape: "box", size: [0.4, 0.04, 0.07], at: [0, 0.02, z], colour: "frame" })),
+    ],
+    strapsRecommended: true,
+    steps: [
+      "Set a bench to about 35 to 45 degrees and lie face down on it, with your chest near the top edge and your toes on the floor.",
+      "Let the dumbbells hang straight down with your palms facing each other, and let your shoulder blades spread apart.",
+      "Pull your elbows up and back, close to your body, until the dumbbells are beside your lower ribs.",
+      "Squeeze your shoulder blades together at the top. Keep your chest on the pad, so that only your arms and shoulder blades move.",
+      "Lower the dumbbells under control until your arms are straight.",
+      "Lifting straps, as shown, are recommended here, so that your grip doesn't give out before your back does. You can do it without them.",
+    ],
+  },
+  Inverted_Row: {
+    rest: {
+      pelvis: { at: [0, 0.233, -0.001], pitch: -81 }, spine: 0, chest: 0, neck: 4, head: 2, shrug: 2, protract: 8,
+      hand: { at: [0.38, 0.913, -0.168], bar: [-1, 0, 0], palm: [0, 0, 1], free: true }, elbow: [1, -0.9, 0.3],
+      foot: { at: [0.09, 0.09, 0.9], pitch: -70, turn: 4 }, knee: [0, 1, 0.1],
+    },
+    far: {
+      pelvis: { at: [0, 0.54, 0.107], pitch: -60.4 }, chest: -2, protract: -12, shrug: -4,
+    },
+    arc: { pelvis: [0, 0.09, 0.9] },
+    stance: "plank",
+    effort: { spine: -1, chest: -2, neck: 2, head: 3 },
+    time: { out: 1.4, back: 1.9 },
+    view: { yaw: -62, tilt: 10, centre: [0, 0.5, 0], width: 2.6, height: 1.7 },
+    equipment: [
+      { shape: "tube", radius: 0.017, length: 1.3, at: [0, 0.913, -0.168], colour: "steel" },
+      { shape: "straps", colour: "strap" },
+      ...both({ shape: "box", size: [0.07, 1.3, 0.07], at: [0.66, 0.65, -0.168], colour: "frame" }),
+      ...both({ shape: "box", size: [0.1, 0.04, 0.8], at: [0.66, 0.02, -0.168], colour: "frame" }),
+    ],
+    strapsRecommended: true,
+    steps: [
+      "Set a bar at about waist height in a rack. Lie under it with your chest below the bar, and hold it a little wider than your shoulders, palms facing your feet.",
+      "Put your heels on the floor with your legs straight, and tighten your buttocks and middle, so that your body is one straight line from head to heels.",
+      "Start with your arms straight. Pull your chest up to the bar, with your elbows at about 45 to 60 degrees from your body.",
+      "Squeeze your shoulder blades together at the top. Don't let your hips sag or push up.",
+      "Lower yourself under control until your arms are straight again.",
+      "To make it easier, set the bar higher or bend your knees with your feet flat.",
+      "Lifting straps, as shown, are recommended here, so that your grip doesn't give out before your back does. You can do it without them.",
+    ],
+  },
+  Leverage_Iso_Row: {
+    rest: {
+      ...ROW_SEAT, protract: 12, shrug: 2,
+      hand: { at: [0.26, 0.9, 0.72], bar: [0, 0.919, 0.394], palm: [-1, 0, 0], free: true }, elbow: [0.5, -0.8, -0.5],
+    },
+    far: {
+      chest: -2, protract: -12, shrug: -4,
+      hand: { at: [0.26, 0.93, 0.16], bar: [0, 0.956, -0.293], palm: [-1, 0, 0] }, elbow: [0.4, -0.5, -1],
+    },
+    arc: { hand: [0.26, 0.15, 0.399] },
+    stance: "seated",
+    effort: { pelvis: { at: [0, 0.003, 0], pitch: 0 }, chest: -1, neck: 2, head: 2 },
+    time: { out: 1.4, back: 2.0 },
+    view: { yaw: -118, tilt: 12, centre: [0, 0.75, 0.25], width: 2.2, height: 1.9 },
+    equipment: [
+      ...levers({ pivot: [0.15, 0.399], hand: [0.26, 0.9, 0.72], grip: "upright", plates: [0.12, 0.42] }),
+      ...rowSeat({ pivot: [0.15, 0.399], side: 0.4 }),
+      { shape: "straps", colour: "strap" },
+    ],
+    strapsRecommended: true,
+    steps: [
+      "Set the seat so that the handles are level with the bottom of your chest, and the chest pad so that you can just reach them with straight arms.",
+      "Sit tall with your chest on the pad and your feet flat on the floor. Hold the upright handles, palms facing each other.",
+      "Pull your elbows straight back, close to your body, until your hands are beside your ribs.",
+      "Squeeze your shoulder blades together, and keep your chest on the pad.",
+      "Let the handles go forward slowly until your arms are straight and your shoulder blades spread apart.",
+      "The two sides move separately, so you can also do one arm at a time.",
+      "Lifting straps, as shown, are recommended here, so that your grip doesn't give out before your back does. You can do it without them.",
+    ],
+  },
+  "apogee-iso-lateral-low-row-vertical-grip": {
+    rest: {
+      ...ROW_SEAT, protract: 12, shrug: 0,
+      hand: { at: [0.27, 0.74, 0.65], bar: [0, 0.848, 0.53], palm: [-1, 0, 0], free: true }, elbow: [0.5, -0.8, -0.5],
+    },
+    far: {
+      chest: -2, protract: -12, shrug: -6,
+      hand: { at: [0.27, 0.86, 0.14], bar: [0, 0.995, -0.096], palm: [-1, 0, 0] }, elbow: [0.3, -0.2, -1],
+    },
+    arc: { hand: [0.27, 0.05, 0.219] },
+    stance: "seated",
+    effort: { pelvis: { at: [0, 0.003, 0], pitch: 0 }, chest: -1, neck: 2, head: 2 },
+    time: { out: 1.4, back: 2.0 },
+    view: { yaw: -118, tilt: 12, centre: [0, 0.75, 0.25], width: 2.2, height: 1.9 },
+    equipment: [
+      ...levers({ pivot: [0.05, 0.219], hand: [0.27, 0.74, 0.65], grip: "upright", plates: [0.2, 0.42] }),
+      ...rowSeat({ pivot: [0.05, 0.219], side: 0.41 }),
+      { shape: "straps", colour: "strap" },
+    ],
+    strapsRecommended: true,
+    steps: [
+      "Set the seat so that the handles are just above the height of your hips, and the chest pad so that you can just reach them with straight arms.",
+      "Sit tall with your chest on the pad and your feet flat on the floor. Hold the upright handles, palms facing each other.",
+      "Pull your elbows back and down towards your hips, close to your body, until your hands are beside your lower ribs.",
+      "Keep your shoulders down and your chest on the pad.",
+      "Let the handles go forward slowly until your arms are straight and you feel a stretch along your sides.",
+      "The two sides move separately, so you can also do one arm at a time.",
+      "Lifting straps, as shown, are recommended here, so that your grip doesn't give out before your back does. You can do it without them.",
+    ],
+  },
+  "apogee-machine-row-horizontal-grip": {
+    rest: {
+      ...ROW_SEAT, protract: 12, shrug: 2,
+      hand: { at: [0.44, 0.985, 0.7], bar: [-1, 0, 0], palm: [0, -1, 0], free: true }, elbow: [1, -0.3, 0],
+    },
+    far: {
+      chest: -2, protract: -14, shrug: -2,
+      hand: { at: [0.44, 1.01, 0.2], bar: [-1, 0, 0], palm: [0, -1, 0] }, elbow: [1, -0.5, -0.6],
+    },
+    arc: { hand: [0.44, 0.2, 0.41] },
+    stance: "seated",
+    effort: { pelvis: { at: [0, 0.003, 0], pitch: 0 }, chest: -1, neck: 2, head: 2 },
+    time: { out: 1.4, back: 2.0 },
+    view: { yaw: -118, tilt: 14, centre: [0, 0.78, 0.25], width: 2.3, height: 2.0 },
+    equipment: [
+      ...levers({ pivot: [0.2, 0.41], hand: [0.44, 0.985, 0.7], grip: "level", plates: [0.1, 0.42] }),
+      ...rowSeat({ pivot: [0.2, 0.41], side: 0.61 }),
+      { shape: "straps", colour: "strap" },
+    ],
+    strapsRecommended: true,
+    steps: [
+      "Set the seat so that the handles are level with your chest, and the chest pad so that you can just reach them with straight arms.",
+      "Sit tall with your chest on the pad and your feet flat on the floor. Hold the level handles with your palms facing down.",
+      "Pull your elbows out and back, at about 60 to 70 degrees from your body, until your hands are beside your chest.",
+      "Squeeze your shoulder blades together, and keep your chest on the pad. The wider elbows put more of the work on your upper back.",
+      "Let the handles go forward slowly until your arms are straight and your shoulder blades spread apart.",
+      "Lifting straps, as shown, are recommended here, so that your grip doesn't give out before your back does. You can do it without them.",
+    ],
+  },
+  Leverage_High_Row: {
+    rest: {
+      ...ROW_SEAT, protract: 8, shrug: 16,
+      hand: { at: [0.42, 1.655, 0.53], bar: [-1, 0, 0], palm: [0, -0.7, 0.7], free: true }, elbow: [1, -0.6, 0],
+    },
+    far: {
+      chest: -2, neck: 0, protract: -10, shrug: -6,
+      hand: { at: [0.42, 1.0, 0.2], bar: [-1, 0, 0], palm: [0, -0.7, 0.7] }, elbow: [0.5, -1, -0.5],
+    },
+    arc: { hand: [0.42, 0.99, 1.035] },
+    stance: "seated",
+    effort: { pelvis: { at: [0, 0.004, 0], pitch: 0 }, chest: -1, neck: -1, head: 3, shrug: -2 },
+    time: { out: 1.4, back: 2.0 },
+    view: { yaw: -118, tilt: 10, centre: [0, 0.88, 0.55], width: 2.7, height: 2.2 },
+    equipment: [
+      ...levers({ pivot: [0.99, 1.035], hand: [0.42, 1.655, 0.53], grip: "level", plates: [-0.3, 0.3] }),
+      ...rowSeat({ pivot: [0.99, 1.035], side: 0.59 }),
+      { shape: "tube", radius: 0.055, length: 0.52, at: [0, 0.715, 0.3], colour: "pad" },
+      { shape: "box", size: [1.24, 0.05, 0.07], at: [0, 0.025, 1.035], colour: "frame" },
+      { shape: "straps", colour: "strap" },
+    ],
+    strapsRecommended: true,
+    steps: [
+      "Set the seat so that your feet are flat on the floor, and the pads so that your thighs are held down and your chest rests on the pad.",
+      "Hold the handles above and in front of you with your arms straight, palms facing away. If your machine also has other handles, use the ones that feel best on your shoulders.",
+      "Pull your elbows down and back towards your sides until your hands are beside your chest.",
+      "Keep your chest on the pad and your shoulders down, away from your ears.",
+      "Let the handles rise slowly until your arms are straight and you feel the stretch along your sides.",
+      "Lifting straps, as shown, are recommended here, so that your grip doesn't give out before your back does. You can do it without them.",
     ],
   },
 });
