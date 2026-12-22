@@ -178,7 +178,8 @@
 - [ ] **Verify on iPhone (0.29):** the fourteen new demos, first the One-Arm Dumbbell Row (hand and knee on the bench), the Landmine T-Bar Row and the four rowing machines; the straps tag on the Lat Pulldown and the Seated Cable Row.
 - [ ] **Verify on iPhone (0.31):** the supporting hand in the One-Arm Dumbbell Row and both hands in the Push-Up touch what they lean on; the Plate-Loaded High Row looks like the machine in John's photo.
 - Rule (John, 2026-12-21): before drawing a machine, look up photos of real ones and lay it out like them (where the frame, pivots, pads and handles are).
-- [ ] Compare the other plate-loaded machines (incline press, iso-lateral row, iso-lateral low row, horizontal-grip row) with photos.
+- [x] Compared the plate-loaded machines with Hammer Strength photos (0.32): incline press and iso-lateral row (also the horizontal-grip row, the same machine with its other handles) matched; the iso-lateral low row hangs from a frame in front, now rebuilt; the high row's hands moved closer together.
+- [ ] **Verify on iPhone (0.32):** the Iso-Lateral Low Row looks like the machine in John's gym.
 - [ ] **Verify on iPhone (0.27):** the ten new demos, first the Overhead Press, Pull-Up, Barbell Bench Press and Triceps Pushdown (elbows, bar path, natural movement); the helping colour in the shade; the scrubber under the figure, by finger and with VoiceOver.
 - Rule (John, 2026-12-21): the figure moves like a person, not a stiff doll, and does exactly what its steps say. For every new demo, compare each step with the figure at the start, quarter points and end, from the front, side and above.
 - [ ] Later (John, 2026-12-21): the demo's sheet gets tabs, as in Strong (About, History, Charts, Records): the demo and steps, this exercise's past sets, its estimated 1RM graph (now only in the Body tab) and its records.
