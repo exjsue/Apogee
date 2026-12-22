@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.55",
+    date: "2026-12-22",
+    lines: [
+      "Fixed the wide-grip bench press steps to match the demo.",
+    ],
+  },
+  {
     version: "0.54",
     date: "2026-12-22",
     lines: [
