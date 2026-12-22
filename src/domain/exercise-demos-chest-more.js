@@ -120,7 +120,7 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
       touch,
       "Press the bar up and slightly back until your arms are straight. The chains lift off the floor as you rise, so the bar gets heavier towards the top, where you are strongest.",
     ] }),
-    Board_Press: barbellPress({ far: [0.888, -0.385], equipment: [{ shape: "box", size: [0.2, 0.085, 0.3], at: [0, 0.83, -0.385], on: "chest", colour: "pad" }], steps: [
+    Board_Press: barbellPress({ far: [0.888, -0.385], equipment: [{ shape: "box", size: [0.2, 0.25, 0.085], at: [0, 1.38, 0.193], on: "chest", colour: "pad" }], steps: [
       `${setup} A training partner holds a board, two or three boards thick, on your chest, or you strap it there. Hold the bar a little wider than your shoulders.`,
       blades,
       "Lower the bar slowly to the board, with your elbows at about 45 to 60 degrees from your body, and touch it lightly.",
@@ -777,6 +777,229 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
       "Keep your ribs down and your hips still. Machines differ in the path of the handles: follow the one that yours gives you.",
     ],
   };
+  // ---- push-ups: the body is a plank turning about the toes; the table holds where the pelvis goes for each hand and foot height ----
+  // (found by solving the body for straight arms at the top and the same hands at the bottom; `ay` is the ankle's height)
+  const PU = {
+    floor: { ay: 0.242, hz: 0.518, rest: [0.454, 0.026, 70.07], far: [0.273, 0.05, 85.1] },
+    feetBench: { ay: 0.742, hz: 0.56, rest: [0.666, 0.047, 94.0], far: [0.487, 0.015, 109.04] },
+    feetBall: { ay: 0.7, hz: 0.563, rest: [0.648, 0.049, 92.0], far: [0.468, 0.021, 107.04] },
+    hands50: { ay: 0.242, hz: 0.27, rest: [0.748, -0.101, 43.47], far: [0.587, -0.016, 58.5] },
+    hands35: { ay: 0.242, hz: 0.372, rest: [0.658, -0.048, 52.11], far: [0.488, 0.017, 67.14] },
+    hands70: { ay: 0.242, hz: 0.077, rest: [0.875, -0.2, 30.17], far: [0.731, -0.089, 45.2] },
+    hands10: { ay: 0.242, hz: 0.487, rest: [0.512, 0.01, 65.08], far: [0.334, 0.046, 80.11] },
+    floor55: { ay: 0.242, hz: 0.533, rest: [0.418, 0.034, 73.06], far: [0.237, 0.051, 88.09] },
+    floor15: { ay: 0.242, hz: 0.514, rest: [0.462, 0.024, 69.4], far: [0.281, 0.05, 84.43] },
+    hands50w: { ay: 0.242, hz: 0.315, rest: [0.711, -0.077, 47.12], far: [0.546, -0.001, 62.15] },
+    hands40: { ay: 0.242, hz: 0.339, rest: [0.69, -0.065, 49.12], far: [0.523, 0.007, 64.15] },
+  };
+  const puMat = { shape: "box", size: [1.5, 0.02, 2.6], at: [0, 0.01, -0.15], colour: "pad" };
+  const riser = (h, hz, width = 1.0) => [
+    { shape: "box", size: [width, 0.07, 0.34], at: [0, h - 0.015, hz], colour: "pad" },
+    ...[width / 2 - 0.06, -(width / 2 - 0.06)].map((x) => ({ shape: "box", size: [0.06, h - 0.05, 0.28], at: [x, (h - 0.05) / 2, hz], colour: "frame" })),
+  ];
+  const footBench = (ay) => [
+    { shape: "box", size: [0.3, 0.07, 0.8], at: [0, ay - 0.242 - 0.035 + 0.02, -1.0], colour: "pad" },
+    ...[-0.7, -1.3].map((z) => ({ shape: "box", size: [0.06, ay - 0.242 - 0.055, 0.06], at: [0, (ay - 0.242 - 0.055) / 2, z], colour: "frame" })),
+  ];
+  const pushUp = ({ table = "floor", x = 0.4, elbow = [1, 0.3, -0.2], restElbow = [0.6, 0.3, -1], extra = [], deeper = 0, grip = 0, hand = { bar: [-1, 0, 0], palm: [0, -1, 0] }, steps, warning, time = { out: 1.8, back: 1.2 }, view, equipment }) => {
+    const t = PU[table], h = table.startsWith("hands") ? parseInt(table.slice(5), 10) / 100 : 0;
+    const [ry, rz, rp] = t.rest, [fy, fz, fp] = t.far;
+    return {
+      rest: { pelvis: { at: [0, ry, rz], pitch: rp }, spine: 0, chest: 0, neck: -6, head: -4, shrug: 0, protract: 10, grip,
+        hand: { at: [x, h + 0.021, t.hz], ...hand }, upright: -1, elbow: restElbow,
+        foot: { at: [0.133, t.ay, -0.873], pitch: 60 }, knee: [0, -1, 0.2] },
+      far: { pelvis: { at: [0, t.ay + (fy - t.ay) * Math.cos(deeper * Math.PI / 180) - (fz + 0.873) * Math.sin(deeper * Math.PI / 180), -0.873 + (fy - t.ay) * Math.sin(deeper * Math.PI / 180) + (fz + 0.873) * Math.cos(deeper * Math.PI / 180)], pitch: fp + deeper }, protract: -4, elbow },
+      arc: { pelvis: [0, t.ay, -0.873] },
+      lowers: true,
+      stance: "plank",
+      effort: { spine: -3, chest: -2, neck: 4, head: 4 },
+      time,
+      view: view ?? { yaw: -75, tilt: 10, centre: [0, 0.5, -0.15], width: 2.7, height: 1.5 },
+      equipment: equipment ?? [puMat, ...extra],
+      steps,
+      ...(warning === undefined ? {} : { warning }),
+    };
+  };
+  const puLine = "Make a straight line from your head to your heels: tighten your buttocks and your middle, so your hips don't sag or rise.";
+  const puDown = "Lower your chest towards the floor, with your elbows at about 45 degrees from your body, not flared out.";
+  const puUp = "Push the floor away until your arms are straight. At the top, push a little further, so that your shoulder blades spread apart.";
+  demos["Push-Up_Wide"] = pushUp({ table: "floor55", x: 0.55, elbow: [1, 0.3, 0.1], steps: [
+    "Put your hands on the floor wider than your shoulders, about one and a half times their width, and your toes on the floor behind you.",
+    puLine,
+    "Lower your chest towards the floor, with your elbows at about 60 to 70 degrees from your body.",
+    "Stop when your chest is a fist's width from the floor, then push the floor away until your arms are straight.",
+    "A wide grip shortens the range and works your chest a little more, and your triceps less. It loads your shoulders more: don't go wider than this.",
+  ] });
+  demos["Push-Ups_-_Close_Triceps_Position"] = pushUp({ table: "floor15", x: 0.15, elbow: [0.3, 0.3, -1], steps: [
+    "Put your hands on the floor close together, under your chest, with your fingers pointing forward. Your toes are on the floor behind you.",
+    puLine,
+    "Lower your chest towards your hands, keeping your elbows close to your body.",
+    "Stop when your chest is a fist's width from the floor, then push the floor away until your arms are straight.",
+    "The close grip works the triceps more. If your wrists hurt, put your hands a little wider.",
+  ] });
+  const decline = (table, last) => [
+    "Put your hands on the floor a little wider than your shoulders, under them, and your feet " + last + ".",
+    puLine,
+    "Lower your chest towards the floor, with your elbows angled back, not flared out to the sides.",
+    "Stop when your chest is a fist's width from the floor, then push the floor away until your arms are straight.",
+    "Your feet are higher than your hands, so your body is lower at the head: this works your upper chest and shoulders more. The higher your feet, the harder.",
+  ];
+  demos["Decline_Push-Up"] = pushUp({ table: "feetBench", elbow: [0.5, 0.3, -0.8], extra: footBench(0.742), steps: decline("feetBench", "on a bench or a step behind you") });
+  demos["Push-Ups_With_Feet_Elevated"] = pushUp({ table: "feetBench", elbow: [0.5, 0.3, -0.8], extra: footBench(0.742), steps: decline("feetBench", "on a bench behind you") });
+  demos["Push-Ups_With_Feet_On_An_Exercise_Ball"] = pushUp({ table: "feetBall", elbow: [0.5, 0.3, -0.8], extra: [{ shape: "tube", radius: 0.3, length: 0.5, at: [0, 0.3, -1.1], colour: "pad" }],
+    steps: [...decline("feetBall", "or shins on an exercise ball behind you").slice(0, 4), "The ball moves under you, so your middle and shoulders have to hold you steady. It is harder than a bench, but not better for your chest: don't use it if you can't do the plain version well."] });
+  const hands = (name, steps) => ({ name, steps });
+  void hands;
+  const inclineSteps = (grip, h) => [
+    `Put your hands on ${h}, ${grip}, and your toes on the floor behind you.`,
+    puLine,
+    "Lower your chest towards the edge, with your elbows at about 45 degrees from your body, not flared out.",
+    "Stop when your chest almost touches it, then push away until your arms are straight.",
+    "The higher your hands, the easier the push-up. Lower them as you get stronger, until you can do it on the floor.",
+  ];
+  const inclineView = { yaw: -75, tilt: 10, centre: [0, 0.6, -0.1], width: 2.7, height: 1.6 };
+  demos["Incline_Push-Up"] = pushUp({ table: "hands50", extra: riser(0.5, 0.27), view: inclineView, steps: inclineSteps("a little wider than your shoulders", "a bench or a sturdy table") });
+  demos["Incline_Push-Up_Medium"] = pushUp({ table: "hands35", extra: riser(0.35, 0.372), view: inclineView, steps: inclineSteps("a little wider than your shoulders", "a low step or sturdy box") });
+  demos["Incline_Push-Up_Wide"] = pushUp({ table: "hands50w", x: 0.55, elbow: [1, 0.3, 0.1], extra: riser(0.5, 0.315, 1.3), view: inclineView, steps: inclineSteps("about one and a half times shoulder width", "a bench or a sturdy table") });
+  demos["Incline_Push-Up_Close-Grip"] = pushUp({ table: "hands50", x: 0.15, elbow: [0.3, 0.3, -1], extra: riser(0.5, 0.27), view: inclineView, steps: inclineSteps("close together under your chest", "a bench or a sturdy table") });
+  demos["apogee-smith-machine-push-up"] = pushUp({ table: "hands70", grip: 0.6, view: { yaw: -75, tilt: 10, centre: [0, 0.8, -0.1], width: 2.7, height: 2.2 }, equipment: [puMat,
+    ...smithRails(0.077, -0.12), { shape: "tube", radius: 0.015, length: 1.3, at: [0, 0.706, 0.077], colour: "steel" }],
+    steps: [
+      "Set the Smith machine's bar at about hip height and make sure that it is hooked on its stops. Put your hands on the bar a little wider than your shoulders and your toes on the floor behind you.",
+      puLine,
+      "Lower your chest towards the bar, with your elbows at about 45 degrees from your body, not flared out.",
+      "Stop when your chest almost touches it, then push away until your arms are straight.",
+      "Lower the bar a notch to make it harder. Stay clear of the hooks: keep the bar locked into its stops.",
+    ] });
+  demos["Close-Grip_Push-Up_off_of_a_Dumbbell"] = pushUp({ table: "hands10", x: 0.1, grip: 0.6, elbow: [0.3, 0.3, -1], extra: [
+    { shape: "tube", radius: 0.014, length: 0.4, at: [0, 0.1, 0.487], colour: "steel" }, { shape: "tube", radius: 0.1, length: 0.09, at: [0.22, 0.1, 0.487], colour: "iron" }, { shape: "tube", radius: 0.1, length: 0.09, at: [-0.22, 0.1, 0.487], colour: "iron" }],
+    steps: [
+      "Put two dumbbells on the floor, side by side, as bars to hold. Put your hands on them close together under your chest, with your toes on the floor behind you.",
+      puLine,
+      "Lower your chest towards your hands, keeping your elbows close to your body.",
+      "Stop when your chest almost touches the dumbbells, then push away until your arms are straight.",
+      "The dumbbells let your wrists stay straight and add a little depth. Make sure that they can't roll: use hexagonal ones.",
+    ], warning: "Use dumbbells that can't roll, and keep your wrists straight." });
+  demos["apogee-deficit-push-up"] = pushUp({ table: "hands10", deeper: 4, extra: [
+    ...[0.4, -0.4].map((x) => ({ shape: "box", size: [0.3, 0.12, 0.3], at: [x, 0.06, 0.487], colour: "pad" }))], steps: [
+    "Put your hands on two sturdy plates or boxes, about 5 to 10 centimeters high, a little wider than your shoulders, and your toes on the floor behind you.",
+    puLine,
+    "Lower your chest below the level of your hands, with your elbows at about 45 degrees from your body.",
+    "Stop when you feel a stretch across your chest, then push up until your arms are straight.",
+    "The extra depth lengthens the stretch. Don't go lower than your shoulders feel fine.",
+  ] });
+  demos["apogee-scapular-push-up"] = { ...pushUp({ steps: [
+    "Get into a push-up position, with your hands under your shoulders and your arms straight. Make a straight line from your head to your heels.",
+    "Keep your arms straight for the whole set. Let your chest sink between your shoulder blades, by pulling them together.",
+    "Then push the floor away, spreading your shoulder blades apart, until your upper back rounds a little.",
+    "Only your shoulder blades move. If your elbows bend, you are doing a push-up instead.",
+    "It trains the muscles that hold your shoulder blades, and it helps your push-ups and pull-ups.",
+  ] }) };
+  demos["apogee-scapular-push-up"].far = { protract: 5, elbow: [0.6, 0.3, -1] };
+  delete demos["apogee-scapular-push-up"].arc;
+  demos["apogee-scapular-push-up"].rest.pelvis = { at: [0, 0.454, 0.026], pitch: 70.07 };
+  // ---- on the knees: the body turns about the knees; against a wall: about the feet ----
+  const kneeTable = { rest: [0.265, -0.104, 45.46], far: [0.183, -0.064, 60.49], hz: 0.278 };
+  const kneePushUp = ({ x = 0.4, elbow = [1, 0.3, -0.2], restElbow = [0.6, 0.3, -1], steps }) => ({
+    rest: { pelvis: { at: [0, kneeTable.rest[0], kneeTable.rest[1]], pitch: kneeTable.rest[2] }, spine: 0, chest: 0, neck: -6, head: -4, shrug: 0, protract: 10, grip: 0,
+      hand: { at: [x, 0.021, kneeTable.hz], bar: [-1, 0, 0], palm: [0, -1, 0] }, upright: -1, elbow: restElbow,
+      foot: { at: [0.133, 0.27, -0.935], pitch: 20 }, knee: [0, -1, 0.2] },
+    far: { pelvis: { at: [0, kneeTable.far[0], kneeTable.far[1]], pitch: kneeTable.far[2] }, protract: -4, elbow },
+    arc: { pelvis: [0, 0.02, -0.5] },
+    lowers: true,
+    stance: "plank",
+    effort: { spine: -3, chest: -2, neck: 4, head: 4 },
+    time: { out: 1.8, back: 1.2 },
+    view: { yaw: -75, tilt: 10, centre: [0, 0.4, -0.2], width: 2.5, height: 1.4 },
+    equipment: [puMat],
+    steps,
+  });
+  demos["apogee-knee-push-up"] = kneePushUp({ steps: [
+    "Kneel on a mat and put your hands on the floor a little wider than your shoulders, under them. Your knees are on the floor behind you, and your feet are in the air.",
+    "Make a straight line from your head to your knees: tighten your buttocks and your middle, so your hips don't sag or rise.",
+    puDown,
+    "Stop when your chest is a fist's width from the floor, then push the floor away until your arms are straight.",
+    "A shorter lever makes it easier. When you can do 15 clean reps, move to the full push-up.",
+  ] });
+  demos["apogee-close-grip-push-up-kneeling"] = kneePushUp({ x: 0.15, elbow: [0.3, 0.3, -1], steps: [
+    "Kneel on a mat and put your hands on the floor close together, under your chest. Your knees are on the floor behind you, and your feet are in the air.",
+    "Make a straight line from your head to your knees: tighten your buttocks and your middle, so your hips don't sag or rise.",
+    "Lower your chest towards your hands, keeping your elbows close to your body.",
+    "Stop when your chest is a fist's width from the floor, then push the floor away until your arms are straight.",
+    "The close grip works the triceps more, and the knees make it easier. If your wrists hurt, put your hands a little wider.",
+  ] });
+  demos["apogee-wall-push-up"] = {
+    rest: { pelvis: { at: [0, 0.995, 0.189], pitch: 12 }, spine: 0, chest: 0, neck: -4, head: -2, shrug: 0, protract: 8, grip: 0.4,
+      hand: { at: [0.4, 1.4, 0.888], bar: [-1, 0, 0], palm: [0, 0, 1] }, elbow: [0.6, 0.3, -1],
+      foot: { at: [0.133, 0.105, 0], turn: 8, pitch: 0 }, knee: [0.1, 0, 1] },
+    far: { pelvis: { at: [0, 0.93, 0.375], pitch: 24 }, protract: -4, elbow: [1, 0.3, -0.2] },
+    arc: { pelvis: [0, 0.105, 0] },
+    lowers: true,
+    stance: "standing",
+    effort: { spine: -2, chest: -2, neck: 2, head: 2 },
+    time: { out: 1.8, back: 1.2 },
+    view: { yaw: -75, tilt: 8, centre: [0, 1.0, 0.4], width: 2.4, height: 2.4 },
+    equipment: [puMat, { shape: "box", size: [1.6, 2.2, 0.1], at: [0, 1.1, 0.97], colour: "frame" }],
+    steps: [
+      "Stand an arm's length from a wall, with your feet together or a little apart. Put your hands on the wall at chest height, a little wider than your shoulders.",
+      "Make a straight line from your head to your heels: tighten your buttocks and your middle.",
+      "Bend your elbows and let your chest come towards the wall, with your elbows at about 45 degrees from your body and your heels staying down.",
+      "Stop when your chest is a fist's width from the wall, then push away until your arms are straight.",
+      "The further your feet are from the wall, the harder it is. It is the easiest push-up: use it to learn the movement.",
+    ],
+  };
+  // ---- with something on or in the hands ----
+  demos["apogee-band-push-up"] = pushUp({ equipment: [puMat, ...[1, -1].map((side) => ({ shape: "cable", radius: 0.012, start: [-side * 0.4, 0.66, -0.15], side, on: "hands", colour: "strap" }))],
+    steps: [
+      "Put a resistance band behind your back, across your shoulder blades, and loop an end around each hand. Put your hands on the floor a little wider than your shoulders and your toes behind you.",
+      puLine,
+      puDown,
+      "Stop when your chest is a fist's width from the floor, then push the floor away until your arms are straight. The band pulls harder the higher you go, so the top is the hardest.",
+      "Use a thicker band to make it harder. Check the band for tears before each set.",
+    ] });
+  demos["apogee-weighted-push-up"] = pushUp({ equipment: [puMat, { shape: "tube", radius: 0.2, ends: [[0, 1.42, -0.16], [0, 1.42, -0.19]], on: "chest", colour: "iron" }],
+    steps: [
+      "Put a weight plate on your upper back, between your shoulder blades. A training partner can place it there, or you can wear a weighted vest instead.",
+      "Put your hands on the floor a little wider than your shoulders, under them, and your toes on the floor behind you.",
+      puLine,
+      puDown,
+      "Stop when your chest is a fist's width from the floor, then push the floor away until your arms are straight. Don't let the plate slide.",
+    ], warning: "Keep your back flat and your neck long. Start with a light plate or a vest." });
+  const ringHold = { bar: [0, 0, 1], palm: [-1, 0, 0] };
+  const strapRig = (handle) => [puMat,
+    ...both({ shape: "box", size: [0.07, 2.3, 0.07], at: [0.75, 1.15, 0.339], colour: "frame" }),
+    { shape: "box", size: [1.5, 0.07, 0.07], at: [0, 2.3, 0.339], colour: "frame" },
+    ...[1, -1].map((side) => ({ shape: "cable", radius: 0.007, from: [side * 0.4, 2.3, 0.339], side, offset: [0, 0.02, 0], on: "hands", colour: "strap" })),
+    handle];
+  demos["Suspended_Push-Up"] = pushUp({ table: "hands40", grip: 1, hand: ringHold, equipment: strapRig({ shape: "tube", radius: 0.016, length: 0.13, on: "hand", colour: "steel" }),
+    view: { yaw: -75, tilt: 10, centre: [0, 1.0, -0.15], width: 2.7, height: 2.6 },
+    steps: [
+      "Hang two straps from a high anchor and set them so that the handles are about knee high. Hold a handle in each hand, with your palms facing each other, and walk your feet back until your arms are straight under your shoulders.",
+      puLine,
+      "Lower your chest between the handles, with your elbows at about 45 degrees from your body, and keep the straps from swinging.",
+      "Stop when your chest is level with your hands, then push up until your arms are straight.",
+      "The handles move, so your shoulders and middle work to keep you steady. The further your feet are behind the anchor, the harder.",
+    ] });
+  demos["apogee-ring-push-up"] = pushUp({ table: "hands40", grip: 1, hand: ringHold, equipment: strapRig({ shape: "tube", radius: 0.11, length: 0.016, on: "hand", colour: "steel" }),
+    view: { yaw: -75, tilt: 10, centre: [0, 1.0, -0.15], width: 2.7, height: 2.6 },
+    steps: [
+      "Hang two gymnastic rings from a high anchor and set them about knee high. Hold a ring in each hand and walk your feet back until your arms are straight under your shoulders.",
+      puLine,
+      "Lower your chest between the rings, with your elbows at about 45 degrees from your body, and keep the rings from swinging.",
+      "Stop when your chest is level with your hands, then push up until your arms are straight. At the top, you can turn your hands out a little.",
+      "The rings move, so your shoulders and middle work much harder to keep you steady. Use the plain push-up first.",
+    ] });
+  // one hand close and one hand wide
+  const closeWide = pushUp({ table: "floor55", x: 0.55, elbow: [1, 0.3, 0.1], steps: [
+    "Put one hand on the floor close under your chest and the other hand wide, about one and a half times shoulder width, and your toes on the floor behind you.",
+    puLine,
+    "Lower your chest towards the floor, with the elbow of the close hand tucked in and the other elbow angled out.",
+    "Stop when your chest is a fist's width from the floor, then push the floor away until your arms are straight.",
+    "Do half the reps with one hand wide and half with the other, so that both sides work the same.",
+  ] });
+  closeWide.rest.other = { hand: { at: [0.15, 0.021, 0.533], bar: [-1, 0, 0], palm: [0, -1, 0] }, elbow: [0.3, 0.3, -1] };
+  closeWide.far.other = { elbow: [0.3, 0.3, -1] };
+  demos["Pushups_Close_and_Wide_Hand_Positions"] = closeWide;
   const smithDecline = {
     ...barbellPress({ rest: 1.19, far: [0.8, -0.36], body: DECLINE_BODY, bench: declineBench, rack: smithRails(-0.36), view: { ...declineView, centre: [0, 0.98, -0.2], height: 2.6, width: 2.6 }, warning: undefined, steps: [
       "Set the bench to a slight decline, about 15 to 30 degrees, and place it so that the bar comes down on the lower part of your chest. Try this with the empty bar first, because the rails don't let you correct it later. Set the safety stops just below chest height.",
