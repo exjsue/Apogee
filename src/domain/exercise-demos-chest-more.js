@@ -392,7 +392,7 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
   const DB_FLAT = { rest: [0.215, 1.228, -0.5], far: [0.455, 0.86, -0.35] };
   const dbBody = (angle) => ({ ...inclineBody(angle), ...(angle === 0 ? { foot: { at: [0.23, 0.105, 0.4], turn: 14 } } : {}) });
   const dbPress = ({ angle = 0, grip = ANGLED, x = [0.215, 0.455], flat = DB_FLAT, body, bench, via, elbow = [0, -0.3, 1], restElbow = [0.9, -0.25, 0.45],
-    one = false, steps, warning, time = { out: 1.9, back: 1.2 }, restY, farY, farZ, other }) => {
+    one = false, steps, warning, time = { out: 1.9, back: 1.2 }, restY, farY, farZ, other, gear = dumbbell }) => {
     const r = angle / 30;
     const rest = [x[0], restY ?? flat.rest[1] + 0.267 * r, flat.rest[2] + 0.013 * r], far = [x[1], farY ?? flat.far[1] + 0.18 * r, farZ ?? flat.far[2] - 0.035 * r];
     const idle = { upright: undefined, hand: { at: [0.3, 0.42, -0.08], bar: [-1, 0, 0], palm: [0, -1, 0] }, elbow: [1, -0.6, 0], grip: 0.5, protract: 0 };
@@ -405,7 +405,7 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
       effort,
       time,
       view: angle === 0 ? { yaw: -52, tilt: 16, centre: [0, 0.62, -0.12], width: 1.9, height: 1.75 } : { yaw: -52, tilt: 12, centre: [0, 0.78, -0.12], width: 1.9, height: 2.0 },
-      equipment: [...(one ? dumbbell.map((part) => ({ ...part, only: "l" })) : dumbbell), ...(bench ?? (angle === 0 ? flatBench : inclineBench(angle)))],
+      equipment: [...(one ? gear.map((part) => ({ ...part, only: "l" })) : gear), ...(bench ?? (angle === 0 ? flatBench : inclineBench(angle)))],
       steps,
       ...(warning === undefined ? {} : { warning }),
     };
@@ -533,6 +533,250 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
     "As the first one goes up and passes the second, start to lower the second.",
     "Keep your body still: the arm that is up has to stop you from rolling to the side.",
   ] }) };
+  // ---- cables: two towers, the hands press away from them ----
+  const crossTowers = ({ pulley, z = 0 }) => [
+    ...both({ shape: "box", size: [0.1, 2.3, 0.14], at: [1.0, 1.15, z], colour: "frame" }),
+    ...both({ shape: "box", size: [0.12, 0.05, 0.3], at: [1.0, 0.025, z], colour: "frame" }),
+    { shape: "box", size: [2.1, 0.07, 0.1], at: [0, 2.3, z], colour: "frame" },
+    ...both({ shape: "box", size: [0.16, 0.7, 0.1], at: [1.0, 0.45, z + 0.04], colour: "iron" }),
+    ...both({ shape: "tube", radius: 0.045, length: 0.05, at: [0.94, pulley, z], turn: 90, colour: "steel" }),
+    { shape: "cable", radius: 0.006, from: [0.94, pulley, z], on: "hands", side: 1, colour: "steel" },
+    { shape: "cable", radius: 0.006, from: [-0.94, pulley, z], on: "hands", side: -1, colour: "steel" },
+    { shape: "tube", radius: 0.014, length: 0.12, on: "hand", colour: "steel" },
+  ];
+  const oneTower = ({ pulley, z = 0 }) => [
+    { shape: "box", size: [0.1, 2.3, 0.14], at: [0.94, 1.15, z], colour: "frame" },
+    { shape: "box", size: [0.12, 0.05, 0.3], at: [0.94, 0.025, z], colour: "frame" },
+    { shape: "box", size: [0.16, 0.7, 0.1], at: [0.94, 0.45, z + 0.04], colour: "iron" },
+    { shape: "tube", radius: 0.045, length: 0.05, at: [0.88, pulley, z], turn: 90, colour: "steel" },
+    { shape: "cable", radius: 0.006, from: [0.88, pulley, z], on: "hands", side: 1, colour: "steel" },
+    { shape: "tube", radius: 0.014, length: 0.12, on: "hand", colour: "steel" },
+  ];
+  const cableStand = {
+    pelvis: { at: [0, 0.99, -0.1], pitch: 12 }, spine: 0, chest: 0, neck: -6, head: -3, shrug: 0, protract: -2,
+    foot: { at: [0.12, 0.105, 0.1], turn: 8 }, knee: [0.1, 0.4, 1],
+    other: { foot: { at: [0.12, 0.105, -0.22], turn: 12 }, knee: [0.1, 0.4, 1] },
+  };
+  const CABLE_GRIP = { bar: [0, 1, 0], palm: [-1, 0, 0] };
+  // standing, pressing forward from the chest; `rest` the hands at the chest, `far` the arms out
+  const standingPress = ({ rest, far, pulley, z = -0.9, one = false, elbow = [0.8, -0.3, -1], farElbow, steps, towers, body = cableStand, view, hip }) => ({
+    rest: { ...body, hand: { at: rest, ...CABLE_GRIP, free: true }, elbow, ...(one ? { other: { ...body.other, hand: { at: hip ?? [0.3, 1.0, -0.05], bar: [-1, 0, 0], palm: [0, -1, 0] }, elbow: [1, -0.6, 0], grip: 0.5 } } : {}) },
+    far: { hand: { at: far, ...CABLE_GRIP, free: true }, ...(farElbow === undefined ? {} : { elbow: farElbow }) },
+    stance: "standing", rides: true,
+    effort: { pelvis: { at: [0, -0.006, 0.012], pitch: 1 }, chest: -1, neck: 1, head: 2, shrug: 2 },
+    lowers: false,
+    time: { out: 1.3, back: 1.9 },
+    view: view ?? { yaw: -45, tilt: 8, centre: [0, 1.1, 0.0], width: 2.6, height: 2.6 },
+    equipment: towers ?? (one ? oneTower({ pulley, z }) : crossTowers({ pulley, z })),
+    steps,
+  });
+  const PRESS_OUT = [0.13, 1.42, 0.62];
+  demos["Standing_Cable_Chest_Press"] = standingPress({ rest: [0.4, 1.4, 0.2], far: PRESS_OUT, pulley: 1.5, steps: [
+    "Set both pulleys at about chest height and stand with your back to the machine, a handle in each hand and one foot a little ahead of the other. Lean forward slightly.",
+    "Start with your hands beside your chest, your elbows back and a little out, and your shoulder blades pulled back and down.",
+    "Press the handles forward until your arms are straight and your hands meet in front of your chest, without letting your shoulders roll forward.",
+    "Let your hands come back slowly until you feel a stretch across your chest.",
+    "Keep your ribs down and your hips still. If you have to rock to move the weight, it is too heavy.",
+  ] });
+  demos["apogee-one-arm-cable-chest-press"] = standingPress({ rest: [0.4, 1.4, 0.2], far: [0.2, 1.42, 0.62], pulley: 1.5, one: true, steps: [
+    "Set one pulley at about chest height and stand with your back to it, a handle in one hand, and one foot a little ahead of the other. Rest your other hand on your hip.",
+    "Start with your hand beside your chest, your elbow back and a little out, and your shoulder blade pulled back and down.",
+    "Press the handle forward until your arm is straight, without letting your shoulder roll forward.",
+    "Let it come back slowly until you feel a stretch across your chest.",
+    "The cable pulls you round to one side: don't let your trunk or hips turn. Finish one side before you swap.",
+  ] });
+  demos["apogee-band-chest-press"] = standingPress({ rest: [0.4, 1.4, 0.2], far: PRESS_OUT, pulley: 1.5, towers: [
+    ...[1, -1].map((side) => ({ shape: "cable", radius: 0.01, from: [side * 0.3, 1.45, -0.22], side, on: "hands", colour: "strap" })),
+    { shape: "tube", radius: 0.014, length: 0.12, on: "hand", colour: "steel" },
+  ], steps: [
+    "Put a long band behind your back, across your shoulder blades, and hold an end in each hand. Stand with one foot a little ahead of the other and lean forward slightly.",
+    "Start with your hands beside your chest, your elbows back and a little out.",
+    "Press your hands forward until your arms are straight, without letting your shoulders roll forward. The band pulls harder the further you go.",
+    "Let your hands come back slowly until you feel a stretch across your chest.",
+    "Step further from the anchor or use a thicker band to make it harder. Check the band for tears before each set.",
+  ], view: { yaw: -45, tilt: 8, centre: [0, 1.1, 0.1], width: 2.0, height: 2.2 } });
+  demos["apogee-low-to-high-cable-press"] = standingPress({ rest: [0.4, 1.25, 0.2], far: [0.13, 1.55, 0.58], pulley: 0.25, z: -0.5, farElbow: [0.8, -0.8, 0.2], steps: [
+    "Set both pulleys low, and stand with your back to the machine, a handle in each hand and one foot a little ahead of the other. Lean forward slightly.",
+    "Start with your hands beside your lower chest, your elbows back and a little out.",
+    "Press the handles forward and up, in a line towards the height of your collarbones, until your arms are straight and your hands meet.",
+    "Let your hands come back down and apart slowly until you feel a stretch across your chest.",
+    "The upward path brings in the upper chest. Keep your shoulders down: don't shrug the weight up.",
+  ] });
+
+  // ---- seated and lying cable presses ----
+  const SEAT_REST = { pelvis: { at: [0, 0.6, 0], pitch: -8 }, spine: 0, chest: -2, neck: 6, head: 2, shrug: -2, protract: -8,
+    foot: { at: [0.17, 0.105, 0.4], turn: 10 }, knee: [0.15, 1, 0.4] };
+  const pressSeat = [
+    { shape: "box", size: [0.36, 0.07, 0.36], at: [0, 0.455, -0.03], colour: "pad" },
+    { shape: "box", size: [0.07, 0.42, 0.07], at: [0, 0.21, -0.03], colour: "frame" },
+    { shape: "box", size: [0.34, 0.75, 0.08], at: [0, 1.0, -0.2], pitch: -8, colour: "pad" },
+    { shape: "box", size: [0.07, 1.4, 0.07], at: [0, 0.7, -0.36], pitch: -8, colour: "frame" },
+    { shape: "box", size: [0.07, 0.05, 1.0], at: [0, 0.025, 0.05], colour: "frame" },
+    { shape: "box", size: [0.5, 0.05, 0.07], at: [0, 0.025, -0.4], colour: "frame" },
+  ];
+  demos["Cable_Chest_Press"] = {
+    rest: { ...SEAT_REST, hand: { at: [0.25, 0.98, 0.53], ...CABLE_GRIP, free: true }, elbow: [0.9, -0.6, -0.2] },
+    far: { protract: -16, hand: { at: [0.39, 0.97, 0.0], ...CABLE_GRIP }, elbow: [0.9, -0.9, -0.3] },
+    stance: "seated", rides: true,
+    effort: { chest: -1, neck: 1, head: 2, shrug: 3 },
+    lowers: true,
+    time: { out: 1.9, back: 1.2 },
+    view: { yaw: -45, tilt: 10, centre: [0, 1.0, -0.1], width: 2.6, height: 2.5 },
+    equipment: [...pressSeat, ...crossTowers({ pulley: 1.0, z: -0.8 })],
+    steps: [
+      "Set both pulleys at about chest height, behind the seat. Sit with your back against the pad, a handle in each hand and your feet flat on the floor.",
+      "Pull your shoulder blades back and down against the pad, and keep them there for the whole set.",
+      "Press the handles forward until your arms are straight and your hands meet in front of your chest, without letting your shoulders roll forward.",
+      "Let them come back slowly until your hands are beside your chest and you feel a stretch across it.",
+      "Keep your elbows a little below your hands, at about 45 to 60 degrees from your body, and your wrists straight.",
+    ],
+  };
+  const lyingCable = (o) => ({ ...dbPress({ ...o, gear: [{ shape: "tube", radius: 0.014, length: 0.12, on: "hand", colour: "steel" }] }),
+    equipment: [{ shape: "tube", radius: 0.014, length: 0.12, on: "hand", colour: "steel" }, ...crossTowers({ pulley: 0.25, z: -1.3 }).filter((e) => e.shape !== "tube" || e.on !== "hand"),
+      ...(o.bench ?? (o.angle ? inclineBench(o.angle) : flatBench))] });
+  demos["apogee-flat-bench-cable-press"] = lyingCable({ grip: NEUTRAL, x: [0.25, 0.4], elbow: [0.5, -0.3, 1], steps: dbSteps(
+    "Set both pulleys at the bottom of the towers, behind the head of a flat bench. Lie on the bench with your feet flat on the floor, a handle in each hand, and your hands over your shoulders.",
+    "Lower the handles slowly until they are level with your chest and you feel a stretch across it. Keep your elbows at about 30 to 45 degrees from your body.",
+    "Press up until your arms are straight and your hands meet over your chest.",
+    "The cable keeps pulling at the top of the movement, where a dumbbell gets easy.") });
+  demos["Incline_Cable_Chest_Press"] = lyingCable({ angle: 30, grip: NEUTRAL, x: [0.25, 0.4], elbow: [0.5, -0.3, 1], steps: dbSteps(
+    "Set both pulleys at the bottom of the towers, behind the head of a bench set to about 30 degrees. Lie back with your feet flat on the floor and a handle in each hand over your shoulders.",
+    "Lower the handles slowly until they are level with your upper chest and you feel a stretch across it. Keep your elbows at about 30 to 45 degrees from your body.",
+    "Press up until your arms are straight and your hands meet.",
+    "Don't set the bench much steeper than 30 degrees: from about 45 degrees your shoulders do more of the work and your chest less.") });
+  demos["apogee-decline-cable-press"] = { ...lyingCable({ flat: declineFlat, body: DECLINE_BODY, bench: declineBench, grip: NEUTRAL, x: [0.25, 0.4], elbow: [0.5, -0.3, 1], steps: dbSteps(
+    "Set both pulleys at the bottom of the towers, behind the head of a decline bench of about 15 to 30 degrees. Hook your legs in at the high end, with a handle in each hand over your shoulders.",
+    "Lower the handles slowly until they are level with the lower part of your chest. Keep your elbows at about 30 to 45 degrees from your body.",
+    "Press up until your arms are straight and your hands meet over your chest.",
+    "A steeper decline gives no more for your chest.") }), view: declineView };
+  // ---- machines: seated presses on a pad ----
+  const machineArms = ({ x, y, z, pivot, one }) => {
+    const arms = [
+      { shape: "tube", radius: 0.025, ends: [[x + 0.09, 0, pivot], [x + 0.09, y, z]], on: "lever", pivot: [0, pivot], colour: "frame" },
+      { shape: "tube", radius: 0.016, ends: [[x + 0.015, y, z], [x + 0.09, y, z]], on: "lever", pivot: [0, pivot], colour: "steel" },
+    ];
+    const mirrored = arms.map((part) => ({ ...part, ends: part.ends.map(([a, b, c]) => [-a, b, c]) }));
+    return [...arms, ...(one ? [] : mirrored), { shape: "box", size: [0.5, 1.3, 0.3], at: [0, 0.7, -0.78], colour: "frame" }];
+  };
+  const MACHINE_ELBOW = { rest: [0.9, -0.6, -0.2], far: [0.9, -0.9, -0.3] };
+  const machinePress = ({ x = 0.38, grip = { bar: [-1, 0, 0], palm: [0, 0, 1] }, restElbow = MACHINE_ELBOW.rest, elbow = MACHINE_ELBOW.far, one = false, steps, y = 0.9777 }) => ({
+    rest: { ...SEAT_REST, hand: { at: [x, y, 0.5], ...grip, free: true }, elbow: restElbow,
+      ...(one ? { other: { hand: { at: [0.25, 0.62, 0.12], bar: [-1, 0, 0], palm: [0, -1, 0] }, elbow: [1, -0.6, 0], grip: 0.5, protract: 0 } } : {}) },
+    far: { protract: -16, hand: { at: [x, y, 0.08], ...grip }, elbow },
+    arc: { hand: [x, 0, 0.29] },
+    stance: "seated",
+    effort: { chest: -1, neck: 1, head: 2, shrug: 3 },
+    lowers: true,
+    time: { out: 1.9, back: 1.2 },
+    view: { yaw: -58, tilt: 10, centre: [0, 0.95, 0.0], width: 2.3, height: 2.2 },
+    equipment: [...pressSeat, ...machineArms({ x, y, z: 0.5, pivot: 0.29, one })],
+    steps,
+  });
+  const machineSetup = "Set the seat so that the handles are level with the middle of your chest. Sit with your back against the pad and your feet flat on the floor.";
+  const machineBlades = "Pull your shoulder blades back and down against the pad, and keep them there for the whole set.";
+  const machineBack = "Let them come back slowly until your hands are beside your chest and you feel a stretch across it.";
+  const machineSteps = (press, last) => [machineSetup, machineBlades, press, machineBack, last];
+  demos["apogee-vertical-chest-press-machine"] = machinePress({ x: 0.3, grip: { bar: [0, 1, 0], palm: [-1, 0, 0] }, restElbow: [0.7, -0.6, -0.2], elbow: [0.7, -0.9, -0.3], steps: machineSteps(
+    "Press the handles forward until your arms are straight, keeping your palms facing each other, without letting your shoulders roll forward.",
+    "The handles are upright, so your palms face each other the whole way. This is easier on the shoulders than a straight bar, and keeps your elbows at about 30 to 45 degrees from your body.") });
+  demos["apogee-iso-lateral-wide-chest-press"] = machinePress({ x: 0.5, restElbow: [1, -0.5, -0.2], elbow: [1, -0.5, -0.3], steps: machineSteps(
+    "Press the handles forward until your arms are straight, without letting your shoulders roll forward. Each arm works on its own.",
+    "The wide handles put your elbows at about 60 to 75 degrees from your body, which works the chest a bit more and loads your shoulders more. Don't let the stronger arm do more of the work.") });
+  demos["apogee-close-grip-machine-press"] = machinePress({ x: 0.24, restElbow: [0.5, -0.6, -0.2], elbow: [0.5, -0.9, -0.3], steps: machineSteps(
+    "Press the handles forward until your arms are straight, keeping your elbows close to your body, at about 30 to 45 degrees.",
+    "The narrow grip puts more of the work on your triceps. Keep your wrists straight.") });
+  demos["apogee-one-arm-machine-chest-press"] = machinePress({ one: true, steps: [
+    machineSetup, "Rest your free hand on your lap. " + machineBlades,
+    "Press the handle forward until your arm is straight, without letting your shoulder roll forward or your trunk turn.",
+    "Let it come back slowly until your hand is beside your chest and you feel a stretch across it.",
+    "Keep your elbow a little below your hand, at about 45 to 60 degrees from your body. Finish one side before you swap.",
+  ] });
+  // plate-loaded: the levers hang from an overhead pivot, so the hands go forward and down
+  const plateDecline = (o) => ({
+    rest: { ...SEAT_REST, hand: { at: [0.38, 1.0, 0.55], bar: [-1, 0, 0], palm: [0, 0, 1], free: true }, elbow: [0.9, -0.6, -0.2] },
+    far: { protract: -16, hand: { at: [0.38, 0.895, 0.061], bar: [-1, 0, 0], palm: [0, 0, 1] }, elbow: [0.9, -0.9, -0.3] },
+    arc: { hand: [0.4, 1.86, 0.11] },
+    lowers: true,
+    stance: "seated",
+    effort: { chest: -1, neck: 1, head: 2, shrug: 3 },
+    time: { out: 1.9, back: 1.2 },
+    view: { yaw: -58, tilt: 10, centre: [0, 1.0, 0.0], width: 2.4, height: 2.6 },
+    equipment: [
+      ...levers({ pivot: [1.86, 0.11], hand: [0.38, 1.0, 0.55], grip: "level", plates: [-1.0, -0.6] }),
+      ...pressSeat,
+      { shape: "box", size: [0.07, 1.9, 0.07], at: [0, 0.95, -0.4], colour: "frame" },
+      { shape: "box", size: [1.0, 0.07, 0.07], at: [0, 1.88, 0.11], colour: "frame" },
+      { shape: "box", size: [0.07, 0.07, 0.55], at: [0, 1.88, -0.14], colour: "frame" },
+    ],
+    steps: [
+      "Set the seat so that the handles are level with your lower chest. Sit with your back against the pad and your feet flat on the floor.",
+      machineBlades,
+      "Press the handles forward and down until your arms are straight, without letting your shoulders roll forward.",
+      "Let them come back slowly until they are beside your lower chest and you feel a stretch across it.",
+      "Keep your elbows a little below your hands, at about 45 to 60 degrees from your body, and your wrists straight.",
+      o,
+    ],
+  });
+  demos["Leverage_Decline_Chest_Press"] = plateDecline("Each arm works on its own, so don't let the stronger one do more of the work. Machines differ a little in the angle of the handles: follow the path that yours gives you.");
+  demos["apogee-machine-decline-chest-press"] = plateDecline("A decline path loads the lower chest. Machines differ in the angle of the handles: follow the path that yours gives you.");
+  // incline: the same machine as the plate-loaded incline press
+  const inclineMachine = {
+    rest: { ...SEAT_REST, pelvis: { at: [0, 0.63, -0.05], pitch: -35 }, spine: -4, chest: -4, neck: 6, head: 4, shrug: -4, protract: -8,
+      hand: { at: [0.4, 1.49, 0.053], bar: [-1, 0, 0], palm: [0, -0.45, 0.89], free: true }, elbow: [0.9, -0.6, 0],
+      foot: { at: [0.21, 0.105, 0.38], turn: 14 }, knee: [0.2, 1, 0.3] },
+    far: { protract: -16, hand: { at: [0.4, 1.08, -0.16], bar: [-1, 0, 0], palm: [0, -0.45, 0.89] }, elbow: [0.9, -0.9, 0] },
+    arc: { hand: [0.4, 1.75, -0.95] },
+    lowers: true,
+    stance: "lying",
+    effort,
+    time: { out: 1.9, back: 1.2 },
+    view: { yaw: -58, tilt: 10, centre: [0, 0.92, -0.25], width: 2.3, height: 2.3 },
+    equipment: [
+      ...levers({ pivot: [1.75, -0.95], hand: [0.4, 1.49, 0.053], grip: "level", plates: [-0.1, 0.4] }),
+      { shape: "box", size: [0.34, 0.07, 0.36], at: [0, 0.463, 0.05], colour: "pad" },
+      { shape: "box", size: [0.3, 0.07, 0.94], at: [0, 0.87, -0.47], pitch: 55, colour: "pad" },
+      { shape: "box", size: [0.07, 0.42, 0.07], at: [0, 0.22, 0.05], colour: "frame" },
+      { shape: "box", size: [0.07, 0.05, 1.15], at: [0, 0.025, -0.43], colour: "frame" },
+      { shape: "tube", radius: 0.03, ends: [[0, 0.95, -0.6], [0, 0.95, -0.95]], colour: "frame" },
+      { shape: "box", size: [0.07, 1.75, 0.07], at: [0, 0.875, -0.98], colour: "frame" },
+      { shape: "box", size: [1.0, 0.07, 0.07], at: [0, 1.75, -0.98], colour: "frame" },
+      { shape: "box", size: [0.9, 0.05, 0.08], at: [0, 0.025, -0.98], colour: "frame" },
+      { shape: "box", size: [0.5, 0.05, 0.08], at: [0, 0.025, 0.12], colour: "frame" },
+    ],
+    steps: [
+      "Set the seat so that the handles are level with your upper chest. Sit with your back against the pad and your feet flat on the floor.",
+      machineBlades,
+      "Press the handles up and forward until your arms are straight, without letting your shoulders roll forward.",
+      "Let them come back slowly until they are beside your upper chest and you feel a stretch across it.",
+      "Keep your elbows a little below your hands, at about 45 to 60 degrees from your body, and your wrists straight.",
+      "Machines differ a little in the angle of the seat and the handles. Follow the path that yours gives you.",
+    ],
+  };
+  demos["apogee-machine-incline-chest-press"] = inclineMachine;
+  // standing: the arms come from posts behind you, and your legs and middle hold you steady
+  demos["apogee-standing-chest-press-machine"] = {
+    rest: { ...cableStand, hand: { at: [0.4, 1.4, 0.2], bar: [-1, 0, 0], palm: [0, 0, 1], free: true }, elbow: [0.8, -0.3, -1] },
+    far: { hand: { at: [0.18, 1.42, 0.62], bar: [-1, 0, 0], palm: [0, 0, 1], free: true } },
+    stance: "standing", rides: true,
+    effort: { pelvis: { at: [0, -0.006, 0.012], pitch: 1 }, chest: -1, neck: 1, head: 2, shrug: 2 },
+    lowers: false,
+    time: { out: 1.3, back: 1.9 },
+    view: { yaw: -45, tilt: 8, centre: [0, 1.1, -0.1], width: 2.4, height: 2.6 },
+    equipment: [
+      ...both({ shape: "box", size: [0.08, 2.0, 0.1], at: [0.55, 1.0, -0.55], colour: "frame" }),
+      ...both({ shape: "box", size: [0.12, 0.05, 0.9], at: [0.55, 0.025, -0.2], colour: "frame" }),
+      { shape: "box", size: [1.18, 0.08, 0.1], at: [0, 2.0, -0.55], colour: "frame" },
+      ...[1, -1].map((side) => ({ shape: "cable", radius: 0.02, from: [side * 0.55, 1.45, -0.5], side, on: "hands", colour: "frame" })),
+      { shape: "tube", radius: 0.015, length: 0.12, on: "hand", colour: "steel" },
+    ],
+    steps: [
+      "Stand in front of the machine with one foot a little ahead of the other, and a handle in each hand beside your chest. Lean forward slightly.",
+      "Start with your elbows back and a little out, and your shoulder blades pulled back and down.",
+      "Press the handles forward until your arms are straight, without letting your shoulders roll forward.",
+      "Let them come back slowly until you feel a stretch across your chest.",
+      "Keep your ribs down and your hips still. Machines differ in the path of the handles: follow the one that yours gives you.",
+    ],
+  };
   const smithDecline = {
     ...barbellPress({ rest: 1.19, far: [0.8, -0.36], body: DECLINE_BODY, bench: declineBench, rack: smithRails(-0.36), view: { ...declineView, centre: [0, 0.98, -0.2], height: 2.6, width: 2.6 }, warning: undefined, steps: [
       "Set the bench to a slight decline, about 15 to 30 degrees, and place it so that the bar comes down on the lower part of your chest. Try this with the empty bar first, because the rails don't let you correct it later. Set the safety stops just below chest height.",
