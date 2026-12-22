@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.79",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 2 more stretches: iron crosses (face down, the bent leg swung across the back) and the chest stretch on a stability ball.",
+      "Left out: the all fours quad stretch, the kneeling forearm stretch, Looking At Ceiling and the World's Greatest Stretch, because the figure can't show them honestly yet.",
+    ],
+  },
+  {
     version: "0.78",
     date: "2026-12-22",
     lines: [
