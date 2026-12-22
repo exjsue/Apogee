@@ -1007,5 +1007,75 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     ],
   );
 
+  // ---- a few more: Smith hip thrusts, calf press machines, band and weight calf raises, donkey calf raise, cable Romanian deadlift ----
+  const smithHT = demos["apogee-smith-machine-hip-thrust"];
+  demos["apogee-smith-machine-single-leg-hip-thrust"] = free(smithHT, { rest: [0.12, 0.55, 0.45], far: [0.12, 0.85, 0.45] }, {
+    steps: [
+      "Sit on the floor with your shoulder blades against the edge of a bench set in front of the Smith machine. Set the bar at hip height and roll it over your hips, with a pad under it. Put one foot flat on the floor, and lift the other leg with its knee bent, held over your hips.",
+      "Tuck your chin a little, and drive through the heel of the foot on the floor to lift your hips until your torso is level with the floor. Keep your hips level.",
+      "Squeeze your buttock at the top, with your ribs down. Lower slowly, and finish all the reps on this side before you swap.",
+    ],
+  });
+  demos["apogee-smith-machine-b-stance-hip-thrust"] = B_HT(smithHT, [
+    "Sit on the floor with your shoulder blades against the edge of a bench set in front of the Smith machine, with the bar across your hips and a pad under it. Put one foot flat on the floor and the other a little behind it, with only the toes on the floor.",
+    "Tuck your chin a little, and drive mostly through the front foot to lift your hips until your torso is level with the floor. The back foot is only for balance.",
+    "Squeeze your buttocks at the top, with your ribs down. Lower slowly, and finish all the reps on this side before you swap.",
+  ]);
+  demos.Calf_Press = vary(CPR, {});
+  demos["apogee-45-degree-calf-raise"] = vary(CPR, {});
+  demos["Calf_Raises_-_With_Bands"] = vary(SCR, {
+    view: { yaw: -60, tilt: 6, centre: [0, 1.0, 0], width: 2.0, height: 2.4 },
+    rest: { hand: { at: [0.22, 1.4, 0.08], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.5, -1, 0.3], foot: { at: [0.12, 0.17, -0.05] } },
+    far: { hand: { at: [0.22, 1.5, 0.08], bar: [0, 0, 1], palm: [-1, 0, 0], free: true } },
+    equipment: () => [STEP, ...[1, -1].map((side) => ({ shape: "cable", radius: 0.013, from: [side * 0.12, 0.13, -0.05], side, offset: [0, 0, 0], colour: "frame" }))],
+    steps: CALF_STEPS("Stand with the balls of your feet on a step and your heels hanging off it, with the middle of a resistance band under the balls of your feet. Hold the ends at your shoulders, with your knees straight but not locked."),
+  });
+  // bent over, hands on a bench, a belt with plates on the hips
+  demos.Donkey_Calf_Raises = vary(SCR, {
+    rest: {
+      pelvis: { at: [0, 0.98, -0.35], pitch: 84 }, neck: -12, head: -6,
+      hand: { at: [0.25, 0.95, 0.3], bar: [1, 0, 0], palm: [0, -1, 0], free: true }, elbow: [0.5, -1, 0], foot: { at: [0.12, 0.17, -0.35] },
+    },
+    far: { pelvis: { at: [0, 1.08, -0.35], pitch: 84 }, neck: -12, head: -6 },
+    equipment: () => [
+      { shape: "box", size: [0.7, 0.12, 0.3], at: [0, 0.06, -0.3], colour: "frame" },
+      { shape: "box", size: [0.5, 0.9, 0.4], at: [0, 0.45, 0.32], colour: "pad" },
+      { shape: "tube", radius: 0.2, length: 0.05, at: [0.2, 0.9, 0.0], on: "pelvis", colour: "iron" },
+      { shape: "tube", radius: 0.2, length: 0.05, at: [-0.2, 0.9, 0.0], on: "pelvis", colour: "iron" },
+    ],
+    steps: CALF_STEPS("Stand with the balls of your feet on a step and your heels hanging off it, bent forward at your hips with your torso about level with the floor and your hands resting on a bench in front of you, with a weighted belt on your hips. Keep your back flat and your knees straight but not locked."),
+    warning: "Keep your back flat, and use a belt and a bench that hold firm. Ask for a spotter when it is heavy.",
+  });
+  demos["apogee-kettlebell-tibialis-raise"] = tibialisWith(
+    [{ shape: "box", size: [0.14, 0.14, 0.14], at: [0.12, 0.08, 0.03], on: "feet", colour: "iron" }, { shape: "tube", radius: 0.012, length: 0.15, at: [0.12, 0.17, 0.03], on: "feet", colour: "iron" }],
+    [
+      "Stand with your back against a wall and walk your feet forward about a foot, with your knees slightly bent. Hang a kettlebell from your toes by its handle, over the front of your foot, or hold a light one on top of your foot.",
+      "Keep your heels on the floor and pull your toes up towards your shins as high as you can, lifting the bell, feeling the muscle at the front of your lower leg.",
+      "Lower your toes slowly to the floor and repeat.",
+    ],
+  );
+  demos["apogee-cable-tibialis-raise"] = tibialisWith(
+    [{ shape: "cable", radius: 0.006, from: [0.12, 0.1, 0.9], by: "foot", side: 1, colour: "steel" }, ...tower({ z: 1.15, height: 1.6, pulley: 0.1, reach: 0.25 })],
+    [
+      "Set a cable low and fasten the ankle cuff over the front of your foot. Stand with your back against a wall and walk your feet forward about a foot, facing the machine, with your knees slightly bent.",
+      "Keep your heels on the floor and pull your toes up towards your shins as high as you can, against the cable, feeling the muscle at the front of your lower leg.",
+      "Lower your toes slowly to the floor and repeat.",
+    ],
+  );
+  demos["apogee-cable-romanian-deadlift"] = vary(RDL, {
+    equipment: () => [
+      { shape: "tube", radius: 0.015, length: 0.9, on: "hands", colour: "steel" },
+      { shape: "cable", radius: 0.006, from: [0, 0.1, 1.05], on: "hands", colour: "steel" },
+      ...tower({ z: 1.3, height: 1.6, pulley: 0.1, reach: 0.25 }),
+      { shape: "straps", colour: "strap" },
+    ],
+    steps: [
+      "Set the cable to its lowest position with a straight bar. Stand facing the machine, a few steps back so the cable is tight, holding the bar in front of your thighs with your knees slightly bent.",
+      ...RDL.steps.slice(1, 5),
+      "The cable pulls you forward as well as down, so keep your weight over the middle of your feet and your back flat.",
+      STRAPS_RECOMMENDED,
+    ],
+  });
+
   return demos;
 }
