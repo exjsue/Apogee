@@ -13,11 +13,17 @@
 // what the body does at the hardest part of the drive. `rides: true`: what the hands hold moves along with the body.
 // Everything not named in `far` stays as in `rest`. What one side does differently is in `other` (body-rig.js); `rest`
 // must name it for `far` to change it.
+// `through: [[at, pose], ...]`: poses that the movement passes on the way, `at` 0 to 1 of it, for what is not one sweep from
+// rest to far (a muscle-up, a spine that rolls down from the neck). What such a pose does not name is where it would be without it.
+// `twist` (body-rig.js) in rest and far turns or bends the trunk to the side; both must name the same parts.
+// `alternates: true`: rest and far are the two sides of the same movement (a Russian twist), so both ways are the work.
+// `headFree: true`: in the "lying" stance the head is off the bench and moves by itself, instead of resting on it.
 //
 // Equipment is a list of simple shapes: { shape: "box" | "tube", size, at, colour } where a tube lies along x. `turn` tilts
 // it in the plane of x and y, `pitch` then tips it about x (degrees). A tube can have `ends` instead: the two points that it
 // runs between. `on` ties it to something that moves: "hands" (the middle between both hands), "hand" (one in each hand,
-// along what it holds), "chest" or "pelvis" (moves with the ribcage or the hips, placed at rest), "stack" (rises as the hands draw the cable out) or
+// along what it holds), "held" (one thing that both hands hold together, wherever they are; `at` is measured from the middle
+// between them, x along the line from hand to hand), "chest", "head" or "pelvis" (moves with that part, placed at rest), "stack" (rises as the hands draw the cable out) or
 // "lever" (placed at rest, turns about `pivot`, [y, z], as far as the hands go round it: their path must be an `arc` about
 // that same point; with `by: "foot"` as far as the feet go round it, and `arc: { foot }` for their path) or "feet" (moves
 // with the feet, as the sled of a leg press does). Nothing named: it stands still. { shape: "straps" } is a pair of lifting straps, on the wrists and
@@ -40,6 +46,7 @@ import { add, sub, scale, dot, length } from "./body-rig.js";
 import { armDemos } from "./exercise-demos-arms.js";
 import { LEG_DEMOS } from "./exercise-demos-legs.js";
 import { torsoDemos } from "./exercise-demos-torso.js";
+import { twistDemos } from "./exercise-demos-twist.js";
 
 const dumbbell = [
   { shape: "tube", radius: 0.016, length: 0.17, on: "hand", colour: "steel" },
@@ -1164,6 +1171,7 @@ export const DEMOS = Object.freeze({
   ...armDemos({ dumbbell, both, tower, inclineBench, smithRails, levers, rowSeat, landmine }),
   ...LEG_DEMOS,
   ...torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, levers, tower }),
+  ...twistDemos({ both, dumbbell }),
 });
 
 export const hasDemo = (exerciseId) => Object.hasOwn(DEMOS, exerciseId);
@@ -1184,7 +1192,7 @@ const DRIVE = [0.2, 0.6], LOWER = [0.35, 0.4];
 export function demoPhase(demo, seconds) {
   const { out, back } = demo.time;
   const t = ((seconds % demoSeconds(demo)) + demoSeconds(demo)) % demoSeconds(demo);
-  const [going, coming] = demo.lowers ? [LOWER, DRIVE] : [DRIVE, LOWER];
+  const [going, coming] = demo.alternates ? [LOWER, LOWER] : demo.lowers ? [LOWER, DRIVE] : [DRIVE, LOWER];
   if (t < out) return run(t / out, ...going);
   if (t < out + HOLD.far) return 1;
   if (t < out + HOLD.far + back) return 1 - run((t - out - HOLD.far) / back, ...coming);
@@ -1214,10 +1222,45 @@ function around(centre, a, b, k) {
   return add(centre, scale(way, (near + (far - near) * k) / Math.sin(angle)));
 }
 
+// A smooth way through values at given moments: no corner at any of them, and never beyond the values on either side.
+function smooth(moments, values, k) {
+  const last = moments.length - 1;
+  let i = 0;
+  while (i < last - 1 && k > moments[i + 1]) i++;
+  const slope = (n) => (values[n + 1] - values[n]) / (moments[n + 1] - moments[n]);
+  const speed = (n) => {
+    if (n === 0) return slope(0);
+    if (n === last) return slope(last - 1);
+    const [a, b] = [slope(n - 1), slope(n)];
+    return a * b <= 0 ? 0 : 2 * a * b / (a + b);
+  };
+  const long = moments[i + 1] - moments[i], t = (k - moments[i]) / long, u = 1 - t;
+  return values[i] * u * u * (1 + 2 * t) + values[i + 1] * t * t * (3 - 2 * t) + long * t * u * (speed(i) * u - speed(i + 1) * t);
+}
+const smoothly = (moments, poses, k) => {
+  const [first] = poses;
+  if (typeof first === "number") return smooth(moments, poses, k);
+  if (Array.isArray(first)) return first.map((_, i) => smooth(moments, poses.map((pose) => pose[i]), k));
+  if (typeof first === "object") return Object.fromEntries(Object.keys(first).map((key) => [key, smoothly(moments, poses.map((pose) => pose[key]), k)]));
+  return first;
+};
+const passed = ({ rest, far, through }) => [
+  [0, ...through.map(([at]) => at), 1],
+  [rest, ...through.map(([at, pose]) => between(between(rest, far, at), pose, 1)), between(rest, far, 1)],
+];
+
+// One number of the trunk, `path` its names from the pose down, `k` of the way (what demoPose gives, without the rest of it).
+export function valueAt({ rest, far, sway, through }, path, k) {
+  const read = (pose) => path.reduce((value, name) => value?.[name], pose);
+  const start = read(rest), end = read(far) ?? start;
+  if (through !== undefined) return smooth([0, ...through.map(([at]) => at), 1], [start, ...through.map(([at, pose]) => read(pose) ?? start + (end - start) * at), end], k);
+  return start + (end - start) * k + 4 * k * (1 - k) * (read(sway) ?? 0);
+}
+
 // The pose `k` of the way from rest to far, for solvePose.
 export function demoPose(demo, k) {
   const { rest, far, via, arc, sway, step } = demo;
-  const pose = between(rest, far, k);
+  const pose = demo.through === undefined ? between(rest, far, k) : smoothly(...passed(demo), k);
   if (arc?.pelvis !== undefined) pose.pelvis.at = around(arc.pelvis, rest.pelvis.at, far.pelvis.at, k);
   if (arc?.hand !== undefined) {
     pose.hand.at = around(arc.hand, rest.hand.at, far.hand.at, k);

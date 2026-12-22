@@ -10,7 +10,7 @@
 //
 // The movement itself stays exact: the feet, and hands on something fixed, do not leave their place.
 
-import { demoPhase, demoPose, demoSeconds, HOLD } from "./exercise-demos.js";
+import { demoPhase, demoPose, demoSeconds, valueAt, HOLD } from "./exercise-demos.js";
 import { add, sub, scale, dot, length, quatAxis, rotate, LIMBS, trunkOf, solvePose } from "./body-rig.js";
 
 // How much each kind of stance lets the body wander: sideways shift of the hips, [turn, lean] of hips, chest and head
@@ -41,10 +41,13 @@ const wave = (seconds, period, start) => 0.65 * Math.sin(2 * Math.PI * seconds /
 // What the body is doing: how hard it drives (0 to 1), how much it braces before that, and how full the lungs are.
 function doing(demo, seconds) {
   const total = demoSeconds(demo), { out, back } = demo.time, t = ((seconds % total) + total) % total;
-  const [from, long] = demo.lowers ? [out + HOLD.far, back] : [0, out];
-  const x = (t - from) / long, before = (((from - t) % total) + total) % total;
+  const second = demo.lowers || (demo.alternates && t >= out + HOLD.far); // which half does the work now
+  const [from, long] = second ? [out + HOLD.far, back] : [0, out];
+  const until = (start) => (((start - t) % total) + total) % total;
+  const x = (t - from) / long, before = demo.alternates ? Math.min(until(0), until(out + HOLD.far)) : until(from);
   const drive = x > 0 && x < 1 ? Math.sin(Math.PI * x ** 0.7) ** 1.5 : 0;
   const brace = before < 0.5 ? Math.sin(Math.PI * before / 0.5) ** 2 : 0;
+  if (demo.alternates) return { drive, brace, breath: (1 + Math.cos(2 * Math.PI * t / total)) / 2 }; // one breath a repetition
   const breath = x >= 0 && x <= 1 ? (1 + Math.cos(Math.PI * x)) / 2 : (1 - Math.cos(Math.PI * Math.min(1, (((t - from - long) % total) + total) % total / (total - long)))) / 2;
   return { drive, brace, breath };
 }
@@ -70,8 +73,7 @@ export function demoPoseAt(demo, seconds, loose = 1) {
 
   // The trunk above the hips: where the exercise puts it, on a spring, and what the effort and the breath add.
   for (const name of ["spine", "chest", "neck", "head"]) {
-    const { rest, far, sway } = demo, end = far[name] ?? rest[name], by = sway?.[name] ?? 0;
-    pose[name] = past(BODY, LATER[name] / 2, (when) => { const k = demoPhase(demo, when); return rest[name] + (end - rest[name]) * k + 4 * k * (1 - k) * by; })
+    pose[name] = past(BODY, LATER[name] / 2, (when) => valueAt(demo, [name], demoPhase(demo, when)))
       + (effort[name] ?? 0) * works[name];
   }
   for (const name of ["shrug", "protract"]) pose[name] += (effort[name] ?? 0) * works[name];
@@ -90,6 +92,10 @@ export function demoPoseAt(demo, seconds, loose = 1) {
     chest: [wander.chest[0] * (drift(5.9, 3) + 0.3 * lopsided), wander.chest[1] * (drift(6.1, 0.7) + 0.5 * lopsided)],
     head: [wander.head[0] * drift(8.3, 2.2), wander.head[1] * drift(5.3, 4)],
   };
+  for (const [name, start] of Object.entries(demo.rest.twist ?? {})) { // the exercise's own turn and sideways bend, on the same springs
+    const own = start.map((_, i) => (name === "pelvis" ? base.twist.pelvis[i] : past(BODY, LATER[name] / 2, (when) => valueAt(demo, ["twist", name, i], demoPhase(demo, when)))));
+    pose.twist[name] = own.map((x, i) => x + (pose.twist[name]?.[i] ?? 0));
+  }
 
   if (wander.knees > 0) {
     const stir = (start) => [wander.knees * (drift(5.1, start) + works.pelvis), 0, 0];
@@ -107,7 +113,7 @@ export function demoPoseAt(demo, seconds, loose = 1) {
   const top = (one) => trunkOf(one).neck.to; // between the shoulders
   if (stance === "lying") { // the upper back and the head stay on the bench: the ribs rise between them and the hips
     const { rest } = demo;
-    pose.neck = rest.neck + 0.9 * (rest.spine + rest.chest - pose.spine - pose.chest) + 2 * works.neck;
+    if (!demo.headFree) pose.neck = rest.neck + 0.9 * (rest.spine + rest.chest - pose.spine - pose.chest) + 2 * works.neck;
     const off = rotate(quatAxis([1, 0, 0], rest.pelvis.pitch), [0, 0, 1]); // straight away from the bench, flat or inclined
     pose.pelvis.at = add(pose.pelvis.at, scale(off, dot(sub(top(rest), top(pose)), off)));
   }
@@ -128,7 +134,9 @@ export function demoPoseAt(demo, seconds, loose = 1) {
   const free = demo.equipment.some(({ on }) => on === "hand");
   for (let round = 0; round < 4; round++) {
     const { lines } = solvePose(pose), [left, right] = [lines.l, lines.r];
-    const arms = [left, right].map(([arm]) => beyond(arm, LIMBS.arm + LIMBS.fore)), legs = [left, right].map(([, leg]) => beyond(leg, LIMBS.thigh + LIMBS.shin));
+    // A hand placed on the ribcage or the head goes along with it: nothing has to give way for that arm.
+    const arms = [left, right].map(([arm], i) => (((i === 1 && pose.other?.hand) || pose.hand).frame === undefined ? beyond(arm, LIMBS.arm + LIMBS.fore) : [0, 0, 0]));
+    const legs = [left, right].map(([, leg]) => beyond(leg, LIMBS.thigh + LIMBS.shin));
     if ([...arms, ...legs].every((over) => length(over) < 1e-5)) break;
     let give = scale(add(...legs), 0.5);
     if (free) {
