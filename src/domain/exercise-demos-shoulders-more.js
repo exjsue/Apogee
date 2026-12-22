@@ -7,7 +7,7 @@
 // stop at about shoulder height; rear delt work keeps the arms out at right angles to the trunk; an upright row stops with
 // the elbows at about shoulder height.
 
-import { solvePose, add, scale, unit } from "./body-rig.js";
+import { solvePose, add, sub, scale, unit } from "./body-rig.js";
 
 // The shoulder for a body pose (the trunk only: the hand and foot lines are dummies).
 const shoulderOf = (body) => solvePose({ elbow: [0, -1, 0], foot: { at: [0.13, 0.105, 0] }, knee: [0, 0, 1], ...body, hand: { at: [0.3, 1, 0.1], bar: [1, 0, 0], palm: [0, 0, 1] } }).bones["armSwing.l"].to;
@@ -15,7 +15,7 @@ const shoulderOf = (body) => solvePose({ elbow: [0, -1, 0], foot: { at: [0.13, 0
 const reachFrom = (body, direction, reach = 0.7) => add(shoulderOf(body), scale(unit(direction), reach));
 const sideOf = ([x, y, z]) => [x, y, z];
 
-export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, levers }) => {
+export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, levers, inclineBench }) => {
   const demos = {};
   const ROWS = ["apogee-dumbbell-rear-delt-row", "Barbell_Rear_Delt_Row", "Low_Pulley_Row_To_Neck", "Upright_Barbell_Row", "Standing_Dumbbell_Upright_Row", "Dumbbell_One-Arm_Upright_Row", "apogee-wide-grip-upright-row", "Upright_Cable_Row", "apogee-rope-upright-row", "Upright_Row_-_With_Bands", "Smith_Machine_Upright_Row", "Smith_Machine_One-Arm_Upright_Row", "Cable_Rope_Rear-Delt_Rows"];
 
@@ -602,34 +602,48 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
       "Rest your forearms against the pads with your elbows bent about 90 degrees, and let your arms hang at your sides.",
       "Raise your elbows out to the sides until your upper arms are level with your shoulders. Don't shrug.", "Lower them slowly until your arms are at your sides again.", "The machine takes the balance away, so your side delts do all the work."] });
 
-  // ---- landmine presses: one end of a bar is held at the floor behind you, the other end is pressed up and forward ----
-  const PIVOT = [0.03, -1.6];
-  const landminePress = ({ one }) => {
-    const rest = [one ? 0.12 : 0.07, 1.45, 0.45], R = Math.hypot(rest[1] - PIVOT[0], rest[2] - PIVOT[1]), a0 = Math.atan2(rest[1] - PIVOT[0], rest[2] - PIVOT[1]);
+  // ---- landmine presses: one end of a bar is held in a holder (or a corner) at the floor in front of you, the other end is at your shoulder and goes up and forward ----
+  // The free end moves on a circle about the holder, so the hand does too (`on: "lever"`); the plates sit just inside the hand.
+  const PIVOT = [0.03, 2.0];
+  const landminePress = ({ one, kneel }) => {
+    const HK = { pelvis: { at: [0, 0.6, -0.05], pitch: 4 }, spine: 0, chest: 0, neck: -4, head: -2, shrug: 0, protract: 0, foot: { at: [0.12, 0.2, -0.46], turn: 0, pitch: 80 }, knee: [0.1, -1, 0.3] };
+    const body = kneel ? HK : { ...STAND, pelvis: { at: [0, 1.03, -0.05], pitch: 4 } };
+    const sh = kneel ? shoulderOf({ ...HK, foot: { at: [0.13, 0.105, -0.05] }, knee: [0, 0, 1] }) : SHOULDER.stand;
+    const rest = [one ? 0.12 : 0.07, kneel ? 1.02 : 1.45, 0.4], R = Math.hypot(rest[1] - PIVOT[0], PIVOT[1] - rest[2]), a0 = Math.atan2(rest[1] - PIVOT[0], PIVOT[1] - rest[2]);
     let a = a0;
-    while (Math.hypot(PIVOT[1] + R * Math.cos(a) - SHOULDER.stand[2], PIVOT[0] + R * Math.sin(a) - SHOULDER.stand[1]) < 0.56 && a < a0 + 1.2) a += 0.01;
-    const far = [rest[0] - 0.02, PIVOT[0] + R * Math.sin(a), PIVOT[1] + R * Math.cos(a)];
-    const at = (t) => [0, PIVOT[0] + t * Math.sin(a0), PIVOT[1] + t * Math.cos(a0)], on = { on: "lever", pivot: PIVOT };
+    while (Math.hypot(PIVOT[1] - R * Math.cos(a) - sh[2], PIVOT[0] + R * Math.sin(a) - sh[1]) < 0.56 && a < a0 + 1.2) a += 0.01;
+    const far = [rest[0] - 0.02, PIVOT[0] + R * Math.sin(a), PIVOT[1] - R * Math.cos(a)];
+    const at = (t) => [0, PIVOT[0] + t * Math.sin(a0), PIVOT[1] - t * Math.cos(a0)], on = { on: "lever", pivot: PIVOT };
+    const idle = kneel ? { hand: { at: [0.3, 0.6, 0.06], bar: [1, 0, 0], palm: [0, 0, 1] }, elbow: [0.3, -1, -0.2], grip: 0.5 } : oneArm(false).rest;
     return {
-      rest: { ...STAND, pelvis: { at: [0, 1.03, -0.05], pitch: 4 }, hand: { at: rest, bar: [-1, 0, 0], palm: [0, 0.3, 1], free: true }, elbow: [0.8, -0.6, 0.3], ...(one ? { other: oneArm(false).rest } : {}) },
+      rest: { ...body, hand: { at: rest, bar: [-1, 0, 0], palm: [0, 0.3, 1], free: true }, elbow: [0.8, -0.6, 0.3],
+        ...(kneel ? { other: { foot: { at: [0.13, 0.105, 0.42], turn: 0 }, knee: [0, 0, 1], ...idle } } : one ? { other: idle } : {}) },
       far: { shrug: 16, hand: { at: far, bar: [-1, 0, 0], palm: [0, 0.3, 1] }, elbow: [1, 0, 0.6] },
       arc: { hand: [rest[0], PIVOT[0], PIVOT[1]] },
-      stance: "standing", effort: { pelvis: { at: [0, -0.01, 0.02], pitch: -2 }, neck: -1, shrug: 4 }, time: { out: 1.7, back: 1.6 },
-      view: { yaw: -60, tilt: 10, centre: [0, 1.2, -0.3], width: 3.2, height: 2.6 },
+      stance: "standing", effort: kneel ? { neck: -1, shrug: 4 } : { pelvis: { at: [0, -0.01, 0.02], pitch: -2 }, neck: -1, shrug: 4 }, time: { out: 1.7, back: 1.6 },
+      view: { yaw: -60, tilt: 10, centre: [0, kneel ? 0.8 : 1.1, 0.8], width: 3.6, height: 2.4 },
       equipment: [
-        { shape: "tube", radius: 0.015, ends: [at(0.03), at(R + 0.5)], colour: "steel", ...on },
-        { shape: "tube", radius: 0.14, ends: [at(R + 0.25), at(R + 0.3)], colour: "iron", ...on },
-        { shape: "tube", radius: 0.14, ends: [at(R + 0.31), at(R + 0.36)], colour: "iron", ...on },
-        { shape: "box", size: [0.3, 0.03, 0.3], at: [0, 0.015, -1.6], colour: "frame" },
+        { shape: "tube", radius: 0.015, ends: [at(0.03), at(R + 0.1)], colour: "steel", ...on },
+        { shape: "tube", radius: 0.14, ends: [at(R - 0.2), at(R - 0.15)], colour: "iron", ...on },
+        { shape: "tube", radius: 0.14, ends: [at(R - 0.14), at(R - 0.09)], colour: "iron", ...on },
+        { shape: "box", size: [0.3, 0.03, 0.3], at: [0, 0.015, PIVOT[1]], colour: "frame" },
+        ...(kneel ? [{ shape: "box", size: [0.5, 0.06, 0.9], at: [0, 0.03, -0.3], colour: "pad" }] : []),
       ],
-      steps: ["Put one end of a bar in a landmine holder, or wedge it in a corner, and load the other end. Stand facing the loaded end, with your feet about shoulder width apart.",
-        one ? "Hold the end of the bar against your shoulder with one hand, your elbow in front of your side and your other arm still." : "Hold the end of the bar at your chest with both hands cupped under the sleeve, your elbows a little in front of your sides.",
-        "Brace your middle and press the bar up and forward in its arc until your arm" + (one ? " is" : "s are") + " almost straight.", "Lower it under control to your shoulder" + (one ? "" : "s") + ".",
-        "The arc follows your shoulder blade, which makes this easier on your shoulders than a straight overhead press. Don't lean back."],
+      steps: [
+        kneel ? "Put one end of a bar in a landmine holder, or wedge it in a corner, and load the other end. Kneel on a pad facing the holder, a step back from the bar's loaded end, with the knee on the side of your pressing arm on the floor and your other foot flat in front of you, with your knee over your ankle."
+          : "Put one end of a bar in a landmine holder, or wedge it in a corner, and load the other end. Stand facing the holder with your feet about shoulder width apart, close enough that the loaded end of the bar reaches your shoulders.",
+        (one ? "Hold the end of the bar against your shoulder with one hand, your elbow in front of your side" + (kneel ? " and your other hand resting on your front thigh." : " and your other arm still.")
+          : "Hold the end of the bar at your chest with both hands cupped under the sleeve, your elbows a little in front of your sides.") + (kneel ? " Your trunk is upright, with your hips straight over your back knee." : ""),
+        "Brace your middle" + (kneel ? ", squeeze your buttock on the kneeling side" : "") + " and press the bar up and forward in its arc until your arm" + (one ? " is" : "s are") + " almost straight.",
+        "Lower it under control to your shoulder" + (one ? "" : "s") + ". Don't lean back" + (kneel ? " or to the side: keeping upright is the point of kneeling." : "."),
+        kneel ? "Do all your reps, then change sides. Kneeling takes your legs out of the lift, so use a lighter weight than standing."
+          : "The arc follows your shoulder blade, which makes this easier on your shoulders than a straight overhead press.",
+      ],
     };
   };
   demos["apogee-landmine-press"] = landminePress({});
   demos["apogee-one-arm-landmine-press"] = landminePress({ one: true });
+  demos["apogee-half-kneeling-landmine-press"] = landminePress({ one: true, kneel: true });
 
   // ---- push presses: a quick dip of the knees, then the legs drive the bar up and the arms finish it ----
   const pushPress = (base, steps, equipment, hands, extra = {}) => {
@@ -880,6 +894,143 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
         "Lower it under control back onto the pins and let it rest there for a moment before the next rep. Don't bounce it: the pause is what takes the help away.",
         "Start lighter than your normal press, because the lowest part is the hardest."],
       warning: "Set the pins and safety bars so that the bar can always be put down, and keep your ribs down: don't arch your back to start a rep." });
+  })();
+
+
+  // ======== the last ten shoulder demos (special poses): leaning, incline, half-kneeling, bent arm, one weight in both hands, band, landmine ========
+  // ---- leaning lateral raises: the free hand holds an upright and the body leans away from it, so the working arm already hangs out from the side ----
+  // Form: the lean makes the weight pull on the side delt from the first degree instead of from about 30; this is mechanics (the torque of a hanging
+  // weight is zero when the arm hangs along the trunk), not a tested hypertrophy gain: no study compares a leaning raise with a standing one.
+  const LEAN = { ...STAND, pelvis: { at: [-0.03, 1.015, -0.03], pitch: 0 }, twist: { pelvis: [0, -3], spine: [0, -12], chest: [0, -11], neck: [0, 4] } };
+  const POST_X = -0.56;
+  const postHand = (z) => ({ hand: { at: [-POST_X, 1.44, z], bar: [0, 1, 0], palm: [1, 0, 0] }, elbow: [0.5, -0.6, -0.3], grip: 0.6 });
+  const leanArm = { rest: postHand(0.0), far: postHand(0.0) };
+  const post = (z) => [
+    { shape: "box", size: [0.07, 2.0, 0.07], at: [POST_X, 1.0, z], colour: "frame" },
+    { shape: "box", size: [0.4, 0.05, 0.4], at: [POST_X, 0.025, z], colour: "frame" },
+  ];
+  const leanSteps = ({ cable }) => [
+    cable ? "Stand beside a cable tower with a pulley set low, at the side of the hand that holds the tower. Hold the tower's upright with your free hand and take the handle in your other hand, so that the cable crosses in front of your thighs."
+      : "Stand beside a sturdy upright, such as a rack or a post, and hold it with your free hand at about shoulder height, with your arm almost straight.",
+    "Lean your whole body away from the upright, in one line from your feet to your head, until your working arm hangs out from your side. Your other arm holds you there.",
+    "Keep a slight bend in your elbow and raise your arm out to the side, a little in front of your body, leading with your elbow.",
+    "Stop when your hand is about level with your shoulder. Don't shrug.",
+    "Lower it under control until it hangs again. Do all your reps, then change sides.",
+    "The lean puts weight on your side delt from the very bottom of the movement, where a plain lateral raise has almost none. This is biomechanics, not a studied result. " + NO_SWING,
+  ];
+  demos["apogee-leaning-dumbbell-lateral-raise"] = raise({ to: [1, 0.05, 0.27], from: [0.0, -1, 0.12], grip: SIDE_GRIP, farGrip: SIDE_FAR, body: LEAN, shoulder: shoulderOf(LEAN),
+    other: leanArm, equipment: [...oneHand(dumbbell), ...post(0.0)], view: { yaw: -22, tilt: 12, centre: [-0.1, 1.05, 0.05], width: 2.8, height: 2.3 }, steps: leanSteps({}) });
+  const leanTower = (z) => [
+    { shape: "box", size: [0.1, 2.3, 0.14], at: [POST_X, 1.15, z], colour: "frame" },
+    { shape: "box", size: [0.3, 0.05, 0.3], at: [POST_X, 0.025, z], colour: "frame" },
+    { shape: "box", size: [0.16, 0.7, 0.1], at: [POST_X, 0.45, z + 0.1], colour: "iron" },
+    { shape: "tube", radius: 0.045, length: 0.05, at: [POST_X + 0.05, 0.2, z], turn: 90, colour: "steel" },
+    { shape: "cable", radius: 0.006, from: [POST_X + 0.05, 0.2, z], on: "hands", side: 1, colour: "steel" },
+  ];
+  demos["apogee-leaning-cable-lateral-raise"] = raise({ to: [1, 0.05, 0.27], from: [0.0, -1, 0.12], grip: SIDE_GRIP, farGrip: SIDE_FAR, body: LEAN, shoulder: shoulderOf(LEAN),
+    other: { rest: postHand(0.15), far: postHand(0.15) }, equipment: [{ ...handleOn, only: "l" }, ...leanTower(0.15)], view: { yaw: -22, tilt: 12, centre: [-0.1, 1.05, 0.05], width: 2.8, height: 2.3 }, steps: leanSteps({ cable: true }) });
+
+  // ---- seated lateral raise with the back on an incline bench ----
+  demos["apogee-seated-dumbbell-lateral-raise-incline-back"] = (() => {
+    const body = { pelvis: { at: [0, 0.6085, -0.0074], pitch: -30 }, spine: 0, chest: 0, neck: 6, head: 2, shrug: -2, protract: 0,
+      foot: { at: [0.23, 0.105, 0.4], turn: 14 }, knee: [0.25, 1, 0.3] };
+    const d = raise({ to: [1, 0.05, 0.27], from: [0.05, -1, 0.1], grip: SIDE_GRIP, farGrip: SIDE_FAR, body, shoulder: shoulderOf(body), stance: "lying",
+      effort: { chest: -1, neck: 2, head: 2, shrug: 3 }, equipment: [...dumbbell, ...inclineBench(60)], view: { yaw: -60, tilt: 10, centre: [0, 0.85, 0.0], width: 2.6, height: 2.1 },
+      steps: ["Set a bench to about 60 degrees, so that its back is nearly upright, and sit back on it with your feet flat on the floor and a dumbbell in each hand.",
+        "Let your arms hang at your sides, palms facing in, with a slight bend in your elbows. Keep your head and back against the pad.",
+        "Raise your arms out to the sides, a little in front of your body, leading with your elbows, until your hands are about level with your shoulders. Don't shrug.",
+        "Lower them under control, so that your arms hang again at the bottom.",
+        "The pad holds your trunk still, which takes the body swing away: use a lighter weight than standing. " + NO_SWING] });
+    return d;
+  })();
+
+  // ---- bent-arm side raise: the elbows stay bent about 90 degrees and swing out, the forearms point forward ----
+  // Hand positions are the shoulder plus an upper arm (0.33) and a forearm with the hand (about 0.36) at a right angle.
+  const UPPER = 0.33, FORE = 0.36;
+  const bentHand = (up, fore) => ({ rel: add(scale(unit(up), UPPER), scale(unit(fore), FORE)) });
+  const BENT_REST = bentHand([0.15, -1, 0], [0, 0, 1]), BENT_FAR = bentHand([1, 0, 0.25], [-0.3, 0, 0.95]);
+  const NEUTRAL_UP = { bar: [0, 1, 0], palm: [-1, 0, 0] };
+  demos.Dumbbell_Raise = raise({ from: BENT_REST, to: BENT_FAR, grip: NEUTRAL_UP, farGrip: NEUTRAL_UP, elbow: [0.3, -1, -0.6], farElbow: [1, 0.1, -0.3], reach: 0.5, equipment: [...dumbbell],
+    time: { out: 1.4, back: 2.0 },
+    steps: ["Stand tall with a dumbbell in each hand, your elbows bent to about 90 degrees and held at your sides, your forearms pointing forward and your palms facing each other.",
+      "Keep the 90 degrees in your elbows the whole time. Raise your elbows out to the sides, leading with them, so that your hands travel out in an arc.",
+      "Stop when your elbows are about level with your shoulders. Don't shrug.",
+      "Lower them under control, until your elbows are at your sides again.",
+      "The short lever of a bent arm makes this lighter on the shoulder joint, so you can use a heavier weight than for a straight-arm raise, but the exercise is still easy to cheat. " + NO_SWING] });
+
+  // ---- Poliquin raise: arms hang, elbows bend to 90 degrees in front, rise out to the sides, and then the arms straighten ----
+  // Described in this order by a coach quoted in T3 and by Strengthlog (no study of it found). Their lowering is with straight arms;
+  // a demo goes down the way it went up, so the figure lowers by reversing the steps.
+  demos["apogee-poliquin-raise"] = (() => {
+    const hang = { rel: add(scale(unit([0.1, -1, 0.15]), 0.68), [0, 0, 0]) };
+    const d = raise({ from: hang, to: [1, 0.03, 0.27], reach: 0.68, grip: SIDE_GRIP, farGrip: SIDE_FAR, arc: false, equipment: [...dumbbell], time: { out: 2.2, back: 2.6 },
+      steps: ["Stand tall with a dumbbell in each hand at your sides, palms facing in.",
+        "Bend your elbows to about 90 degrees and lift the dumbbells to the front, so that your forearms point forward and your palms face each other.",
+        "Keep the 90 degrees and raise your elbows out to the sides, until your upper arms are about level with your shoulders.",
+        "Then straighten your elbows, so that your arms point straight out to the sides, as at the top of a lateral raise.",
+        "Come back down slowly by going back through the same steps: bend your elbows, lower them to your sides, and let your arms hang. Some coaches lower with straight arms instead.",
+        "Use light dumbbells: it is hard to hold the 90 degrees, and it is easy to swing. " + NO_SWING] });
+    const sh = SHOULDER.stand;
+    const pose = (hand, elbow, bar, palm) => ({ hand: { at: add(sh, hand.rel), bar, palm }, elbow });
+    return { ...d, through: [
+      [0.3, pose(BENT_REST, [0.3, -1, -0.6], NEUTRAL_UP.bar, NEUTRAL_UP.palm)],
+      [0.62, pose(BENT_FAR, [1, 0.1, -0.3], NEUTRAL_UP.bar, NEUTRAL_UP.palm)],
+    ] };
+  })();
+
+  // ---- behind-the-back one-arm cable lateral raise: the cable passes behind the body, so it pulls the arm back at the bottom ----
+  // The same idea as the leaning raise: the pull is already on the side delt at the bottom (the cable pulls the arm backwards and across, not just down).
+  demos["apogee-behind-the-back-one-arm-cable-lateral-raise"] = raise({ from: { rel: [0.06, -0.69, -0.12] }, to: [1, 0.05, 0.05], grip: SIDE_GRIP, farGrip: SIDE_FAR, other: oneArm(false),
+    equipment: [{ ...handleOn, only: "l" }, { shape: "box", size: [0.1, 2.3, 0.14], at: [-0.8, 1.15, -0.5], colour: "frame" }, { shape: "box", size: [0.3, 0.05, 0.3], at: [-0.8, 0.025, -0.5], colour: "frame" },
+      { shape: "box", size: [0.16, 0.7, 0.1], at: [-0.8, 0.45, -0.58], colour: "iron" }, { shape: "tube", radius: 0.045, length: 0.05, at: [-0.75, 0.2, -0.5], turn: 90, colour: "steel" },
+      { shape: "cable", radius: 0.006, from: [-0.75, 0.2, -0.5], on: "hands", side: 1, colour: "steel" }],
+    view: { yaw: -150, tilt: 12, centre: [0, 1.05, -0.1], width: 2.8, height: 2.3 },
+    steps: ["Set a pulley low. Stand sideways to the tower, a step away, and take the handle in the hand that is further from it, behind your back, so that the cable runs behind your body.",
+      "Stand tall with a slight bend in your elbow. Keep your other arm still at your side.",
+      "Raise your arm out to the side, leading with your elbow, until your hand is about level with your shoulder. Don't shrug.",
+      "Lower it under control, back behind your body. The cable keeps tension on at the bottom.",
+      "Use a light weight and don't lean to the side. " + NO_SWING] });
+
+  // ---- one-dumbbell front raise: both hands hold one dumbbell upright by its top head ----
+  demos.Single_Dumbbell_Raise = raise({ ...front, from: [-0.2, -1, 0.3], to: [-0.2, 0.12, 1], grip: { bar: [0, 0, 1], palm: [-1, 0, 0] }, farGrip: { bar: [0, 1, 0], palm: [-1, 0, 0] }, farElbow: [0.3, -1, 0],
+    equipment: [{ shape: "tube", radius: 0.075, ends: [[0, -0.06, 0], [0, 0.05, 0]], on: "hands", colour: "iron" }, { shape: "tube", radius: 0.016, ends: [[0, -0.2, 0], [0, -0.06, 0]], on: "hands", colour: "steel" },
+      { shape: "tube", radius: 0.075, ends: [[0, -0.31, 0], [0, -0.2, 0]], on: "hands", colour: "iron" }],
+    steps: ["Stand tall holding one dumbbell upright in front of your thighs, with both hands around its top end and the weight hanging below your hands.",
+      "Keep a slight bend in your elbows and brace your middle.", "Raise the dumbbell straight in front of you, arms almost straight.",
+      "Stop when your hands are about level with your eyes. Don't shrug and don't lean back.", "Lower it under control.",
+      NO_SWING + " Holding one dumbbell with both hands makes it easy to control, and it is a good way to use a heavier weight than in the two-dumbbell version."] });
+
+  // ---- band pull-apart: the arms stay straight and the band is pulled apart until the arms point out to the sides ----
+  // Form: the study of the movement (10 healthy men, surface EMG) found that pulling diagonally up or straight out gives more middle trapezius than diagonal down,
+  // and palm down gives more rear delt: so the demo pulls straight out at shoulder height with palms down. Highest activity in that study was at about 63 % MVC.
+  demos.Band_Pull_Apart = raise({ from: [0, -0.05, 1], to: [1, 0, -0.1], reach: 0.62, grip: { bar: [1, 0, 0], palm: [0, -1, 0] }, farGrip: { bar: [0.1, 0, -1], palm: [0, -1, 0] },
+    elbow: [0, -1, -0.2], farElbow: [0.2, -1, -0.6], equipment: [{ shape: "tube", radius: 0.007, length: 1, on: "held", between: true, colour: "frame" }],
+    time: { out: 1.5, back: 2.0 }, view: { yaw: -35, tilt: 25, centre: [0, 1.25, 0.1], width: 3.0, height: 2.1 },
+    steps: ["Stand tall with your feet about hip width apart. Hold a resistance band in front of you at shoulder height, with your hands about shoulder width apart and your palms facing down, and your arms almost straight.",
+      "Brace your middle and keep your ribs down.", "Pull the band apart by swinging your arms out to the sides, in line with your shoulders, and squeeze your shoulder blades together lightly at the end. Don't shrug.",
+      "Let the band bring your hands back together slowly, keeping the tension on.",
+      "A thicker band or a narrower grip makes it harder."] });
+
+  // ---- landmine lateral raise: one end of a bar is held in a landmine holder at the floor beside you, the other end is raised out to the side ----
+  // The bar swings about its holder, so the hand follows a circle about it (the arm bends a little on the way).
+  demos["apogee-landmine-lateral-raise"] = (() => {
+    const PIV = [1.73, 0.05, 0.3], sh = SHOULDER.stand;
+    const rest = [0.3, 0.95, 0.26], R = Math.hypot(...rest.map((v, i) => v - PIV[i])); // the bar keeps its length: the hand goes round the holder
+    const farY = 1.45, farZ = 0.2, far = [PIV[0] - Math.sqrt(R * R - (farY - PIV[1]) ** 2 - (farZ - PIV[2]) ** 2), farY, farZ];
+    const grip = (h) => ({ bar: unit(sub(h, PIV)), palm: [0, -1, 0] });
+    const d = raise({ from: [0.1, -1, 0.3], to: [1, 0.1, 0.35], grip: grip(rest), farGrip: grip(far), arc: false, other: oneArm(false),
+      equipment: [{ shape: "cable", radius: 0.017, from: PIV, on: "hands", side: 1, colour: "steel" },
+        { shape: "tube", radius: 0.017, length: 0.3, at: [0.15, 0, 0], on: "hand", only: "l", colour: "steel" },
+        ...[0.2, 0.24].map((x) => ({ shape: "tube", radius: 0.14, length: 0.03, at: [x, 0, 0], on: "hand", only: "l", colour: "iron" })),
+        { shape: "box", size: [0.3, 0.05, 0.3], at: [PIV[0], 0.025, PIV[2]], colour: "frame" }],
+      view: { yaw: -25, tilt: 12, centre: [0.6, 1.0, 0.15], width: 3.4, height: 2.4 },
+      steps: ["Put one end of a bar in a landmine holder, or wedge it in a corner, at the floor on one side of you, and load the other end. Stand with the bar running across the front of your thighs, and hold it near the loaded end with the hand on the holder's side.",
+        "Keep a slight bend in your elbow, your other arm still at your side, and brace your middle.",
+        "Raise your hand out and up to the side, leading with your elbow, until your hand is about level with your shoulder. The bar swings up about its holder.",
+        "Lower it under control. The bar's weight pulls straight down, so the pull is hardest as the bar nears the top.",
+        "Use a light weight and stand tall. " + NO_SWING] });
+    d.rest.hand.at = rest; d.far.hand.at = far;
+    return { ...d, arc: { hand: PIV } };
   })();
 
   // John's rule: every exercise called a row gets lifting straps on the figure and the tag (upright rows and rear delt rows too).
