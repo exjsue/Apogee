@@ -11,7 +11,7 @@ import { add, sub, scale, dot, cross, unit, length, solveLimb, solvePose, LIMBS 
 const mat = { shape: "box", size: [1.0, 0.02, 2.4], at: [0, 0.01, -0.35], colour: "pad" };
 
 // The figure standing with its arms at its sides: the start of most standing stretches.
-export const STAND = {
+const STAND = {
   pelvis: { at: [0, 1.018, -0.03], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
   hand: { at: [0.31, 0.87, 0.06], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.4, 0, -1],
   foot: { at: [0.13, 0.105, -0.052], turn: 8 }, knee: [0, 0, 1],
@@ -25,14 +25,14 @@ const SIDE_ARM = { at: [0.31, 0.87, 0.06], bar: [0, 0, 1], palm: [-1, 0, 0], fre
 // Where the arm goes is a path of key poses (`through`). Each key gives, for the arm on the x > 0 side (`l`) and the one on the
 // x < 0 side (`r`, written as if it were on the x > 0 side), where the hand is and which way the upper arm points. The elbow is then
 // made to lie that way (a bare "elbow points out" on a straight-line hand path makes the arm flip when the hand passes the shoulder).
-let SHOULDER = [0.24, 1.545, -0.045];
-export const setShoulder = (point) => { SHOULDER = point; }; // for the side-lying demos file // where the shoulder is while the arms of one demo are planned (see `stretch`)
+let SHOULDER = [0.24, 1.545, -0.045]; // where the shoulder is while the arms of one demo are planned (see `stretch`)
+export const setShoulder = (point) => { SHOULDER = point; }; // used by the side-lying demos file
 const poleOf = (hand, dir) => { // the part of the wanted upper-arm direction that is at right angles to the line from shoulder to hand
   const line = unit(sub(hand.at, SHOULDER)), want = unit(dir), side = sub(want, scale(line, dot(want, line)));
   return length(side) < 0.2 ? add(side, scale([0, -1, 0], 0.5)) : side;
 };
 // `bar` null: chosen by armsFrom, at right angles to the forearm (a free hand whose bar lies along the forearm flips).
-export const hand = (x, y, z, bar = null, palm = [-1, 0, 0], more = {}) => ({ at: [x, y, z], bar, palm, free: true, ...more });
+const hand = (x, y, z, bar = null, palm = [-1, 0, 0], more = {}) => ({ at: [x, y, z], bar, palm, free: true, ...more });
 const HANG = [hand(0.31, 0.87, 0.06), [0.4, 0, -1]];
 const FACES = [[-1, 0, 0], [0, 0, 1], [0, -1, 0], [0, 1, 0], [0, 0, -1], [1, 0, 0]];
 const WRIST_BACK = 0.095; // from the middle of the palm back to the wrist
@@ -115,7 +115,7 @@ const legAt = (keys, x) => {
 // keys: [[t, l, r], ...] with t the share of the way out (rest is first with t 0, the far pose last with t 1); l and r are
 // [hand, dir] for the arm on the x > 0 side and the one on the x < 0 side (written as if it were on the x > 0 side).
 // `legs`: keys for the legs the same way, when they have to pass poses on the way.
-export const armsFrom = (raw, legs = null) => {
+const armsFrom = (raw, legs = null) => {
   const ts = raw.map(([t]) => t);
   const left = armPath(raw.map(([, l]) => l), ts), right = armPath(raw.map(([, , r]) => r), ts);
   const pose = (n) => {
@@ -127,29 +127,30 @@ export const armsFrom = (raw, legs = null) => {
   return { rest: pose(0), far: pose(SAMPLES), through: left.slice(1, -1).map(([t], n) => [t, pose(n + 1)]) };
 };
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
-export const merge = (a, b) => { // `b` laid over `a`, part by part
+const merge = (a, b) => { // `b` laid over `a`, part by part
   if (!isObject(a) || !isObject(b)) return b;
   const out = { ...a };
   for (const [key, value] of Object.entries(b)) out[key] = merge(a[key], value);
   return out;
 };
 
+// the common part of every stretch: held at the far pose, nothing to lift
+export const stretch = ({ arms, rest = {}, far = {}, ...d }) => {
+  const base = merge(merge(STAND, rest), far); // where the shoulder is at the end of the movement, for planning the arms
+  SHOULDER = solvePose({ ...base, hand: STAND.hand }).bones["armSwing.l"].to;
+  const a = arms ? armsFrom(arms, d.legs ?? null) : {};
+  SHOULDER = [0.24, 1.545, -0.045];
+  return {
+    lowers: false, stance: "standing", effort: {}, equipment: [],
+    ...Object.fromEntries(Object.entries(d).filter(([k]) => k !== "extraThrough" && k !== "legs" && k !== "time")),
+    time: { out: 2.2, back: 1.6, hold: 4, ...(d.time ?? {}) },
+    rest: merge(merge(STAND, rest), a.rest ?? {}), far: merge(far, a.far ?? {}),
+    ...(a.through || d.extraThrough ? { through: [...(a.through ?? []), ...(d.extraThrough ?? [])].sort((x, y) => x[0] - y[0]) } : {}),
+  };
+};
+export { hand, armsFrom, merge, STAND };
 export function stretchDemos() {
   const demos = {};
-  // the common part of every stretch: held at the far pose, nothing to lift
-  const stretch = ({ arms, rest = {}, far = {}, ...d }) => {
-    const base = merge(merge(STAND, rest), far); // where the shoulder is at the end of the movement, for planning the arms
-    SHOULDER = solvePose({ ...base, hand: STAND.hand }).bones["armSwing.l"].to;
-    const a = arms ? armsFrom(arms, d.legs ?? null) : {};
-    SHOULDER = [0.24, 1.545, -0.045];
-    return {
-      lowers: false, stance: "standing", effort: {}, equipment: [],
-      ...Object.fromEntries(Object.entries(d).filter(([k]) => k !== "extraThrough" && k !== "legs" && k !== "time")),
-      time: { out: 2.2, back: 1.6, hold: 4, ...(d.time ?? {}) },
-      rest: merge(merge(STAND, rest), a.rest ?? {}), far: merge(far, a.far ?? {}),
-      ...(a.through || d.extraThrough ? { through: [...(a.through ?? []), ...(d.extraThrough ?? [])].sort((x, y) => x[0] - y[0]) } : {}),
-    };
-  };
   const HD = { frame: "head" }, PV = { frame: "pelvis" };
   const BEHIND_HEAD = hand(0.04, 1.79, -0.11, null, [-1, 0, 0], HD);
   const IN_FRONT = hand(0.2, 1.3, 0.22);

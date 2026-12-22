@@ -59,6 +59,7 @@ import { shoulderMoreDemos } from "./exercise-demos-shoulders-more.js";
 import { squatsMoreDemos } from "./exercise-demos-squats-more.js";
 import { stretchDemos } from "./exercise-demos-stretch.js";
 import { sideStretchDemos } from "./exercise-demos-side.js";
+import { kneelingDemos } from "./exercise-demos-kneeling.js";
 import { torsoDemos } from "./exercise-demos-torso.js";
 import { twistDemos } from "./exercise-demos-twist.js";
 
@@ -1208,6 +1209,7 @@ export const DEMOS = Object.freeze({
   ...explosiveDemos(CORE_DEMOS, { both, dumbbell, longBar, inclineBench, smithRails, levers, tower, landmine }),
   ...stretchDemos(),
   ...sideStretchDemos(),
+  ...kneelingDemos(),
   ...holdsDemos(CORE_DEMOS, { both }, { ...CORE_MORE, ...CORE_REST, ...CORE_LAST, ...SQUATS_MORE }),
 });
 
