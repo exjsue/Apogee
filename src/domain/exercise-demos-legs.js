@@ -966,4 +966,242 @@ export const LEG_DEMOS = {
       "Lower slowly and go back down into the stretch. Your knees are bent, so this works the calf muscle under the big calf muscle more than the standing version does.",
     ],
   },
+  Thigh_Abductor: {
+    rest: {
+      pelvis: { at: [0, 0.55, -0.1], pitch: -12 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+      hand: { at: [0.3, 0.62, 0.0], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.5, -1, -0.3],
+      foot: { at: [0.14, 0.15, 0.45], turn: 8 }, knee: [0.1, 0.5, 1],
+    },
+    far: { foot: { at: [0.5, 0.15, 0.4], turn: 8 }, knee: [0.8, 0.5, 1] },
+    lowers: false,
+    stance: "seated",
+    effort: { neck: 0, head: 0 },
+    time: { out: 1.4, back: 2.0 },
+    view: { yaw: -35, tilt: 14, centre: [0, 0.6, 0.1], width: 2.2, height: 1.9 },
+    equipment: [
+      { shape: "box", size: [0.45, 0.07, 0.9], at: [0, 1.0, -0.4], pitch: 76, colour: "pad" },
+      { shape: "box", size: [0.4, 0.08, 0.5], at: [0, 0.46, -0.05], colour: "pad" },
+      { shape: "box", size: [0.7, 0.05, 1.1], at: [0, 0.025, 0.1], colour: "frame" },
+      ...both({ shape: "box", size: [0.07, 0.14, 0.2], at: [0.3, 0.64, 0.3], on: "feet", colour: "pad" }),
+      ...both({ shape: "box", size: [0.05, 0.4, 0.05], at: [0.22, 0.25, -0.05], colour: "frame" }),
+    ],
+    steps: [
+      "Sit with your back against the pad and your feet on the footrests, with the pads against the outsides of your knees. Hold the handles at your sides.",
+      "Push your knees apart as far as is comfortable, squeezing the muscles at the sides of your hips and buttocks.",
+      "Bring them back together slowly, under control, without letting the weights touch down. Keep your back on the pad.",
+    ],
+  },
+  Thigh_Adductor: {
+    rest: {
+      pelvis: { at: [0, 0.55, -0.1], pitch: -12 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+      hand: { at: [0.3, 0.62, 0.0], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.5, -1, -0.3],
+      foot: { at: [0.5, 0.15, 0.4], turn: 8 }, knee: [0.8, 0.5, 1],
+    },
+    far: { foot: { at: [0.14, 0.15, 0.45], turn: 8 }, knee: [0.1, 0.5, 1] },
+    lowers: false,
+    stance: "seated",
+    effort: { neck: 0, head: 0 },
+    time: { out: 1.4, back: 2.0 },
+    view: { yaw: -35, tilt: 14, centre: [0, 0.6, 0.1], width: 2.2, height: 1.9 },
+    equipment: [
+      { shape: "box", size: [0.45, 0.07, 0.9], at: [0, 1.0, -0.4], pitch: 76, colour: "pad" },
+      { shape: "box", size: [0.4, 0.08, 0.5], at: [0, 0.46, -0.05], colour: "pad" },
+      { shape: "box", size: [0.7, 0.05, 1.1], at: [0, 0.025, 0.1], colour: "frame" },
+      ...both({ shape: "box", size: [0.07, 0.14, 0.2], at: [-0.1, 0.64, 0.3], on: "feet", colour: "pad" }),
+      ...both({ shape: "box", size: [0.05, 0.4, 0.05], at: [0.22, 0.25, -0.05], colour: "frame" }),
+    ],
+    steps: [
+      "Sit with your back against the pad and set the start so that your legs are comfortably apart, with the pads against the insides of your knees. Hold the handles at your sides.",
+      "Squeeze your knees together, working the inner thighs.",
+      "Let them open slowly, under control, until you feel a stretch on the inside of your thighs. Stop before it is uncomfortable, and keep your back on the pad.",
+    ],
+  },
+  Pull_Through: {
+    rest: {
+      pelvis: { at: [0, 1.015, -0.04], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+      hand: { at: [0.12, 0.88, 0.1], bar: [1, 0, 0], palm: [0, 0, -1], free: true }, elbow: [0.3, -1, -0.3],
+      foot: { at: [0.19, 0.105, -0.05], turn: 14 }, knee: [0.1, 0, 1],
+    },
+    far: {
+      pelvis: { at: [0, 0.95, -0.3], pitch: 76 }, neck: -14, head: -8, spine: 2,
+      hand: { at: [0.12, 0.55, 0.0], bar: [1, 0, 0], palm: [0, 0, -1] },
+    },
+    lowers: true,
+    stance: "standing", rides: true,
+    effort: { pelvis: { at: [0, 0.004, 0.012], pitch: 3 }, spine: 2, chest: 3, neck: -5, head: -3 },
+    time: { out: 1.8, back: 1.4 },
+    view: { yaw: -100, tilt: 8, centre: [0, 0.8, -0.3], width: 2.6, height: 2.3 },
+    equipment: [
+      { shape: "tube", radius: 0.018, length: 0.2, on: "hands", colour: "steel" },
+      { shape: "cable", radius: 0.006, from: [0, 0.18, -1.1], on: "hands", colour: "steel" },
+      { shape: "box", size: [0.5, 0.05, 0.1], at: [0, 0.025, -1.2], colour: "frame" },
+      { shape: "box", size: [0.07, 1.6, 0.07], at: [0, 0.8, -1.25], colour: "frame" },
+    ],
+    steps: [
+      "Set a cable to its lowest position, with a rope on it. Stand with your back to the machine, a few steps out so the cable is tight, and hold the rope between your legs.",
+      "With your knees slightly bent and your back flat, push your hips back and let the rope pull through between your legs.",
+      "Go back until you feel a stretch in the back of your thighs, then drive your hips forward and stand tall, squeezing your buttocks.",
+      "Keep your arms straight: they just hold the rope, and the hips do the work.",
+    ],
+  },
+  Reverse_Hyperextension: {
+    rest: {
+      pelvis: { at: [0, 1.02, 0.0], pitch: 88 }, spine: 0, chest: 0, neck: 8, head: 4, shrug: 0, protract: 0,
+      hand: { at: [0.2, 0.8, 0.5], bar: [1, 0, 0], palm: [0, 0, -1], free: true }, elbow: [0.5, -1, 0.3],
+      foot: { at: [0.1, 0.14, -0.05], turn: 4 }, knee: [0.1, 0, -1],
+    },
+    far: { foot: { at: [0.1, 0.96, -0.86], turn: 4 }, knee: [0.1, 0.5, -1] },
+    arc: { foot: [0.1, 1.0, 0.0] },
+    lowers: false,
+    stance: "supported",
+    effort: { neck: 0, head: 0 },
+    time: { out: 1.2, back: 2.2 },
+    view: { yaw: -85, tilt: 8, centre: [0, 0.8, -0.1], width: 2.6, height: 2.3 },
+    equipment: [
+      { shape: "box", size: [0.45, 0.14, 0.9], at: [0, 0.86, 0.45], colour: "pad" },
+      ...both({ shape: "box", size: [0.07, 0.8, 0.07], at: [0.2, 0.4, 0.8], colour: "frame" }),
+      { shape: "box", size: [0.5, 0.05, 1.2], at: [0, 0.025, 0.4], colour: "frame" },
+      ...both({ shape: "box", size: [0.05, 0.05, 0.5], at: [0.26, 0.56, 0.88], colour: "frame" }),
+    ],
+    steps: [
+      "Lie face down on the pad, with your hips at the end of it and your legs hanging down, and hold the handles in front of you.",
+      "Keeping your legs straight, squeeze your buttocks and swing your legs up and back until they are in line with your body.",
+      "Pause, then lower them slowly, letting them swing under the pad only as far as your lower back stays flat. Don't swing them with momentum.",
+    ],
+  },
+  "One-Legged_Cable_Kickback": {
+    rest: {
+      pelvis: { at: [0, 1.0, -0.05], pitch: 22 }, spine: 0, chest: 0, neck: -4, head: -2, shrug: 0, protract: 0,
+      hand: { at: [0.2, 1.1, 0.45], bar: [1, 0, 0], palm: [0, 0, 1], free: true }, elbow: [0.5, -1, 0],
+      foot: { at: [0.12, 0.42, 0.15], turn: 4 }, knee: [0.1, -0.3, 1],
+      other: { foot: { at: [0.12, 0.105, -0.05], turn: 4 }, knee: [0.1, 0, 1] },
+    },
+    far: { foot: { at: [0.12, 0.62, -0.62], turn: 4 }, knee: [0.1, 0, 1] },
+    lowers: false,
+    stance: "standing", rides: true,
+    effort: { neck: 0, head: 0 },
+    time: { out: 1.2, back: 1.8 },
+    view: { yaw: -100, tilt: 8, centre: [0, 0.8, 0.1], width: 2.4, height: 2.3 },
+    equipment: [
+      { shape: "box", size: [0.5, 0.05, 0.4], at: [0, 0.025, 0.55], colour: "frame" },
+      { shape: "box", size: [0.5, 0.07, 0.07], at: [0, 1.1, 0.55], colour: "frame" },
+      ...both({ shape: "box", size: [0.06, 1.2, 0.06], at: [0.25, 0.6, 0.55], colour: "frame" }),
+    ],
+    steps: [
+      "Fasten the ankle cuff to your working leg and set the cable low. Face the machine, hold it for balance and lean forward a little from your hips.",
+      "Keeping your back flat, kick the working leg straight back and up, squeezing the buttock, without arching your lower back.",
+      "Bring the leg back under control, and finish all the reps on this side before you swap.",
+    ],
+  },
+  "apogee-tibialis-raise": {
+    rest: {
+      pelvis: { at: [0, 0.88, -0.42], pitch: -20 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+      hand: { at: [0.28, 0.8, -0.2], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.4, -1, -0.3],
+      foot: { at: [0.12, 0.105, 0.02], turn: 6, pitch: 0 }, knee: [0.1, 0, 1],
+    },
+    far: { foot: { at: [0.12, 0.105, 0.02], turn: 6, pitch: 30 } },
+    lowers: false,
+    stance: "standing", rides: true,
+    effort: { neck: 0, head: 0 },
+    time: { out: 1.2, back: 1.6 },
+    view: { yaw: -80, tilt: 6, centre: [0, 0.9, -0.1], width: 1.9, height: 2.3 },
+    equipment: [
+      { shape: "box", size: [0.9, 2.0, 0.08], at: [0, 1.0, -0.72], colour: "frame" },
+    ],
+    steps: [
+      "Stand with your back against a wall and walk your feet forward about a foot, with your knees slightly bent.",
+      "Keep your heels on the floor and pull your toes up towards your shins as high as you can, feeling the muscle at the front of your lower leg.",
+      "Lower your toes slowly to the floor and repeat.",
+    ],
+  },
 };
+
+// The fast lifts: the figure shows the controlled positions of each, with timing that suits a quick movement.
+LEG_DEMOS["apogee-two-arm-kettlebell-swing"] = {
+  rest: {
+    pelvis: { at: [0, 1.015, -0.04], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+    hand: { at: [0.06, 1.42, 0.55], bar: [1, 0, 0], palm: [0, -1, 0], free: true }, elbow: [0.1, -1, 0],
+    foot: { at: [0.22, 0.105, -0.05], turn: 18 }, knee: [0.3, 0, 1],
+  },
+  far: {
+    pelvis: { at: [0, 0.85, -0.32], pitch: 62 }, neck: -12, head: -8, spine: 2,
+    hand: { at: [0.06, 0.66, -0.02], bar: [1, 0, 0], palm: [0, -1, 0] }, knee: [0.4, 0, 1],
+  },
+  lowers: false,
+  stance: "standing", rides: true,
+  effort: { pelvis: { at: [0, 0.004, 0.012], pitch: 3 }, spine: 2, chest: 2, neck: -4, head: -3 },
+  time: { out: 0.7, back: 0.7 },
+  view: { yaw: -100, tilt: 8, centre: [0, 0.9, 0.2], width: 2.2, height: 2.3 },
+  equipment: [
+    { shape: "tube", radius: 0.016, length: 0.17, on: "hands", colour: "steel" },
+    { shape: "tube", radius: 0.1, length: 0.2, at: [0, -0.2, 0.0], turn: 90, on: "hands", colour: "iron" },
+  ],
+  steps: [
+    "Stand with your feet a little wider than your shoulders and the kettlebell on the floor a foot or so in front of you. Bend your hips back and take it with both hands, then hike it back between your legs like a football snap.",
+    "Drive your hips forward hard, standing up fast. The power comes from your hips and buttocks, not from your arms: the bell swings up to about chest height by itself.",
+    "At the top, your body is in a straight line, with your buttocks squeezed and your arms loose and straight.",
+    "Let the bell fall and swing back between your legs, pushing your hips back to meet it, with your back flat. Don't squat it down.",
+    "Keep each swing the same, and put the bell down if your back starts to round.",
+  ],
+  warning: "Hinge from your hips, not your back, and put the bell down if your back rounds. Start with a light bell.",
+};
+
+// The calf press: the leg press with the legs almost straight and only the ankles moving.
+{
+  const press = LEG_DEMOS["seed-leg-press"];
+  LEG_DEMOS.Calf_Press_On_The_Leg_Press_Machine = {
+    ...press,
+    rest: { ...press.rest, foot: { at: PRESS.ankle(0.8, 0.19), turn: 12, pitch: -115 }, knee: [0.1, 0.6, -0.3] },
+    far: { foot: { at: PRESS.ankle(0.84, 0.19), turn: 12, pitch: -155 } },
+    lowers: false,
+    time: { out: 1.2, back: 1.8 },
+    steps: [
+      "Sit as for a leg press and push the sled out until your legs are almost straight, then put the safety stops in place. Put the balls of your feet low on the plate, with your heels hanging off it.",
+      "Let your toes come back towards you as far as they go, until you feel a stretch in your calves.",
+      "Push the plate away with the balls of your feet as far as you can, and pause. Keep your knees almost straight, without locking them, the whole time.",
+      "Lower slowly into the stretch and repeat.",
+    ],
+    warning: "Keep your knees slightly bent and never lock them. Put the safety stops in place before you start.",
+  };
+}
+
+// Hip variations built on the demos above.
+{
+  const kick = LEG_DEMOS["One-Legged_Cable_Kickback"], thrust = LEG_DEMOS["seed-hip-thrust"];
+  LEG_DEMOS["apogee-machine-glute-kickback"] = {
+    ...kick,
+    equipment: [
+      ...kick.equipment,
+      { shape: "box", size: [0.4, 0.45, 0.1], at: [0, 1.25, 0.5], colour: "pad" },
+    ],
+    steps: [
+      "Stand facing the machine with your chest on the pad, holding the handles, and put one foot on the footplate, with your knee bent.",
+      "Push the plate straight back and a little up with your heel, squeezing your buttock, without arching your lower back.",
+      "Bring it back slowly, under control. Finish all the reps on this side before you swap.",
+    ],
+  };
+  LEG_DEMOS["apogee-cable-hip-flexion"] = {
+    ...kick,
+    rest: { ...kick.rest, pelvis: { at: [0, 1.015, -0.05], pitch: 0 }, hand: { at: [0.22, 1.05, 0.45], bar: [1, 0, 0], palm: [0, 0, 1], free: true }, foot: { at: [0.12, 0.62, -0.5], turn: 4 }, knee: [0.1, 0, 1] },
+    far: { foot: { at: [0.12, 0.62, 0.5], turn: 4 }, knee: [0.1, 0.3, 1] },
+    steps: [
+      "Fasten the ankle cuff to your working leg and set the cable low, behind you. Face away from the machine, hold on to a support for balance and stand tall.",
+      "Lift your working leg forward, with your knee straight or slightly bent, until your thigh is about level with the floor, without leaning back.",
+      "Lower it slowly, under control, and finish all the reps on this side before you swap.",
+    ],
+  };
+  LEG_DEMOS["apogee-machine-hip-thrust"] = {
+    ...thrust,
+    equipment: [
+      { shape: "box", size: [0.45, 0.45, 0.55], at: [0, 0.225, -0.8], colour: "pad" },
+      { shape: "tube", radius: 0.07, length: 0.45, at: [0, 0.99, 0.1], on: "pelvis", colour: "pad" },
+      ...both({ shape: "box", size: [0.05, 0.05, 0.25], at: [0.24, 0.99, 0.0], on: "pelvis", colour: "frame" }),
+    ],
+    steps: [
+      "Sit on the floor with your shoulder blades against the edge of the bench and the belt or pad of the machine across your hips. Hold the handles.",
+      "Put your feet flat on the floor, about hip width apart, so that your shins are upright at the top.",
+      "Tuck your chin a little, and drive through your heels to lift your hips until your torso is level with the floor. Squeeze your buttocks at the top, with your ribs down.",
+      "Lower slowly, until your hips almost touch the floor.",
+    ],
+  };
+}
