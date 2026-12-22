@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.48",
+    date: "2026-12-22",
+    lines: [
+      "16 more 3D demos for dumbbell and kettlebell presses: neutral grip, incline, decline, close-grip, squeeze, one-arm and alternating dumbbell presses, and kettlebell bench and floor presses.",
+    ],
+  },
+  {
     version: "0.47",
     date: "2026-12-22",
     lines: [
