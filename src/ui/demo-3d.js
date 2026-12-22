@@ -19,7 +19,7 @@ const ZOOM_MIN = 0.6, ZOOM_MAX = 4; // 1: the view the demo opens with
 const DRAG_RADIANS_PER_PX = 0.012, DRAG_TILT_PER_PX = 0.008, TILT_DEAD = 0.4, DPR_CAP = 3;
 const WORKING = "F0664F", HELPS = "F2AFA3"; // not one of the Body tab's three status colours: here a colour says "works", not "how much"
 // cushion: the upholstery of a machine (pads, seats, backs); shell: its covers and weight-stack housing; trim: dark plastic and rubber
-const COLOURS = { steel: "A9AFB8", iron: "2A2D33", frame: "5A606A", pad: "1D1F23", strap: "E4DFD2", cushion: "3A4558", shell: "3B4049", trim: "15171A" };
+const COLOURS = { steel: "A9AFB8", iron: "2A2D33", frame: "5A606A", pad: "1D1F23", strap: "E4DFD2", cushion: "272B35", shell: "30343C", trim: "14161A", alloy: "949CA9", dark: "0C0D10" };
 const SETTLE = 0.35; // seconds the body takes to stop, or start, wandering
 const SHADOW_SIZE = 256, SHADOW_SPAN = 1.5; // the floor shadow: texels, and how far it reaches from the middle
 

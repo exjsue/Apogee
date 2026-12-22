@@ -66,24 +66,26 @@ const LEVER = { on: "lever", by: "foot", pivot: [0.53, 0.47] };
 const LEG_EXTENSION_MACHINE = [
   ...leaningPad({ sections: [[0.48, -0.46, -0.04], [0.42, -0.05, 0.2], [0.34, 0.19, 0.46]], face: [0, 0.98, -0.12], pitch: 78, role: "back" }),
   { shape: "box", size: [0.44, 0.13, 0.66], at: [0, 0.4, 0.13], pitch: -5, round: 0.055, colour: "cushion", role: "seat" },
-  ...footFrame({ back: -0.45, front: 0.72, across: 0.7 }),
+  ...footFrame({ back: -0.45, front: 0.72, across: 0.7, colour: "alloy" }),
   // thick legs that rise from the feet to the pivot hubs at the knees, the rails under the seat and the rear legs
-  ...pair({ shape: "tube", radius: 0.05, ends: [[0.33, 0.07, 0.72], [0.33, 0.53, 0.46]], colour: "frame" }),
-  ...pair({ shape: "tube", radius: 0.04, ends: [[0.33, 0.53, 0.46], [0.3, 0.33, -0.12]], colour: "frame" }),
-  ...pair({ shape: "tube", radius: 0.04, ends: [[0.3, 0.33, -0.12], [0.3, 0.07, -0.42]], colour: "frame" }),
-  { shape: "tube", radius: 0.035, length: 0.6, at: [0, 0.3, -0.1], colour: "frame" },
-  { shape: "tube", radius: 0.035, length: 0.6, at: [0, 0.07, 0.72], colour: "frame" },
-  ...pair({ shape: "tube", radius: 0.022, ends: [[0.3, 0.36, 0.0], [0.3, 0.62, 0.0]], colour: "frame" }),
-  ...pair({ shape: "tube", radius: 0.017, ends: [[0.3, 0.62, -0.08], [0.3, 0.62, 0.08]], colour: "trim" }),
-  // the arm assembly: a big round hub at each knee, and a bracket from the hub to the weight stack on one side
-  ...pair({ shape: "tube", radius: 0.075, length: 0.09, at: [0.3, 0.53, 0.47], colour: "shell" }),
-  ...pair({ shape: "tube", radius: 0.03, ends: [[0.225, 0.53, 0.47], [0.225, 0.16, 0.5]], ...LEVER, colour: "shell" }),
-  ...pair({ shape: "tube", radius: 0.045, ends: [[0.225, 0.2, 0.495], [0.225, 0.13, 0.505]], ...LEVER, colour: "shell" }),
-  ...roller({ length: 0.4, radius: 0.058, at: [0, 0.16, 0.5], lever: LEVER }),
-  { shape: "tube", radius: 0.012, length: 0.46, at: [0, 0.16, 0.5], ...LEVER, colour: "steel" },
+  ...pair({ shape: "tube", radius: 0.055, ends: [[0.33, 0.07, 0.72], [0.33, 0.53, 0.46]], colour: "alloy" }),
+  ...pair({ shape: "tube", radius: 0.045, ends: [[0.33, 0.53, 0.46], [0.3, 0.33, -0.12]], colour: "alloy" }),
+  ...pair({ shape: "tube", radius: 0.045, ends: [[0.3, 0.33, -0.12], [0.3, 0.07, -0.42]], colour: "alloy" }),
+  { shape: "tube", radius: 0.04, length: 0.6, at: [0, 0.3, -0.1], colour: "alloy" },
+  ...pair({ shape: "tube", radius: 0.022, ends: [[0.3, 0.36, 0.0], [0.3, 0.62, 0.0]], colour: "alloy" }),
+  ...pair({ shape: "tube", radius: 0.02, ends: [[0.3, 0.62, -0.09], [0.3, 0.62, 0.09]], colour: "trim" }),
+  // the seat adjuster behind the back pad: a cross bar and a linkage down to the frame
+  { shape: "box", size: [0.34, 0.06, 0.06], at: [0, 0.5, -0.36], round: 0.02, colour: "alloy" },
+  ...pair({ shape: "tube", radius: 0.022, ends: [[0.17, 0.5, -0.36], [0.3, 0.33, -0.12]], colour: "alloy" }),
+  // the arm assembly: a big round hub cover at each knee, a solid wide arm down to the roller, and a bracket to the stack
+  ...pair({ shape: "tube", radius: 0.09, length: 0.07, at: [0.34, 0.53, 0.47], colour: "shell" }),
+  ...pair({ shape: "tube", radius: 0.06, length: 0.04, at: [0.37, 0.53, 0.47], colour: "dark" }),
+  ...pair({ shape: "box", size: [0.07, 0.42, 0.075], at: [0.225, 0.345, 0.485], pitch: 5, round: 0.025, colour: "shell", ...LEVER }),
+  ...pair({ shape: "box", size: [0.07, 0.11, 0.11], at: [0.225, 0.17, 0.5], round: 0.03, colour: "shell", ...LEVER }),
+  ...roller({ length: 0.4, radius: 0.062, at: [0, 0.16, 0.5], lever: LEVER }),
   { shape: "tube", radius: 0.035, length: 0.64, at: [0, 0.53, 0.47], colour: "steel" },
   { shape: "tube", radius: 0.045, ends: [[-0.33, 0.53, 0.46], [-0.5, 0.6, 0.3]], colour: "shell", role: "stack" },
-  ...weightStack({ at: [-0.64, 0.14] }),
+  ...weightStack({ at: [-0.64, 0.02] }),
 ];
 
 export const LEG_DEMOS = {
