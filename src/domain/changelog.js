@@ -4,10 +4,18 @@
 
 export const CHANGELOG = [
   {
-    version: "0.31",
+    version: "0.32",
     date: "2026-12-22",
     lines: [
       "Seven more 3D demos, for the chest: Dumbbell Floor Press, Barbell Floor Press, Smith Machine Bench Press, Decline Bench Press, Machine Chest Press, Plate-Loaded Chest Press and Chest Dip.",
+    ],
+  },
+  {
+    version: "0.31",
+    date: "2026-12-22",
+    lines: [
+      "One-Arm Dumbbell Row and Push-Up demos: the hands now rest on the bench and the floor instead of floating above them.",
+      "Plate-Loaded High Row demo: the machine is now laid out like a real one, with its arms coming over your head from behind.",
     ],
   },
   {

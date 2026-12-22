@@ -84,18 +84,24 @@ const longBar = [
   ...both({ shape: "tube", radius: 0.17, length: 0.04, at: [0.85, 0, 0], on: "hands", colour: "iron" }),
 ];
 // The two levers of a plate-loaded machine, one per hand, from their pivot to a handle at `hand` (the rest pose's hand).
-// `grip`: "upright" (the handle runs along the lever) or "level" (from side to side). `plates`: where on the lever's own
+// `grip`: "upright" (the handle runs along the lever), "level" (from side to side) or "hanging" (a bent handle under the
+// end of the lever, higher on its inner side: HANGING is the way it runs). `plates`: where on the lever's own
 // plane the weights hang, [y, z] from the pivot; they rise as the hands do their work.
+const HANGING = [-0.82, 0.57, 0];
 const levers = ({ pivot, hand: [x, y, z], grip, plates }) => {
   const on = { on: "lever", pivot }, far = Math.hypot(y - pivot[0], z - pivot[1]), way = [0, (y - pivot[0]) / far, (z - pivot[1]) / far];
   const side = x + (grip === "upright" ? 0.07 : 0.1), foot = [side, ...pivot];
+  const along = (s) => add([x, y, z], scale(HANGING, s)), end = [side, y + 0.14, z];
   const by = (out, along) => [out, y + along * way[1], z + along * way[2]];
   const weights = [side, pivot[0] + plates[0], pivot[1] + plates[1]];
   const parts = [
-    { shape: "tube", radius: 0.022, ends: [foot, by(side, grip === "upright" ? -0.09 : 0)], colour: "frame", ...on },
+    { shape: "tube", radius: 0.022, ends: [foot, grip === "hanging" ? end : by(side, grip === "upright" ? -0.09 : 0)], colour: "frame", ...on },
     ...(grip === "upright" ? [
       { shape: "tube", radius: 0.015, ends: [by(x, -0.09), by(x, 0.075)], colour: "steel", ...on },
       { shape: "tube", radius: 0.016, ends: [by(x - 0.015, -0.09), by(side + 0.02, -0.09)], colour: "frame", ...on },
+    ] : grip === "hanging" ? [
+      { shape: "tube", radius: 0.016, ends: [along(-0.09), along(0.1)], colour: "steel", ...on },
+      { shape: "tube", radius: 0.016, ends: [end, along(-0.085)], colour: "steel", ...on },
     ] : [{ shape: "tube", radius: 0.015, ends: [by(x - 0.075, 0), by(side + 0.02, 0)], colour: "steel", ...on }]),
     { shape: "tube", radius: 0.022, ends: [foot, weights], colour: "frame", ...on },
     { shape: "tube", radius: 0.16, ends: [add(weights, [0.03, 0, 0]), add(weights, [0.11, 0, 0])], colour: "iron", ...on },
@@ -424,15 +430,15 @@ export const DEMOS = Object.freeze({
   },
   Pushups: {
     rest: {
-      pelvis: { at: [0, 0.474, 0.034], pitch: 70 }, spine: 0, chest: 0, neck: -6, head: -4, shrug: 0, protract: 10, grip: 0,
-      hand: { at: [0.4, 0.037, 0.485], bar: [-1, 0, 0], palm: [0, -1, 0] }, upright: -1, elbow: [0.6, 0.3, -1],
-      foot: { at: [0.133, 0.21, -0.85], pitch: 60 }, knee: [0, -1, 0.2],
+      pelvis: { at: [0, 0.454, 0.026], pitch: 70 }, spine: 0, chest: 0, neck: -6, head: -4, shrug: 0, protract: 10, grip: 0,
+      hand: { at: [0.4, 0.021, 0.485], bar: [-1, 0, 0], palm: [0, -1, 0] }, upright: -1, elbow: [0.6, 0.3, -1],
+      foot: { at: [0.133, 0.242, -0.873], pitch: 60 }, knee: [0, -1, 0.2],
     },
     far: {
-      pelvis: { at: [0, 0.266, 0.071], pitch: 85 }, protract: -4,
+      pelvis: { at: [0, 0.274, 0.05], pitch: 85 }, protract: -4,
       elbow: [1, 0.3, -0.2],
     },
-    arc: { pelvis: [0, 0.21, -0.85] },
+    arc: { pelvis: [0, 0.242, -0.873] },
     lowers: true,
     stance: "plank",
     effort: { spine: -3, chest: -2, neck: 4, head: 4 },
@@ -901,17 +907,17 @@ export const DEMOS = Object.freeze({
   },
   "One-Arm_Dumbbell_Row": {
     rest: {
-      pelvis: { at: [0, 0.985, -0.33], pitch: 78 }, spine: 0, chest: -2, neck: -14, head: -6, shrug: 2, protract: 12,
-      hand: { at: [0.27, 0.37, 0.18], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, upright: -1, elbow: [0.4, 0.6, -1],
+      pelvis: { at: [0, 0.985, -0.33], pitch: 84 }, spine: 0, chest: -2, neck: -18, head: -8, shrug: 2, protract: 12,
+      hand: { at: [0.27, 0.315, 0.18], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, upright: -1, elbow: [0.4, 0.6, -1],
       foot: { at: [0.2, 0.105, -0.36], turn: 10 }, knee: [0.1, 0, 1],
       other: {
-        upright: undefined, hand: { at: [0.2, 0.487, 0.29], bar: [-1, 0, 0], palm: [0, -1, 0] }, elbow: [0.6, 0, -1], protract: 0, grip: 0,
+        upright: undefined, hand: { at: [0.2, 0.449, 0.27], bar: [-1, 0, 0], palm: [0, -1, 0] }, elbow: [0.6, 0, -1], protract: 0, grip: 0,
         foot: { at: [0.13, 0.515, -0.78], pitch: 78 }, knee: [0, -1, 0.4],
       },
     },
     far: {
       protract: -12, shrug: -4,
-      hand: { at: [0.27, 0.85, -0.11], bar: [0, 0, 1], palm: [-1, 0, 0] },
+      hand: { at: [0.27, 0.8, -0.11], bar: [0, 0, 1], palm: [-1, 0, 0] },
     },
     stance: "standing", rides: true,
     effort: { pelvis: { at: [0, 0.004, 0], pitch: -1.5 }, chest: -1, neck: 2, head: 2, shrug: 1 },
@@ -977,12 +983,12 @@ export const DEMOS = Object.freeze({
     rest: {
       pelvis: { at: [0, 0.233, -0.001], pitch: -81 }, spine: 0, chest: 0, neck: 4, head: 2, shrug: 2, protract: 8,
       hand: { at: [0.38, 0.913, -0.168], bar: [-1, 0, 0], palm: [0, 0, 1], free: true }, elbow: [1, -0.9, 0.3],
-      foot: { at: [0.09, 0.09, 0.9], pitch: -70, turn: 4 }, knee: [0, 1, 0.1],
+      foot: { at: [0.09, 0.077, 0.9], pitch: -70, turn: 4 }, knee: [0, 1, 0.1],
     },
     far: {
       pelvis: { at: [0, 0.54, 0.107], pitch: -60.4 }, chest: -2, protract: -12, shrug: -4,
     },
-    arc: { pelvis: [0, 0.09, 0.9] },
+    arc: { pelvis: [0, 0.077, 0.9] },
     stance: "plank",
     effort: { spine: -1, chest: -2, neck: 2, head: 3 },
     time: { out: 1.4, back: 1.9 },
@@ -1093,31 +1099,45 @@ export const DEMOS = Object.freeze({
       "Lifting straps, as shown, are recommended here, so that your grip doesn't give out before your back does. You can do it without them.",
     ],
   },
-  Leverage_High_Row: {
+  Leverage_High_Row: { // laid out as in a photo of the Hammer Strength machine: the frame and the pivots are behind the body
     rest: {
       ...ROW_SEAT, protract: 8, shrug: 16,
-      hand: { at: [0.42, 1.655, 0.53], bar: [-1, 0, 0], palm: [0, -0.7, 0.7], free: true }, elbow: [1, -0.6, 0],
+      hand: { at: [0.42, 1.655, 0.53], bar: HANGING, palm: [0, -0.7, 0.7], free: true }, elbow: [0.1, -1, 0],
     },
     far: {
       chest: -2, neck: 0, protract: -10, shrug: -6,
-      hand: { at: [0.42, 1.0, 0.2], bar: [-1, 0, 0], palm: [0, -0.7, 0.7] }, elbow: [0.5, -1, -0.5],
+      hand: { at: [0.42, 1.0, 0.2], bar: [-0.82, 0.4, 0.4], palm: [0, -0.7, 0.7] }, elbow: [0.05, -1, -0.4],
     },
-    arc: { hand: [0.42, 0.99, 1.035] },
+    arc: { hand: [0.42, 1.713, -0.4] },
     stance: "seated",
     effort: { pelvis: { at: [0, 0.004, 0], pitch: 0 }, chest: -1, neck: -1, head: 3, shrug: -2 },
     time: { out: 1.4, back: 2.0 },
-    view: { yaw: -118, tilt: 10, centre: [0, 0.88, 0.55], width: 2.7, height: 2.2 },
+    view: { yaw: -112, tilt: 10, centre: [0, 0.98, -0.1], width: 2.5, height: 2.35 },
     equipment: [
-      ...levers({ pivot: [0.99, 1.035], hand: [0.42, 1.655, 0.53], grip: "level", plates: [-0.3, 0.3] }),
-      ...rowSeat({ pivot: [0.99, 1.035], side: 0.59 }),
-      { shape: "tube", radius: 0.055, length: 0.52, at: [0, 0.715, 0.3], colour: "pad" },
-      { shape: "box", size: [1.24, 0.05, 0.07], at: [0, 0.025, 1.035], colour: "frame" },
+      ...levers({ pivot: [1.713, -0.4], hand: [0.42, 1.655, 0.53], grip: "hanging", plates: [-0.45, -0.25] }),
+      { shape: "box", size: [0.36, 0.07, 0.36], at: [0, 0.455, -0.03], colour: "pad" },
+      { shape: "box", size: [0.07, 0.42, 0.07], at: [0, 0.21, -0.03], colour: "frame" },
+      { shape: "box", size: [0.24, 0.36, 0.06], at: [0, 1.0, 0.235], colour: "pad" },
+      { shape: "box", size: [0.06, 0.06, 0.1], at: [0, 0.98, 0.3], colour: "frame" },
+      { shape: "box", size: [0.05, 1.02, 0.05], at: [0, 0.51, 0.345], colour: "frame" },
+      { shape: "box", size: [0.07, 0.05, 1.45], at: [0, 0.025, -0.33], colour: "frame" },
+      ...both({ shape: "box", size: [0.2, 0.09, 0.12], at: [0.15, 0.72, 0.27], colour: "pad" }),
+      { shape: "box", size: [0.4, 0.04, 0.04], at: [0, 0.74, 0.345], colour: "frame" },
+      { shape: "box", size: [0.46, 0.05, 0.07], at: [0, 0.025, 0.36], colour: "frame" },
+      { shape: "box", size: [1.0, 0.05, 0.07], at: [0, 0.025, -1.0], colour: "frame" },
+      ...[1, -1].flatMap((way) => [
+        { shape: "tube", radius: 0.03, ends: [[way * 0.44, 0.03, -1.0], [way * 0.44, 1.71, -0.42]], colour: "frame" },
+        { shape: "tube", radius: 0.03, ends: [[way * 0.44, 0.03, -0.42], [way * 0.44, 1.71, -0.4]], colour: "frame" },
+        { shape: "tube", radius: 0.025, ends: [[way * 0.44, 0.03, -1.0], [way * 0.44, 0.03, -0.4]], colour: "frame" },
+      ]),
+      { shape: "tube", radius: 0.03, ends: [[-0.52, 1.713, -0.4], [0.52, 1.713, -0.4]], colour: "frame" },
+      { shape: "tube", radius: 0.025, ends: [[-0.44, 0.03, -0.42], [0.44, 0.03, -0.42]], colour: "frame" },
       { shape: "straps", colour: "strap" },
     ],
     strapsRecommended: true,
     steps: [
-      "Set the seat so that your feet are flat on the floor, and the pads so that your thighs are held down and your chest rests on the pad.",
-      "Hold the handles above and in front of you with your arms straight, palms facing away. If your machine also has other handles, use the ones that feel best on your shoulders.",
+      "Sit facing the chest pad, with the weights behind you. Set the seat so that your feet are flat on the floor, and the pads so that your thighs are held down.",
+      "Hold the handles above and in front of you with your arms straight, palms facing away. The handles often slope a little, so let your wrists follow them.",
       "Pull your elbows down and back towards your sides until your hands are beside your chest.",
       "Keep your chest on the pad and your shoulders down, away from your ears.",
       "Let the handles rise slowly until your arms are straight and you feel the stretch along your sides.",
