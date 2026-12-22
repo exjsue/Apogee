@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.66",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 124 more squat-family exercises: back squat variations (low bar, wide, narrow, paused, tempo, speed, chains, bands, safety bar), front, goblet, Zercher and overhead squats, Smith machine squats, leg presses, hack squats and other squat machines, lunges, split squats, step-ups, single-leg squats and leg extensions.",
+      "Not everything has a demo: jumps, holds, and exercises where a band or cable attaches to the leg are left out.",
+    ],
+  },
+  {
     version: "0.65",
     date: "2026-12-22",
     lines: [
