@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.47",
+    date: "2026-12-22",
+    lines: [
+      "12 more 3D demos for bench press variations: low incline, incline close grip and Swiss bar incline presses, Smith machine close, wide, reverse grip, floor and incline presses, wide-grip decline, and Smith machine decline.",
+    ],
+  },
+  {
     version: "0.46",
     date: "2026-12-22",
     lines: [
