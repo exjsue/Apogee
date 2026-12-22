@@ -4,11 +4,19 @@
 
 export const CHANGELOG = [
   {
-    version: "0.67",
+    version: "0.68",
     date: "2026-12-22",
     lines: [
       "How-to demos for 21 fast and unsorted exercises: kettlebell and dumbbell swings, clean and snatch pulls and shrugs, thrusters, kettlebell cleans and snatches, the kettlebell sumo high pull, the low-to-high cable chop, the flared-elbow incline row and the Svend press.",
       "Jumps, throws, carries, sled work, catches under a bar and holds are left out: the figure can't show them yet.",
+    ],
+  },
+  {
+    version: "0.67",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 55 more core exercises: crunch and sit-up variations, reverse crunch, V-up, hanging and captain's chair knee and leg raises, flutter and scissor kicks, lying windshield wiper, dead bug, bird dog, weighted and long-lever planks, shoulder taps, body saw, hollow hold, L-sit, barbell and ball rollouts, weighted and seated twists, cable and band chops, band Pallof press, side bends, side plank hip dip and neck work.",
+      "Not everything has a demo: machines, many cable, ball and suspension variants, and the hardest holds are left out for now.",
     ],
   },
   {
