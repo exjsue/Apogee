@@ -4,12 +4,20 @@
 
 export const CHANGELOG = [
   {
-    version: "0.89",
+    version: "0.90",
     date: "2026-12-22",
     lines: [
       "Rebuilt the shoulder for every 3D demo with the arms overhead: the muscles no longer tear, twist or pass through each other there.",
       "Overhead triceps extensions: the elbows now stay clear of the head.",
       "Rope demos now show the rope: a strand from the end of the cable to each hand, instead of two loose handles.",
+    ],
+  },
+  {
+    version: "0.89",
+    date: "2026-12-22",
+    lines: [
+      "Redrawn from photos of real machines in the 3D demos: the V-squat, pendulum squat, belt squat, glute kickback, hip thrust, seated leg press and the row machines. The standing leg curl and vertical leg press had no photo and follow the usual shape.",
+      "Fixed: the cable, bands, chains or straps were missing from some demos, such as the cable leg curl and banded deadlifts.",
     ],
   },
   {

@@ -1,3 +1,4 @@
+import { gluteDrive, standingLegCurl } from "./machines-legs.js";
 // Demos for the rest of the deadlifts, good mornings, hip thrusts and bridges, kickbacks, hip abduction and adduction, leg
 // curls and calf raises (John's batch, 2026-12-22). Each one is a parent demo (exercise-demos.js, exercise-demos-legs.js) with
 // what defines the variation changed: the stance, the grip, the bar, the machine or the load. exercise-demos.js hands in the
@@ -703,7 +704,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
   // machines with the belt or pad across the hips: the plates ride on the lever (estimated shape, no photo of the machine)
   const platesOnHips = both({ shape: "tube", radius: 0.2, length: 0.05, at: [0.42, 0.99, 0.08], on: "pelvis", colour: "iron" });
   demos["apogee-plate-loaded-hip-thrust"] = vary(MHT, {
-    equipment: (equipment) => [...equipment, ...platesOnHips],
+    equipment: () => gluteDrive(),
     steps: [
       "Sit on the floor with your shoulder blades against the edge of the bench and the pad of the machine across your hips. Hold the handles.",
       ...MHT.steps.slice(1, 3),
@@ -839,13 +840,8 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     steps, warning,
   });
   const ankleCuff = { shape: "tube", radius: 0.05, length: 0.1, turn: 90, at: [0.12, 0.16, -0.1], on: "feet", colour: "pad" };
-  const PAD_FRAME = [
-    { shape: "box", size: [0.55, 0.05, 0.7], at: [0, 0.025, 0.1], colour: "frame" },
-    { shape: "box", size: [0.12, 1.2, 0.1], at: [0, 0.6, 0.55], colour: "frame" },
-    { shape: "box", size: [0.4, 0.4, 0.1], at: [0, 1.0, 0.45], pitch: 10, colour: "pad" },
-  ];
   demos["Standing_Leg_Curl"] = standingCurl({
-    equipment: [...PAD_FRAME, ankleCuff, ...[0.2, 0.3].map((y) => ({ shape: "box", size: [0.25, 0.05, 0.1], at: [0, y, 0.7], colour: "iron" }))],
+    equipment: standingLegCurl(),
     steps: [
       "Stand facing the machine, leaning your hips and thighs against the pad, holding the handles, with the roller of the lever against the back of your working ankle, just above your heel.",
       "Keeping your thigh still against the pad, curl your heel up towards your buttock as far as it goes, squeezing the back of your thigh.",
@@ -853,7 +849,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     ],
   });
   demos["apogee-plate-loaded-standing-leg-curl"] = standingCurl({
-    equipment: [...PAD_FRAME, ankleCuff, { shape: "tube", radius: 0.2, length: 0.05, at: [0.3, 0.3, 0.75], turn: 90, colour: "iron" }, { shape: "tube", radius: 0.2, length: 0.05, at: [-0.3, 0.3, 0.75], turn: 90, colour: "iron" }],
+    equipment: standingLegCurl({ plates: true }),
     steps: demos["Standing_Leg_Curl"].steps,
   });
   const cableLegCurl = (steps) => standingCurl({

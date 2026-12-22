@@ -210,3 +210,205 @@ export function seatedCalf() {
     ...pair({ shape: "tube", radius: 0.19, length: 0.045, at: [0.58, 0.86, -0.6], colour: "iron", ...carry }),
   ];
 }
+
+// Parts for the machines below.
+const bar = (radius, a, b, extra = {}) => ({ shape: "tube", radius, ends: [a, b], colour: "shell", ...extra });
+// A weight plate on its peg, at each side: the peg runs out from `inner` to beyond the plate. `plate: false`: the bare peg.
+const horns = ({ y, z, inner, at = inner + 0.16, plate = true, radius = 0.17, ...extra }) => pair({ shape: "tube", radius: 0.025, ends: [[inner, y, z], [at + 0.1, y, z]], colour: "steel", ...extra })
+  .concat(plate ? pair({ shape: "tube", radius, length: 0.055, at: [at, y, z], colour: "iron", ...extra }) : []);
+
+// The back pad, shoulder pads and grips that ride with the body on a standing squat machine, as on the Hammer Strength
+// V-Squat: two upright pads and a shoulder pad over each shoulder. In default standing coordinates (`on: "chest"`).
+export function shoulderCarriage() {
+  const on = { on: "chest" };
+  return [
+    cushion([0.36, 0.38, 0.1], [0, 1.1, -0.19], on),
+    cushion([0.32, 0.44, 0.09], [0, 1.53, -0.182], on),
+    ...pair(cushion([0.15, 0.09, 0.27], [0.2, 1.673, -0.045], on)),
+    { shape: "box", size: [0.1, 0.82, 0.06], at: [0, 1.33, -0.255], round: 0.02, colour: "shell", ...on },
+    { shape: "box", size: [0.56, 0.06, 0.08], at: [0, 1.66, -0.21], round: 0.025, colour: "shell", ...on },
+    ...pair(bar(0.022, [0.27, 1.66, -0.2], [0.32, 1.42, 0.0], on)),
+    ...pair(bar(0.014, [0.32, 1.42, 0.0], [0.32, 1.42, 0.2], { ...on, colour: "trim" })),
+  ];
+}
+
+// The angled foot platform of a squat machine, on its own wedge of frame. `sole`: the point under the feet, leaning 15 degrees.
+const footWedge = (sole) => [
+  { shape: "box", size: [0.66, 0.05, 0.72], at: [0, sole[1] - 0.024, sole[2] + 0.007], pitch: -15, round: 0.02, colour: "shell" },
+  { shape: "box", size: [0.56, 0.012, 0.6], at: [0, sole[1] - 0.001, sole[2] + 0.008], pitch: -15, colour: "dark" },
+  ...pair(bar(0.03, [0.3, 0.05, sole[2] + 0.33], [0.3, sole[1] + 0.05, sole[2] + 0.31])),
+  ...pair(bar(0.025, [0.3, 0.05, sole[2] - 0.3], [0.3, sole[1] - 0.12, sole[2] - 0.3])),
+];
+
+// Hammer Strength V-Squat: the foot wedge in front, and behind the lifter an A-shaped frame with the lever that carries the pads.
+export function vSquat(sole) {
+  return [
+    ...shoulderCarriage(),
+    ...footWedge(sole),
+    ...footFrame({ back: -1.5, front: sole[2] + 0.34, across: 0.82, colour: "shell" }),
+    ...pair(bar(0.04, [0.33, 0.06, -1.45], [0.3, 1.05, -1.02])),
+    ...pair(bar(0.035, [0.33, 0.06, -0.72], [0.3, 1.05, -1.02])),
+    bar(0.03, [-0.3, 1.05, -1.02], [0.3, 1.05, -1.02]),
+    ...[-1, 1].map((side) => ({ shape: "cable", radius: 0.035, from: [side * 0.27, 1.05, -1.02], on: "chest", offset: [side * 0.14, 1.2, -0.26], colour: "alloy" })),
+    ...horns({ y: 0.55, z: -1.22, inner: 0.34, at: 0.47 }),
+    ...horns({ y: 1.05, z: -0.3, inner: 0.08, at: 0.38, on: "chest" }),
+  ];
+}
+
+// Hammer Strength Pendulum-X Squat: a tall looped frame at each side, the pads on a long arm that swings about `pivot`
+// behind the lifter.
+export function pendulumSquat(sole, pivot = [0.1, -1.9]) {
+  const [py, pz] = pivot, x = 0.56;
+  const loop = [[x, 0.06, sole[2] + 0.2], [x, 1.25, sole[2] + 0.12], [x, 1.85, -0.55], [x, 1.85, -1.15], [x, 0.06, -1.7]];
+  return [
+    ...shoulderCarriage(),
+    ...footWedge(sole),
+    ...loop.slice(1).flatMap((end, i) => pair(bar(0.04, loop[i], end, { colour: "alloy" }))),
+    ...pair(bar(0.04, [x, 0.06, -2.05], [x, 0.06, sole[2] + 0.36], { colour: "alloy" })),
+    bar(0.035, [-x, 1.85, -1.15], [x, 1.85, -1.15], { colour: "alloy" }),
+    bar(0.04, [-x, 0.06, -2.0], [x, 0.06, -2.0], { colour: "alloy" }),
+    bar(0.04, [-x, 0.06, sole[2] + 0.36], [x, 0.06, sole[2] + 0.36], { colour: "alloy" }),
+    bar(0.05, [-0.4, py, pz], [0.4, py, pz]),
+    ...pair(bar(0.035, [0.4, 0.04, pz], [0.4, py + 0.05, pz])),
+    ...[-1, 1].map((side) => ({ shape: "cable", radius: 0.042, from: [side * 0.3, py, pz], on: "chest", offset: [side * 0.12, 1.12, -0.27], colour: "shell" })),
+    ...horns({ y: 1.0, z: -0.34, inner: 0.08, at: 0.4, on: "chest" }),
+    ...horns({ y: 0.5, z: -1.55, inner: 0.58, at: 0.66 }),
+  ];
+}
+
+// Hammer Strength Belt Squat: two raised platforms, the belt's chain running down between them, and in front the frame with
+// two tall handles and the plate-loaded lever.
+export function beltSquat() {
+  return [
+    ...pair({ shape: "box", size: [0.34, 0.05, 0.76], at: [0.26, 0.275, -0.05], round: 0.018, colour: "shell" }),
+    ...pair({ shape: "box", size: [0.3, 0.012, 0.7], at: [0.26, 0.299, -0.05], colour: "dark" }),
+    ...pair(bar(0.03, [0.38, 0.03, -0.36], [0.38, 0.26, -0.36])),
+    ...pair(bar(0.03, [0.38, 0.03, 0.26], [0.38, 0.26, 0.26])),
+    ...footFrame({ back: -0.42, front: 1.15, across: 0.9, colour: "shell" }),
+    ...pair(bar(0.035, [0.4, 0.05, -0.36], [0.4, 0.05, 1.15])),
+    // the handles: tall uprights with a grip towards the lifter
+    ...pair(bar(0.028, [0.32, 0.06, 0.44], [0.32, 1.75, 0.44])),
+    ...pair(bar(0.016, [0.27, 1.4, 0.19], [0.27, 1.4, 0.39], { colour: "trim" })),
+    ...pair(bar(0.016, [0.27, 1.4, 0.39], [0.32, 1.4, 0.44])),
+    ...pair(bar(0.04, [0.38, 0.05, 1.1], [0.34, 0.9, 0.95])),
+    bar(0.03, [-0.34, 0.9, 0.95], [0.34, 0.9, 0.95]),
+    // the lever under the platforms' level, and the chain from it up to the belt
+    ...pair(bar(0.035, [0.3, 0.42, 1.02], [0.06, 0.14, 0.03], { colour: "alloy" })),
+    bar(0.028, [-0.07, 0.14, 0.02], [0.07, 0.14, 0.02], { colour: "alloy" }),
+    ...horns({ y: 0.34, z: 0.73, inner: 0.19, at: 0.62 }),
+    { shape: "cable", radius: 0.012, from: [0, 0.14, 0.02], on: "pelvis", offset: [0, 0.9, 0.0], colour: "steel" },
+    { shape: "tube", radius: 0.17, length: 0.12, at: [0, 0.99, 0.0], turn: 90, on: "pelvis", colour: "pad" },
+  ];
+}
+
+// Hammer Strength Glute Drive: a low bench behind the shoulders, a rounded pad across the hips on two arms that hinge behind,
+// plate pegs at the pad, grips beside it and an angled rest for the feet.
+export function gluteDrive({ plates = true } = {}) {
+  const hips = { on: "pelvis" };
+  return [
+    cushion([0.66, 0.13, 0.42], [0, 0.36, -0.81], { round: 0.05, role: "seat" }),
+    ...pair(bar(0.035, [0.27, 0.03, -0.93], [0.27, 0.34, -0.9])),
+    ...pair(bar(0.035, [0.27, 0.03, -0.62], [0.27, 0.34, -0.66])),
+    ...footFrame({ back: -0.96, front: 0.74, across: 0.86, colour: "shell" }),
+    ...pair(bar(0.035, [0.42, 0.05, -0.96], [0.42, 0.05, 0.74])),
+    ...pair(bar(0.04, [0.42, 0.05, -0.45], [0.42, 0.32, -0.45])),
+    ...[-1, 1].map((side) => ({ shape: "cable", radius: 0.035, from: [side * 0.42, 0.32, -0.45], on: "pelvis", offset: [side * 0.33, 1.03, 0.16], colour: "alloy" })),
+    { shape: "tube", radius: 0.075, length: 0.44, at: [0, 1.03, 0.17], colour: "cushion", ...hips },
+    ...pair(bar(0.03, [0.21, 1.03, 0.17], [0.36, 1.03, 0.17], hips)),
+    ...pair(bar(0.018, [0.34, 1.03, 0.17], [0.34, 1.24, 0.22], { colour: "trim", ...hips })),
+    ...horns({ y: 1.03, z: 0.17, inner: 0.34, at: 0.52, plate: plates, radius: 0.18, ...hips }),
+  ];
+}
+
+// Hammer Strength Select Hip and Glute: a platform between two looped rails, the stack in front with a grip bar, and beside
+// the working hip the round cam whose arm carries the roller behind the leg. `pivot` [y, z] is level with the hip.
+export function hipAndGlute({ pivot = [1.0, -0.05] } = {}) {
+  const [py, pz] = pivot, x = 0.34; // the arm is drawn from the cam to the foot, not as a lever: the leg does not swing on a true circle
+  return [
+    { shape: "box", size: [0.66, 0.06, 0.62], at: [0, 0.03, 0.02], round: 0.02, colour: "shell" },
+    { shape: "box", size: [0.56, 0.012, 0.54], at: [0, 0.062, 0.02], colour: "dark" },
+    ...[[-0.4, -0.22, 0.3], [-0.4, 0.3, 0.3]].flatMap(([side, a, b]) => [bar(0.022, [side, 0.03, a], [side, 0.66, a]), bar(0.022, [side, 0.03, b], [side, 0.66, b])]),
+    bar(0.022, [-0.4, 0.66, -0.22], [-0.4, 0.66, 0.3]),
+    ...footFrame({ back: -0.35, front: 1.2, across: 0.9, colour: "shell" }),
+    ...stackTower({ at: [0, 0.98], width: 0.44, depth: 0.4, height: 1.6 }),
+    ...pair(bar(0.03, [0.22, 1.5, 0.8], [0.22, 1.5, 0.45])),
+    { shape: "tube", radius: 0.017, length: 0.5, at: [0, 1.5, 0.45], colour: "trim" },
+    // the cam at the hip, on an upright from the base, and the arm down to the roller
+    bar(0.05, [x + 0.12, 0.05, pz + 0.22], [x + 0.1, py, pz]),
+    { shape: "tube", radius: 0.15, length: 0.03, at: [x + 0.06, py, pz], colour: "alloy" },
+    { shape: "tube", radius: 0.05, length: 0.06, at: [x + 0.09, py, pz], colour: "dark" },
+    { shape: "cable", radius: 0.03, from: [x, py, pz], by: "foot", side: 1, offset: [x - 0.12, 0.11, -0.05], colour: "alloy" },
+    bar(0.025, [x, 0.44, pz + 0.07], [0.24, 0.44, pz + 0.07], { colour: "alloy", on: "feet" }),
+    ...roller({ length: 0.2, radius: 0.058, at: [0.13, 0.44, pz + 0.07], on: "feet" }),
+  ];
+}
+
+// A standing leg curl with the parts of the Hammer Strength Kneeling Leg Curl (no photo of a standing one was found): a pad
+// for the thighs and one for the forearms, the lever hinged level with the working knee, and its roller behind the ankle.
+export function standingLegCurl({ plates = false } = {}) {
+  const [py, pz] = [0.56, -0.1], x = 0.3; // the hub is level with the knee; the arm is drawn from it to the foot
+  return [
+    cushion([0.46, 0.34, 0.1], [0, 0.82, 0.155], { pitch: 8, role: "back" }),
+    cushion([0.52, 0.09, 0.2], [0, 1.0, 0.27], { pitch: 10 }),
+    ...pair(bar(0.016, [0.28, 1.1, 0.22], [0.28, 1.1, 0.4], { colour: "trim" })),
+    ...pair(bar(0.022, [0.28, 1.1, 0.38], [0.22, 0.95, 0.3])),
+    { shape: "box", size: [0.12, 1.0, 0.12], at: [0, 0.52, 0.3], round: 0.04, colour: "shell" },
+    bar(0.035, [0, 0.82, 0.3], [0, 0.82, 0.14]),
+    { shape: "box", size: [0.5, 0.04, 0.5], at: [0, 0.03, -0.1], round: 0.015, colour: "dark" },
+    ...footFrame({ back: -0.35, front: plates ? 0.7 : 1.0, across: 0.8, colour: "shell" }),
+    bar(0.04, [0.38, 0.05, 0.3], [x + 0.06, py, pz]),
+    bar(0.03, [0.38, 0.05, 0.3], [0, 0.45, 0.3]),
+    { shape: "tube", radius: 0.12, length: 0.03, at: [x + 0.04, py, pz], colour: "alloy" },
+    { shape: "tube", radius: 0.045, length: 0.06, at: [x + 0.07, py, pz], colour: "dark" },
+    { shape: "cable", radius: 0.03, from: [x, py, pz], by: "foot", side: 1, offset: [x - 0.12, 0.095, -0.135], colour: "alloy" },
+    bar(0.025, [x, 0.2, -0.235], [0.2, 0.2, -0.235], { colour: "alloy", on: "feet" }),
+    ...roller({ length: 0.18, radius: 0.052, at: [0.12, 0.2, -0.235], on: "feet" }),
+    ...(plates
+      ? [bar(0.022, [0.36, 0.34, 0.3], [0.62, 0.34, 0.3], { colour: "steel" }), { shape: "tube", radius: 0.17, length: 0.05, at: [0.5, 0.34, 0.3], colour: "iron" }]
+      : stackTower({ at: [0, 0.74], width: 0.4, depth: 0.4, height: 1.2 })),
+  ];
+}
+
+// The seated leg press, after the Life Fitness Axiom Leg Press: a low base, a bench seat with a reclined back, the stack
+// in its tall housing beside them, and two textured foot pads on arms that swing out from the frame. `hip` [x, y, z] of the
+// lifter; `plate`: the point the foot pads are drawn at in the rest pose; the pads and arms go with the feet.
+export function seatedLegPress({ hip, plate }) {
+  const [, y, z] = hip, feet = { on: "feet" }, [, py, pz] = plate;
+  return [
+    cushion([0.44, 0.1, 0.52], [0, y - 0.12, z - 0.02], { round: 0.045, role: "seat" }),
+    ...leaningPad({ sections: [[0.44, -0.3, 0.18], [0.36, 0.22, 0.5]], face: [0, y + 0.36, z - 0.2], pitch: 75, thick: 0.11, role: "back" }),
+    ...footFrame({ back: z - 0.4, front: pz + 0.3, across: 0.86, colour: "shell" }),
+    ...pair(bar(0.045, [0.24, 0.1, z - 0.32], [0.24, y - 0.12, z - 0.12])),
+    ...pair(bar(0.045, [0.24, 0.1, z + 0.3], [0.24, y - 0.12, z + 0.12])),
+    ...pair(bar(0.03, [0.24, y - 0.12, z - 0.22], [0.24, y - 0.12, z + 0.22])),
+    bar(0.045, [0, y - 0.12, z], [0, y - 0.12, z + 0.2]),
+    ...pair(bar(0.022, [0.33, y - 0.02, z - 0.02], [0.33, y - 0.02, z + 0.14], { colour: "trim" })),
+    ...pair(bar(0.02, [0.33, y - 0.02, z - 0.02], [0.24, y - 0.12, z - 0.02])),
+    ...stackTower({ at: [-0.78, z + 0.45], width: 0.4, depth: 0.5, height: 1.6 }),
+    ...pair(cushion([0.3, 0.34, 0.07], [0.19, py, pz], { colour: "dark", round: 0.028, ...feet })),
+    bar(0.035, [-0.34, py - 0.05, pz + 0.07], [0.34, py - 0.05, pz + 0.07], feet),
+    ...[-1, 1].map((side) => ({ shape: "cable", radius: 0.045, from: [side * 0.34, 0.1, pz - 0.2], by: "foot", side, offset: [side * 0.15, -0.09, 0.2], colour: "shell" })),
+  ];
+}
+
+// A vertical leg press. No photo of one was found, so its shape is the common one: a pad on the floor, the foot plate
+// overhead on two upright guide rails, plate pegs at the sides. `on(s)`: a point s above the hips.
+export function verticalLegPress(on) {
+  const feet = { on: "feet" }, [, y, z] = on(1.04);
+  return [
+    cushion([0.5, 0.1, 1.2], [0, 0.355, -0.6], { round: 0.045, role: "seat" }),
+    ...footFrame({ back: -1.25, front: 0.25, across: 1.3, colour: "shell" }),
+    ...pair(bar(0.03, [0.2, 0.05, -1.1], [0.2, 0.34, -1.05])),
+    ...pair(bar(0.03, [0.2, 0.05, -0.25], [0.2, 0.34, -0.3])),
+    ...pair(bar(0.028, [0.52, 0.05, z], [0.52, 2.25, z], { colour: "steel" })),
+    ...pair(bar(0.04, [0.6, 0.05, z - 0.45], [0.55, 2.25, z])),
+    bar(0.04, [-0.55, 2.25, z], [0.55, 2.25, z]),
+    ...pair(bar(0.022, [0.33, 0.57, -0.6], [0.33, 0.57, -0.4], { colour: "trim" })),
+    ...pair(bar(0.022, [0.33, 0.57, -0.5], [0.24, 0.4, -0.5])),
+    { shape: "box", size: [0.7, 0.05, 0.6], at: [0, y, z], round: 0.018, colour: "shell", ...feet },
+    { shape: "box", size: [0.6, 0.012, 0.52], at: [0, y - 0.029, z], colour: "dark", ...feet },
+    ...pair(bar(0.04, [0.34, y + 0.03, z], [0.58, y + 0.03, z], feet)),
+    ...horns({ y: y + 0.2, z, inner: 0.55, at: 0.69, ...feet }),
+    ...pair(bar(0.03, [0.55, y, z], [0.55, y + 0.22, z], feet)),
+  ];
+}

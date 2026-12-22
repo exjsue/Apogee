@@ -43,6 +43,7 @@
 //
 // Lengths: the body is 2 tall, so 1 is about 90 cm.
 
+import { isoRowFrame, selectRowFrame, lowRowFrame, highRowFrame } from "./machines-rows.js";
 import { add, sub, scale, dot, length } from "./body-rig.js";
 import { armDemos } from "./exercise-demos-arms.js";
 import { armsMoreDemos } from "./exercise-demos-arms-more.js";
@@ -123,7 +124,7 @@ const levers = ({ pivot, hand: [x, y, z], grip, plates }) => {
   const side = x + (grip === "upright" || grip === "below" ? 0.07 : 0.1), foot = [side, ...pivot];
   const along = (s) => add([x, y, z], scale(HANGING, s)), end = [side, y + 0.14, z];
   const by = (out, along) => [out, y + along * way[1], z + along * way[2]];
-  const weights = [side, pivot[0] + plates[0], pivot[1] + plates[1]];
+  const weights = plates === null ? null : [side, pivot[0] + plates[0], pivot[1] + plates[1]]; // null: a weight stack, no plates on the arm
   const parts = [
     grip === "below" ? { shape: "tube", radius: 0.032, ends: [weights, [side, y + 0.09, z]], colour: "shell", ...on } :
     { shape: "tube", radius: 0.032, ends: [foot, grip === "hanging" ? end : by(side, grip === "upright" ? -0.09 : 0)], colour: "shell", ...on },
@@ -137,10 +138,12 @@ const levers = ({ pivot, hand: [x, y, z], grip, plates }) => {
       { shape: "tube", radius: 0.016, ends: [along(-0.09), along(0.1)], colour: "steel", ...on },
       { shape: "tube", radius: 0.016, ends: [end, along(-0.085)], colour: "steel", ...on },
     ] : [{ shape: "tube", radius: 0.015, ends: [by(x - 0.075, 0), by(side + 0.02, 0)], colour: "steel", ...on }]),
-    { shape: "tube", radius: 0.032, ends: [foot, weights], colour: "shell", ...on },
-    { shape: "tube", radius: 0.17, ends: [add(weights, [0.03, 0, 0]), add(weights, [0.07, 0, 0])], colour: "iron", ...on },
-    { shape: "tube", radius: 0.17, ends: [add(weights, [0.078, 0, 0]), add(weights, [0.118, 0, 0])], colour: "iron", ...on },
-    { shape: "tube", radius: 0.02, ends: [weights, add(weights, [0.16, 0, 0])], colour: "steel", ...on },
+    ...(weights === null ? [] : [
+      { shape: "tube", radius: 0.032, ends: [foot, weights], colour: "shell", ...on },
+      { shape: "tube", radius: 0.17, ends: [add(weights, [0.03, 0, 0]), add(weights, [0.07, 0, 0])], colour: "iron", ...on },
+      { shape: "tube", radius: 0.17, ends: [add(weights, [0.078, 0, 0]), add(weights, [0.118, 0, 0])], colour: "iron", ...on },
+      { shape: "tube", radius: 0.02, ends: [weights, add(weights, [0.16, 0, 0])], colour: "steel", ...on },
+    ]),
     { shape: "tube", radius: 0.065, ends: [add(foot, [-0.035, 0, 0]), add(foot, [0.04, 0, 0])], colour: "alloy" },
     { shape: "tube", radius: 0.028, ends: [add(foot, [0.04, 0, 0]), add(foot, [0.065, 0, 0])], colour: "dark" },
   ];
@@ -1070,7 +1073,7 @@ const CORE_DEMOS = {
     view: { yaw: -118, tilt: 12, centre: [0, 0.75, 0.25], width: 2.2, height: 1.9 },
     equipment: [
       ...levers({ pivot: [0.15, 0.399], hand: [0.26, 0.9, 0.72], grip: "upright", plates: [0.12, 0.42] }),
-      ...rowSeat({ pivot: [0.15, 0.399], side: 0.4 }),
+      ...isoRowFrame({ pivot: [0.15, 0.399], side: 0.4 }),
       { shape: "straps", colour: "strap" },
     ],
     strapsRecommended: true,
@@ -1100,16 +1103,7 @@ const CORE_DEMOS = {
     view: { yaw: -118, tilt: 10, centre: [0, 0.98, 0.35], width: 2.4, height: 2.35 },
     equipment: [
       ...levers({ pivot: [1.78, 0.8], hand: [0.27, 0.72, 0.6], grip: "below", plates: [-0.12, -0.48] }),
-      ...ROW_PADS,
-      { shape: "box", size: [0.07, 0.05, 1.25], at: [0, 0.025, 0.35], colour: "shell" },
-      { shape: "box", size: [0.9, 0.05, 0.07], at: [0, 0.025, -0.25], colour: "shell" },
-      { shape: "box", size: [0.95, 0.05, 0.07], at: [0, 0.025, 0.97], colour: "shell" },
-      ...[1, -1].flatMap((way) => [
-        { shape: "tube", radius: 0.042, ends: [[way * 0.3, 0.03, 0.97], [way * 0.3, 1.8, 0.82]], colour: "shell" },
-        { shape: "tube", radius: 0.035, ends: [[way * 0.42, 0.03, 0.97], [way * 0.42, 0.03, -0.25]], colour: "shell" },
-      ]),
-      { shape: "tube", radius: 0.042, ends: [[-0.38, 1.78, 0.8], [0.38, 1.78, 0.8]], colour: "shell" },
-      { shape: "tube", radius: 0.035, ends: [[-0.3, 1.0, 0.89], [0.3, 1.0, 0.89]], colour: "shell" },
+      ...lowRowFrame({ pivot: [1.78, 0.8] }),
       { shape: "straps", colour: "strap" },
     ],
     strapsRecommended: true,
@@ -1136,10 +1130,10 @@ const CORE_DEMOS = {
     stance: "seated",
     effort: { pelvis: { at: [0, 0.003, 0], pitch: 0 }, chest: -1, neck: 2, head: 2 },
     time: { out: 1.4, back: 2.0 },
-    view: { yaw: -118, tilt: 14, centre: [0, 0.78, 0.25], width: 2.3, height: 2.0 },
+    view: { yaw: -112, tilt: 14, centre: [0, 0.8, 0.45], width: 2.8, height: 2.1 },
     equipment: [
-      ...levers({ pivot: [0.2, 0.41], hand: [0.44, 0.985, 0.7], grip: "level", plates: [0.1, 0.42] }),
-      ...rowSeat({ pivot: [0.2, 0.41], side: 0.61 }),
+      ...levers({ pivot: [0.2, 0.41], hand: [0.44, 0.985, 0.7], grip: "level", plates: null }),
+      ...selectRowFrame({ pivot: [0.2, 0.41], side: 0.61 }),
       { shape: "straps", colour: "strap" },
     ],
     strapsRecommended: true,
@@ -1168,19 +1162,7 @@ const CORE_DEMOS = {
     view: { yaw: -112, tilt: 10, centre: [0, 0.98, -0.1], width: 2.5, height: 2.35 },
     equipment: [
       ...levers({ pivot: [1.713, -0.4], hand: [0.34, 1.655, 0.53], grip: "hanging", plates: [-0.45, -0.25] }),
-      ...ROW_PADS,
-      { shape: "box", size: [0.07, 0.05, 1.45], at: [0, 0.025, -0.33], colour: "shell" },
-      ...both({ shape: "box", size: [0.2, 0.09, 0.12], at: [0.15, 0.72, 0.27], round: 0.03, colour: "cushion" }),
-      { shape: "box", size: [0.4, 0.04, 0.04], at: [0, 0.74, 0.345], colour: "shell" },
-      { shape: "box", size: [0.46, 0.05, 0.07], at: [0, 0.025, 0.36], colour: "shell" },
-      { shape: "box", size: [1.0, 0.05, 0.07], at: [0, 0.025, -1.0], colour: "shell" },
-      ...[1, -1].flatMap((way) => [
-        { shape: "tube", radius: 0.042, ends: [[way * 0.44, 0.03, -1.0], [way * 0.44, 1.71, -0.42]], colour: "shell" },
-        { shape: "tube", radius: 0.042, ends: [[way * 0.44, 0.03, -0.42], [way * 0.44, 1.71, -0.4]], colour: "shell" },
-        { shape: "tube", radius: 0.035, ends: [[way * 0.44, 0.03, -1.0], [way * 0.44, 0.03, -0.4]], colour: "shell" },
-      ]),
-      { shape: "tube", radius: 0.042, ends: [[-0.52, 1.713, -0.4], [0.52, 1.713, -0.4]], colour: "shell" },
-      { shape: "tube", radius: 0.035, ends: [[-0.44, 0.03, -0.42], [0.44, 0.03, -0.42]], colour: "shell" },
+      ...highRowFrame({ pivot: [1.713, -0.4] }),
       { shape: "straps", colour: "strap" },
     ],
     strapsRecommended: true,
