@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.60",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 56 more rows: barbell, dumbbell, seal, T-bar, cable, machine and inverted rows.",
+    ],
+  },
+  {
     version: "0.59",
     date: "2026-12-22",
     lines: [
