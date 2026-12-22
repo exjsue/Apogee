@@ -694,19 +694,19 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
   // plate-loaded: the levers hang from an overhead pivot, so the hands go forward and down
   const plateDecline = (o) => ({
     rest: { ...SEAT_REST, hand: { at: [0.38, 1.0, 0.55], bar: [-1, 0, 0], palm: [0, 0, 1], free: true }, elbow: [0.9, -0.6, -0.2] },
-    far: { protract: -16, hand: { at: [0.38, 0.78, 0.12], bar: [-1, 0, 0], palm: [0, 0, 1] }, elbow: [0.9, -0.9, -0.3] },
-    arc: { hand: [0.4, 2.35, -0.1] },
+    far: { protract: -16, hand: { at: [0.38, 0.895, 0.061], bar: [-1, 0, 0], palm: [0, 0, 1] }, elbow: [0.9, -0.9, -0.3] },
+    arc: { hand: [0.4, 1.86, 0.11] },
     lowers: true,
     stance: "seated",
     effort: { chest: -1, neck: 1, head: 2, shrug: 3 },
     time: { out: 1.9, back: 1.2 },
     view: { yaw: -58, tilt: 10, centre: [0, 1.0, 0.0], width: 2.4, height: 2.6 },
     equipment: [
-      ...levers({ pivot: [2.35, -0.1], hand: [0.38, 1.0, 0.55], grip: "level", plates: [-1.1, -0.4] }),
+      ...levers({ pivot: [1.86, 0.11], hand: [0.38, 1.0, 0.55], grip: "level", plates: [-1.0, -0.6] }),
       ...pressSeat,
-      { shape: "box", size: [0.07, 2.4, 0.07], at: [0, 1.2, -0.4], colour: "frame" },
-      { shape: "box", size: [1.0, 0.07, 0.07], at: [0, 2.37, -0.1], colour: "frame" },
-      { shape: "box", size: [0.07, 0.07, 0.3], at: [0, 2.37, -0.25], colour: "frame" },
+      { shape: "box", size: [0.07, 1.9, 0.07], at: [0, 0.95, -0.4], colour: "frame" },
+      { shape: "box", size: [1.0, 0.07, 0.07], at: [0, 1.88, 0.11], colour: "frame" },
+      { shape: "box", size: [0.07, 0.07, 0.55], at: [0, 1.88, -0.14], colour: "frame" },
     ],
     steps: [
       "Set the seat so that the handles are level with your lower chest. Sit with your back against the pad and your feet flat on the floor.",
