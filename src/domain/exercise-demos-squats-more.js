@@ -1275,27 +1275,28 @@ export function squatsMoreDemos(base, { both, smithRails, landmine, tower }) {
     ...extra,
   ];
   demos["Single-Leg_Leg_Extension"] = vary(LE, {
-    rest: { other: { foot: { at: [0.12, 0.105, 0.38], turn: 8, pitch: 0 }, knee: [0.1, 0.3, 1] } },
-    steps: LEG_STEPS("Set the seat so that your knees line up with the machine's pivot, and the pad sits on your lower shin, just above your ankle, on one leg only. Rest your other foot on the floor and hold the handles at the sides of the seat.",
+    rest: { other: { foot: { at: [0.12, 0.175, 0.41], turn: 8, pitch: -20 }, knee: [0.1, 0.3, 1] } },
+    steps: LEG_STEPS("Set the seat so that your knees line up with the machine's pivot, and the pad sits on your lower shin, just above your ankle, on one leg only. Let your other leg hang relaxed and hold the handles at the sides of the seat.",
       ["Finish one side before you swap. A single leg lets you check that both thighs are equally strong."]),
   });
   demos["apogee-iso-lateral-leg-extension"] = vary(LE, {
     equipment: (equipment) => equipment.filter((part) => part.role !== "roller").concat(
-      [0.12, -0.12].flatMap((x) => roller({ length: 0.14, at: [x, 0.16, 0.5], lever: { on: "lever", by: "foot", pivot: [0.53, 0.47] } }))),
+      [0.12, -0.12].flatMap((x) => roller({ length: 0.14, at: [x, 0.24, 0.5], lever: { on: "lever", by: "foot", pivot: [0.61, 0.47] } }))),
     steps: LEG_STEPS("Set the seat so that your knees line up with the machine's pivot, and the pads sit on your lower shins, just above your ankles. Each leg moves its own lever. Hold the handles at the sides of the seat.",
       ["Lift with both legs, or work one leg at a time, so that a stronger leg can't take over."]),
   });
   demos["apogee-plate-loaded-leg-extension"] = vary(LE, {
+    // the plates ride on a peg low on the lever, outside the frame, where the stack would be
     equipment: (equipment) => [
       ...equipment.filter((part) => part.role !== "stack"),
-      { shape: "tube", radius: 0.02, ends: [[0, 0.53, 0.47], [0, 0.6, -0.25]], on: "lever", by: "foot", pivot: [0.53, 0.47], colour: "frame" },
-      ...[0.12, 0.17].flatMap((x) => [x, -x].map((side) => ({ shape: "tube", radius: x === 0.12 ? 0.2 : 0.17, length: 0.04, at: [side, 0.6, -0.25], on: "lever", by: "foot", pivot: [0.53, 0.47], colour: "iron" }))),
+      { shape: "tube", radius: 0.022, ends: [[-0.22, 0.38, 0.49], [-0.54, 0.38, 0.49]], on: "lever", by: "foot", pivot: [0.61, 0.47], colour: "steel" },
+      ...[-0.43, -0.48].map((x) => ({ shape: "tube", radius: 0.17, length: 0.04, at: [x, 0.38, 0.49], on: "lever", by: "foot", pivot: [0.61, 0.47], colour: "iron" })),
     ],
     steps: LEG_STEPS("Load plates on the machine's pegs. Set the seat so that your knees line up with the machine's pivot, and the pad sits on your lower shins, just above your ankles. Hold the handles at the sides of the seat."),
   });
   demos["apogee-reclined-leg-extension"] = vary(LE, {
     rest: { pelvis: { at: [0, 0.57, 0.0], pitch: -35 } },
-    equipment: (equipment) => [...equipment.filter((part) => part.role !== "back"), ...leaningPad({ sections: [[0.48, -0.46, -0.04], [0.42, -0.05, 0.2], [0.34, 0.19, 0.46]], face: [0, 0.86, -0.25], pitch: 55, role: "back" })],
+    equipment: (equipment) => [...equipment.filter((part) => part.role !== "back"), ...leaningPad({ sections: [[0.48, -0.46, -0.04], [0.42, -0.05, 0.2], [0.34, 0.19, 0.46]], face: [0, 0.84, -0.29], pitch: 55, role: "back" })],
     steps: LEG_STEPS("Lean back against the reclined back pad and set the seat so that your knees line up with the machine's pivot, and the pad sits on your lower shins, just above your ankles. Hold the handles at the sides of the seat.",
       ["The reclined back stretches the rectus femoris, the part of your thigh that also crosses the hip, so it works the front of your thighs through a longer range."]),
   });
