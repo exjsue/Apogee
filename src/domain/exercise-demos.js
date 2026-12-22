@@ -50,6 +50,7 @@ import { backMoreDemos } from "./exercise-demos-back-more.js";
 import { chestMoreDemos } from "./exercise-demos-chest-more.js";
 import { explosiveDemos } from "./exercise-demos-explosive.js";
 import { coreMoreDemos } from "./exercise-demos-core-more.js";
+import { hipsMoreDemos } from "./exercise-demos-hips-more.js";
 import { coreLastDemos } from "./exercise-demos-core-last.js";
 import { coreMachineDemos } from "./exercise-demos-core-machines.js";
 import { coreFinalDemos } from "./exercise-demos-core-final.js";
@@ -58,6 +59,7 @@ import { holdsDemos } from "./exercise-demos-holds.js";
 import { LEG_DEMOS } from "./exercise-demos-legs.js";
 import { shoulderMoreDemos } from "./exercise-demos-shoulders-more.js";
 import { squatsMoreDemos } from "./exercise-demos-squats-more.js";
+import { switchDemos } from "./exercise-demos-switch.js";
 import { stretchDemos } from "./exercise-demos-stretch.js";
 import { sideStretchDemos } from "./exercise-demos-side.js";
 import { kneelingDemos } from "./exercise-demos-kneeling.js";
@@ -1202,16 +1204,19 @@ const CORE_REST = coreRestDemos({ ...CORE_DEMOS, ...CORE_MORE }, { both, dumbbel
 const CORE_LAST = coreLastDemos({ ...CORE_DEMOS, ...CORE_MORE, ...CORE_REST }, { both, dumbbell, longBar, tower, levers, landmine });
 const CORE_MACHINES = coreMachineDemos({ ...CORE_DEMOS, ...CORE_MORE, ...CORE_REST, ...CORE_LAST });
 const CORE_FINAL = coreFinalDemos({ ...CORE_DEMOS, ...CORE_MORE, ...CORE_REST, ...CORE_LAST, ...CORE_MACHINES }, { both, dumbbell, longBar, tower, levers, landmine });
+const EXPLOSIVE = explosiveDemos(CORE_DEMOS, { both, dumbbell, longBar, inclineBench, smithRails, levers, tower, landmine });
 export const DEMOS = Object.freeze({
   ...CORE_DEMOS,
   ...backMoreDemos(CORE_DEMOS, { both, dumbbell, longBar, inclineBench, smithRails, levers, tower, rowSeat, landmine }),
+  ...hipsMoreDemos(CORE_DEMOS, { both, dumbbell, longBar, smithRails, tower, landmine }),
   ...CORE_MORE,
   ...CORE_REST,
   ...CORE_LAST,
   ...SQUATS_MORE,
   ...CORE_MACHINES,
   ...CORE_FINAL,
-  ...explosiveDemos(CORE_DEMOS, { both, dumbbell, longBar, inclineBench, smithRails, levers, tower, landmine }),
+  ...EXPLOSIVE,
+  ...switchDemos({ ...CORE_DEMOS, ...CORE_MORE }, EXPLOSIVE),
   ...stretchDemos(),
   ...sideStretchDemos(),
   ...kneelingDemos(),
