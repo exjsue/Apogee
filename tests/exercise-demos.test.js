@@ -6,10 +6,10 @@ import assert from "node:assert/strict";
 import zlib from "node:zlib";
 import { DEMOS, demoPhase, demoPose, demoSeconds } from "../src/domain/exercise-demos.js";
 import { demoPoseAt } from "../src/domain/demo-motion.js";
-import { BONES, LIMBS, solvePose, writeBones, sub, dot, rotate, length } from "../src/domain/body-rig.js";
+import { BONES, LIMBS, solvePose, writeBones, overheadOf, sub, dot, rotate, length } from "../src/domain/body-rig.js";
 import { SEED_EXERCISES } from "../src/domain/seed.js";
 import { CATALOG } from "../src/catalog/catalog.js";
-import { RIG_POINTS, RIG_DEFLATED_BASE64 } from "../assets/body/body-rig.js";
+import { RIG_POINTS, RIG_DEFLATED_BASE64, SHAPES_DEFLATED_BASE64 } from "../assets/body/body-rig.js";
 
 const STEPS = 60;
 
@@ -335,6 +335,29 @@ test("demos: every point of the body follows known bones, by shares that add up 
     let sum = 0;
     for (let k = 0; k < 4; k++) { assert.ok(data[i * 4 + k] < BONES.length); sum += data[(RIG_POINTS + i) * 4 + k]; }
     assert.equal(sum, 255, `point ${i}`);
+  }
+});
+
+// The shoulder skin is drawn as a mix of the girdle and the upper arm. If the way round from one to the other changes from one moment to the
+// next, or the two are so far apart that their mix is nothing, the skin tears there (it did, with the arms overhead, up to 0.86).
+test("demos: the skin between shoulder and upper arm never flips over or falls apart", () => {
+  assert.equal(zlib.inflateSync(Buffer.from(SHAPES_DEFLATED_BASE64, "base64")).length, RIG_POINTS * 12);
+  const at = (name) => BONES.indexOf(name) * 8;
+  const four = (list, start) => [...list.slice(start, start + 4)];
+  for (const [id, demo] of Object.entries(DEMOS)) {
+    const before = {};
+    for (let i = 0; i <= STEPS; i++) {
+      const solved = solvePose(demoPose(demo, i / STEPS)), written = writeBones(solved), shapes = overheadOf(solved);
+      for (const [k, side] of ["l", "r"].entries()) {
+        const girdle = four(written, at(`clavicle.${side}`)), arm = four(written, at(`armSwing.${side}`));
+        const together = arm.reduce((sum, x, n) => sum + x * girdle[n], 0); // the cosine of half the angle between them
+        assert.ok(together > -0.6, `${id}: the upper arm has turned too far round the ${side} shoulder at ${i}/${STEPS}`);
+        if (before[side] !== undefined) assert.ok(Math.abs(together - before[side]) < 0.12, `${id}: the skin of the ${side} shoulder flips over at ${i}/${STEPS}`);
+        before[side] = together;
+        const [up, out] = shapes.slice(2 * k, 2 * k + 2);
+        assert.ok(up >= 0 && out >= 0 && up + out <= 1 + 1e-9, `${id}: overhead shapes ${up} and ${out}`);
+      }
+    }
   }
 });
 

@@ -136,7 +136,7 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
   });
 
   demos["Scapular_Pull-Up"] = vary(PU, {
-    rest: { shrug: 26 },
+    rest: { shrug: 26, girdle: "own" },
     far: { pelvis: { at: [0, 1.31, -0.04], pitch: 0 }, foot: { at: [0.07, 0.56, -0.3] }, spine: 0, chest: 0, neck: 0, head: 0, shrug: -10, protract: 0, elbow: [0.8, -0.4, 0.4] },
     time: { out: 1.1, back: 1.8 },
     steps: [

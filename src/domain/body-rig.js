@@ -33,7 +33,7 @@ export const rotate = (q, v) => {
   const t = scale(cross(q, v), 2);
   return add(add(v, scale(t, q[3])), cross(q, t));
 };
-const conjugate = (q) => [-q[0], -q[1], -q[2], q[3]];
+export const conjugate = (q) => [-q[0], -q[1], -q[2], q[3]];
 // The shortest turn that takes one unit direction to another.
 function quatBetween(from, to) {
   const w = 1 + dot(from, to);
@@ -102,7 +102,7 @@ export function solveLimb(from, to, first, second, pole) {
 
 const mirrorPoint = ([x, y, z]) => [-x, y, z];
 const mirrorTurn = ([x, y, z, w]) => [x, -y, -z, w];
-const mirrored = ({ turn, from, to }) => ({ turn: mirrorTurn(turn), from: mirrorPoint(from), to: mirrorPoint(to) });
+export const mirrored = ({ turn, from, to }) => ({ turn: mirrorTurn(turn), from: mirrorPoint(from), to: mirrorPoint(to) });
 
 const bend = (degrees) => quatAxis([1, 0, 0], degrees);
 
@@ -124,10 +124,21 @@ export function trunkOf(pose) {
 
 // The shoulder blade turns up with the arm, as a person's does: of the 180 degrees from the arm hanging to the arm overhead, about 60 are
 // the blade's. Without it the upper arm folds into the shoulder (the skin tears there). This is the least the girdle rises for an upper arm
-// `from` degrees from hanging, from the trunk: nothing below 105, 14 degrees (about 5 cm) from 150. A pose's own `shrug` is kept where it is higher.
+// `from` degrees from hanging, from the trunk: nothing below 105, 14 degrees (about 5 cm) from 150. A pose's own `shrug` is kept where it is higher,
+// and is all there is with `girdle: "own"` (a scapular pull-up pulls the shoulders down with the arms overhead: that is the exercise).
 const DEG_ = Math.PI / 180;
 const RISE = 14;
 export const riseOf = (from) => RISE * Math.max(0, Math.min(1, (from - 105) / 45));
+
+// How the shoulder turns to point the upper arm along `to` (all in the shoulder girdle's own space): first from hanging to half-way up and in
+// front, then the short way on from there. The short way straight from hanging has no answer for an arm overhead: there it spins half round for
+// a few degrees of arm, so that the skin between shoulder and arm was wrung and torn. This way that place is behind the back, where no arm goes,
+// and an arm that goes overhead in front of the body arrives there with next to no twist left for the skin.
+// Its sign is kept (not made w >= 0): it is then one smooth function, also past half a turn, and `writeBones` relies on that.
+const REST_ARM = unit(sub(JOINTS.elbow, JOINTS.shoulder));
+const ARM_VIA = unit([0.14, -0.57, 0.81]);
+const TO_VIA = quatBetween(REST_ARM, ARM_VIA);
+export const armSwingOf = (to) => quatMultiply(quatBetween(ARM_VIA, to), TO_VIA);
 
 // Solves a pose:
 //   pelvis: { at: [x, y, z], pitch }      where the pelvis joint is, and its lean (positive: forwards)
@@ -136,6 +147,7 @@ export const riseOf = (from) => RISE * Math.max(0, Math.min(1, (from - 105) / 45
 //                                         below: turn > 0 brings the front round to x > 0, lean > 0 takes the top to x < 0.
 //                                         A person has about 5 of turn in the spine and 35 in the chest, and 25 and 20 of lean
 //   shrug, protract                       shoulder girdle up, and forwards, degrees
+//   girdle                                "own": the girdle does only what `shrug` says, it does not rise with the arm
 //   hand: { at, bar, palm, frame, free }  where the middle of what is held is, the direction along it towards the thumb,
 //                                         and where the palm faces; frame "chest", "head" or "pelvis" gives them relative to that part at rest;
 //                                         free: the palm turns with the forearm, so that the wrist stays straight
@@ -151,6 +163,7 @@ export const riseOf = (from) => RISE * Math.max(0, Math.min(1, (from - 105) / 45
 // where it goes, missed: how far a hand or foot stayed from its target (0 when it was reached), and lines:
 // for each side (l, r) from where to where its arm and its leg have to reach.
 export function solvePose(whole, lift) {
+  if (lift === undefined && whole.girdle === "own") return solvePose(whole, { l: 0, r: 0 });
   if (lift === undefined) { // the shoulder girdle rises with the arm (see `riseOf`): solve once without that to see how high each arm is, then again
     const first = solvePose(whole, { l: 0, r: 0 });
     const up = (name) => rotate(first.bones[name].turn, [0, 1, 0]);
@@ -196,7 +209,7 @@ export function solvePose(whole, lift) {
     }
     const upper = unit(sub(arm.middle, shoulder)), fore = unit(sub(arm.end, arm.middle));
     const upperRest = sub(J.elbow, J.shoulder), foreRest = sub(J.wrist, J.elbow);
-    const swing = quatMultiply(quatBetween(unit(rotate(girdle, upperRest)), upper), girdle);
+    const swing = quatMultiply(girdle, armSwingOf(rotate(conjugate(girdle), upper)));
     set("armSwing", swing, J.shoulder, shoulder);
     set("armTwist", quatFrame(upperRest, HINGE.elbow, upper, arm.hinge), J.shoulder, shoulder);
     const foreTurn = quatFrame(foreRest, HINGE.elbow, fore, arm.hinge);
@@ -239,6 +252,7 @@ const NEAR = { spine: "pelvis", chest: "spine", neck: "chest", head: "neck", cla
   foreTwist: "foreSwing", hand: "foreTwist", fingers1: "hand", fingers2: "fingers1", thumb1: "hand", thumb2: "thumb1", thighSwing: "pelvis", thighTwist: "thighSwing",
   shin: "thighTwist", foot: "shin" };
 
+const dot4 = (a, b) => a.reduce((sum, x, k) => sum + x * b[k], 0);
 // The solved bones as dual quaternions for the drawing: 8 numbers per bone in the order of BONES (the turn, then the
 // move), written into `out`.
 export function writeBones({ bones }, out = new Float32Array(BONES.length * 8)) {
@@ -248,7 +262,9 @@ export function writeBones({ bones }, out = new Float32Array(BONES.length * 8)) 
     const [base, side] = name.split(".");
     const near = NEAR[base];
     const other = near === undefined ? null : used[near] ?? used[`${near}.${side}`];
-    const sign = other && turn.reduce((sum, x, k) => sum + x * other[k], 0) < 0 ? -1 : 1;
+    // The upper arm keeps the sign it was solved with, next to the girdle's (see `armSwingOf`): overhead it may be more than half a turn from it.
+    const beside = base === "armSwing" ? bones[`${near}.${side}`].turn : turn;
+    const sign = other && dot4(beside, other) < 0 ? -1 : 1;
     const q = turn.map((x) => x * sign);
     used[name] = q;
     const move = sub(to, rotate(turn, from));
@@ -256,4 +272,40 @@ export function writeBones({ bones }, out = new Float32Array(BONES.length * 8)) 
     out.set(quatMultiply([...move, 0], q).map((x) => x / 2), i * 8 + 4);
   });
   return out;
+}
+
+// ---- the skin ----
+// The same sums as the drawing's vertex shader (src/ui/demo-3d.js), for the tools and the tests. `follows`: up to four [bone number, share]
+// of one point, `bones`: what writeBones gives.
+const blended = (follows, bones) => {
+  const q = [0, 0, 0, 0], d = [0, 0, 0, 0];
+  for (const [bone, share] of follows) for (let k = 0; k < 4; k++) { q[k] += share * bones[bone * 8 + k]; d[k] += share * bones[bone * 8 + 4 + k]; }
+  const size = Math.hypot(...q);
+  return [q.map((x) => x / size), d.map((x) => x / size)];
+};
+const moved = (point, q, d) => add(rotate(q, point), scale(add(sub(scale(d.slice(0, 3), q[3]), scale(q.slice(0, 3), d[3])), cross(q.slice(0, 3), d.slice(0, 3))), 2));
+export const blendTurn = (follows, bones) => blended(follows, bones)[0];
+const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export function skinPoint(point, follows, bones) {
+  const [q, d] = blended(follows, bones), total = follows.reduce((sum, [, share]) => sum + share, 0);
+  let straight = [0, 0, 0];
+  for (const [bone, share] of follows) if (share > 0) straight = add(straight, scale(moved(point, [...bones.slice(bone * 8, bone * 8 + 4)], [...bones.slice(bone * 8 + 4, bone * 8 + 8)]), share / total));
+  const armpit = 0.65 * smoothstep(0.1, 0.16, Math.abs(point[0])) * smoothstep(1.2, 1.3, point[1]) * (1 - smoothstep(1.42, 1.54, point[1]));
+  return add(scale(moved(point, q, d), 1 - armpit), scale(straight, armpit));
+}
+
+// The skin of the shoulder has its own shape where the arm points overhead (assets/body/body-rig.js): between bones that are half a turn
+// apart, no mix of the two is a shoulder. There is one shape for an arm straight up and one for an arm up and out to the side; `to` is where
+// the upper arm points in the girdle's own space, `roll` how far it is rolled from `armSwingOf` there, in degrees, `rise` the girdle's.
+export const OVERHEAD = Object.freeze([{ to: unit([0.06, 1, 0]), roll: -30, rise: 14 }, { to: unit([0.72, 0.69, 0]), roll: -5, rise: 9 }]);
+const OVERHEAD_FADE = 60; // degrees from its own direction to where a shape has gone
+// How much of each shape each side takes: [l first, l second, r first, r second], each 0 to 1, together at most 1 for a side.
+export function overheadOf({ bones }) {
+  return ["l", "r"].flatMap((side) => {
+    const bone = (name) => (side === "r" ? mirrored(bones[`${name}.r`]) : bones[`${name}.l`]);
+    const arm = rotate(conjugate(bone("clavicle").turn), unit(sub(bone("foreSwing").to, bone("armSwing").to)));
+    const shares = OVERHEAD.map(({ to }) => 1 - smoothstep(0, OVERHEAD_FADE, Math.acos(Math.max(-1, Math.min(1, dot(arm, to)))) / DEG_));
+    const all = Math.max(1, shares[0] + shares[1]);
+    return shares.map((share) => share / all);
+  });
 }
