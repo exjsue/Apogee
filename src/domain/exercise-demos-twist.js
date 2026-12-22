@@ -181,7 +181,7 @@ export function twistDemos({ both, dumbbell }) {
     stance: "lying", headFree: true,
     effort: { neck: 0, head: 0 },
     time: { out: 1.6, back: 2.4 },
-    view: { yaw: -80, tilt: 12, centre: [0, 0.6, -0.3], width: 2.1, height: 1.5 },
+    view: { yaw: -128, tilt: 24, centre: [0, 0.6, -0.3], width: 2.0, height: 1.6 },
     equipment: [
       { shape: "tube", radius: 0.115, ends: [face(0.045), face(0.075)], on: "head", colour: "iron" },
       { shape: "tube", radius: 0.02, ends: [face(0.044), face(0.077)], on: "head", colour: "steel" },
