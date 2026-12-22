@@ -51,7 +51,9 @@ test("demos: what turns about a joint keeps that joint still, half way too", () 
     const at = Array.from({ length: STEPS + 1 }, (_, i) => solvePose(demoPose(DEMOS[id], i / STEPS)).bones[bone].to);
     return Math.max(...at.map((point) => length(sub(point, at[STEPS / 2]))));
   };
-  for (const id of ["seed-dumbbell-curl", "Hammer_Curls", "Barbell_Curl", "seed-triceps-pushdown"]) assert.ok(drift(id, "foreSwing.l") < 0.07, `${id}: the elbow moves`);
+  for (const id of ["seed-dumbbell-curl", "Hammer_Curls", "Barbell_Curl", "seed-triceps-pushdown",
+    "Standing_Biceps_Cable_Curl", "EZ-Bar_Curl", "Cable_Hammer_Curls_-_Rope_Attachment", "Reverse_Barbell_Curl", "Incline_Dumbbell_Curl", "apogee-recline-dumbbell-curl",
+    "Preacher_Curl", "Machine_Preacher_Curls", "Spider_Curl", "apogee-bayesian-cable-curl", "Concentration_Curls"]) assert.ok(drift(id, "foreSwing.l") < 0.07, `${id}: the elbow moves`);
   for (let i = 0; i <= STEPS; i++) { // the raise is done by the shoulder: the elbow keeps its slight bend
     const { bones } = solvePose(demoPose(DEMOS["seed-dumbbell-lateral-raise"], i / STEPS));
     assert.ok(length(sub(bones["armSwing.l"].to, bones["hand.l"].to)) > 0.93 * (LIMBS.arm + LIMBS.fore), `the raise folds the arm at ${i}/${STEPS}`);
@@ -122,7 +124,8 @@ test("demos: at the bottom of a bench press and a push-up the elbows are as far 
 
 test("demos: the body moves with the effort, but never teaches leaning back or swinging the weight up", () => {
   const still = { "seed-overhead-press": 9, "seed-dumbbell-curl": 7, Hammer_Curls: 7, Barbell_Curl: 7, "seed-dumbbell-lateral-raise": 7, "seed-lat-pulldown": 6, Seated_Cable_Rows: 6,
-    Leverage_Iso_Row: 6, "apogee-iso-lateral-low-row-vertical-grip": 6, "apogee-machine-row-horizontal-grip": 6, Leverage_High_Row: 6 };
+    Leverage_Iso_Row: 6, "apogee-iso-lateral-low-row-vertical-grip": 6, "apogee-machine-row-horizontal-grip": 6, Leverage_High_Row: 6,
+    Standing_Biceps_Cable_Curl: 7, "EZ-Bar_Curl": 7, "Cable_Hammer_Curls_-_Rope_Attachment": 7, Reverse_Barbell_Curl: 7 };
   for (const [id, most] of Object.entries(still)) {
     const total = demoSeconds(DEMOS[id]);
     for (let i = 0; i < 6 * STEPS; i++) { // several repetitions: no two are the same

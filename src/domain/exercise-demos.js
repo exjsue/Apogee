@@ -37,6 +37,7 @@
 // Lengths: the body is 2 tall, so 1 is about 90 cm.
 
 import { add, sub, scale, dot, length } from "./body-rig.js";
+import { armDemos } from "./exercise-demos-arms.js";
 import { LEG_DEMOS } from "./exercise-demos-legs.js";
 import { torsoDemos } from "./exercise-demos-torso.js";
 
@@ -1160,6 +1161,7 @@ export const DEMOS = Object.freeze({
       "Lifting straps, as shown, are recommended here, so that your grip doesn't give out before your back does. You can do it without them.",
     ],
   },
+  ...armDemos({ dumbbell, both, tower, inclineBench, smithRails, levers, rowSeat, landmine }),
   ...LEG_DEMOS,
   ...torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, levers }),
 });

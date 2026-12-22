@@ -4,6 +4,15 @@
 
 export const CHANGELOG = [
   {
+    version: "0.36",
+    date: "2026-12-22",
+    lines: [
+      "Thirteen more 3D demos for biceps and forearms.",
+      "Curls: Cable, EZ-Bar, Rope Hammer, Reverse Barbell, Incline Dumbbell, Recline Dumbbell, Preacher, Machine Preacher, Spider, Bayesian Cable and Concentration.",
+      "Wrist curls: the barbell and dumbbell ones, palms up, over a bench.",
+    ],
+  },
+  {
     version: "0.35",
     date: "2026-12-22",
     lines: [
