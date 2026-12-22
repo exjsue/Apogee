@@ -545,6 +545,163 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
       "Keep your back against the pad and your shoulders down. Pull with your arms, not by swinging your body.",
     ],
   };
+  // ---- core, on the floor: crunch and sit-up ----
+  const crunchRest = {
+    pelvis: { at: [0, 0.125, 0], pitch: -90 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+    hand: { at: [0.1, 1.62, -0.06], bar: [-1, 0, 0], palm: [0, 0, 1], free: true, frame: "chest" }, elbow: [1, 0.1, -0.05],
+    foot: { at: [0.13, 0.105, 0.5], turn: 10 }, knee: [0.1, 1, 0.3],
+  };
+  const crunch = {
+    rest: crunchRest,
+    far: { spine: 12, chest: 22, neck: 14, head: 4 },
+    lowers: false,
+    stance: "lying",
+    effort: { chest: 1, neck: 1, head: 1 },
+    time: { out: 1.3, back: 1.8 },
+    view: { yaw: -85, tilt: 10, centre: [0, 0.35, 0.1], width: 2.3, height: 1.4 },
+    equipment: [mat],
+    steps: [
+      "Lie on your back with your knees bent and your feet flat on the floor, hip width apart. Put your fingertips lightly behind your head, with your elbows wide.",
+      "Tighten your stomach and curl your ribs towards your hips, lifting your head and shoulder blades off the floor.",
+      "Stop when your shoulder blades are off the floor. Your lower back stays on the floor.",
+      "Lower slowly, under control. Don't pull on your head or neck with your hands.",
+    ],
+  };
+  const sitUp = {
+    rest: { ...crunchRest, hand: { at: [0.12, 1.4, 0.3], bar: [1, 0, 0], palm: [0, 0, 1], free: true, frame: "chest" }, elbow: [0.5, -1, 0.1] },
+    far: { pelvis: { at: [0, 0.125, 0], pitch: -22 }, spine: 14, chest: 14, neck: 6, head: 2 },
+    lowers: false,
+    stance: "seated",
+    effort: { chest: 1, neck: 1, head: 1 },
+    time: { out: 1.8, back: 2.0 },
+    view: { yaw: -85, tilt: 10, centre: [0, 0.5, 0.1], width: 2.4, height: 1.8 },
+    equipment: [mat],
+    steps: [
+      "Lie on your back with your knees bent and your feet flat on the floor, held down by a partner or tucked under something heavy. Cross your arms over your chest.",
+      "Tighten your stomach and curl your head, shoulders and then your back up off the floor, one section at a time.",
+      "Sit up until your chest is above your hips, without pulling on your neck.",
+      "Lower back down slowly, one section at a time, until your back is on the floor again.",
+      "Don't swing your arms or throw your body up. If you need the momentum, the movement is too hard: try crunches first.",
+    ],
+  };
+  const declineSitUp = {
+    rest: {
+      pelvis: { at: [0, 0.78, 0], pitch: -110 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+      hand: { at: [0.12, 1.4, 0.3], bar: [1, 0, 0], palm: [0, 0, 1], free: true, frame: "chest" }, elbow: [0.5, -1, 0.1],
+      foot: { at: [0.13, 0.64, 0.62], turn: 14 }, knee: [0.2, 1, 0.1],
+    },
+    far: { pelvis: { at: [0, 0.78, 0], pitch: -40 }, spine: 14, chest: 14, neck: 6, head: 2 },
+    lowers: false,
+    stance: "seated",
+    effort: { chest: 1, neck: 1, head: 1 },
+    time: { out: 1.8, back: 2.0 },
+    view: { yaw: -85, tilt: 10, centre: [0, 0.8, -0.1], width: 2.6, height: 2.0 },
+    equipment: declineBench,
+    steps: [
+      "Lie on a decline bench and hook your feet under the pads, with your knees bent. Cross your arms over your chest.",
+      "Tighten your stomach and curl your head, shoulders and then your back up off the bench, one section at a time.",
+      "Sit up until your chest is above your hips, without pulling on your neck.",
+      "Lower back down slowly, one section at a time, until your back is on the bench again.",
+      "The decline makes it harder than a sit-up on the floor: start with a small decline, and don't throw your body up.",
+    ],
+  };
+  // ---- core, legs: raises ----
+  const lyingLegRaise = {
+    rest: {
+      pelvis: { at: [0, 0.625, 0], pitch: -90 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+      hand: { at: [0.2, 0.56, -0.95], bar: [-1, 0, 0], palm: [0, 1, 0], free: true }, elbow: [0.6, 0.6, -0.4],
+      foot: { at: [0.1, 0.625, 0.88], turn: 4 }, knee: [0, 1, 0],
+    },
+    far: { pelvis: { at: [0, 0.64, 0], pitch: -102 }, foot: { at: [0.1, 1.5, 0.1], turn: 4 } },
+    arc: { foot: [0.1, 0.625, 0] },
+    lowers: false,
+    stance: "lying",
+    effort: { chest: 0, neck: 0, head: 0 },
+    time: { out: 1.8, back: 2.2 },
+    view: { yaw: -85, tilt: 8, centre: [0, 0.8, -0.2], width: 2.8, height: 2.2 },
+    equipment: flatBench,
+    steps: [
+      "Lie on a flat bench with your hips at the end and your legs hanging straight past it. Hold the bench behind your head with both hands.",
+      "Keep your legs straight and together, and your lower back flat against the bench.",
+      "Raise your legs until they point straight up, and tilt your hips off the bench slightly at the top.",
+      "Lower your legs slowly until they are just above level, without letting your lower back arch off the bench.",
+      "Don't swing your legs. If your back arches, don't lower them as far.",
+    ],
+  };
+  const hangStart = {
+    pelvis: { at: [0, 1.207, -0.03], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 14, protract: 0,
+    hand: { at: [0.43, 2.45, -0.04], bar: [-1, 0, 0], palm: [0, 0, 1], free: true }, upright: 1, elbow: [0.8, -0.4, 0.4],
+  };
+  const hangingLegRaise = {
+    rest: { ...hangStart, foot: { at: [0.09, 0.55, -0.32], turn: 4 }, knee: [0, 0, 1] },
+    far: { pelvis: { at: [0, 1.227, -0.03], pitch: -24 }, spine: 17, chest: 15, neck: 0, head: 0, foot: { at: [0.09, 1.245, 0.83], turn: 4 }, knee: [0, 1, 0.3] },
+    arc: { foot: [0.09, 1.227, -0.03] },
+    lowers: false,
+    stance: "hanging",
+    effort: { pelvis: { at: [0, 0, 0], pitch: -3 }, spine: -1, chest: -1, neck: 1, head: 1 },
+    time: { out: 1.8, back: 2.2 },
+    view: { yaw: -50, tilt: 8, centre: [0, 1.3, 0.1], width: 2.0, height: 3.0 },
+    strapsRecommended: true,
+    equipment: [
+      { shape: "tube", radius: 0.017, length: 1.3, at: [0, 2.45, -0.04], colour: "steel" },
+      { shape: "straps", colour: "strap" },
+      ...both({ shape: "box", size: [0.07, 2.5, 0.07], at: [0.68, 1.25, -0.04], colour: "frame" }),
+      ...both({ shape: "box", size: [0.1, 0.04, 0.8], at: [0.68, 0.02, -0.04], colour: "frame" }),
+    ],
+    steps: [
+      "Hold a pull-up bar with your palms facing away and hang with your arms straight and your shoulders pulled down.",
+      "Keep your legs straight and together, and don't swing.",
+      "Raise your legs in front of you until they are about level with your hips, tilting your hips up slightly at the top.",
+      "Lower them slowly, without swinging, until you hang still again.",
+      "If your legs swing, bend your knees and bring them up instead. Lifting straps are recommended, so your grip doesn't give out before your stomach does.",
+    ],
+  };
+  // ---- core, isometric and anti-movement ----
+  const plank = {
+    rest: {
+      pelvis: { at: [0, 0.33, 0], pitch: 85 }, spine: 0, chest: 0, neck: -6, head: -4, shrug: 0, protract: 12, grip: 0,
+      hand: { at: [0.17, 0.02, 0.81], bar: [0, 0, 1], palm: [-1, 0, 0] }, elbow: [0.2, -1, -0.8],
+      foot: { at: [0.1, 0.242, -0.83], pitch: 60 }, knee: [0, -1, 0.2],
+    },
+    far: { pelvis: { at: [0, 0.335, 0], pitch: 87 }, protract: 16 },
+    stance: "plank",
+    effort: { spine: -1, chest: -1, neck: 1, head: 1 },
+    time: { out: 2.0, back: 2.5 },
+    view: { yaw: -75, tilt: 10, centre: [0, 0.4, -0.2], width: 2.6, height: 1.2 },
+    equipment: [{ shape: "box", size: [0.9, 0.02, 2.6], at: [0, 0.01, -0.15], colour: "pad" }],
+    steps: [
+      "Lie face down, then lift your body onto your forearms and toes, with your elbows directly under your shoulders and your forearms pointing straight ahead.",
+      "Make one straight line from your head to your heels. Tighten your stomach and buttocks, so your hips don't sag or rise.",
+      "Push the floor away with your forearms so your shoulder blades spread, and look at a spot on the floor just ahead of your hands.",
+      "Breathe normally and hold the position. Stop when your hips start to sag, rather than holding a bad position for longer.",
+    ],
+  };
+  const pallof = {
+    rest: {
+      ...STAND, hand: { at: [0.04, 1.28, 0.3], bar: [0, 1, 0], palm: [-1, 0, 0], free: true }, elbow: [0.4, -1, 0],
+      foot: { at: [0.19, 0.105, -0.04], turn: 8 }, other: { foot: { at: [0.19, 0.105, -0.04], turn: 8 } },
+    },
+    far: { hand: { at: [0.04, 1.42, 0.52], bar: [0, 1, 0], palm: [-1, 0, 0], free: true }, elbow: [0.4, -1, 0] },
+    stance: "standing", rides: true,
+    effort: { pelvis: { at: [0, 0, 0.006], pitch: 0 }, neck: 0, head: 0, shrug: 1 },
+    time: { out: 1.5, back: 1.8 },
+    view: { yaw: -60, tilt: 8, centre: [0.3, 1.1, 0.2], width: 2.8, height: 2.3 },
+    equipment: [
+      { shape: "tube", radius: 0.014, length: 0.14, on: "hands", colour: "steel" },
+      { shape: "cable", radius: 0.006, from: [1.0, 1.35, 0.0], on: "hands", colour: "steel" },
+      { shape: "box", size: [0.1, 2.3, 0.14], at: [1.0, 1.15, 0.0], colour: "frame" },
+      { shape: "box", size: [0.14, 0.05, 0.3], at: [1.0, 0.025, 0.0], colour: "frame" },
+      { shape: "box", size: [0.16, 0.7, 0.1], at: [1.0, 0.45, 0.04], colour: "iron" },
+      { shape: "tube", radius: 0.045, length: 0.05, at: [0.94, 1.35, 0.0], turn: 90, colour: "steel" },
+    ],
+    steps: [
+      "Set a cable at chest height and stand sideways to it, a few steps away, with your feet shoulder width apart and your knees slightly bent. Hold the handle with both hands at your chest.",
+      "Brace your stomach and stand tall. The cable will try to turn you towards the machine.",
+      "Press the handle straight out in front of your chest until your arms are straight, without letting your body turn.",
+      "Hold for a moment, then bring the handle slowly back to your chest, still without turning.",
+      "Do all your reps on one side, then switch sides. If you twist, step further from the machine or use less weight.",
+    ],
+  };
   return {
     Dumbbell_Floor_Press: floorDumbbell,
     Floor_Press: floorBarbell,
@@ -553,6 +710,13 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
     Barbell_Shrug: barbellShrug,
     Dumbbell_Shrug: dumbbellShrug,
     Rack_Pulls: rackPull,
+    Crunches: crunch,
+    Pallof_Press: pallof,
+    Plank: plank,
+    Flat_Bench_Lying_Leg_Raise: lyingLegRaise,
+    Hanging_Leg_Raise: hangingLegRaise,
+    "Sit-Up": sitUp,
+    "apogee-decline-sit-up": declineSitUp,
     "apogee-machine-lat-pullover": machinePullover,
     Hyperextensions_Back_Extensions: backExtension,
     "Straight-Arm_Pulldown": straightArm({ rest: [0.22, 2.029, 0.404], far: [0.22, 0.85, 0.249] }, "the straight bar with your hands about shoulder width apart, palms down", false),
