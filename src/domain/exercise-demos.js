@@ -8,6 +8,7 @@
 // (a curl about the elbows, a push-up about the toes): on a straight line between its ends the arm would fold on the way.
 // `sway` does for the body what `via` does for the hands: what a trunk does on the way, such as leaning back a little to let
 // the bar pass the face. `lowers: true` when the way out lets the weight down (for the timing and the breathing).
+// `step: { side, at, lift }` makes one foot ("l": x > 0, "r": its `other`) lift by `lift` and land after `at` of the way, as in a lunge.
 // `stance` and `effort` are for src/domain/demo-motion.js, which makes the figure move like a person: how it is held up, and
 // what the body does at the hardest part of the drive. `rides: true`: what the hands hold moves along with the body.
 // Everything not named in `far` stays as in `rest`. What one side does differently is in `other` (body-rig.js); `rest`
@@ -36,6 +37,7 @@
 // Lengths: the body is 2 tall, so 1 is about 90 cm.
 
 import { add, sub, scale, dot, length } from "./body-rig.js";
+import { armDemos } from "./exercise-demos-arms.js";
 import { LEG_DEMOS } from "./exercise-demos-legs.js";
 import { torsoDemos } from "./exercise-demos-torso.js";
 
@@ -86,20 +88,25 @@ const longBar = [
 ];
 // The two levers of a plate-loaded machine, one per hand, from their pivot to a handle at `hand` (the rest pose's hand).
 // `grip`: "upright" (the handle runs along the lever), "level" (from side to side) or "hanging" (a bent handle under the
-// end of the lever, higher on its inner side: HANGING is the way it runs). `plates`: where on the lever's own
+// end of the lever, higher on its inner side: HANGING is the way it runs) or "below" (upright, and the lever comes down to
+// it from where the weights hang). `plates`: where on the lever's own
 // plane the weights hang, [y, z] from the pivot; they rise as the hands do their work.
 const HANGING = [-0.82, 0.57, 0];
 const levers = ({ pivot, hand: [x, y, z], grip, plates }) => {
   const on = { on: "lever", pivot }, far = Math.hypot(y - pivot[0], z - pivot[1]), way = [0, (y - pivot[0]) / far, (z - pivot[1]) / far];
-  const side = x + (grip === "upright" ? 0.07 : 0.1), foot = [side, ...pivot];
+  const side = x + (grip === "upright" || grip === "below" ? 0.07 : 0.1), foot = [side, ...pivot];
   const along = (s) => add([x, y, z], scale(HANGING, s)), end = [side, y + 0.14, z];
   const by = (out, along) => [out, y + along * way[1], z + along * way[2]];
   const weights = [side, pivot[0] + plates[0], pivot[1] + plates[1]];
   const parts = [
+    grip === "below" ? { shape: "tube", radius: 0.022, ends: [weights, [side, y + 0.09, z]], colour: "frame", ...on } :
     { shape: "tube", radius: 0.022, ends: [foot, grip === "hanging" ? end : by(side, grip === "upright" ? -0.09 : 0)], colour: "frame", ...on },
     ...(grip === "upright" ? [
       { shape: "tube", radius: 0.015, ends: [by(x, -0.09), by(x, 0.075)], colour: "steel", ...on },
       { shape: "tube", radius: 0.016, ends: [by(x - 0.015, -0.09), by(side + 0.02, -0.09)], colour: "frame", ...on },
+    ] : grip === "below" ? [
+      { shape: "tube", radius: 0.015, ends: [[x, y + 0.09, z], [x, y - 0.08, z]], colour: "steel", ...on },
+      { shape: "tube", radius: 0.016, ends: [[x - 0.015, y + 0.09, z], [side + 0.02, y + 0.09, z]], colour: "frame", ...on },
     ] : grip === "hanging" ? [
       { shape: "tube", radius: 0.016, ends: [along(-0.09), along(0.1)], colour: "steel", ...on },
       { shape: "tube", radius: 0.016, ends: [end, along(-0.085)], colour: "steel", ...on },
@@ -112,13 +119,17 @@ const levers = ({ pivot, hand: [x, y, z], grip, plates }) => {
   const across = ([a, b, c]) => [-a, b, c];
   return [...parts, ...parts.map((part) => ({ ...part, ends: part.ends.map(across) }))];
 };
-// The seat, chest pad and frame of a rowing machine whose levers turn at `pivot`, `side` from the middle.
-const rowSeat = ({ pivot: [y, z], side }) => [
+// The seat and the chest pad of a rowing machine, each on its post.
+const ROW_PADS = [
   { shape: "box", size: [0.36, 0.07, 0.36], at: [0, 0.455, -0.03], colour: "pad" },
   { shape: "box", size: [0.07, 0.42, 0.07], at: [0, 0.21, -0.03], colour: "frame" },
   { shape: "box", size: [0.24, 0.36, 0.06], at: [0, 1.0, 0.235], colour: "pad" },
   { shape: "box", size: [0.06, 0.06, 0.1], at: [0, 0.98, 0.3], colour: "frame" },
   { shape: "box", size: [0.05, 1.02, 0.05], at: [0, 0.51, 0.345], colour: "frame" },
+];
+// The seat, chest pad and frame of a rowing machine whose levers turn at `pivot`, `side` from the middle.
+const rowSeat = ({ pivot: [y, z], side }) => [
+  ...ROW_PADS,
   { shape: "box", size: [0.07, 0.05, 0.7], at: [0, 0.025, 0.03], colour: "frame" },
   { shape: "box", size: [2 * side + 0.06, 0.05, 0.07], at: [0, 0.025, -0.3], colour: "frame" },
   ...both({ shape: "box", size: [0.06, 0.05, z + 0.4], at: [side, 0.025, (z - 0.2) / 2], colour: "frame" }),
@@ -1041,30 +1052,39 @@ export const DEMOS = Object.freeze({
       "Lifting straps, as shown, are recommended here, so that your grip doesn't give out before your back does. You can do it without them.",
     ],
   },
-  "apogee-iso-lateral-low-row-vertical-grip": {
+  "apogee-iso-lateral-low-row-vertical-grip": { // laid out as in photos of the Hammer Strength machine: it hangs from a frame in front
     rest: {
       ...ROW_SEAT, protract: 12, shrug: 0,
-      hand: { at: [0.27, 0.74, 0.65], bar: [0, 0.848, 0.53], palm: [-1, 0, 0], free: true }, elbow: [0.5, -0.8, -0.5],
+      hand: { at: [0.27, 0.72, 0.6], bar: [0, 1, 0], palm: [-1, 0, 0], free: true }, elbow: [0.5, -0.8, -0.5],
     },
     far: {
       chest: -2, protract: -12, shrug: -6,
-      hand: { at: [0.27, 0.86, 0.14], bar: [0, 0.995, -0.096], palm: [-1, 0, 0] }, elbow: [0.3, -0.2, -1],
+      hand: { at: [0.27, 0.897, 0.18], bar: [0, 0.909, 0.416], palm: [-1, 0, 0] }, elbow: [0.3, -0.2, -1],
     },
-    arc: { hand: [0.27, 0.05, 0.219] },
+    arc: { hand: [0.27, 1.78, 0.8] },
     stance: "seated",
     effort: { pelvis: { at: [0, 0.003, 0], pitch: 0 }, chest: -1, neck: 2, head: 2 },
     time: { out: 1.4, back: 2.0 },
-    view: { yaw: -118, tilt: 12, centre: [0, 0.75, 0.25], width: 2.2, height: 1.9 },
+    view: { yaw: -118, tilt: 10, centre: [0, 0.98, 0.35], width: 2.4, height: 2.35 },
     equipment: [
-      ...levers({ pivot: [0.05, 0.219], hand: [0.27, 0.74, 0.65], grip: "upright", plates: [0.2, 0.42] }),
-      ...rowSeat({ pivot: [0.05, 0.219], side: 0.41 }),
+      ...levers({ pivot: [1.78, 0.8], hand: [0.27, 0.72, 0.6], grip: "below", plates: [-0.12, -0.48] }),
+      ...ROW_PADS,
+      { shape: "box", size: [0.07, 0.05, 1.25], at: [0, 0.025, 0.35], colour: "frame" },
+      { shape: "box", size: [0.9, 0.05, 0.07], at: [0, 0.025, -0.25], colour: "frame" },
+      { shape: "box", size: [0.95, 0.05, 0.07], at: [0, 0.025, 0.97], colour: "frame" },
+      ...[1, -1].flatMap((way) => [
+        { shape: "tube", radius: 0.03, ends: [[way * 0.3, 0.03, 0.97], [way * 0.3, 1.8, 0.82]], colour: "frame" },
+        { shape: "tube", radius: 0.025, ends: [[way * 0.42, 0.03, 0.97], [way * 0.42, 0.03, -0.25]], colour: "frame" },
+      ]),
+      { shape: "tube", radius: 0.03, ends: [[-0.38, 1.78, 0.8], [0.38, 1.78, 0.8]], colour: "frame" },
+      { shape: "tube", radius: 0.025, ends: [[-0.3, 1.0, 0.89], [0.3, 1.0, 0.89]], colour: "frame" },
       { shape: "straps", colour: "strap" },
     ],
     strapsRecommended: true,
     steps: [
       "Set the seat so that the handles are just above the height of your hips, and the chest pad so that you can just reach them with straight arms.",
       "Sit tall with your chest on the pad and your feet flat on the floor. Hold the upright handles, palms facing each other.",
-      "Pull your elbows back and down towards your hips, close to your body, until your hands are beside your lower ribs.",
+      "Pull your elbows back past your sides, close to your body, until your hands are beside your lower ribs.",
       "Keep your shoulders down and your chest on the pad.",
       "Let the handles go forward slowly until your arms are straight and you feel a stretch along your sides.",
       "The two sides move separately, so you can also do one arm at a time.",
@@ -1103,24 +1123,20 @@ export const DEMOS = Object.freeze({
   Leverage_High_Row: { // laid out as in a photo of the Hammer Strength machine: the frame and the pivots are behind the body
     rest: {
       ...ROW_SEAT, protract: 8, shrug: 16,
-      hand: { at: [0.42, 1.655, 0.53], bar: HANGING, palm: [0, -0.7, 0.7], free: true }, elbow: [0.1, -1, 0],
+      hand: { at: [0.34, 1.655, 0.53], bar: HANGING, palm: [0, -0.7, 0.7], free: true }, elbow: [0.1, -1, 0],
     },
     far: {
       chest: -2, neck: 0, protract: -10, shrug: -6,
-      hand: { at: [0.42, 1.0, 0.2], bar: [-0.82, 0.4, 0.4], palm: [0, -0.7, 0.7] }, elbow: [0.05, -1, -0.4],
+      hand: { at: [0.34, 1.0, 0.2], bar: [-0.82, 0.4, 0.4], palm: [0, -0.7, 0.7] }, elbow: [0.05, -1, -0.4],
     },
-    arc: { hand: [0.42, 1.713, -0.4] },
+    arc: { hand: [0.34, 1.713, -0.4] },
     stance: "seated",
     effort: { pelvis: { at: [0, 0.004, 0], pitch: 0 }, chest: -1, neck: -1, head: 3, shrug: -2 },
     time: { out: 1.4, back: 2.0 },
     view: { yaw: -112, tilt: 10, centre: [0, 0.98, -0.1], width: 2.5, height: 2.35 },
     equipment: [
-      ...levers({ pivot: [1.713, -0.4], hand: [0.42, 1.655, 0.53], grip: "hanging", plates: [-0.45, -0.25] }),
-      { shape: "box", size: [0.36, 0.07, 0.36], at: [0, 0.455, -0.03], colour: "pad" },
-      { shape: "box", size: [0.07, 0.42, 0.07], at: [0, 0.21, -0.03], colour: "frame" },
-      { shape: "box", size: [0.24, 0.36, 0.06], at: [0, 1.0, 0.235], colour: "pad" },
-      { shape: "box", size: [0.06, 0.06, 0.1], at: [0, 0.98, 0.3], colour: "frame" },
-      { shape: "box", size: [0.05, 1.02, 0.05], at: [0, 0.51, 0.345], colour: "frame" },
+      ...levers({ pivot: [1.713, -0.4], hand: [0.34, 1.655, 0.53], grip: "hanging", plates: [-0.45, -0.25] }),
+      ...ROW_PADS,
       { shape: "box", size: [0.07, 0.05, 1.45], at: [0, 0.025, -0.33], colour: "frame" },
       ...both({ shape: "box", size: [0.2, 0.09, 0.12], at: [0.15, 0.72, 0.27], colour: "pad" }),
       { shape: "box", size: [0.4, 0.04, 0.04], at: [0, 0.74, 0.345], colour: "frame" },
@@ -1145,6 +1161,7 @@ export const DEMOS = Object.freeze({
       "Lifting straps, as shown, are recommended here, so that your grip doesn't give out before your back does. You can do it without them.",
     ],
   },
+  ...armDemos({ dumbbell, both, tower, inclineBench, smithRails, levers, rowSeat, landmine }),
   ...LEG_DEMOS,
   ...torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, levers }),
 });
@@ -1193,12 +1210,18 @@ function around(centre, a, b, k) {
 
 // The pose `k` of the way from rest to far, for solvePose.
 export function demoPose(demo, k) {
-  const { rest, far, via, arc, sway } = demo;
+  const { rest, far, via, arc, sway, step } = demo;
   const pose = between(rest, far, k);
   if (arc?.pelvis !== undefined) pose.pelvis.at = around(arc.pelvis, rest.pelvis.at, far.pelvis.at, k);
   if (arc?.hand !== undefined) {
     pose.hand.at = around(arc.hand, rest.hand.at, far.hand.at, k);
     for (const way of ["bar", "palm"]) pose.hand[way] = around([0, 0, 0], rest.hand[way], far.hand[way], k);
+  }
+  if (step !== undefined) { // a foot that steps: it lifts and lands by `at` of the way, then stays put while the body goes on
+    const { side = "l", at = 0.5, lift = 0.1 } = step, j = Math.min(1, k / at), ease = j * j * (3 - 2 * j);
+    const [from, to] = side === "l" ? [rest.foot, far.foot] : [rest.other.foot, far.other.foot];
+    const foot = { ...(side === "l" ? pose.foot : pose.other.foot), at: add(add(from.at, scale(sub(to.at, from.at), ease)), [0, lift * Math.sin(Math.PI * j), 0]) };
+    if (side === "l") pose.foot = foot; else pose.other = { ...pose.other, foot };
   }
   if (arc?.foot !== undefined) pose.foot.at = around(arc.foot, rest.foot.at, far.foot.at, k); // a leg that swings about the knee
   const middle = 4 * k * (1 - k);

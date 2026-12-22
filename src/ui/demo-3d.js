@@ -262,6 +262,16 @@ function createViewer(THREE, parts, lookup, follow) {
         const by = quatAxis([1, 0, 0], angle(pose) - angle(rest)), pivot = [0, py, pz];
         place(mesh, rotate(by, x), rotate(by, y), rotate(by, z), add(rotate(by, sub(offset, pivot)), pivot));
       });
+    } else if (part.on === "grip") { // a bar that the hands hold rigidly, turning with them: an EZ bar rolls with the wrists
+      const frame = ({ hand }) => { // the hand's own axes: along the bar, out of the palm, and across
+        const along = unit(hand.bar), out = unit(sub(hand.palm, scale(along, dot(hand.palm, along))));
+        return [along, out, cross(along, out)];
+      };
+      movers.push((_, pose, rest) => {
+        const [was, now] = [frame(rest), frame(pose)];
+        const carry = (v) => add(add(scale(now[0], dot(v, was[0])), scale(now[1], dot(v, was[1]))), scale(now[2], dot(v, was[2])));
+        place(mesh, carry(x), carry(y), carry(z), add(pose.hand.at, carry(sub(offset, rest.hand.at))));
+      });
     } else if (part.on === "feet") { // moves with the feet (the sled of a leg press)
       movers.push((_, pose, rest) => place(mesh, x, y, z, add(offset, sub(pose.foot.at, rest.foot.at))));
     } else if (part.on === "stack") {
