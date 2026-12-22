@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.40",
+    date: "2026-12-22",
+    lines: [
+      "Nine more 3D demos for the triceps.",
+      "Rope pushdown, EZ-bar skullcrusher, lying dumbbell extension, overhead rope extension, seated press, kickback, triceps dips, triceps machine and dip machine.",
+    ],
+  },
+  {
     version: "0.39",
     date: "2026-12-22",
     lines: [
