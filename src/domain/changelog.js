@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.52",
+    date: "2026-12-22",
+    lines: [
+      "22 more 3D demos for push-ups: wide, close, decline (bench and ball), incline (four), Smith machine, on dumbbells, deficit, scapular, knee, wall, band, weighted, suspended and ring push-ups. The Board Press board now sits on the chest.",
+    ],
+  },
+  {
     version: "0.51",
     date: "2026-12-22",
     lines: [
