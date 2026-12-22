@@ -279,8 +279,8 @@ function createViewer(THREE, parts, lookup, follow) {
       y = unit(cross(Math.abs(x[2]) < 0.9 ? [0, 0, 1] : [0, 1, 0], x));
       z = cross(x, y);
     }
-    if (part.on === undefined) place(mesh, x, y, z, offset);
-    else if (part.on === "pelvis") { // a belt: moves with the hips
+    if (part.on === undefined && part.shape !== "cable") place(mesh, x, y, z, offset); // a cable or band always follows the body
+    else if (part.on === "pelvis" && part.shape !== "cable") { // a belt: moves with the hips
       movers.push(({ pelvis }) => place(mesh, rotate(pelvis.turn, x), rotate(pelvis.turn, y), rotate(pelvis.turn, z), add(rotate(pelvis.turn, sub(offset, pelvis.from)), pelvis.to)));
     } else if (part.on === "head" && part.shape !== "cable") {
       movers.push(({ head }) => place(mesh, rotate(head.turn, x), rotate(head.turn, y), rotate(head.turn, z), add(rotate(head.turn, sub(offset, head.from)), head.to)));
@@ -336,7 +336,7 @@ function createViewer(THREE, parts, lookup, follow) {
       // `side`: 1 or -1 for a cable or rod to one hand (x > 0 or x < 0) instead of the middle of both; `start`: where it starts,
       // from that hand, in place of the fixed `from`; `offset`: where it ends, from that hand. `held`: to what both hands hold together.
       movers.push((bones, pose) => {
-        if (part.on === "chest" || part.on === "head") { // a band or chain from a fixed point (`from`) to a point on the ribcage or the head (`offset`, placed at rest)
+        if (part.on === "chest" || part.on === "head" || part.on === "pelvis") { // a band or chain from a fixed point (`from`) to a point on the ribcage or the head (`offset`, placed at rest)
           const bone = bones[part.on], to = add(rotate(bone.turn, sub(part.offset, bone.from)), bone.to), line = sub(part.from, to);
           const way = unit(line), side = unit(cross(way, Math.abs(way[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
           return place(mesh, scale(way, length(line)), side, cross(way, side), add(to, scale(line, 0.5)));

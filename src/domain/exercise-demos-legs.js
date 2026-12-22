@@ -4,7 +4,7 @@
 // Lengths: the body is 2 tall, so 1 is about 90 cm.
 
 import { pair, leaningPad, roller, weightStack, footFrame } from "./machine-parts.js";
-import { seatedLegCurl, lyingLegCurl, linearLegPress, hackSquat, hipMachine, standingCalf, seatedCalf } from "./machines-legs.js";
+import { seatedLegCurl, lyingLegCurl, linearLegPress, hackSquat, hipMachine, standingCalf, seatedCalf, vSquat, pendulumSquat, beltSquat, gluteDrive, hipAndGlute } from "./machines-legs.js";
 
 const both = (part) => [part, { ...part, at: [-part.at[0], part.at[1], part.at[2]], turn: part.turn === undefined ? undefined : -part.turn }];
 // Vertical rails for a bar that only goes up and down, and the frame that holds them, `off` in front of them or behind.
@@ -274,17 +274,8 @@ export const LEG_DEMOS = {
     stance: "lying",
     effort: { neck: 0, head: 0 },
     time: { out: 2.0, back: 1.4 },
-    view: { yaw: -80, tilt: 6, centre: [0, 0.85, -0.2], width: 2.2, height: 2.1 },
-    equipment: [
-      { shape: "box", size: [0.5, 0.95, 0.07], at: [0, 1.2, -0.17], on: "chest", colour: "pad" },
-      ...both({ shape: "box", size: [0.17, 0.07, 0.24], at: [0.19, 1.63, -0.04], on: "chest", colour: "pad" }),
-      ...bothEnds({ shape: "tube", radius: 0.014, ends: [[0.32, 1.42, 0.0], [0.32, 1.42, 0.2]], on: "chest", colour: "steel" }),
-      ...both({ shape: "tube", radius: 0.16, length: 0.05, at: [0.34, 1.0, -0.34], on: "chest", colour: "iron" }),
-      { shape: "box", size: [0.62, 0.04, 0.7], at: [0, V.sole[1] - 0.019, V.sole[2] + 0.007], pitch: -15, colour: "frame" },
-      ...both({ shape: "box", size: [0.05, 0.25, 0.05], at: [0.28, 0.12, 0.05], colour: "frame" }),
-      ...bothEnds({ shape: "tube", radius: 0.025, ends: [V.at(V.bottom, -0.6, -0.3, 0.34), V.at(V.top, 1.1, -0.3, 0.34)], colour: "frame" }),
-      ...bothEnds({ shape: "tube", radius: 0.02, ends: [V.at(V.bottom, -0.6, -0.3, 0.34), [0.34, 0.02, -0.9]], colour: "frame" }),
-    ],
+    view: { yaw: -75, tilt: 8, centre: [0, 0.9, -0.45], width: 2.7, height: 2.2 },
+    equipment: vSquat(V.sole),
     steps: [
       "Step onto the plate and put your shoulders under the pads, with your back against the back pad. Put your feet about shoulder width apart, a little forward, with your toes turned out a little.",
       "Release the safety handles and hold the handles beside your shoulders.",
@@ -306,18 +297,8 @@ export const LEG_DEMOS = {
     stance: "lying",
     effort: { neck: 0, head: 0 },
     time: { out: 2.0, back: 1.4 },
-    view: { yaw: -80, tilt: 6, centre: [0, 0.85, -0.45], width: 2.8, height: 2.2 },
-    equipment: [
-      { shape: "box", size: [0.5, 0.95, 0.07], at: [0, 1.2, -0.17], on: "chest", colour: "pad" },
-      ...both({ shape: "box", size: [0.17, 0.07, 0.24], at: [0.19, 1.63, -0.04], on: "chest", colour: "pad" }),
-      ...bothEnds({ shape: "tube", radius: 0.014, ends: [[0.32, 1.42, 0.0], [0.32, 1.42, 0.2]], on: "chest", colour: "steel" }),
-      ...both({ shape: "tube", radius: 0.16, length: 0.05, at: [0.34, 0.95, -0.34], on: "chest", colour: "iron" }),
-      { shape: "box", size: [0.62, 0.04, 0.7], at: [0, PEND.sole[1] - 0.019, PEND.sole[2] + 0.007], pitch: -15, colour: "frame" },
-      ...both({ shape: "box", size: [0.05, 0.25, 0.05], at: [0.28, 0.12, 0.05], colour: "frame" }),
-      ...both({ shape: "tube", radius: 0.045, length: 0.14, at: [0.3, 0.1, -1.9], colour: "steel" }),
-      ...both({ shape: "box", size: [0.05, 0.3, 0.05], at: [0.3, 0.12, -1.9], colour: "frame" }),
-      { shape: "box", size: [0.7, 0.05, 2.3], at: [0, 0.025, -1.0], colour: "frame" },
-    ],
+    view: { yaw: -75, tilt: 8, centre: [0, 0.95, -0.75], width: 3.2, height: 2.3 },
+    equipment: pendulumSquat(PEND.sole),
     steps: [
       "Step onto the plate and put your shoulders under the pads, with your back against the back pad. Put your feet about shoulder width apart, with your toes turned out a little.",
       "Release the safety handles and hold the handles beside your shoulders.",
@@ -339,15 +320,7 @@ export const LEG_DEMOS = {
     effort: { pelvis: { at: [0, 0.01, -0.01], pitch: 4 }, spine: 1, chest: 1, neck: -4, head: -3 },
     time: { out: 1.9, back: 1.3 },
     view: { yaw: -45, tilt: 8, centre: [0, 0.95, 0.0], width: 2.2, height: 2.3 },
-    equipment: [
-      { shape: "tube", radius: 0.17, length: 0.12, at: [0, 0.99, 0.0], turn: 90, on: "pelvis", colour: "pad" },
-      { shape: "tube", radius: 0.012, ends: [[0, 0.99, 0.0], [0, 0.35, 0.0]], on: "pelvis", colour: "steel" },
-      { shape: "tube", radius: 0.14, length: 0.05, at: [0, 0.3, 0.0], turn: 90, on: "pelvis", colour: "iron" },
-      { shape: "tube", radius: 0.12, length: 0.04, at: [0, 0.25, 0.0], turn: 90, on: "pelvis", colour: "iron" },
-      ...bothEnds({ shape: "tube", radius: 0.014, ends: [[0.27, 1.4, 0.19], [0.27, 1.4, 0.39]], colour: "steel" }),
-      ...bothEnds({ shape: "tube", radius: 0.025, ends: [[0.3, 0.05, 0.4], [0.3, 1.4, 0.4]], colour: "frame" }),
-      ...both({ shape: "box", size: [0.4, 0.3, 0.8], at: [0.32, 0.15, -0.05], colour: "frame" }),
-    ],
+    equipment: beltSquat(),
     steps: [
       "Fasten the belt snugly round your hips, and stand with a foot on each platform, a little wider than your shoulders, toes turned out a little. The weight hangs from the belt between the platforms.",
       "Hold the handles in front of you for balance. Stand tall.",
@@ -1140,11 +1113,7 @@ LEG_DEMOS["apogee-two-arm-kettlebell-swing"] = {
     },
     far: { foot: { at: [0.12, 0.5, -0.5], turn: 4 }, knee: [0.1, 0, 1] },
     view: { yaw: -100, tilt: 8, centre: [0, 0.85, 0.1], width: 2.4, height: 2.3 },
-    equipment: [
-      { shape: "box", size: [0.6, 0.06, 0.6], at: [0, 0.03, 0.05], colour: "frame" },
-      { shape: "box", size: [0.1, 1.5, 0.1], at: [0, 0.78, 0.6], colour: "frame" },
-      { shape: "tube", radius: 0.017, length: 0.5, at: [0, 1.5, 0.45], colour: "steel" },
-    ],
+    equipment: hipAndGlute(),
     steps: [
       "Stand on the platform facing the machine, upright, holding the handle at the top, and put the back of your working leg against the lever pad, with your knee slightly bent.",
       "Push the pad back with your heel, squeezing your buttock, and keep your torso upright without arching your lower back.",
@@ -1163,11 +1132,7 @@ LEG_DEMOS["apogee-two-arm-kettlebell-swing"] = {
   };
   LEG_DEMOS["apogee-machine-hip-thrust"] = {
     ...thrust,
-    equipment: [
-      { shape: "box", size: [0.45, 0.45, 0.55], at: [0, 0.225, -0.8], colour: "pad" },
-      { shape: "tube", radius: 0.07, length: 0.45, at: [0, 0.99, 0.1], on: "pelvis", colour: "pad" },
-      ...both({ shape: "box", size: [0.05, 0.05, 0.25], at: [0.24, 0.99, 0.0], on: "pelvis", colour: "frame" }),
-    ],
+    equipment: gluteDrive({ plates: false }),
     steps: [
       "Sit on the floor with your shoulder blades against the edge of the bench and the belt or pad of the machine across your hips. Hold the handles.",
       "Put your feet flat on the floor, about hip width apart, so that your shins are upright at the top.",

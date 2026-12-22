@@ -15,6 +15,7 @@ const merge = (a, b) => {
   return out;
 };
 
+import { shoulderCarriage, seatedLegPress, verticalLegPress } from "./machines-legs.js";
 import { roller, leaningPad } from "./machine-parts.js";
 
 export function squatsMoreDemos(base, { both, smithRails, landmine, tower }) {
@@ -626,7 +627,7 @@ export function squatsMoreDemos(base, { both, smithRails, landmine, tower }) {
   ]);
 
   // ---- the same movement lying flat with the plate overhead, or on a Smith machine ----
-  const verticalPress = ({ bar, rails, steps }) => {
+  const verticalPress = ({ bar, rails, steps, machine }) => {
     const hip = [0.09, 0.5, -0.4], on = (s, side = 0) => [side, hip[1] + s, hip[2]];
     const pad = [
       { shape: "box", size: [0.5, 0.07, 1.2], at: [0, 0.4, -0.6], colour: "pad" },
@@ -646,18 +647,14 @@ export function squatsMoreDemos(base, { both, smithRails, landmine, tower }) {
       time: { out: 2.0, back: 1.4 },
       view: { yaw: -85, tilt: 8, centre: [0, 0.95, -0.2], width: 2.4, height: 2.2 },
       equipment: [
-        ...pad, ...bar(on), ...(rails ?? []),
+        ...(machine ? machine(on) : [...pad, ...bar(on), ...(rails ?? [])]),
       ],
       steps,
       warning: PRESS_WARNING,
     };
   };
   demos["apogee-vertical-leg-press"] = verticalPress({
-    bar: (on) => [
-      { shape: "box", size: [0.72, 0.04, 0.6], at: on(1.04, 0), on: "feet", colour: "frame" },
-      ...bothEnds({ shape: "tube", radius: 0.025, ends: [on(1.04, 0.45), on(1.6, 0.45)], on: "feet", colour: "steel" }),
-      ...both({ shape: "tube", radius: 0.14, length: 0.04, at: [0.52, ...on(1.4, 0).slice(1)], on: "feet", colour: "iron" }),
-    ],
+    machine: verticalLegPress,
     steps: [
       "Lie on your back on the pad with your hips right under the plate and your feet flat on it, about shoulder width apart, with your toes turned out a little.",
       "Hold the handles at your sides, and release the safety stops by turning them out.",
@@ -694,16 +691,7 @@ export function squatsMoreDemos(base, { both, smithRails, landmine, tower }) {
       effort: { neck: 0, head: 0 },
       time: { out: 2.0, back: 1.4 },
       view: { yaw: -85, tilt: 6, centre: [0, 0.75, 0.0], width: 2.4, height: 1.9 },
-      equipment: [
-        { shape: "box", size: [0.5, 0.9, 0.07], at: [0, hip[1] + 0.38, hip[2] - 0.17], pitch: -15, colour: "pad" },
-        { shape: "box", size: [0.45, 0.08, 0.5], at: [0, hip[1] - 0.04, hip[2] - 0.02], colour: "pad" },
-        { shape: "box", size: [0.07, 0.4, 0.07], at: [0, 0.2, hip[2]], colour: "frame" },
-        { shape: "box", size: [0.1, 0.05, 2.0], at: [0, 0.03, 0.2], colour: "frame" },
-        { shape: "box", size: [0.7, 0.8, 0.04], at: on(1.02, 0, 0.1), on: "feet", colour: "frame" },
-        ...bothEnds({ shape: "tube", radius: 0.025, ends: [on(1.02, 0.4, 0.1), on(1.6, 0.4, 0.1)], on: "feet", colour: "steel" }),
-        ...both({ shape: "tube", radius: 0.14, length: 0.04, at: [0.5, ...on(1.5, 0, 0.1).slice(1)], on: "feet", colour: "iron" }),
-        ...both({ shape: "tube", radius: 0.12, length: 0.04, at: [0.55, ...on(1.5, 0, 0.1).slice(1)], on: "feet", colour: "iron" }),
-      ],
+      equipment: seatedLegPress({ hip, plate: on(0.995, 0, 0.09) }),
       steps: [
         "Set the seat so that your knees are bent to about a right angle, or a little more, when the plate is at its closest and your hips stay on the seat. Put your feet flat on the plate, about shoulder width apart, with your toes turned out a little.",
         "Hold the handles at the sides of the seat and keep your head and back on the pad.",
@@ -764,12 +752,15 @@ export function squatsMoreDemos(base, { both, smithRails, landmine, tower }) {
     rest: { pelvis: VERT.lean(VERT.top), foot: { at: VERT.ankle, turn: 14, pitch: 0 }, knee: [0.3, 0.3, 1] },
     far: { pelvis: VERT.lean(VERT.bottom) },
     equipment: [
-      { shape: "box", size: [0.5, 0.95, 0.07], at: [0, 1.2, -0.17], on: "chest", colour: "pad" },
-      ...both({ shape: "box", size: [0.17, 0.07, 0.24], at: [0.19, 1.63, -0.04], on: "chest", colour: "pad" }),
-      ...bothEnds({ shape: "tube", radius: 0.014, ends: [[0.32, 1.42, 0.0], [0.32, 1.42, 0.2]], on: "chest", colour: "steel" }),
-      { shape: "box", size: [0.62, 0.04, 0.7], at: [0, 0.02, 0.05], colour: "frame" },
-      ...both({ shape: "box", size: [0.05, 2.1, 0.05], at: [0.4, 1.05, -0.75], colour: "frame" }),
-      { shape: "box", size: [0.85, 0.05, 0.05], at: [0, 2.1, -0.75], colour: "frame" },
+      ...shoulderCarriage(),
+      { shape: "box", size: [0.66, 0.05, 0.72], at: [0, 0.02, 0.05], round: 0.018, colour: "shell" },
+      ...bothEnds({ shape: "tube", radius: 0.028, ends: [[0.4, 0.03, -0.62], [0.4, 2.15, -0.62]], colour: "steel" }),
+      ...bothEnds({ shape: "tube", radius: 0.03, ends: [[0.4, 0.05, -1.05], [0.4, 2.15, -0.62]], colour: "shell" }),
+      { shape: "tube", radius: 0.035, ends: [[-0.4, 2.15, -0.62], [0.4, 2.15, -0.62]], colour: "shell" },
+      { shape: "tube", radius: 0.035, ends: [[-0.4, 1.33, -0.29], [0.4, 1.33, -0.29]], on: "chest", colour: "shell" },
+      ...bothEnds({ shape: "tube", radius: 0.04, ends: [[0.4, 1.33, -0.29], [0.4, 1.33, -0.62]], on: "chest", colour: "shell" }),
+      ...both({ shape: "tube", radius: 0.17, length: 0.05, at: [0.56, 1.2, -0.5], on: "chest", colour: "iron" }),
+      ...both({ shape: "box", size: [0.06, 0.06, 1.7], at: [0.4, 0.035, -0.45], round: 0.02, colour: "shell" }),
     ],
     steps,
   });
@@ -1240,6 +1231,15 @@ export function squatsMoreDemos(base, { both, smithRails, landmine, tower }) {
     ],
   });
   demos.Weighted_Squat = vary(base["apogee-belt-squat"], {
+    equipment: () => [
+    { shape: "tube", radius: 0.17, length: 0.12, at: [0, 0.99, 0.0], turn: 90, on: "pelvis", colour: "pad" },
+    { shape: "tube", radius: 0.012, ends: [[0, 0.99, 0.0], [0, 0.35, 0.0]], on: "pelvis", colour: "steel" },
+    { shape: "tube", radius: 0.14, length: 0.05, at: [0, 0.3, 0.0], turn: 90, on: "pelvis", colour: "iron" },
+    { shape: "tube", radius: 0.12, length: 0.04, at: [0, 0.25, 0.0], turn: 90, on: "pelvis", colour: "iron" },
+    ...bothEnds({ shape: "tube", radius: 0.014, ends: [[0.27, 1.4, 0.19], [0.27, 1.4, 0.39]], colour: "steel" }),
+    ...bothEnds({ shape: "tube", radius: 0.025, ends: [[0.3, 0.05, 0.4], [0.3, 1.4, 0.4]], colour: "frame" }),
+    ...both({ shape: "box", size: [0.4, 0.3, 0.8], at: [0.32, 0.15, -0.05], colour: "frame" }),
+  ],
     steps: [
       "Fasten a dip belt snugly round your hips and hang a weight plate from its chain between your legs. Stand on two boxes or benches, a little wider than your shoulders, so that the plate hangs clear of the floor.",
       "Hold something steady in front of you for balance. Stand tall.",

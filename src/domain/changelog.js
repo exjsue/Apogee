@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.89",
+    date: "2026-12-22",
+    lines: [
+      "Redrawn from photos of real machines in the 3D demos: the V-squat, pendulum squat, belt squat, glute kickback, hip thrust, seated leg press and the row machines. The standing leg curl and vertical leg press had no photo and follow the usual shape.",
+      "Fixed: the cable, bands, chains or straps were missing from some demos, such as the cable leg curl and banded deadlifts.",,
+    ],
+  },
+  {
     version: "0.88",
     date: "2026-12-22",
     lines: [
