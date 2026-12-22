@@ -797,10 +797,10 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
   // the weight on plates that ride on the lever instead of a stack (estimated shape: the machine has no photo)
   const lever = (pivot, at) => ({ shape: "tube", radius: 0.2, length: 0.05, at, turn: 90, on: "lever", by: "foot", pivot, colour: "iron" });
   demos["apogee-plate-loaded-lying-leg-curl"] = vary(LLC, {
-    equipment: (equipment) => [...equipment, lever([0.62, -0.46], [0.3, 0.62, -0.2]), lever([0.62, -0.46], [-0.3, 0.62, -0.2])],
+    equipment: (equipment) => [...equipment, lever([0.62, -0.46], [0.3, 0.8, -0.8]), lever([0.62, -0.46], [-0.3, 0.8, -0.8])],
   });
   demos["apogee-plate-loaded-seated-leg-curl"] = vary(SLC, {
-    equipment: (equipment) => [...equipment, lever([0.53, 0.47], [0.3, 0.53, 0.2]), lever([0.53, 0.47], [-0.3, 0.53, 0.2])],
+    equipment: (equipment) => [...equipment, lever([0.53, 0.47], [0.3, 0.6, 0.98]), lever([0.53, 0.47], [-0.3, 0.6, 0.98])],
   });
   demos["apogee-iso-lateral-leg-curl"] = vary(LLC, {
     steps: [
@@ -1076,6 +1076,52 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
       STRAPS_RECOMMENDED,
     ],
   });
+
+  // ---- landmine: the holder is behind you, the loaded end of the bar in front. The rep starts from the floor, so `rest` is the bottom ----
+  const LM_HAND = { at: [0.075, 0.46, 0.131], bar: [0, 0.24, 0.97], palm: [-1, 0, 0], free: true };
+  const LM_TOP = { at: [0.075, 0.865, -0.024], bar: [0, 0.47, 0.88], palm: [-1, 0, 0] };
+  const landmineLift = (body, steps, extra = {}) => ({
+    rest: { chest: 0, shrug: 0, protract: 0, ...body.rest, hand: LM_HAND, elbow: [0.5, -1, -0.2] },
+    far: { ...body.far, hand: LM_TOP },
+    arc: { hand: [0.075, 0.03, -1.6] },
+    lowers: false,
+    stance: "standing",
+    effort: { pelvis: { at: [0, 0.004, 0.012], pitch: 3 }, spine: 2, chest: 3, neck: -5, head: -3 },
+    time: { out: 1.8, back: 1.6 },
+    view: { yaw: -60, tilt: 10, centre: [0, 0.8, -0.3], width: 3.6, height: 2.4 },
+    equipment: [...landmine],
+    steps, ...extra,
+  });
+  const LM_FEET = { foot: { at: [0.27, 0.105, -0.06], turn: 18 }, knee: [0.35, 0, 1] };
+  const LM_SETUP = "Put one end of a bar in a landmine holder or a corner, and load the other end. Stand with your back to the holder, straddling the bar, with the loaded end in front of you and your feet a little wider than hip width.";
+  demos["apogee-landmine-deadlift"] = landmineLift({
+    rest: { pelvis: { at: [0, 0.66, -0.4], pitch: 52 }, spine: 0, chest: 0, neck: -10, head: -5, shrug: 0, protract: 0, ...LM_FEET },
+    far: { pelvis: { at: [0, 1.015, -0.04], pitch: 0 }, neck: 0, head: 0 },
+  }, [
+    LM_SETUP + " Bend down and take the end of the bar with both hands, just behind the plates.",
+    "Bend your knees and hinge at your hips, with your chest up and your back flat and your arms straight.",
+    "Push the floor away with your legs and stand up, bringing your hips forward as your shoulders rise. The bar rises in an arc, towards your hips.",
+    "Stand tall at the top, squeezing your buttocks. Lower the same way, under control, and set the bar down.",
+  ], { warning: BACK_WARNING });
+  demos["apogee-landmine-romanian-deadlift"] = landmineLift({
+    rest: { pelvis: { at: [0, 0.8, -0.4], pitch: 52 }, spine: 2, chest: 0, neck: -14, head: -8, shrug: 0, protract: 0, ...LM_FEET },
+    far: { pelvis: { at: [0, 1.015, -0.04], pitch: 0 }, spine: 0, neck: 0, head: 0 },
+  }, [
+    LM_SETUP + " Take the end of the bar with both hands, just behind the plates, standing tall with your knees slightly bent.",
+    "Keep your back flat and your shoulders down, and push your hips back, letting the end of the bar go down in its arc.",
+    "Go down until you feel a strong stretch in the back of your thighs, keeping your knees at the same slight bend. Don't squat down.",
+    "Drive your hips forward and stand tall, squeezing your buttocks at the top. Start each set from the bottom of the lift, and put the bar down between sets.",
+  ], { sway: { pelvis: { at: [0, -0.03, 0.04], pitch: 0 } }, warning: "Stop before your back rounds, even if the bar is still high. Start light." });
+  const SLH = hinge({ hand: [0.075, 0.865, -0.024], handFar: [0.075, 0.46, 0.131], equipment: [] });
+  demos["apogee-landmine-single-leg-romanian-deadlift"] = landmineLift({
+    rest: { ...SLH.far, hand: undefined, pelvis: { at: [-0.07, 0.85, -0.33], pitch: 62 } },
+    far: { ...SLH.rest, hand: undefined },
+  }, [
+    LM_SETUP + " Take the end of the bar with both hands, just behind the plates. Stand on one leg, with that knee slightly bent.",
+    "Keep your back flat and your hips level, and push your hips back as you lean forward, letting your free leg swing straight back behind you and the end of the bar go down in its arc.",
+    "Go down until your torso is about level with the floor, or until your back would start to round. Start each set from the bottom, and finish all the reps on this side before you swap.",
+    "Drive your hips forward and stand tall, squeezing the buttock of your standing leg.",
+  ], { sway: { pelvis: { at: [0, -0.04, 0.05], pitch: 0 } }, warning: SL_WARNING });
 
   return demos;
 }
