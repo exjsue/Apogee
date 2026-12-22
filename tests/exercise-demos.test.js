@@ -4,7 +4,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import zlib from "node:zlib";
-import { DEMOS, demoPhase, demoPose, demoPoseAt, demoSeconds } from "../src/domain/exercise-demos.js";
+import { DEMOS, demoPhase, demoPose, demoSeconds } from "../src/domain/exercise-demos.js";
+import { demoPoseAt } from "../src/domain/demo-motion.js";
 import { BONES, LIMBS, solvePose, writeBones, sub, dot, rotate, length } from "../src/domain/body-rig.js";
 import { SEED_EXERCISES } from "../src/domain/seed.js";
 import { CATALOG } from "../src/catalog/catalog.js";
@@ -112,5 +113,17 @@ test("demos: at the bottom of a bench press and a push-up the elbows are as far 
     const arm = sub(bones["foreSwing.l"].to, bones["armSwing.l"].to), down = rotate(bones.chest.turn, [0, -1, 0]);
     const angle = Math.acos(dot(arm, down) / length(arm)) * 180 / Math.PI;
     assert.ok(angle >= least && angle <= most, `${id}: ${angle.toFixed(0)} degrees`);
+  }
+});
+
+test("demos: the body moves with the effort, but never teaches leaning back or swinging the weight up", () => {
+  const still = { "seed-overhead-press": 9, "seed-dumbbell-curl": 7, "seed-dumbbell-lateral-raise": 7, "seed-lat-pulldown": 6, Seated_Cable_Rows: 6 };
+  for (const [id, most] of Object.entries(still)) {
+    const total = demoSeconds(DEMOS[id]);
+    for (let i = 0; i < 6 * STEPS; i++) { // several repetitions: no two are the same
+      const up = rotate(solvePose(demoPoseAt(DEMOS[id], total * i / STEPS)).bones.chest.turn, [0, 1, 0]);
+      const back = -Math.atan2(up[2], up[1]) * 180 / Math.PI;
+      assert.ok(back < most, `${id}: leans back ${back.toFixed(1)} degrees`);
+    }
   }
 });

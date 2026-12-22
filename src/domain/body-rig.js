@@ -102,10 +102,30 @@ export function solveLimb(from, to, first, second, pole) {
 
 const mirrorPoint = ([x, y, z]) => [-x, y, z];
 const mirrorTurn = ([x, y, z, w]) => [x, -y, -z, w];
+const mirrored = ({ turn, from, to }) => ({ turn: mirrorTurn(turn), from: mirrorPoint(from), to: mirrorPoint(to) });
+
+const bend = (degrees) => quatAxis([1, 0, 0], degrees);
+
+// The bones of the trunk alone.
+export function trunkOf(pose) {
+  const bones = {};
+  const put = (name, turn, from, to) => { bones[name] = { turn, from, to }; };
+  const carry = (bone, point) => add(rotate(bones[bone].turn, sub(point, bones[bone].from)), bones[bone].to);
+  const leaning = (name) => { // `twist`: the turn to the side and the sideways lean of one part of the trunk
+    const [turn, lean] = pose.twist?.[name] ?? [0, 0];
+    return quatMultiply(quatAxis([0, 1, 0], turn), quatAxis([0, 0, 1], lean));
+  };
+  put("pelvis", quatMultiply(leaning("pelvis"), bend(pose.pelvis.pitch)), J.pelvis, pose.pelvis.at);
+  for (const [name, parent] of [["spine", "pelvis"], ["chest", "spine"], ["neck", "chest"], ["head", "neck"]]) {
+    put(name, quatMultiply(bones[parent].turn, quatMultiply(leaning(name), bend(pose[name] ?? 0))), J[name], carry(parent, J[name]));
+  }
+  return bones;
+}
 
 // Solves a pose:
 //   pelvis: { at: [x, y, z], pitch }      where the pelvis joint is, and its lean (positive: forwards)
 //   spine, chest, neck, head              forward bend at that joint, degrees, on top of the one below
+//   twist: { chest: [turn, lean] }        a part of the trunk turned and leaning to the side, degrees (small: for life)
 //   shrug, protract                       shoulder girdle up, and forwards, degrees
 //   hand: { at, bar, palm, frame, free }  where the middle of what is held is, the direction along it towards the thumb,
 //                                         and where the palm faces; frame "chest" gives them relative to the ribcage at rest;
@@ -118,27 +138,21 @@ const mirrorTurn = ([x, y, z, w]) => [x, -y, -z, w];
 //   other                                 optional: the same names, for the side with x < 0 where it does something else
 //                                         (one-sided work, a lunge), written as if it were the side with x > 0
 // All for the side with x > 0. Returns { bones: Map name -> { turn, from, to } }, `from` being the joint at rest and `to`
-// where it goes, and missed: how far a hand or foot stayed from its target (0 when it was reached).
+// where it goes, missed: how far a hand or foot stayed from its target (0 when it was reached), and lines:
+// for each side (l, r) from where to where its arm and its leg have to reach.
 export function solvePose(whole) {
-  const pose = whole; // the trunk's; inside the loop below `pose` is the one for the side being solved
-  const bones = {};
-  const put = (name, turn, from, to) => { bones[name] = { turn, from, to }; };
-  const carry = (bone, point) => add(rotate(bones[bone].turn, sub(point, bones[bone].from)), bones[bone].to);
-  const bend = (degrees) => quatAxis([1, 0, 0], degrees);
-  put("pelvis", bend(pose.pelvis.pitch), J.pelvis, pose.pelvis.at);
-  for (const [name, parent] of [["spine", "pelvis"], ["chest", "spine"], ["neck", "chest"], ["head", "neck"]]) {
-    put(name, quatMultiply(bones[parent].turn, bend(pose[name] ?? 0)), J[name], carry(parent, J[name]));
-  }
+  const bones = trunkOf(whole);
   let missed = 0;
+  const lines = {};
   for (const side of ["l", "r"]) {
     const flip = side === "r";
     // `other`: what differs on the x < 0 side (hand, elbow, foot, knee, shrug, protract, grip), written as if for x > 0.
     const pose = flip && whole.other !== undefined ? { ...whole, ...whole.other } : whole;
     const own = {}; // this side's bones, solved as if it were x > 0
     const set = (name, turn, from, to) => { own[name] = { turn, from, to }; };
-    const at = (bone, point) => { const b = own[bone] ?? bones[bone]; return add(rotate(b.turn, sub(point, b.from)), b.to); };
-    // The trunk is symmetrical (it only bends forwards), so its mirror image is itself.
-    const chest = bones.chest.turn, pelvis = bones.pelvis.turn;
+    const trunk = flip ? { chest: mirrored(bones.chest), pelvis: mirrored(bones.pelvis) } : bones;
+    const at = (bone, point) => { const b = own[bone] ?? trunk[bone]; return add(rotate(b.turn, sub(point, b.from)), b.to); };
+    const chest = trunk.chest.turn, pelvis = trunk.pelvis.turn;
     const toWorld = pose.hand.frame === "chest" ? { point: (p) => at("chest", p), way: (v) => rotate(chest, v) } : { point: (p) => p, way: (v) => v };
 
     const girdle = quatMultiply(chest, quatMultiply(quatAxis([0, 0, 1], pose.shrug ?? 0), quatAxis([0, 1, 0], -(pose.protract ?? 0))));
@@ -187,12 +201,14 @@ export function solvePose(whole) {
     set("shin", quatFrame(shinRest, HINGE.knee, shin, leg.hinge), J.knee, leg.middle);
     set("foot", footTurn, J.ankle, leg.end);
     missed = Math.max(missed, arm.missed, leg.missed);
+    const wrist = add(toWorld.point(pose.hand.at), rotate(handTurn, sub(J.wrist, GRIP)));
+    lines[side] = [[shoulder, wrist], [hip, pose.foot.at]].map((line) => (flip ? line.map(mirrorPoint) : line));
 
     for (const [name, bone] of Object.entries(own)) {
-      bones[`${name}.${side}`] = flip ? { turn: mirrorTurn(bone.turn), from: mirrorPoint(bone.from), to: mirrorPoint(bone.to) } : bone;
+      bones[`${name}.${side}`] = flip ? mirrored(bone) : bone;
     }
   }
-  return { bones, missed };
+  return { bones, missed, lines };
 }
 
 // The bone each one's turn is compared with, so that both describe the same way round (q and -q are the same turn, but

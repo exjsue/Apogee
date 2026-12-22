@@ -8,7 +8,8 @@
 
 import { loadBodyFiles, fromBase64, muscleOfMesh, SILVER, CONTEXT, vec } from "./body-3d.js";
 import { BONES, JOINTS, HAND, GRIP, solvePose, writeBones, rotate, add, sub, scale, unit, length, dot, cross } from "../domain/body-rig.js";
-import { demoPoseAt, demoSeconds } from "../domain/exercise-demos.js";
+import { demoSeconds } from "../domain/exercise-demos.js";
+import { demoPoseAt } from "../domain/demo-motion.js";
 
 const DEG = Math.PI / 180;
 const FOV = 28;
