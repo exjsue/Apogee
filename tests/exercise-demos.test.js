@@ -474,7 +474,9 @@ test("demos: an exercise that goes from side to side is the same on both sides, 
   assert.ok(alternating.length >= 2);
   for (const [id, demo] of alternating) for (let i = 0; i <= STEPS / 2; i++) {
     const [one, other] = [i / STEPS, 1 - i / STEPS].map((k) => solvePose(demoPose(demo, k)).bones);
-    if (i === 0) assert.ok(Math.abs(turned(one)) > 25 && turned(one) * turned(other) < 0, `${id}: turns ${turned(one).toFixed(0)} and ${turned(other).toFixed(0)} degrees`);
+    // A demo that twists must turn the ribs against the hips. One that only swaps sides without a twist (heel touches, the alternating clean) has no turn in its `twist` and is held to the mirror check alone.
+    const twists = [demo.rest.twist, demo.far.twist].some((parts) => parts && Object.values(parts).some(([turn]) => turn));
+    if (i === 0 && twists) assert.ok(Math.abs(turned(one)) > 25 && turned(one) * turned(other) < 0, `${id}: turns ${turned(one).toFixed(0)} and ${turned(other).toFixed(0)} degrees`);
     for (const name of BONES) {
       const twin = name.endsWith(".l") ? name.replace(".l", ".r") : name.replace(".r", ".l"), [x, y, z] = other[twin].to;
       assert.ok(length(sub(one[name].to, [-x, y, z])) < 1e-6, `${id}: ${name} is not mirrored at ${i}/${STEPS}`);

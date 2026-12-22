@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.83",
+    date: "2026-12-22",
+    lines: [
+      "Six more 3D how-to demos for exercises that change sides: heel touches, alternating hang cleans (one kettlebell and two), isometric wipers, the alternating renegade row and elbow to knee.",
+    ],
+  },
+  {
     version: "0.82",
     date: "2026-12-22",
     lines: [
