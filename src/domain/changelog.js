@@ -4,10 +4,39 @@
 
 export const CHANGELOG = [
   {
-    version: "0.55",
+    version: "0.59",
     date: "2026-12-22",
     lines: [
       "Fixed the wide-grip bench press steps to match the demo.",
+    ],
+  },
+  {
+    version: "0.58",
+    date: "2026-12-22",
+    lines: [
+      "48 more 3D how-to demos for the back: pull-up and chin-up variations (wide, close, neutral, V-bar, weighted, towel, rings, mixed grip, sternum, chest to bar, L-sit and scapular), lat pulldowns (wide, close, underhand, V-bar, rope, one-arm, banded and machines), shrugs (behind the back, Smith, cable, band, trap bar, Kelso and more) and back extensions (bench, ball, 45 degree and GHD).",
+    ],
+  },
+  {
+    version: "0.57",
+    date: "2026-12-22",
+    lines: [
+      "The Machine Glute Kickback is redrawn after the Hammer Strength Hip and Glute machine (you stand upright and hold the top handle), and the Reverse Hyperextension gets its ankle roller.",
+    ],
+  },
+  {
+    version: "0.56",
+    date: "2026-12-22",
+    lines: [
+      "A 3D demo for the Two-Arm Kettlebell Swing, with a quick timing that suits a swing.",
+    ],
+  },
+  {
+    version: "0.55",
+    date: "2026-12-22",
+    lines: [
+      "Ten more 3D demos for the hips and lower legs.",
+      "Thigh Abductor and Adductor, Pull-Through, Reverse Hyperextension, One-Legged Cable Kickback, Machine Glute Kickback, Cable Hip Flexion, Machine Hip Thrust, Calf Press on the Leg Press and the Tibialis Raise.",
     ],
   },
   {

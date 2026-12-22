@@ -44,6 +44,7 @@
 
 import { add, sub, scale, dot, length } from "./body-rig.js";
 import { armDemos } from "./exercise-demos-arms.js";
+import { backMoreDemos } from "./exercise-demos-back-more.js";
 import { chestMoreDemos } from "./exercise-demos-chest-more.js";
 import { LEG_DEMOS } from "./exercise-demos-legs.js";
 import { torsoDemos } from "./exercise-demos-torso.js";
@@ -165,7 +166,7 @@ const landmine = (() => {
   ];
 })();
 
-export const DEMOS = Object.freeze({
+const CORE_DEMOS = {
   Dumbbell_Bench_Press: {
     rest: {
       pelvis: { at: [0, 0.625, 0], pitch: -90 }, spine: -5, chest: -5, neck: 10, head: 4, shrug: -4, protract: -8,
@@ -1174,6 +1175,11 @@ export const DEMOS = Object.freeze({
   ...torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, levers, tower }),
   ...twistDemos({ both, dumbbell }),
   ...chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRails, levers, tower }),
+};
+// Variations of the back exercises are made from the demos above, so they are added after them.
+export const DEMOS = Object.freeze({
+  ...CORE_DEMOS,
+  ...backMoreDemos(CORE_DEMOS, { both, dumbbell, longBar, inclineBench, smithRails, levers, tower, rowSeat, landmine }),
 });
 
 export const hasDemo = (exerciseId) => Object.hasOwn(DEMOS, exerciseId);
