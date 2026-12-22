@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.43",
+    date: "2026-12-22",
+    lines: [
+      "Four more 3D demos for the core: Cable Crunch, Ab Wheel, Ab Crunch Machine and Knee Raise on a vertical station.",
+      "The chest press, Machine Chest Fly and Pec Deck now follow the real machines (arms hanging from pivots, as in the maker's photos).",
+    ],
+  },
+  {
     version: "0.42",
     date: "2026-12-22",
     lines: [

@@ -565,7 +565,7 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
     rest: crunchRest,
     far: { spine: 12, chest: 22, neck: 14, head: 4 },
     lowers: false,
-    stance: "lying",
+    stance: "seated",
     effort: { chest: 1, neck: 1, head: 1 },
     time: { out: 1.3, back: 1.8 },
     view: { yaw: -85, tilt: 10, centre: [0, 0.35, 0.1], width: 2.3, height: 1.4 },
@@ -669,11 +669,11 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
   // ---- core, isometric and anti-movement ----
   const plank = {
     rest: {
-      pelvis: { at: [0, 0.33, 0], pitch: 85 }, spine: 0, chest: 0, neck: -6, head: -4, shrug: 0, protract: 12, grip: 0,
-      hand: { at: [0.17, 0.02, 0.81], bar: [0, 0, 1], palm: [-1, 0, 0] }, elbow: [0.2, -1, -0.8],
+      pelvis: { at: [0, 0.36, 0], pitch: 84 }, spine: 0, chest: 0, neck: -6, head: -4, shrug: 0, protract: 12, grip: 0,
+      hand: { at: [0.17, 0.02, 0.81], bar: [-1, 0, 0], palm: [0, -1, 0], free: true }, elbow: [0.2, -1, -0.8],
       foot: { at: [0.1, 0.242, -0.83], pitch: 60 }, knee: [0, -1, 0.2],
     },
-    far: { pelvis: { at: [0, 0.335, 0], pitch: 87 }, protract: 16 },
+    far: { pelvis: { at: [0, 0.365, 0], pitch: 86 }, protract: 16 },
     stance: "plank",
     effort: { spine: -1, chest: -1, neck: 1, head: 1 },
     time: { out: 2.0, back: 2.5 },
@@ -713,12 +713,12 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
     ],
   };
   // ---- core, kneeling and machine work ----
-  const KNEEL = { spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0, foot: { at: [0.12, 0.12, -0.41], turn: 0, pitch: 80 }, knee: [0.1, -1, 0.3] };
+  const KNEEL = { spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0, foot: { at: [0.12, 0.2, -0.41], turn: 0, pitch: 80 }, knee: [0.1, -1, 0.3] };
   const kneelPad = { shape: "box", size: [0.5, 0.06, 0.9], at: [0, 0.03, -0.1], colour: "pad" };
   const abRoller = {
-    rest: { ...KNEEL, pelvis: { at: [0, 0.5, 0.12], pitch: 80 }, neck: -22, head: -10, hand: { at: [0.2, 0.1, 0.62], bar: [1, 0, 0], palm: [0, 0, -1], free: true }, elbow: [0.5, 0.5, 0] },
-    far: { pelvis: { at: [0, 0.2, 0.42], pitch: 84 }, neck: -22, head: -8, hand: { at: [0.2, 0.1, 1.4], bar: [1, 0, 0], palm: [0, 0, -1], free: true } },
-    via: [0, 0, 0.1],
+    rest: { ...KNEEL, pelvis: { at: [0, 0.529, 0.1], pitch: 62 }, neck: -14, head: -10, hand: { at: [0.2, 0.1, 0.58], bar: [1, 0, 0], palm: [0, 0, -1], free: true }, elbow: [0.5, 0.5, 0] },
+    far: { pelvis: { at: [0, 0.27, 0.4], pitch: 82 }, neck: -22, head: -8, hand: { at: [0.2, 0.1, 1.56], bar: [1, 0, 0], palm: [0, 0, -1], free: true } },
+    via: [0, 0, 0.13],
     arc: { pelvis: [0, 0.09, 0] },
     lowers: false,
     stance: "standing",
