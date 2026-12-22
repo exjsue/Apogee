@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.87",
+    date: "2026-12-22",
+    lines: [
+      "Redrawn from photos of real machines: the leg curls, 45 degree leg press, hack squat, hip abduction and adduction and calf raise machines in the 3D demos. More machines to follow.",
+    ],
+  },
+  {
     version: "0.86",
     date: "2026-12-22",
     lines: [

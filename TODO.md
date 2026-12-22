@@ -423,3 +423,9 @@
 - [ ] **Verify on iPhone (0.78):** the 24 side-lying, groin and mobility stretch demos (side-lying groin and quad stretches, floor stretch, the three side-lying foam rolls, lying and seated groin work, chair and wall stretches, leg swings, Runner's Stretch, Groiners). Groiners (a step, not a jump), Windmills, Toe Touchers and the leg raises are the least certain. Left out of this group, with reasons: Ankle, Knee, Standing Hip and Wrist Circles (a circle cannot be played out and back without reversing it), Intermediate Groin Stretch and IT Band and Glute Stretch (a belt round the foot that the hand holds: a belt to a moving hand cannot be drawn, and without it the hand cannot reach the foot), Peroneals Stretch and Posterior Tibialis Stretch (foot inversion and eversion: the foot only tips and turns), Seated Biceps and Seated Front Deltoid (a partner lifts the arms: not the same position alone). Not tried: Torso Rotation, Standing Pelvic Tilt, On-Your-Back Quad Stretch (bench), Pelvic Tilt Into Bridge, Worlds Greatest Stretch (three parts), Hug A Ball.
 
 - [ ] Theme-coloured pads (John, 2026-12-22): every machine pad takes the selected theme's accent. Pads already all use the one shared `cushion` colour in src/ui/demo-3d.js (COLOURS), never a colour per machine, so the theme colour can be plugged in there. Red themes need a darker shade, because the working muscles are red (F0664F).
+
+## Machines not yet redrawn (2026-12-22)
+
+- Legs: pendulum, vertical, horizontal and pivot presses; V-squat and belt squat; glute kickback (no photo shows which side its pad is on), hip thrust machines, standing leg curl.
+- Rows, then chest and shoulder presses, pulldowns, curls and triceps, flys, core and Smith machines.
+- The dumbbell and barbell seated calf raises still lift the hips off the bench; the machine ones no longer do.

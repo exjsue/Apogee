@@ -15,30 +15,31 @@ const stackTower = ({ at: [x, z], width = 0.5, depth = 0.56, height = 1.55 }) =>
   { shape: "box", size: [0.3, 0.1, 0.1], at: [x, height - 0.2, z + depth / 2 - 0.1], round: 0.03, colour: "trim", role: "stack" },
 ];
 
-// Seated leg curl. Pivot [y, z] of the lever as in the demo; `side` -1 or 1: the side the lever arm and its cam are on.
-export function seatedLegCurl({ pivot = [0.53, 0.47], side = -1 } = {}) {
+// Seated leg curl. Pivot [y, z] of the lever as in the demo, level with the knees; `side` -1 or 1: the side the lever arm
+// and its cam are on. The seat slopes up to the knees, so the thighs rest on it.
+export function seatedLegCurl({ pivot = [0.61, 0.47], side = -1 } = {}) {
   const LEVER = { on: "lever", by: "foot", pivot };
-  const [py, pz] = pivot, x = side * 0.3;
+  const [py, pz] = pivot, x = side * 0.3, end = [0.415, 0.86];
   return [
-    ...leaningPad({ sections: [[0.34, -0.5, -0.2], [0.44, -0.16, 0.34], [0.34, 0.38, 0.5]], face: [0, 1.0, -0.17], pitch: 74, role: "back" }),
-    cushion([0.46, 0.12, 0.62], [0, 0.4, 0.04], { pitch: -8, round: 0.055, role: "seat" }),
+    ...leaningPad({ sections: [[0.34, -0.5, -0.2], [0.44, -0.16, 0.34], [0.34, 0.38, 0.5]], face: [0, 1.0, -0.23], pitch: 74, role: "back" }),
+    cushion([0.46, 0.12, 0.54], [0, 0.41, 0.05], { pitch: -7, round: 0.055, role: "seat" }),
     // the thigh pad hangs on a bridge over the thighs, held by an upright on the lever side, with a grip at each side
-    cushion([0.4, 0.09, 0.3], [0, 0.7, 0.3], { pitch: 0 }),
-    { shape: "box", size: [0.6, 0.07, 0.08], at: [0, 0.78, 0.42], round: 0.025, colour: "shell" },
-    { shape: "box", size: [0.07, 0.62, 0.08], at: [x, 0.5, 0.42], round: 0.025, colour: "shell" },
-    ...pair({ shape: "tube", radius: 0.02, ends: [[0.31, 0.82, 0.3], [0.31, 1.04, 0.26]], colour: "trim" }),
+    cushion([0.4, 0.09, 0.26], [0, 0.73, 0.28], { pitch: -7 }),
+    { shape: "box", size: [0.6, 0.07, 0.08], at: [0, 0.8, 0.36], round: 0.025, colour: "shell" },
+    { shape: "box", size: [0.07, 0.64, 0.08], at: [x, 0.5, 0.36], round: 0.025, colour: "shell" },
+    ...pair({ shape: "tube", radius: 0.02, ends: [[0.31, 0.83, 0.26], [0.31, 1.05, 0.22]], colour: "trim" }),
     // the seat's support and the frame: rear and front bars on feet joined by a rail
     { shape: "box", size: [0.18, 0.34, 0.36], at: [0, 0.22, 0.02], round: 0.06, colour: "shell" },
     ...footFrame({ back: -0.95, front: 0.62, across: 0.74, colour: "shell" }),
-    ...pair({ shape: "box", size: [0.07, 0.07, 0.56], at: [0.32, 0.38, -0.66], round: 0.025, colour: "shell" }),
+    ...pair({ shape: "box", size: [0.07, 0.07, 0.56], at: [0.32, 0.38, -0.66], round: 0.025, colour: "shell", role: "stack" }),
     ...stackTower({ at: [0, -0.74] }),
-    // the lever: a big round cam at the knee on one side, one arm to the shin roller, a bracket that joins them to the post
-    { shape: "tube", radius: 0.2, length: 0.03, at: [x + side * 0.03, py, pz], colour: "alloy" },
+    // the lever: a big round cam at the knee on one side, one arm to the shin roller under the lower legs
+    { shape: "tube", radius: 0.17, length: 0.03, at: [x + side * 0.03, py, pz], colour: "alloy" },
     { shape: "tube", radius: 0.06, length: 0.05, at: [x + side * 0.065, py, pz], colour: "dark" },
-    { shape: "box", size: [0.06, 0.07, 0.5], at: [x, py - 0.01, pz + 0.27], round: 0.025, colour: "alloy", ...LEVER },
-    { shape: "box", size: [0.06, 0.11, 0.1], at: [x, py - 0.06, pz + 0.5], round: 0.025, colour: "alloy", ...LEVER },
-    ...roller({ length: 0.42, radius: 0.06, at: [0.0, py - 0.05, pz + 0.5], lever: LEVER }),
-    { shape: "box", size: [0.07, 0.4, 0.08], at: [x, py - 0.2, pz - 0.05], round: 0.025, colour: "shell" },
+    { shape: "tube", radius: 0.036, ends: [[x, py, pz], [x, end[0], end[1]]], colour: "alloy", ...LEVER },
+    { shape: "tube", radius: 0.03, ends: [[x, end[0], end[1]], [side * 0.2, end[0], end[1]]], colour: "alloy", ...LEVER },
+    ...roller({ length: 0.42, radius: 0.058, at: [0.0, end[0], end[1]], lever: LEVER }),
+    { shape: "box", size: [0.07, 0.48, 0.08], at: [x, py - 0.24, pz - 0.05], round: 0.025, colour: "shell" },
   ];
 }
 
@@ -47,9 +48,9 @@ export function lyingLegCurl({ pivot = [0.62, -0.46], side = -1, stackZ = 1.36 }
   const LEVER = { on: "lever", by: "foot", pivot };
   const [py, pz] = pivot, x = side * 0.3;
   return [
-    cushion([0.4, 0.11, 0.7], [0, 0.5, 0.55], { round: 0.05, role: "seat" }),
-    cushion([0.4, 0.11, 0.36], [0, 0.5, -0.02], { round: 0.05, role: "seat" }),
-    cushion([0.4, 0.11, 0.18], [0, 0.5, -0.275], { round: 0.05, pitch: 6, role: "seat" }),
+    cushion([0.4, 0.11, 0.7], [0, 0.465, 0.55], { round: 0.05, role: "seat" }),
+    cushion([0.4, 0.11, 0.36], [0, 0.465, -0.02], { round: 0.05, role: "seat" }),
+    cushion([0.4, 0.11, 0.16], [0, 0.46, -0.27], { round: 0.05, pitch: -6, role: "seat" }),
     ...pair({ shape: "box", size: [0.07, 0.44, 0.07], at: [0.16, 0.26, 0.7], round: 0.02, colour: "shell" }),
     { shape: "box", size: [0.18, 0.4, 0.3], at: [0, 0.24, -0.1], round: 0.06, colour: "shell" },
     ...footFrame({ back: -0.7, front: stackZ - 0.4, across: 0.74, colour: "shell" }),
@@ -58,9 +59,9 @@ export function lyingLegCurl({ pivot = [0.62, -0.46], side = -1, stackZ = 1.36 }
     ...pair({ shape: "tube", radius: 0.02, ends: [[0.25, 0.6, 0.8], [0.25, 0.3, 0.95]], colour: "trim" }),
     { shape: "tube", radius: 0.2, length: 0.03, at: [x + side * 0.03, py, pz], colour: "alloy" },
     { shape: "tube", radius: 0.06, length: 0.05, at: [x + side * 0.065, py, pz], colour: "dark" },
-    { shape: "box", size: [0.06, 0.08, 0.5], at: [x, py + 0.0, pz - 0.24], round: 0.025, colour: "alloy", ...LEVER },
-    { shape: "box", size: [0.06, 0.11, 0.1], at: [x, py + 0.04, pz - 0.46], round: 0.025, colour: "alloy", ...LEVER },
-    ...roller({ length: 0.42, radius: 0.06, at: [0.0, py + 0.03, pz - 0.44], lever: LEVER }),
+    { shape: "tube", radius: 0.036, ends: [[x, py, pz], [x, 0.845, -0.82]], colour: "alloy", ...LEVER },
+    { shape: "tube", radius: 0.03, ends: [[x, 0.845, -0.82], [side * 0.2, 0.845, -0.82]], colour: "alloy", ...LEVER },
+    ...roller({ length: 0.42, radius: 0.058, at: [0.0, 0.845, -0.82], lever: LEVER }),
     { shape: "box", size: [0.07, 0.62, 0.08], at: [x, py / 2, pz + 0.02], round: 0.025, colour: "shell" },
   ];
 }
@@ -87,7 +88,7 @@ export function linearLegPress(g) {
     ...pair({ shape: "box", size: [0.13, 0.03, 0.17], at: [0.46, 0.015, on(top, 0, railOff)[2]], round: 0.014, colour: "trim" }),
     ...pair({ shape: "box", size: [0.13, 0.03, 0.17], at: [0.46, 0.015, hip[2] - 0.32], round: 0.014, colour: "trim" }),
     // the back pad is held by two struts to the rails
-    ...pair({ shape: "tube", radius: 0.035, ends: [on(0.45, 0.28, railOff), along(0.7, -0.17).map((v, i) => (i === 0 ? 0.26 : v))], colour: "shell" }),
+    ...pair({ shape: "tube", radius: 0.035, ends: [on(0.45, 0.37, railOff), along(0.55, -0.17).map((v, i) => (i === 0 ? 0.2 : v))], colour: "shell" }),
     // grips at the side of the seat
     ...pair({ shape: "tube", radius: 0.02, ends: [[0.31, hip[1] + 0.12, hip[2] + 0.2], [0.31, hip[1] + 0.12, hip[2] + 0.42]], colour: "steel" }),
     ...pair({ shape: "tube", radius: 0.02, ends: [[0.31, hip[1] + 0.12, hip[2] + 0.2], [0.3, hip[1] - 0.04, hip[2] + 0.1]], colour: "trim" }),
@@ -149,8 +150,8 @@ export function hipMachine({ pads, padY = 0.62, padZ = 0.3, footX, footY = 0.05,
   const rider = (part, side) => ({ ...part, at: [side * part.at[0], part.at[1], part.at[2]], ...(side < 0 ? { mirror: true } : {}), ...feet });
   const both = (part) => [rider(part, 1), rider(part, -1)];
   return [
-    ...leaningPad({ sections: [[0.46, -0.45, -0.02], [0.46, 0.02, 0.3], [0.36, 0.34, 0.48]], face: [0, 1.0085, -0.366], pitch: 76, thick: 0.1, role: "back" }),
-    cushion([0.44, 0.12, 0.52], [0, 0.44, -0.04], { round: 0.05, pitch: -4, role: "seat" }),
+    ...leaningPad({ sections: [[0.46, -0.45, -0.02], [0.46, 0.02, 0.3], [0.36, 0.34, 0.48]], face: [0, 1.0085, -0.31], pitch: 76, thick: 0.1, role: "back" }),
+    cushion([0.44, 0.12, 0.52], [0, 0.385, -0.04], { round: 0.05, pitch: -4, role: "seat" }),
     { shape: "box", size: [0.18, 0.36, 0.34], at: [0, 0.22, -0.1], round: 0.06, colour: "shell" },
     { shape: "box", size: [0.13, 0.1, 2.0], at: [0, 0.06, 0.35], round: 0.03, colour: "shell" },
     { shape: "box", size: [0.8, 0.07, 0.1], at: [0, 0.04, -0.62], round: 0.03, colour: "shell" },
@@ -174,8 +175,8 @@ export function hipMachine({ pads, padY = 0.62, padZ = 0.3, footX, footY = 0.05,
 export function standingCalf() {
   const carry = { on: "chest" };
   return [
-    { shape: "box", size: [0.7, 0.12, 0.38], at: [0, 0.06, 0.06], round: 0.035, colour: "shell" },
-    { shape: "box", size: [0.7, 0.05, 0.05], at: [0, 0.14, 0.23], round: 0.02, colour: "trim" },
+    { shape: "box", size: [0.7, 0.09, 0.28], at: [0, 0.045, 0.11], round: 0.035, colour: "shell" },
+    { shape: "box", size: [0.7, 0.05, 0.05], at: [0, 0.11, 0.24], round: 0.02, colour: "trim" },
     ...footFrame({ back: -1.0, front: 0.3, across: 0.8, colour: "shell" }),
     ...stackTower({ at: [0, -1.05] }),
     ...pair({ shape: "tube", radius: 0.03, ends: [[0.3, 0.1, 0.36], [0.3, 1.22, 0.36]], colour: "shell" }),
@@ -190,12 +191,12 @@ export function standingCalf() {
 // Seated calf raise (Hammer Strength plate-loaded Seated Calf Raise): a seat, a foot platform in front, a big round knee pad
 // on a yoke that comes up from behind and rises with the knees, and plate horns at the sides.
 export function seatedCalf() {
-  const carry = { on: "pelvis" };
+  const carry = { on: "feet" }; // the knees rise as far as the heels do
   return [
-    cushion([0.46, 0.12, 0.46], [0, 0.46, -0.3], { round: 0.05, role: "seat" }),
+    cushion([0.46, 0.12, 0.46], [0, 0.4, -0.3], { round: 0.05, role: "seat" }),
     { shape: "box", size: [0.18, 0.34, 0.3], at: [0, 0.24, -0.3], round: 0.06, colour: "shell" },
-    { shape: "box", size: [0.6, 0.1, 0.34], at: [0, 0.06, 0.42], round: 0.035, colour: "shell" },
-    { shape: "box", size: [0.6, 0.05, 0.05], at: [0, 0.12, 0.56], round: 0.02, colour: "trim" },
+    { shape: "box", size: [0.6, 0.08, 0.24], at: [0, 0.04, 0.52], round: 0.035, colour: "shell" },
+    { shape: "box", size: [0.6, 0.05, 0.05], at: [0, 0.09, 0.62], round: 0.02, colour: "trim" },
     ...footFrame({ back: -0.8, front: 0.62, across: 0.8, colour: "shell" }),
     ...pair({ shape: "box", size: [0.08, 0.08, 1.42], at: [0.34, 0.04, -0.09], round: 0.025, colour: "shell" }),
     ...pair({ shape: "tube", radius: 0.04, ends: [[0.3, 0.06, -0.3], [0.3, 0.46, -0.3]], colour: "shell" }),

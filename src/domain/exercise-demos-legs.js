@@ -603,10 +603,10 @@ export const LEG_DEMOS = {
     rest: {
       pelvis: { at: [0, 0.57, 0.0], pitch: -16 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
       hand: { at: [0.3, 0.62, 0.0], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.5, -1, -0.3],
-      foot: { at: [0.12, 0.52, 0.88], turn: 8, pitch: -20 }, knee: [0.1, 0.3, 1],
+      foot: { at: [0.12, 0.55, 0.91], turn: 8, pitch: -20 }, knee: [0.1, 0.3, 1],
     },
-    far: { foot: { at: [0.12, 0.095, 0.41], turn: 8, pitch: -20 } },
-    arc: { foot: [0.12, 0.53, 0.47] },
+    far: { foot: { at: [0.12, 0.175, 0.41], turn: 8, pitch: -20 } },
+    arc: { foot: [0.12, 0.61, 0.47] },
     lowers: false,
     stance: "seated",
     effort: { neck: 0, head: 0 },
@@ -623,7 +623,7 @@ export const LEG_DEMOS = {
     rest: {
       pelvis: { at: [0, 0.66, 0.0], pitch: 84 }, spine: 0, chest: 0, neck: 12, head: 8, shrug: 0, protract: 0,
       hand: { at: [0.25, 0.6, 0.62], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.5, -1, 0.3],
-      foot: { at: [0.12, 0.6, -0.88], turn: 8, pitch: -10 }, knee: [0.1, -1, -0.3],
+      foot: { at: [0.12, 0.7, -0.88], turn: 8, pitch: -10 }, knee: [0.1, -1, -0.3],
     },
     far: { foot: { at: [0.12, 1.04, -0.39], turn: 8, pitch: 10 } },
     arc: { foot: [0.12, 0.62, -0.46] },
@@ -922,7 +922,7 @@ export const LEG_DEMOS = {
       hand: { at: [0.17, 0.68, 0.0], bar: [-1, 0, 0], palm: [0, -1, 0], free: true }, elbow: [0.3, -1, 0],
       foot: { at: [0.12, 0.17, 0.4], turn: 8, pitch: 15 }, knee: [0, 1, 0.3],
     },
-    far: { pelvis: { at: [0, 0.68, -0.3], pitch: 0 }, foot: { at: [0.12, 0.27, 0.4], turn: 8, pitch: -22 } },
+    far: { foot: { at: [0.12, 0.27, 0.4], turn: 8, pitch: -22 } }, // the hips stay on the seat: the knees rise
     lowers: false,
     stance: "seated", rides: true,
     effort: { neck: 0, head: 0 },

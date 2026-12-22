@@ -797,12 +797,12 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
   // ---- leg curls ----
   const SLC = base["seed-seated-leg-curl"], LLC = base.Lying_Leg_Curls, NF = base["Floor_Glute-Ham_Raise"];
   // the weight on plates that ride on the lever instead of a stack (estimated shape: the machine has no photo)
-  const lever = (pivot, at) => ({ shape: "tube", radius: 0.2, length: 0.05, at, turn: 90, on: "lever", by: "foot", pivot, colour: "iron" });
+  const lever = (pivot, at) => ({ shape: "tube", radius: 0.17, length: 0.05, at, on: "lever", by: "foot", pivot, colour: "iron" });
   demos["apogee-plate-loaded-lying-leg-curl"] = vary(LLC, {
-    equipment: (equipment) => [...equipment.filter((part) => part.role !== "stack"), lever([0.62, -0.46], [0.3, 0.8, -0.8]), lever([0.62, -0.46], [-0.3, 0.8, -0.8])],
+    equipment: (equipment) => [...equipment.filter((part) => part.role !== "stack"), lever([0.62, -0.46], [0.37, 0.845, -0.82]), lever([0.62, -0.46], [-0.37, 0.845, -0.82])],
   });
   demos["apogee-plate-loaded-seated-leg-curl"] = vary(SLC, {
-    equipment: (equipment) => [...equipment.filter((part) => part.role !== "stack"), lever([0.53, 0.47], [0.3, 0.6, 0.98]), lever([0.53, 0.47], [-0.3, 0.6, 0.98])],
+    equipment: (equipment) => [...equipment.filter((part) => part.role !== "stack"), lever([0.61, 0.47], [0.37, 0.415, 0.86]), lever([0.61, 0.47], [-0.37, 0.415, 0.86])],
   });
   demos["apogee-iso-lateral-leg-curl"] = vary(LLC, {
     steps: [
@@ -813,7 +813,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
   });
   // one leg at a time: the other one rests where it started
   const oneLeg = (parent, rest) => vary(parent, {
-    rest: { other: { foot: { ...parent.rest.foot, at: [-parent.rest.foot.at[0], parent.rest.foot.at[1], parent.rest.foot.at[2]] }, knee: [-parent.rest.knee[0], parent.rest.knee[1], parent.rest.knee[2]] } },
+    rest: { other: { foot: parent.rest.foot, knee: parent.rest.knee } }, // written as if for x > 0
     steps: [...parent.steps, "Finish all the reps with one leg, then swap. The other leg stays on the pad."],
     ...rest,
   });
@@ -824,7 +824,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     pelvis: { at: [0, 0.99, -0.1], pitch: 14 }, spine: 0, chest: 0, neck: -3, head: -2, shrug: 0, protract: 0,
     hand: { at: [0.28, 1.1, 0.3], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.4, -1, 0],
     foot: { at: [0.12, 0.105, -0.1], turn: 4 }, knee: [0.1, 0, 1],
-    other: { foot: { at: [-0.12, 0.105, -0.1], turn: 4 }, knee: [-0.1, 0, 1] },
+    other: { foot: { at: [0.12, 0.105, -0.1], turn: 4 }, knee: [0.1, 0, 1] },
   };
   const standingCurl = ({ equipment, steps, warning }) => ({
     rest: CURL_BODY,
@@ -938,7 +938,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     ...bothAt({ shape: "box", size: [0.06, 0.5, 0.06], at: [0.22, 0.5, 0.35], colour: "frame" }),
     { shape: "box", size: [0.5, 0.05, 1.0], at: [0, 0.025, 0.1], colour: "frame" },
   ];
-  const SCR_PLAIN = { ...base["seed-standing-calf-raise"], equipment: PLAIN_STANDING }, SEAT_PLAIN = { ...base.Seated_Calf_Raise, equipment: PLAIN_SEATED };
+  const SCR_PLAIN = { ...base["seed-standing-calf-raise"], equipment: PLAIN_STANDING }, SEAT_PLAIN = { ...base.Seated_Calf_Raise, equipment: PLAIN_SEATED, far: { ...base.Seated_Calf_Raise.far, pelvis: { at: [0, 0.68, -0.3], pitch: 0 } } };
 
   const GM1 = base.Good_Morning;
   const STEP = { shape: "box", size: [0.6, 0.12, 0.3], at: [0, 0.06, 0.08], colour: "frame" };
