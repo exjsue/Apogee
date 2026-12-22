@@ -51,7 +51,7 @@ test("demos: what turns about a joint keeps that joint still, half way too", () 
     const at = Array.from({ length: STEPS + 1 }, (_, i) => solvePose(demoPose(DEMOS[id], i / STEPS)).bones[bone].to);
     return Math.max(...at.map((point) => length(sub(point, at[STEPS / 2]))));
   };
-  for (const id of ["seed-dumbbell-curl", "seed-triceps-pushdown"]) assert.ok(drift(id, "foreSwing.l") < 0.07, `${id}: the elbow moves`);
+  for (const id of ["seed-dumbbell-curl", "Hammer_Curls", "Barbell_Curl", "seed-triceps-pushdown"]) assert.ok(drift(id, "foreSwing.l") < 0.07, `${id}: the elbow moves`);
   for (let i = 0; i <= STEPS; i++) { // the raise is done by the shoulder: the elbow keeps its slight bend
     const { bones } = solvePose(demoPose(DEMOS["seed-dumbbell-lateral-raise"], i / STEPS));
     assert.ok(length(sub(bones["armSwing.l"].to, bones["hand.l"].to)) > 0.93 * (LIMBS.arm + LIMBS.fore), `the raise folds the arm at ${i}/${STEPS}`);
@@ -85,7 +85,7 @@ test("demos: every point of the body follows known bones, by shares that add up 
 });
 
 test("demos: in presses and vertical pulls the forearms stay near upright for the whole repetition", () => {
-  for (const id of ["Dumbbell_Bench_Press", "seed-barbell-bench-press", "seed-overhead-press", "seed-lat-pulldown", "seed-pull-up", "Pushups"]) {
+  for (const id of ["Dumbbell_Bench_Press", "seed-barbell-bench-press", "seed-overhead-press", "seed-lat-pulldown", "seed-pull-up", "Chin-Up", "Pushups"]) {
     for (let i = 0; i <= STEPS; i++) {
       const { bones } = solvePose(demoPose(DEMOS[id], i / STEPS));
       const fore = sub(bones["hand.l"].to, bones["foreSwing.l"].to);
@@ -108,7 +108,7 @@ test("demos: breathing and body movement never pull a hand or foot off what it h
 });
 
 test("demos: at the bottom of a bench press and a push-up the elbows are as far from the body as the steps say", () => {
-  for (const [id, least, most] of [["Dumbbell_Bench_Press", 45, 60], ["seed-barbell-bench-press", 45, 60], ["Pushups", 40, 50]]) {
+  for (const [id, least, most] of [["Dumbbell_Bench_Press", 45, 60], ["seed-barbell-bench-press", 45, 60], ["Pushups", 40, 50], ["Close-Grip_Barbell_Bench_Press", 20, 35]]) {
     const { bones } = solvePose(demoPose(DEMOS[id], 1));
     const arm = sub(bones["foreSwing.l"].to, bones["armSwing.l"].to), down = rotate(bones.chest.turn, [0, -1, 0]);
     const angle = Math.acos(dot(arm, down) / length(arm)) * 180 / Math.PI;
@@ -117,7 +117,7 @@ test("demos: at the bottom of a bench press and a push-up the elbows are as far 
 });
 
 test("demos: the body moves with the effort, but never teaches leaning back or swinging the weight up", () => {
-  const still = { "seed-overhead-press": 9, "seed-dumbbell-curl": 7, "seed-dumbbell-lateral-raise": 7, "seed-lat-pulldown": 6, Seated_Cable_Rows: 6 };
+  const still = { "seed-overhead-press": 9, "seed-dumbbell-curl": 7, Hammer_Curls: 7, Barbell_Curl: 7, "seed-dumbbell-lateral-raise": 7, "seed-lat-pulldown": 6, Seated_Cable_Rows: 6 };
   for (const [id, most] of Object.entries(still)) {
     const total = demoSeconds(DEMOS[id]);
     for (let i = 0; i < 6 * STEPS; i++) { // several repetitions: no two are the same

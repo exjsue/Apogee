@@ -424,22 +424,22 @@ export const DEMOS = Object.freeze({
   "Chin-Up": {
     rest: {
       pelvis: { at: [0, 1.207, -0.03], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 14, protract: 0,
-      hand: { at: [0.26, 2.45, -0.04], bar: [-1, 0, 0], palm: [0, 0, -1], free: true }, upright: 1, elbow: [0.5, -0.4, 0.6],
+      hand: { at: [0.26, 2.45, 0.05], bar: [-1, 0, 0], palm: [0, 0, -1], free: true }, upright: 1, elbow: [0.8, -0.4, 0.4],
       foot: { at: [0.07, 0.46, -0.3], turn: 8 }, knee: [0, 0, 1],
     },
     far: {
-      pelvis: { at: [0, 1.76, -0.12], pitch: -10 }, spine: -3, chest: -5, neck: 8, head: 6, shrug: -6, protract: -4,
-      foot: { at: [0.07, 1.09, -0.38], turn: 8 }, elbow: [0.1, -1, 0.2],
+      pelvis: { at: [0, 1.76, -0.06], pitch: -10 }, spine: -3, chest: -5, neck: 8, head: 6, shrug: -6, protract: -4,
+      foot: { at: [0.07, 1.09, -0.38], turn: 8 }, elbow: [0.4, -1, 0.1],
     },
     stance: "hanging",
     effort: { pelvis: { at: [0, 0, 0.02], pitch: -4 }, spine: -2, chest: -2, neck: 1, head: 3 },
     time: { out: 1.9, back: 2.0 },
     view: { yaw: 148, tilt: 6, centre: [0, 1.36, 0], width: 1.9, height: 3 },
     equipment: [
-      { shape: "tube", radius: 0.017, length: 1.3, at: [0, 2.45, -0.04], colour: "steel" },
+      { shape: "tube", radius: 0.017, length: 1.3, at: [0, 2.45, 0.05], colour: "steel" },
       { shape: "straps", colour: "strap" },
-      ...both({ shape: "box", size: [0.07, 2.5, 0.07], at: [0.68, 1.25, -0.04], colour: "frame" }),
-      ...both({ shape: "box", size: [0.1, 0.04, 0.8], at: [0.68, 0.02, -0.04], colour: "frame" }),
+      ...both({ shape: "box", size: [0.07, 2.5, 0.07], at: [0.68, 1.25, 0.05], colour: "frame" }),
+      ...both({ shape: "box", size: [0.1, 0.04, 0.8], at: [0.68, 0.02, 0.05], colour: "frame" }),
     ],
     steps: [
       "Hold the bar with your palms facing you, about shoulder width apart. Hang with your arms fully straight.",
@@ -476,14 +476,14 @@ export const DEMOS = Object.freeze({
   Barbell_Curl: {
     rest: {
       pelvis: { at: [0, 1.018, -0.03], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
-      hand: { at: [0.26, 0.9, 0.15], bar: [1, 0, 0], palm: [0, 0, 1] }, elbow: [0.3, -1, -0.2],
+      hand: { at: [0.26, 0.875, 0.12], bar: [1, 0, 0], palm: [0, 0, 1] }, elbow: [0.3, -1, -0.2],
       foot: { at: [0.13, 0.105, -0.052], turn: 8 }, knee: [0, 0, 1],
     },
     far: {
-      hand: { at: [0.26, 1.52, 0.17], bar: [1, 0, 0], palm: [0, 0.57, -0.82] }, elbow: [0.3, -1, -0.2],
+      hand: { at: [0.26, 1.52, 0.18], bar: [1, 0, 0], palm: [0, 0.57, -0.82] }, elbow: [0.3, -1, -0.2],
     },
     sway: { pelvis: { at: [0, -0.004, 0.006] }, chest: -1.5, neck: 1 },
-    arc: { hand: [0.25, 1.215, -0.04] },
+    arc: { hand: [0.25, 1.215, -0.02] },
     stance: "standing", rides: true,
     effort: { pelvis: { at: [0, -0.012, 0.022], pitch: -1 }, chest: -1, neck: 3, head: 3, shrug: 4, protract: 3 },
     time: { out: 1.3, back: 2.0 },
@@ -503,12 +503,12 @@ export const DEMOS = Object.freeze({
   "Close-Grip_Barbell_Bench_Press": {
     rest: {
       pelvis: { at: [0, 0.625, 0], pitch: -90 }, spine: -5, chest: -5, neck: 10, head: 4, shrug: -4, protract: -8,
-      hand: { at: [0.25, 1.2, -0.5], bar: [-1, 0, 0], palm: [0, 0, 1], free: true }, upright: 1, elbow: [0.5, -0.25, 0.45],
+      hand: { at: [0.25, 1.2, -0.5], bar: [-1, 0, 0], palm: [0, 0, 1], free: true }, upright: 1, elbow: [0.9, -0.25, 0.45],
       foot: { at: [0.23, 0.105, 0.4], turn: 14 }, knee: [0.25, 1, 0.3],
     },
     far: {
       protract: -16,
-      hand: { at: [0.25, 0.788, -0.385], bar: [-1, 0, 0], palm: [0, 0, 1] }, elbow: [0, -0.3, 1],
+      hand: { at: [0.25, 0.788, -0.385], bar: [-1, 0, 0], palm: [0, 0, 1] }, elbow: [1, -1, 0.3],
     },
     lowers: true,
     stance: "lying",
@@ -529,9 +529,9 @@ export const DEMOS = Object.freeze({
       ...both({ shape: "box", size: [0.06, 0.06, 0.2], at: [0.55, 1.3, -0.93], colour: "frame" }),
     ],
     steps: [
-      "Lie on a flat bench with your eyes under the bar and your feet flat on the floor. Hold the bar with your hands about shoulder width apart, no closer. Hands any closer put strain on your wrists.",
+      "Lie on a flat bench with your eyes under the bar and your feet flat on the floor. Hold the bar with your hands about shoulder width apart, which is narrower than a normal bench press.",
       "Pull your shoulder blades back and down, and keep them there for the whole set. Unrack the bar over your shoulders.",
-      "Lower the bar slowly to the lower part of your chest, keeping your elbows close to your body, at about 30 to 45 degrees from it.",
+      "Lower the bar slowly to the lower part of your chest, keeping your elbows closer to your body than in a normal bench press, at about 25 to 30 degrees from it.",
       "Keep your forearms upright, so that the bar stays over your elbows. Touch your chest lightly, without bouncing.",
       "Press the bar up until your arms are straight, with your feet and shoulder blades staying put.",
     ],
