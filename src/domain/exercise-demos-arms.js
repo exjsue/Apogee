@@ -199,7 +199,7 @@ export const armDemos = ({ dumbbell, both, tower, inclineBench, smithRails, leve
         ...CURL_STAND,
         view: { yaw: -35, tilt: 8, centre: [0, 0.9, 0.3], width: 2.2, height: 2.2 },
         equipment: [
-          { shape: "tube", radius: 0.02, length: 0.2, on: "hand", colour: "pad" },
+          { shape: "tube", radius: 0.02, length: 0.2, on: "hand", colour: "pad", rope: true },
           { shape: "cable", radius: 0.006, from: [0, 0.18, 0.7], on: "hands", colour: "steel" },
           ...FRONT_TOWER,
         ],
@@ -441,7 +441,7 @@ export const armDemos = ({ dumbbell, both, tower, inclineBench, smithRails, leve
         time: { out: 1.2, back: 1.8 },
         view: { yaw: 58, tilt: 8, centre: [0, 1.15, 0.35], width: 1.9, height: 2.7 },
         equipment: [
-          { shape: "tube", radius: 0.02, length: 0.2, on: "hand", colour: "pad" },
+          { shape: "tube", radius: 0.02, length: 0.2, on: "hand", colour: "pad", rope: true },
           { shape: "cable", radius: 0.006, from: [0, 2.24, 0.42], on: "hands", colour: "steel" },
           ...tower({ z: 0.85, height: 2.3, pulley: 2.24, reach: 0.38 }),
         ],
@@ -467,7 +467,7 @@ export const armDemos = ({ dumbbell, both, tower, inclineBench, smithRails, leve
         time: { out: 1.3, back: 2.0 },
         view: { yaw: 40, tilt: 8, centre: [0, 1.0, -0.3], width: 2.4, height: 2.6 },
         equipment: [
-          { shape: "tube", radius: 0.02, length: 0.2, on: "hand", colour: "pad" },
+          { shape: "tube", radius: 0.02, length: 0.2, on: "hand", colour: "pad", rope: true },
           { shape: "cable", radius: 0.006, from: [0, 0.35, -0.74], on: "hands", colour: "steel" },
           ...towerBehind({ z: 1.1, height: 2.3, pulley: 0.35, reach: 0.36 }),
         ],
@@ -543,7 +543,7 @@ export const armDemos = ({ dumbbell, both, tower, inclineBench, smithRails, leve
       const body = { pelvis: { at: [0, 0.6, 0], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 6, protract: 0, foot: { at: [0.17, 0.105, 0.42], turn: 10 }, knee: [0.15, 1, 0.4] };
       const hand = forearm({ elbow: elbowOf({ ...body, shrug: 12 }, [-0.45, 1, 0.45]), x: 0.07, from: 205, to: 116, bar: [1, 0, 0], palm: [0, -1, 0] });
       return {
-        rest: { ...body, hand: hand.rest, elbow: [-0.45, 1, 0.45] },
+        rest: { ...body, hand: hand.rest, elbow: [0.8, 1, 0.45] },
         far: { shrug: 12, hand: hand.far },
         arc: { hand: hand.arc }, roll: hand.roll,
         stance: "seated", rides: true,

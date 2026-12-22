@@ -137,7 +137,7 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
   });
 
   demos["Scapular_Pull-Up"] = vary(PU, {
-    rest: { shrug: 26 },
+    rest: { shrug: 26, girdle: "own" },
     far: { pelvis: { at: [0, 1.31, -0.04], pitch: 0 }, foot: { at: [0.07, 0.56, -0.3] }, spine: 0, chest: 0, neck: 0, head: 0, shrug: -10, protract: 0, elbow: [0.8, -0.4, 0.4] },
     time: { out: 1.1, back: 1.8 },
     steps: [
@@ -286,7 +286,7 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
     hand: hammerHand(0.07), restElbow: [0.5, -0.6, 0.5], farElbow: [0.4, -1, 0.3], upright: undefined,
     farHand: [0.15, 1.335, 0.19],
     equipment: [
-      { shape: "tube", radius: 0.02, length: 0.13, on: "hand", colour: "pad" },
+      { shape: "tube", radius: 0.02, length: 0.13, on: "hand", colour: "pad", rope: true },
       ...rig,
     ],
     steps: [
@@ -952,7 +952,7 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
   });
   demos["apogee-seated-cable-row-rope"] = cableRow({
     rest: vertical(0.05, 0.9, 0.503), far: { at: [0.2, 0.85, -0.08], bar: [0, 1, 0], palm: [-1, 0, 0] },
-    equipment: [{ shape: "tube", radius: 0.02, length: 0.13, on: "hand", colour: "pad" }, ...SR_REST],
+    equipment: [{ shape: "tube", radius: 0.02, length: 0.13, on: "hand", colour: "pad", rope: true }, ...SR_REST],
     elbows: [[1, -0.5, 0], [1, 0, -1]],
     steps: seatedSteps("the ends of a rope, palms facing each other", "Pull the rope to your lower ribs, and let your hands move apart as they pass your sides, with your elbows going past your body.", ["The rope lets your hands move apart, so your elbows can flare a little. This works the middle of your back."]),
   });
@@ -1037,7 +1037,7 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
   // both hands, rope, elbows out to the sides: the rear shoulders and the upper back
   const rearDeltRope = (steps) => cableRow({
     rest: vertical(0.05, 0.95, 0.5), far: { at: [0.26, 1.15, 0.08], bar: [0, 1, 0], palm: [-1, 0, 0] },
-    equipment: [{ shape: "tube", radius: 0.02, length: 0.13, on: "hand", colour: "pad" }, ...SR_REST], elbows: [[1, -0.5, 0], [1, 0.5, -0.2]],
+    equipment: [{ shape: "tube", radius: 0.02, length: 0.13, on: "hand", colour: "pad", rope: true }, ...SR_REST], elbows: [[1, -0.5, 0], [1, 0.5, -0.2]],
     steps,
   });
   demos["Cable_Rope_Rear-Delt_Rows"] = rearDeltRope(seatedSteps("the ends of a rope, palms facing down or in", "Pull the rope towards your face, spreading your hands apart, with your elbows going out to the sides, level with your shoulders.", ["With your elbows out, your rear shoulders and upper back do more of the work than your lats. Use a lighter weight than for a normal row."]));

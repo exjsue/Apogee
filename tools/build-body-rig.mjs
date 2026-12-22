@@ -6,6 +6,9 @@
 // belongs to (by which muscle it is part of and where along the bone it lies), and those hard borders are then spread
 // over the surface: every point repeatedly takes part of its neighbours' mix. Spreading along the surface, not through
 // the air, keeps an arm from pulling at the ribs beside it.
+//
+// It also builds the shoulder's overhead shapes (see OVERHEAD in body-rig.js): how far each point there moves, and how its normal leans, on
+// top of what the bones do. Each is the smoothest surface (least bending) between the trunk and the upper arm in that pose.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -13,7 +16,8 @@ import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { parseGlb } from "../src/ui/body-3d.js";
 import { BODY_GLB_BASE64 } from "../assets/body/body-alloy-glb.js";
-import { BONES, JOINTS as J, sub, dot, length, unit, add, scale } from "../src/domain/body-rig.js";
+import { BONES, JOINTS as J, OVERHEAD, sub, dot, cross, length, unit, add, scale, rotate, conjugate, mirrored, quatAxis, quatMultiply, armSwingOf,
+  writeBones, blendTurn, skinPoint } from "../src/domain/body-rig.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = path.join(ROOT, "assets", "body", "body-rig.js");
@@ -61,11 +65,11 @@ function segmentOf(id, p) {
 // fingers hardly at all.
 function roundsOf(id, [x, y]) {
   if (id === "ctx_hands") return y < 0.9 ? 4 : 14;
-  if (id === "forearms" || id === "biceps" || id === "triceps") return y < 1 ? 14 : y > 1.38 ? 70 : 22;
+  if (id === "forearms" || id === "biceps" || id === "triceps") return y < 1 ? 14 : y > 1.38 ? 200 : 22;
   if (id === "ctx_joints") return 22;
   if (id === "ctx_feet" || id === "ctx_shins") return 14;
   if (y < 0.75) return 22;
-  return y > 1.36 && x > 0.1 ? 70 : 60;
+  return y > 1.36 && x > 0.1 ? 200 : 60;
 }
 
 // Join the points of all meshes by place.
@@ -131,14 +135,117 @@ const bonesOf = points.map((p, i) => {
   return bytes;
 });
 
+// ---- the overhead shapes ----
+// The body with one shape's arms, both sides at once; the rest of it stands still.
+const armsUp = ({ to, roll, rise }) => {
+  const still = { turn: [0, 0, 0, 1], from: [0, 0, 0], to: [0, 0, 0] }, bones = Object.fromEntries(BONES.map((name) => [name, still]));
+  const girdle = quatAxis([0, 0, 1], rise), shoulder = add(rotate(girdle, sub(J.shoulder, J.clavicle)), J.clavicle);
+  const swing = quatMultiply(girdle, armSwingOf(to)), twist = quatMultiply(quatAxis(rotate(girdle, to), roll), swing);
+  const own = { clavicle: { turn: girdle, from: J.clavicle, to: J.clavicle }, armSwing: { turn: swing, from: J.shoulder, to: shoulder } };
+  for (const name of ["armTwist", "foreSwing", "foreTwist", "hand", "fingers1", "fingers2", "thumb1", "thumb2"]) own[name] = { turn: twist, from: J.shoulder, to: shoulder };
+  for (const [name, bone] of Object.entries(own)) { bones[`${name}.l`] = bone; bones[`${name}.r`] = mirrored(bone); }
+  return writeBones({ bones });
+};
+const from = (p, middle) => length(sub([Math.abs(p[0]), p[1], p[2]], middle));
+const hold = points.map((p) => smooth((from(p, [0.22, 1.525, -0.045]) - 0.1) / 0.07)); // 0: free, 1: stays where the bones put it
+const corner = points.map((p) => 1 - smooth((from(p, [0.205, 1.58, 0.03]) - 0.05) / 0.07)); // the front corner of the shoulder: rounded off at the end
+const touched = points.map((_, i) => i).filter((i) => hold[i] < 1 || corner[i] > 0), free = touched.filter((i) => hold[i] < 1);
+const triangles = parts.flatMap(({ index }, k) => Array.from({ length: index.length / 3 }, (_, t) => [0, 1, 2].map((c) => pointOf[k][index[t * 3 + c]])));
+// Cotangent weights and areas of the resting surface.
+const link = points.map(() => new Map()), area = new Float64Array(points.length);
+for (const corners of triangles) {
+  const [a, b, c] = corners, size = length(cross(sub(points[b], points[a]), sub(points[c], points[a])));
+  if (size < 1e-12) continue;
+  for (const [i, j, k] of [[a, b, c], [b, c, a], [c, a, b]]) { // the angle at k faces the edge from i to j
+    const w = Math.max(0.05, Math.min(5, dot(sub(points[i], points[k]), sub(points[j], points[k])) / size)) / 2;
+    link[i].set(j, (link[i].get(j) ?? 0) + w); link[j].set(i, (link[j].get(i) ?? 0) + w); area[i] += size / 6;
+  }
+}
+const mean = free.reduce((sum, i) => sum + area[i], 0) / free.length;
+// The rows of the Laplacian that a free point has a part in, as flat lists.
+const rows = [...new Set(free.flatMap((i) => [i, ...link[i].keys()]))];
+const rowStart = [0], column = [], weight = [];
+for (const i of rows) {
+  const by = mean / Math.max(area[i], 0.2 * mean);
+  let sum = 0;
+  for (const [j, w] of link[i]) { column.push(j); weight.push(w * by); sum += w * by; }
+  column.push(i); weight.push(-sum); rowStart.push(column.length);
+}
+const isFree = new Uint8Array(points.length), pull = hold.map((h) => 0.005 * (h / (1.0001 - h)) ** 2);
+for (const i of free) isFree[i] = 1;
+const bending = (x) => { // twice the Laplacian: its transpose times itself
+  const out = new Float64Array(points.length);
+  for (let r = 0; r < rows.length; r++) {
+    let sum = 0;
+    for (let k = rowStart[r]; k < rowStart[r + 1]; k++) sum += weight[k] * x[column[k]];
+    for (let k = rowStart[r]; k < rowStart[r + 1]; k++) out[column[k]] += weight[k] * sum;
+  }
+  return out;
+};
+const steep = Float64Array.from(pull);
+column.forEach((j, k) => { steep[j] += weight[k] ** 2; });
+// One coordinate of the smoothest surface over the free points, by conjugate gradients.
+const fair = (start) => {
+  const fixed = bending(start.map((v, i) => (isFree[i] ? 0 : v)));
+  const apply = (x) => { const y = bending(x); for (const i of free) y[i] += pull[i] * x[i]; return y; };
+  const x = Float64Array.from(start, (v, i) => (isFree[i] ? v : 0)), now = apply(x);
+  const left = new Float64Array(points.length), way = new Float64Array(points.length);
+  let size = 0;
+  for (const i of free) { left[i] = pull[i] * start[i] - fixed[i] - now[i]; way[i] = left[i] / steep[i]; size += left[i] * way[i]; }
+  const first = size;
+  for (let round = 0; round < 6000 && size > 1e-10 * first; round++) {
+    const push = apply(way), step = size / free.reduce((sum, i) => sum + way[i] * push[i], 0);
+    let next = 0;
+    for (const i of free) { x[i] += step * way[i]; left[i] -= step * push[i]; next += left[i] ** 2 / steep[i]; }
+    for (const i of free) way[i] = left[i] / steep[i] + next / size * way[i];
+    size = next;
+  }
+  return start.map((v, i) => (isFree[i] ? x[i] : v));
+};
+const normalsOf = (at) => {
+  const sums = points.map(() => [0, 0, 0]);
+  for (const [a, b, c] of triangles) { const n = cross(sub(at[b], at[a]), sub(at[c], at[a])); for (const i of [a, b, c]) for (let k = 0; k < 3; k++) sums[i][k] += n[k]; }
+  return sums.map(unit);
+};
+const restNormals = normalsOf(points);
+const shapes = OVERHEAD.map((key) => {
+  const bones = armsUp(key), posed = points.map((p, i) => skinPoint(p, bonesOf[i], bones));
+  const flat = [0, 1, 2].map((k) => fair(posed.map((p) => p[k]))), goal = points.map((_, i) => flat.map((g) => g[i]));
+  for (let round = 0; round < 200; round++) {
+    const next = touched.map((i) => {
+      if (corner[i] === 0) return goal[i];
+      let sum = [0, 0, 0], all = 0;
+      for (const [j, w] of link[i]) { sum = add(sum, scale(goal[j], w)); all += w; }
+      return add(goal[i], scale(sub(scale(sum, 1 / all), goal[i]), 0.8 * corner[i]));
+    });
+    touched.forEach((i, k) => { goal[i] = next[k]; });
+  }
+  const normals = normalsOf(goal), shape = points.map(() => [0, 0, 0, 0, 0, 0]);
+  for (const i of touched) { // as seen before the bones turn it
+    const back = conjugate(blendTurn(bonesOf[i], bones));
+    shape[i] = [...rotate(back, sub(goal[i], posed[i])), ...scale(sub(rotate(back, normals[i]), restNormals[i]), Math.max(1 - hold[i], corner[i]))];
+  }
+  return shape;
+});
+
 // Per point of every mesh, in the model's order: first all the bone numbers (four bytes each), then all the shares.
 const total = pointOf.reduce((sum, list) => sum + list.length, 0);
 const data = new Uint8Array(total * 8);
 pointOf.flat().forEach((point, i) => bonesOf[point].forEach(([bone, w], k) => { data[i * 4 + k] = bone; data[(total + i) * 4 + k] = w; }));
 const packed = zlib.deflateSync(data, { level: 9 });
+// Per shape: how far every point moves (x, y, z each), then how its normal leans, as signed bytes.
+const MOVE_UNIT = 0.0009, LEAN_UNIT = 0.016;
+const moves = new Int8Array(total * 6 * shapes.length);
+shapes.forEach((shape, s) => pointOf.flat().forEach((point, i) => shape[point].forEach((v, k) => {
+  moves[(s * 6 + (k < 3 ? 0 : 3)) * total + i * 3 + k % 3] = Math.max(-127, Math.min(127, Math.round(v / (k < 3 ? MOVE_UNIT : LEAN_UNIT))));
+})));
+const packedMoves = zlib.deflateSync(moves, { level: 9 });
 fs.writeFileSync(OUT, "// Generated by tools/build-body-rig.mjs from body-alloy-glb.js; do not edit.\n"
   + "// How the points of the Apogee Alloy body follow the skeleton in src/domain/body-rig.js. An adaptation of that model:\n"
   + "// CC BY-SA 4.0, same credits, see body-alloy-LICENSE.txt.\n"
   + `export const RIG_POINTS = ${total};\n`
-  + `export const RIG_DEFLATED_BASE64 = "${packed.toString("base64")}";\n`);
+  + `export const RIG_DEFLATED_BASE64 = "${packed.toString("base64")}";\n`
+  + "// The shoulder's overhead shapes (OVERHEAD in body-rig.js): moves and leaning normals, in these units.\n"
+  + `export const MOVE_UNIT = ${MOVE_UNIT}, LEAN_UNIT = ${LEAN_UNIT};\n`
+  + `export const SHAPES_DEFLATED_BASE64 = "${packedMoves.toString("base64")}";\n`);
 console.log(JSON.stringify({ out: path.relative(ROOT, OUT).replaceAll("\\", "/"), points: total, joined: points.length, bytes: fs.statSync(OUT).size }));

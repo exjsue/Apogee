@@ -7,7 +7,7 @@
 // page and the page is shown. A drag turns and tilts, two fingers zoom and move, as in the Body tab.
 
 import { loadBodyFiles, fromBase64, muscleOfMesh, SILVER, CONTEXT, vec } from "./body-3d.js";
-import { BONES, JOINTS, HAND, GRIP, solvePose, writeBones, rotate, quatAxis, add, sub, scale, unit, length, dot, cross } from "../domain/body-rig.js";
+import { BONES, JOINTS, HAND, GRIP, solvePose, writeBones, overheadOf, rotate, quatAxis, add, sub, scale, unit, length, dot, cross } from "../domain/body-rig.js";
 import { demoSeconds } from "../domain/exercise-demos.js";
 import { demoPoseAt } from "../domain/demo-motion.js";
 
@@ -27,16 +27,16 @@ let loading = null;
 export function loadDemo3d() {
   loading ??= (async () => {
     const [{ THREE, parts, lookup }, rig] = await Promise.all([loadBodyFiles(), import("../../assets/body/body-rig.js")]);
-    const stream = new Blob([fromBase64(rig.RIG_DEFLATED_BASE64)]).stream().pipeThrough(new DecompressionStream("deflate"));
-    const follow = new Uint8Array(await new Response(stream).arrayBuffer());
-    if (follow.length !== rig.RIG_POINTS * 8 || rig.RIG_POINTS !== parts.reduce((n, part) => n + part.position.length / 3, 0)) throw new Error("the skeleton does not fit the body");
-    return createViewer(THREE, parts, lookup, follow);
+    const unpack = (text) => new Response(new Blob([fromBase64(text)]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer();
+    const follow = new Uint8Array(await unpack(rig.RIG_DEFLATED_BASE64)), shapes = new Int8Array(await unpack(rig.SHAPES_DEFLATED_BASE64));
+    if (follow.length !== rig.RIG_POINTS * 8 || shapes.length !== rig.RIG_POINTS * 12 || rig.RIG_POINTS !== parts.reduce((n, part) => n + part.position.length / 3, 0)) throw new Error("the skeleton does not fit the body");
+    return createViewer(THREE, parts, lookup, follow, { shapes, move: rig.MOVE_UNIT * 127, lean: rig.LEAN_UNIT * 127 }); // 127: the bytes reach the shader as -1 to 1
   })();
   loading.catch(() => { loading = null; }); // opened again: tried again
   return loading;
 }
 
-function createViewer(THREE, parts, lookup, follow) {
+function createViewer(THREE, parts, lookup, follow, overhead) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, DPR_CAP));
   const canvas = renderer.domElement;
@@ -47,7 +47,7 @@ function createViewer(THREE, parts, lookup, follow) {
   const lut = new Texture(new ImageData(new Uint8ClampedArray(lookup.rgba), lookup.width, lookup.height));
   Object.assign(lut, { minFilter: 1006, magFilter: 1006, generateMipmaps: false, flipY: true, needsUpdate: true }); // 1006: LinearFilter
 
-  const shared = { lut: { value: lut }, bones: { value: new Float32Array(BONES.length * 8) }, flat: { value: 0 } };
+  const shared = { lut: { value: lut }, bones: { value: new Float32Array(BONES.length * 8) }, flat: { value: 0 }, overhead: { value: [0, 0, 0, 0] } };
   const lighting = `uniform sampler2D lut; uniform float flat_; varying vec3 vNormal;
     vec3 lit(vec3 base) {
       vec3 L = texture2D(lut, 0.5 + 0.496 * normalize(vNormal).xy).rgb;
@@ -59,18 +59,18 @@ function createViewer(THREE, parts, lookup, follow) {
   // where its bones take it (linear skinning), so it folds in towards the joint when the arm goes up.
   // The model's elbow caps have a ragged edge that shows when the arm bends: drawn like the muscles around them.
   const bodyMaterial = (context, joints) => new THREE.ShaderMaterial({
-    uniforms: { lut: shared.lut, bones: shared.bones, flat_: shared.flat, works: { value: 0 }, helps: { value: 0 } },
+    uniforms: { lut: shared.lut, bones: shared.bones, overhead: shared.overhead, flat_: shared.flat, works: { value: 0 }, helps: { value: 0 } },
     vertexShader: `attribute float ao; attribute float fade; attribute float seam; attribute vec4 bone; attribute vec4 share;
+      attribute vec3 move0; attribute vec3 lean0; attribute vec3 move1; attribute vec3 lean1; uniform float overhead[4];
       uniform vec4 bones[${BONES.length * 2}];
       varying vec3 vNormal; varying float vAo; varying float vFade; varying float vSeam; varying float vArm;
       vec3 turned(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
       void main() {
         vec3 straight = vec3(0.0);
-        vec4 q = vec4(0.0), d = vec4(0.0), first = bones[int(bone.x) * 2];
+        vec4 q = vec4(0.0), d = vec4(0.0);
         for (int k = 0; k < 4; k++) {
           int at = int(bone[k]) * 2;
-          float w = dot(bones[at], first) < 0.0 ? -share[k] : share[k];
-          q += w * bones[at]; d += w * bones[at + 1];
+          q += share[k] * bones[at]; d += share[k] * bones[at + 1]; // the bones come with matching signs (writeBones): choosing them here, point by point, tore the skin
           vec4 a = bones[at], b = bones[at + 1];
           straight += share[k] * (turned(a, position) + 2.0 * (a.w * b.xyz - b.w * a.xyz + cross(a.xyz, b.xyz)));
         }
@@ -78,7 +78,11 @@ function createViewer(THREE, parts, lookup, follow) {
         vec3 p = turned(q, position) + 2.0 * (q.w * d.xyz - d.w * q.xyz + cross(q.xyz, d.xyz));
         float armpit = smoothstep(0.1, 0.16, abs(position.x)) * smoothstep(1.2, 1.3, position.y) * (1.0 - smoothstep(1.42, 1.54, position.y));
         p = mix(p, straight, 0.65 * armpit);
-        vNormal = normalMatrix * turned(q, normal); vAo = ao; vFade = fade; vSeam = seam; vArm = step(1.0, position.y);
+        // Overhead the shoulder has shapes of its own (OVERHEAD in body-rig.js), added in the skin's own directions.
+        vec2 up = position.x > 0.0 ? vec2(overhead[0], overhead[1]) : vec2(overhead[2], overhead[3]);
+        p += turned(q, up.x * move0 + up.y * move1) * ${overhead.move.toFixed(5)};
+        vec3 out_ = normal + (up.x * lean0 + up.y * lean1) * ${overhead.lean.toFixed(5)};
+        vNormal = normalMatrix * turned(q, out_); vAo = ao; vFade = fade; vSeam = seam; vArm = step(1.0, position.y);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: `${lighting} uniform float works; uniform float helps; varying float vAo; varying float vFade; varying float vSeam; varying float vArm;
@@ -112,6 +116,9 @@ function createViewer(THREE, parts, lookup, follow) {
       ["bone", follow.slice(at * 4, (at + count) * 4), 4]]) geometry.setAttribute(name, new THREE.BufferAttribute(array, size));
     const total = follow.length / 8;
     geometry.setAttribute("share", new THREE.BufferAttribute(follow.slice((total + at) * 4, (total + at + count) * 4), 4, true));
+    ["move0", "lean0", "move1", "lean1"].forEach((name, k) => {
+      geometry.setAttribute(name, new THREE.BufferAttribute(overhead.shapes.slice((k * total + at) * 3, (k * total + at + count) * 3), 3, true));
+    });
     geometry.setIndex(new THREE.BufferAttribute(part.index, 1));
     at += count;
     const context = part.id.startsWith("ctx_");
@@ -262,6 +269,25 @@ function createViewer(THREE, parts, lookup, follow) {
       });
     }
   }
+  // `rope: true` on a tube held in the hand: the rope's strand from the end of the cable to that hand's grip, so both hands hold one rope.
+  // The cable's end is found the way the cable finds it (the middle of both hands, or the point it was given); the strand joins the grip's near end.
+  function addRopeStrands(part) {
+    const cable = demo.equipment.find(({ shape, on, side }) => shape === "cable" && on === "hands" && side === undefined);
+    const strands = [1, -1].map(() => {
+      const mesh = new THREE.Mesh(tubeGeometry(part.radius * 0.6, 1), thingMaterial(COLOURS[part.colour]));
+      mesh.frustumCulled = false;
+      things.add(mesh);
+      return mesh;
+    });
+    movers.push((bones, pose) => [[strands[0], 1, pose.hand], [strands[1], -1, pose.other?.hand ?? pose.hand]].forEach(([mesh, side, hand]) => {
+      const flip = ([a, b, c]) => [a * side, b, c], at = flip(hand.at), bar = unit(flip(hand.bar));
+      const end = cable === undefined || !cable.held ? [0, pose.hand.at[1], pose.hand.at[2]] : heldAt(bones);
+      const join = add(end, cable?.offset ?? [0, 0, 0]);
+      const half = (part.length ?? 0.2) / 2, near = [-half, half].map((k) => add(at, scale(bar, k + (part.offset?.[0] ?? 0)))).sort((a, b) => length(sub(a, join)) - length(sub(b, join)))[0];
+      const line = sub(join, near), way = unit(line), across = unit(cross(way, Math.abs(way[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
+      place(mesh, scale(way, length(line)), across, cross(way, across), add(near, scale(line, 0.5)));
+    }));
+  }
   function addThing(part) {
     if (part.shape === "straps") return addStraps(part);
     const { ends } = part, long = ends === undefined ? part.length ?? 1 : length(sub(ends[1], ends[0]));
@@ -332,6 +358,7 @@ function createViewer(THREE, parts, lookup, follow) {
         if (part.across) place(one, cross(bar, up), up, scale(bar, -1), where);
         else place(one, bar, up, cross(bar, up), where);
       }));
+      if (part.rope) addRopeStrands(part);
     } else if (part.shape === "cable") {
       // `side`: 1 or -1 for a cable or rod to one hand (x > 0 or x < 0) instead of the middle of both; `start`: where it starts,
       // from that hand, in place of the fixed `from`; `offset`: where it ends, from that hand. `held`: to what both hands hold together.
@@ -395,6 +422,7 @@ function createViewer(THREE, parts, lookup, follow) {
     const pose = demoPoseAt(demo, seconds, loose), solved = solvePose(pose);
     missed = solved.missed;
     writeBones(solved, shared.bones.value);
+    shared.overhead.value = overheadOf(solved);
     for (const move of movers) move(solved.bones, pose, demo.rest);
     // The floor's shadow, from above, with the figure not turned: the floor turns with it.
     world.rotation.y = 0;
