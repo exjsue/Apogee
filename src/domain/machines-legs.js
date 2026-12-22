@@ -1,0 +1,212 @@
+// The leg machines, drawn the way the real ones look: Hammer Strength Select seated and lying leg curls, the linear (45
+// degree) leg press and the plate-loaded hack squat, made from the maker's photos (looked at, never copied into the
+// repository). Plain demo `equipment` parts; each function is written around the body of the demo that uses it, so it takes the
+// numbers that body fixes. Parts shared with other machines: machine-parts.js. Lengths: the body is 2 tall, so 1 is about 90 cm.
+
+import { pair, cushion, leaningPad, roller, weightStack, footFrame } from "./machine-parts.js";
+
+// The selector stack of a curl machine stands behind the back pad (or beyond the head of the bench), in two black uprights
+// with a curved head carrying the instruction panel.
+const stackTower = ({ at: [x, z], width = 0.5, depth = 0.56, height = 1.55 }) => [
+  ...weightStack({ at: [x, z], width, depth, height: height - 0.1 }),
+  ...pair({ shape: "box", size: [0.07, height + 0.2, 0.07], at: [x + width / 2 + 0.04, (height + 0.2) / 2, z + depth / 2 - 0.03], round: 0.02, colour: "shell", role: "stack" }),
+  { shape: "box", size: [width + 0.1, 0.07, depth + 0.02], at: [x, height + 0.18, z], round: 0.03, colour: "shell", role: "stack" },
+  { shape: "box", size: [width - 0.04, 0.2, 0.02], at: [x, height - 0.02, z + depth / 2 + 0.03], colour: "dark", role: "stack" },
+  { shape: "box", size: [0.3, 0.1, 0.1], at: [x, height - 0.2, z + depth / 2 - 0.1], round: 0.03, colour: "trim", role: "stack" },
+];
+
+// Seated leg curl. Pivot [y, z] of the lever as in the demo, level with the knees; `side` -1 or 1: the side the lever arm
+// and its cam are on. The seat slopes up to the knees, so the thighs rest on it.
+export function seatedLegCurl({ pivot = [0.61, 0.47], side = -1 } = {}) {
+  const LEVER = { on: "lever", by: "foot", pivot };
+  const [py, pz] = pivot, x = side * 0.3, end = [0.415, 0.86];
+  return [
+    ...leaningPad({ sections: [[0.34, -0.5, -0.2], [0.44, -0.16, 0.34], [0.34, 0.38, 0.5]], face: [0, 1.0, -0.23], pitch: 74, role: "back" }),
+    cushion([0.46, 0.12, 0.54], [0, 0.41, 0.05], { pitch: -7, round: 0.055, role: "seat" }),
+    // the thigh pad hangs on a bridge over the thighs, held by an upright on the lever side, with a grip at each side
+    cushion([0.4, 0.09, 0.26], [0, 0.73, 0.28], { pitch: -7 }),
+    { shape: "box", size: [0.6, 0.07, 0.08], at: [0, 0.8, 0.36], round: 0.025, colour: "shell" },
+    { shape: "box", size: [0.07, 0.64, 0.08], at: [x, 0.5, 0.36], round: 0.025, colour: "shell" },
+    ...pair({ shape: "tube", radius: 0.02, ends: [[0.31, 0.83, 0.26], [0.31, 1.05, 0.22]], colour: "trim" }),
+    // the seat's support and the frame: rear and front bars on feet joined by a rail
+    { shape: "box", size: [0.18, 0.34, 0.36], at: [0, 0.22, 0.02], round: 0.06, colour: "shell" },
+    ...footFrame({ back: -0.95, front: 0.62, across: 0.74, colour: "shell" }),
+    ...pair({ shape: "box", size: [0.07, 0.07, 0.56], at: [0.32, 0.38, -0.66], round: 0.025, colour: "shell", role: "stack" }),
+    ...stackTower({ at: [0, -0.74] }),
+    // the lever: a big round cam at the knee on one side, one arm to the shin roller under the lower legs
+    { shape: "tube", radius: 0.17, length: 0.03, at: [x + side * 0.03, py, pz], colour: "alloy" },
+    { shape: "tube", radius: 0.06, length: 0.05, at: [x + side * 0.065, py, pz], colour: "dark" },
+    { shape: "tube", radius: 0.036, ends: [[x, py, pz], [x, end[0], end[1]]], colour: "alloy", ...LEVER },
+    { shape: "tube", radius: 0.03, ends: [[x, end[0], end[1]], [side * 0.2, end[0], end[1]]], colour: "alloy", ...LEVER },
+    ...roller({ length: 0.42, radius: 0.058, at: [0.0, end[0], end[1]], lever: LEVER }),
+    { shape: "box", size: [0.07, 0.48, 0.08], at: [x, py - 0.24, pz - 0.05], round: 0.025, colour: "shell" },
+  ];
+}
+
+// Lying leg curl. The bench is flat in two pieces, the roller sits at the end of one arm on one side.
+export function lyingLegCurl({ pivot = [0.62, -0.46], side = -1, stackZ = 1.36 } = {}) {
+  const LEVER = { on: "lever", by: "foot", pivot };
+  const [py, pz] = pivot, x = side * 0.3;
+  return [
+    cushion([0.4, 0.11, 0.7], [0, 0.465, 0.55], { round: 0.05, role: "seat" }),
+    cushion([0.4, 0.11, 0.36], [0, 0.465, -0.02], { round: 0.05, role: "seat" }),
+    cushion([0.4, 0.11, 0.16], [0, 0.46, -0.27], { round: 0.05, pitch: -6, role: "seat" }),
+    ...pair({ shape: "box", size: [0.07, 0.44, 0.07], at: [0.16, 0.26, 0.7], round: 0.02, colour: "shell" }),
+    { shape: "box", size: [0.18, 0.4, 0.3], at: [0, 0.24, -0.1], round: 0.06, colour: "shell" },
+    ...footFrame({ back: -0.7, front: stackZ - 0.4, across: 0.74, colour: "shell" }),
+    ...stackTower({ at: [0, stackZ] }),
+    ...pair({ shape: "tube", radius: 0.02, ends: [[0.25, 0.6, 0.55], [0.25, 0.6, 0.8]], colour: "steel" }),
+    ...pair({ shape: "tube", radius: 0.02, ends: [[0.25, 0.6, 0.8], [0.25, 0.3, 0.95]], colour: "trim" }),
+    { shape: "tube", radius: 0.2, length: 0.03, at: [x + side * 0.03, py, pz], colour: "alloy" },
+    { shape: "tube", radius: 0.06, length: 0.05, at: [x + side * 0.065, py, pz], colour: "dark" },
+    { shape: "tube", radius: 0.036, ends: [[x, py, pz], [x, 0.845, -0.82]], colour: "alloy", ...LEVER },
+    { shape: "tube", radius: 0.03, ends: [[x, 0.845, -0.82], [side * 0.2, 0.845, -0.82]], colour: "alloy", ...LEVER },
+    ...roller({ length: 0.42, radius: 0.058, at: [0.0, 0.845, -0.82], lever: LEVER }),
+    { shape: "box", size: [0.07, 0.62, 0.08], at: [x, py / 2, pz + 0.02], round: 0.025, colour: "shell" },
+  ];
+}
+
+// The 45 degree plate-loaded leg press (Hammer Strength Linear Leg Press): a long frame on rails that point up and forward, a
+// reclined back pad and seat low at the bottom, a carriage that slides up the rails with a foot plate and plate horns at each
+// side. `g` is the demo's slope: `on(s, side, off)` a point s along the rails, `off` below them; `along(s, off)` along the back
+// pad; `hip`; `far` and `sled`: how far the foot plate is at the rest pose (ankle, and the plate beyond it).
+export function linearLegPress(g) {
+  const { on, along, hip, far, sled } = g, S = far + sled, feet = { on: "feet" };
+  const railX = 0.37, railOff = 0.24, top = 1.4;
+  const up = (s, x, off, y) => [x, y, on(s, x, off)[2]]; // straight down to the floor from a point on the slope
+  return [
+    // seat and back pad
+    ...leaningPad({ sections: [[0.46, -0.1, 0.2], [0.46, 0.24, 0.6], [0.36, 0.64, 0.92]], face: along(0, -0.085), pitch: 40, thick: 0.1, role: "back" }),
+    cushion([0.46, 0.09, 0.5], [0, hip[1] - 0.15, hip[2] + 0.02], { round: 0.04, role: "seat" }),
+    // the frame: two rails, the posts that hold them up, and a base on the floor
+    ...pair({ shape: "tube", radius: 0.04, ends: [on(-0.15, railX, railOff), on(top, railX, railOff)], colour: "shell" }),
+    ...pair({ shape: "tube", radius: 0.045, ends: [on(top, railX, railOff), up(top, railX, railOff, 0.04)], colour: "shell" }),
+    ...pair({ shape: "tube", radius: 0.04, ends: [on(0.55, railX, railOff), up(0.55, railX, railOff, 0.04)], colour: "shell" }),
+    ...pair({ shape: "box", size: [0.08, 0.07, 1.75], at: [0.39, 0.04, (on(top, 0, railOff)[2] + hip[2] - 0.3) / 2 - 0.05], round: 0.025, colour: "shell" }),
+    { shape: "box", size: [0.95, 0.07, 0.1], at: [0, 0.04, on(top, 0, railOff)[2]], round: 0.03, colour: "shell" },
+    { shape: "box", size: [0.95, 0.07, 0.1], at: [0, 0.04, hip[2] - 0.32], round: 0.03, colour: "shell" },
+    ...pair({ shape: "box", size: [0.13, 0.03, 0.17], at: [0.46, 0.015, on(top, 0, railOff)[2]], round: 0.014, colour: "trim" }),
+    ...pair({ shape: "box", size: [0.13, 0.03, 0.17], at: [0.46, 0.015, hip[2] - 0.32], round: 0.014, colour: "trim" }),
+    // the back pad is held by two struts to the rails
+    ...pair({ shape: "tube", radius: 0.035, ends: [on(0.45, 0.37, railOff), along(0.55, -0.17).map((v, i) => (i === 0 ? 0.2 : v))], colour: "shell" }),
+    // grips at the side of the seat
+    ...pair({ shape: "tube", radius: 0.02, ends: [[0.31, hip[1] + 0.12, hip[2] + 0.2], [0.31, hip[1] + 0.12, hip[2] + 0.42]], colour: "steel" }),
+    ...pair({ shape: "tube", radius: 0.02, ends: [[0.31, hip[1] + 0.12, hip[2] + 0.2], [0.3, hip[1] - 0.04, hip[2] + 0.1]], colour: "trim" }),
+    // the carriage: the foot plate with its lip, two beams down the rails, the cross bar between them, and a horn each side
+    { shape: "box", size: [0.78, 0.8, 0.05], at: on(S, 0, 0.1), pitch: -45, round: 0.03, colour: "shell", ...feet },
+    { shape: "box", size: [0.7, 0.05, 0.05], at: on(S, 0, 0.1 - 0.0).map((v, i) => (i === 1 ? v - 0.34 : i === 2 ? v + 0.0 : v)), pitch: -45, round: 0.02, colour: "trim", ...feet },
+    ...pair({ shape: "tube", radius: 0.04, ends: [on(S + 0.05, 0.33, railOff - 0.02), on(S + 0.62, 0.33, railOff - 0.02)], colour: "alloy", ...feet }),
+    ...pair({ shape: "tube", radius: 0.03, ends: [on(S, 0.3, 0.1), on(S + 0.05, 0.33, railOff - 0.02)], colour: "alloy", ...feet }),
+    { shape: "box", size: [0.8, 0.08, 0.08], at: on(S + 0.4, 0, railOff - 0.02), pitch: -45, round: 0.025, colour: "alloy", ...feet },
+    ...pair({ shape: "tube", radius: 0.03, length: 0.34, at: [0.5, ...on(S + 0.4, 0, railOff - 0.02).slice(1)], colour: "steel", ...feet }),
+    ...pair({ shape: "tube", radius: 0.025, length: 0.34, at: [0.5, ...on(S + 0.12, 0, 0.18).slice(1)], colour: "steel", ...feet }),
+    ...pair({ shape: "tube", radius: 0.22, length: 0.045, at: [0.54, ...on(S + 0.4, 0, railOff - 0.02).slice(1)], colour: "iron", ...feet }),
+    ...pair({ shape: "tube", radius: 0.22, length: 0.045, at: [0.6, ...on(S + 0.4, 0, railOff - 0.02).slice(1)], colour: "iron", ...feet }),
+    ...pair({ shape: "tube", radius: 0.18, length: 0.045, at: [0.54, ...on(S + 0.12, 0, 0.18).slice(1)], colour: "iron", ...feet }),
+  ];
+}
+
+// The plate-loaded hack squat (Hammer Strength Hack Squat): a rounded foot platform on a pedestal at the front, a long floor
+// beam, an A-frame carrying two guide rails at the slope of the back, and a carriage with the back pad, two shoulder pads,
+// handles and a plate horn each side at its lower rear. `h` is the demo's slope (`at`, `top`, `bottom`, `sole`); the carriage
+// parts ride `on: "chest"`, so they keep the numbers of the old demo.
+export function hackSquat(h) {
+  const { at, top, bottom, sole } = h, carry = { on: "chest" };
+  const lowEnd = (side, off) => at(bottom, -0.6, off, side), highEnd = (side, off) => at(top, 1.15, off, side);
+  const chestCushion = (size, where, extra = {}) => cushion(size, where, { ...carry, ...extra });
+  return [
+    // the foot platform, with a heel lip, on a pedestal
+    { shape: "box", size: [0.8, 0.07, 0.86], at: [0, sole[1] - 0.04, sole[2] + 0.03], pitch: -35, round: 0.035, colour: "shell" },
+    { shape: "box", size: [0.8, 0.06, 0.05], at: [0, sole[1] - 0.2, sole[2] + 0.4], pitch: -35, round: 0.02, colour: "trim" },
+    ...pair({ shape: "box", size: [0.08, 0.26, 0.14], at: [0.3, 0.14, sole[2] + 0.2], round: 0.03, colour: "shell" }),
+    // the base: a long beam on each side, joined by a bar at each end
+    ...pair({ shape: "box", size: [0.08, 0.08, 1.9], at: [0.34, 0.04, -0.45], round: 0.025, colour: "shell" }),
+    { shape: "box", size: [0.76, 0.08, 0.1], at: [0, 0.04, 0.5], round: 0.03, colour: "shell" },
+    { shape: "box", size: [0.76, 0.08, 0.1], at: [0, 0.04, -1.38], round: 0.03, colour: "shell" },
+    ...pair({ shape: "box", size: [0.13, 0.03, 0.17], at: [0.4, 0.015, 0.5], round: 0.014, colour: "trim" }),
+    ...pair({ shape: "box", size: [0.13, 0.03, 0.17], at: [0.4, 0.015, -1.38], round: 0.014, colour: "trim" }),
+    // the A-frame: a rail beam and a guide rod each side, and a brace down to the rear of the base
+    ...pair({ shape: "tube", radius: 0.045, ends: [lowEnd(0.38, -0.34), highEnd(0.38, -0.34)], colour: "shell" }),
+    ...pair({ shape: "tube", radius: 0.017, ends: [lowEnd(0.24, -0.28), highEnd(0.24, -0.28)], colour: "steel" }),
+    ...pair({ shape: "tube", radius: 0.04, ends: [highEnd(0.38, -0.34), [0.38, 0.05, -1.38]], colour: "shell" }),
+    { shape: "tube", radius: 0.04, length: 0.76, at: [0, ...highEnd(0, -0.34).slice(1)], colour: "shell" },
+    // the carriage: back pad, shoulder pads, handles, the plate it hangs from and the horns with their plates
+    chestCushion([0.5, 0.95, 0.09], [0, 1.2, -0.17], { round: 0.04 }),
+    ...pair(chestCushion([0.17, 0.09, 0.26], [0.19, 1.65, -0.04], { round: 0.035 })),
+    ...pair({ shape: "tube", radius: 0.017, ends: [[0.32, 1.42, 0.0], [0.32, 1.42, 0.2]], ...carry, colour: "steel" }),
+    { shape: "box", size: [0.62, 0.8, 0.07], at: [0, 1.05, -0.26], round: 0.03, colour: "shell", ...carry },
+    ...pair({ shape: "tube", radius: 0.03, length: 0.3, at: [0.4, 0.95, -0.34], colour: "steel", ...carry }),
+    ...pair({ shape: "tube", radius: 0.21, length: 0.045, at: [0.45, 0.95, -0.34], colour: "iron", ...carry }),
+    ...pair({ shape: "tube", radius: 0.21, length: 0.045, at: [0.51, 0.95, -0.34], colour: "iron", ...carry }),
+  ];
+}
+
+// Hip abduction and adduction (Hammer Strength Select): a reclined seat and back pad, a round thigh pad each side of the knees
+// on an arm that swings from the base, foot rests that move with the pads, handles at the sides of the seat, and the stack
+// in front. `pads`: the x of the pad centres at rest (outside the knees to push them apart, between them to squeeze them);
+// `pivotZ` where they sit along the legs.
+export function hipMachine({ pads, padY = 0.62, padZ = 0.3, footX, footY = 0.05, footZ = 0.45 }) {
+  const feet = { on: "feet" };
+  const rider = (part, side) => ({ ...part, at: [side * part.at[0], part.at[1], part.at[2]], ...(side < 0 ? { mirror: true } : {}), ...feet });
+  const both = (part) => [rider(part, 1), rider(part, -1)];
+  return [
+    ...leaningPad({ sections: [[0.46, -0.45, -0.02], [0.46, 0.02, 0.3], [0.36, 0.34, 0.48]], face: [0, 1.0085, -0.31], pitch: 76, thick: 0.1, role: "back" }),
+    cushion([0.44, 0.12, 0.52], [0, 0.385, -0.04], { round: 0.05, pitch: -4, role: "seat" }),
+    { shape: "box", size: [0.18, 0.36, 0.34], at: [0, 0.22, -0.1], round: 0.06, colour: "shell" },
+    { shape: "box", size: [0.13, 0.1, 2.0], at: [0, 0.06, 0.35], round: 0.03, colour: "shell" },
+    { shape: "box", size: [0.8, 0.07, 0.1], at: [0, 0.04, -0.62], round: 0.03, colour: "shell" },
+    { shape: "box", size: [0.8, 0.07, 0.1], at: [0, 0.04, 1.3], round: 0.03, colour: "shell" },
+    ...pair({ shape: "box", size: [0.13, 0.03, 0.17], at: [0.34, 0.015, -0.62], round: 0.014, colour: "trim" }),
+    ...pair({ shape: "box", size: [0.13, 0.03, 0.17], at: [0.34, 0.015, 1.3], round: 0.014, colour: "trim" }),
+    ...pair({ shape: "tube", radius: 0.04, ends: [[0.14, 0.4, -0.2], [0.14, 0.85, -0.62]], colour: "shell" }),
+    // handles at the sides of the seat
+    ...pair({ shape: "tube", radius: 0.02, ends: [[0.3, 0.64, -0.12], [0.3, 0.64, 0.1]], colour: "steel" }),
+    ...pair({ shape: "tube", radius: 0.025, ends: [[0.3, 0.64, -0.12], [0.26, 0.45, -0.12]], colour: "shell" }),
+    // the pads, their arms and the foot rests move with the feet
+    ...both(cushion([0.09, 0.36, 0.28], [pads, padY, padZ], { round: 0.04, colour: "cushion" })),
+    ...both({ shape: "box", size: [0.07, 0.5, 0.08], at: [pads + 0.03, 0.3, padZ + 0.02], round: 0.025, colour: "shell" }),
+    ...both({ shape: "box", size: [0.16, 0.04, 0.3], at: [footX, footY, footZ], round: 0.02, colour: "trim" }),
+    ...stackTower({ at: [0, 1.15] }),
+  ];
+}
+
+// Standing calf raise (Hammer Strength Select Standing Calf): a foot platform low at the front, the weight stack behind, and
+// a yoke of two shoulder pads on an arm back to the stack, which rises as you do. Grips on two uprights beside you.
+export function standingCalf() {
+  const carry = { on: "chest" };
+  return [
+    { shape: "box", size: [0.7, 0.09, 0.28], at: [0, 0.045, 0.11], round: 0.035, colour: "shell" },
+    { shape: "box", size: [0.7, 0.05, 0.05], at: [0, 0.11, 0.24], round: 0.02, colour: "trim" },
+    ...footFrame({ back: -1.0, front: 0.3, across: 0.8, colour: "shell" }),
+    ...stackTower({ at: [0, -1.05] }),
+    ...pair({ shape: "tube", radius: 0.03, ends: [[0.3, 0.1, 0.36], [0.3, 1.22, 0.36]], colour: "shell" }),
+    ...pair({ shape: "tube", radius: 0.017, ends: [[0.26, 1.2, 0.35], [0.26, 1.5, 0.35]], colour: "steel" }),
+    // the yoke
+    ...pair(cushion([0.14, 0.08, 0.34], [0.2, 1.52, -0.05], { ...carry, round: 0.03 })),
+    ...pair({ shape: "tube", radius: 0.035, ends: [[0.2, 1.46, -0.15], [0.2, 1.5, -0.62]], colour: "shell", ...carry }),
+    { shape: "box", size: [0.46, 0.08, 0.08], at: [0, 1.5, -0.62], round: 0.025, colour: "shell", ...carry },
+  ];
+}
+
+// Seated calf raise (Hammer Strength plate-loaded Seated Calf Raise): a seat, a foot platform in front, a big round knee pad
+// on a yoke that comes up from behind and rises with the knees, and plate horns at the sides.
+export function seatedCalf() {
+  const carry = { on: "feet" }; // the knees rise as far as the heels do
+  return [
+    cushion([0.46, 0.12, 0.46], [0, 0.4, -0.3], { round: 0.05, role: "seat" }),
+    { shape: "box", size: [0.18, 0.34, 0.3], at: [0, 0.24, -0.3], round: 0.06, colour: "shell" },
+    { shape: "box", size: [0.6, 0.08, 0.24], at: [0, 0.04, 0.52], round: 0.035, colour: "shell" },
+    { shape: "box", size: [0.6, 0.05, 0.05], at: [0, 0.09, 0.62], round: 0.02, colour: "trim" },
+    ...footFrame({ back: -0.8, front: 0.62, across: 0.8, colour: "shell" }),
+    ...pair({ shape: "box", size: [0.08, 0.08, 1.42], at: [0.34, 0.04, -0.09], round: 0.025, colour: "shell" }),
+    ...pair({ shape: "tube", radius: 0.04, ends: [[0.3, 0.06, -0.3], [0.3, 0.46, -0.3]], colour: "shell" }),
+    ...pair({ shape: "tube", radius: 0.05, ends: [[0.3, 0.06, -0.8], [0.3, 1.25, -0.62]], colour: "shell" }),
+    { shape: "box", size: [0.7, 0.08, 0.08], at: [0, 1.25, -0.62], round: 0.025, colour: "shell" },
+    // the knee yoke and its pad, rising with the hips
+    cushion([0.42, 0.14, 0.42], [0, 0.75, 0.2], { ...carry, round: 0.06 }),
+    { shape: "box", size: [0.12, 0.1, 0.9], at: [0, 0.86, -0.3], round: 0.03, colour: "shell", ...carry },
+    ...pair({ shape: "tube", radius: 0.03, length: 0.4, at: [0.5, 0.86, -0.6], colour: "steel", ...carry }),
+    ...pair({ shape: "tube", radius: 0.19, length: 0.045, at: [0.52, 0.86, -0.6], colour: "iron", ...carry }),
+    ...pair({ shape: "tube", radius: 0.19, length: 0.045, at: [0.58, 0.86, -0.6], colour: "iron", ...carry }),
+  ];
+}

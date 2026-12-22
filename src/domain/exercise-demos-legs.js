@@ -4,6 +4,7 @@
 // Lengths: the body is 2 tall, so 1 is about 90 cm.
 
 import { pair, leaningPad, roller, weightStack, footFrame } from "./machine-parts.js";
+import { seatedLegCurl, lyingLegCurl, linearLegPress, hackSquat, hipMachine, standingCalf, seatedCalf } from "./machines-legs.js";
 
 const both = (part) => [part, { ...part, at: [-part.at[0], part.at[1], part.at[2]], turn: part.turn === undefined ? undefined : -part.turn }];
 // Vertical rails for a bar that only goes up and down, and the frame that holds them, `off` in front of them or behind.
@@ -61,16 +62,17 @@ const PEND = slope({ ankle: [0.2, 0.27, 0], top: [0.09, 0.95, -0.5], bottom: [0.
 const HACK = slope({ ankle: [0.2, 0.27, 0], top: [0.09, 0.93, -0.55], bottom: [0.09, 0.64, -0.29], plateTilt: 35 });
 
 // The leg extension machine, made from photos of the real one: a padded back and seat with thickness on a frame with feet,
-// a housed weight stack behind, a lever with a hub at each knee and a thick shin roller. The lever pivot is [y, z] = [0.53, 0.47].
-const LEVER = { on: "lever", by: "foot", pivot: [0.53, 0.47] };
+// a housed weight stack behind, a lever with a hub at each knee and a thick shin roller. The lever pivot is [y, z] = [0.61, 0.47], at the knee: the
+// seat slopes up to it under the thighs, which stay on it through the whole rep.
+const LEVER = { on: "lever", by: "foot", pivot: [0.61, 0.47] };
 const LEG_EXTENSION_MACHINE = [
-  ...leaningPad({ sections: [[0.48, -0.46, -0.04], [0.42, -0.05, 0.2], [0.34, 0.19, 0.46]], face: [0, 0.98, -0.12], pitch: 78, role: "back" }),
-  { shape: "box", size: [0.44, 0.13, 0.66], at: [0, 0.4, 0.13], pitch: -5, round: 0.055, colour: "cushion", role: "seat" },
+  ...leaningPad({ sections: [[0.48, -0.46, -0.04], [0.42, -0.05, 0.2], [0.34, 0.19, 0.46]], face: [0, 0.98, -0.2], pitch: 78, role: "back" }),
+  { shape: "box", size: [0.44, 0.13, 0.52], at: [0, 0.405, 0.06], pitch: -7, round: 0.055, colour: "cushion", role: "seat" },
   ...footFrame({ back: -0.45, front: 0.22, across: 0.7, colour: "alloy" }),
   // The frame sits behind the roller, which is out in front of it: on the stack side (x < 0) a thick upright rises from the
   // feet to the pivot hub, carrying the lever. On the near side the leg only holds up the seat.
-  { shape: "tube", radius: 0.055, ends: [[-0.33, 0.07, 0.22], [-0.33, 0.53, 0.46]], colour: "alloy" },
-  { shape: "tube", radius: 0.045, ends: [[-0.33, 0.53, 0.46], [-0.3, 0.33, -0.12]], colour: "alloy" },
+  { shape: "tube", radius: 0.055, ends: [[-0.33, 0.07, 0.22], [-0.33, 0.61, 0.46]], colour: "alloy" },
+  { shape: "tube", radius: 0.045, ends: [[-0.33, 0.61, 0.46], [-0.3, 0.33, -0.12]], colour: "alloy" },
   { shape: "tube", radius: 0.045, ends: [[0.3, 0.36, 0.34], [0.3, 0.33, -0.12]], colour: "alloy" },
   { shape: "tube", radius: 0.05, ends: [[0.33, 0.07, 0.22], [0.3, 0.36, 0.34]], colour: "alloy" },
   ...pair({ shape: "tube", radius: 0.045, ends: [[0.3, 0.33, -0.12], [0.3, 0.07, -0.42]], colour: "alloy" }),
@@ -82,12 +84,12 @@ const LEG_EXTENSION_MACHINE = [
   ...pair({ shape: "tube", radius: 0.022, ends: [[0.17, 0.5, -0.36], [0.3, 0.33, -0.12]], colour: "alloy" }),
   // the lever: one big round hub at the knee on the stack side, one solid wide arm down to the roller, which reaches out
   // across both shins and ends in a free capped end on the near side; a bracket joins the hub to the weight stack
-  { shape: "tube", radius: 0.09, length: 0.07, at: [-0.34, 0.53, 0.47], colour: "shell" },
-  { shape: "tube", radius: 0.06, length: 0.04, at: [-0.37, 0.53, 0.47], colour: "dark" },
-  { shape: "box", size: [0.07, 0.42, 0.075], at: [-0.225, 0.345, 0.485], pitch: 5, round: 0.025, colour: "shell", ...LEVER },
-  { shape: "box", size: [0.07, 0.11, 0.11], at: [-0.225, 0.17, 0.5], round: 0.03, colour: "shell", ...LEVER },
-  ...roller({ length: 0.4, radius: 0.062, at: [0, 0.16, 0.5], lever: LEVER }),
-  { shape: "tube", radius: 0.045, ends: [[-0.33, 0.53, 0.46], [-0.5, 0.6, 0.3]], colour: "shell", role: "stack" },
+  { shape: "tube", radius: 0.09, length: 0.07, at: [-0.34, 0.61, 0.47], colour: "shell" },
+  { shape: "tube", radius: 0.06, length: 0.04, at: [-0.37, 0.61, 0.47], colour: "dark" },
+  { shape: "box", size: [0.07, 0.42, 0.075], at: [-0.225, 0.425, 0.485], pitch: 5, round: 0.025, colour: "shell", ...LEVER },
+  { shape: "box", size: [0.07, 0.11, 0.11], at: [-0.225, 0.25, 0.5], round: 0.03, colour: "shell", ...LEVER },
+  ...roller({ length: 0.4, radius: 0.062, at: [0, 0.24, 0.5], lever: LEVER }),
+  { shape: "tube", radius: 0.045, ends: [[-0.33, 0.61, 0.46], [-0.5, 0.66, 0.3]], colour: "shell", role: "stack" },
   ...weightStack({ at: [-0.64, 0.02] }),
 ];
 
@@ -103,19 +105,8 @@ export const LEG_DEMOS = {
     stance: "lying",
     effort: { neck: 0, head: 0 },
     time: { out: 2.0, back: 1.4 },
-    view: { yaw: -85, tilt: 6, centre: [0, 0.68, -0.15], width: 2.1, height: 1.6 },
-    equipment: [
-      { shape: "box", size: [0.5, 0.07, 0.95], at: PRESS.along(0.4, -0.12), pitch: 40, colour: "pad" },
-      { shape: "box", size: [0.4, 0.08, 0.5], at: [0, PRESS.hip[1] - 0.15, PRESS.hip[2] + 0.02], colour: "pad" },
-      ...both({ shape: "box", size: [0.05, 0.4, 0.05], at: [0.3, 0.2, PRESS.hip[2] + 0.02], colour: "frame" }),
-      ...bothEnds({ shape: "tube", radius: 0.025, ends: [PRESS.on(-0.3, 0.42, 0.3), PRESS.on(1.4, 0.42, 0.3)], colour: "frame" }),
-      { shape: "box", size: [0.9, 0.05, 0.06], at: [0, 0.03, PRESS.hip[2] - 0.2], colour: "frame" },
-      // the sled: its plate, the arms behind it that carry the weights, and the weights
-      { shape: "box", size: [0.72, 0.78, 0.04], at: PRESS.on(PRESS.far + PRESS.sled, 0, 0.1), pitch: -45, on: "feet", colour: "frame" },
-      ...bothEnds({ shape: "tube", radius: 0.025, ends: [PRESS.on(PRESS.far + PRESS.sled, 0.4, 0.28), PRESS.on(PRESS.far + PRESS.sled, 0.4, -0.2)], on: "feet", colour: "steel" }),
-      ...both({ shape: "tube", radius: 0.14, length: 0.04, at: [0.52, ...PRESS.on(PRESS.far + PRESS.sled, 0, 0.3).slice(1)], turn: 0, on: "feet", colour: "iron" }),
-      ...both({ shape: "tube", radius: 0.12, length: 0.04, at: [0.57, ...PRESS.on(PRESS.far + PRESS.sled, 0, 0.3).slice(1)], turn: 0, on: "feet", colour: "iron" }),
-    ],
+    view: { yaw: -85, tilt: 6, centre: [0, 0.8, 0.05], width: 2.9, height: 2.4 },
+    equipment: linearLegPress(PRESS),
     steps: [
       "Set the seat so that your knees are bent to about a right angle, or a little more, when the sled is at its lowest and your hips stay on the seat. Put your feet flat on the plate, about shoulder width apart, with your toes turned out a little.",
       "Hold the handles at the sides of the seat and keep your head and back on the pad.",
@@ -261,17 +252,8 @@ export const LEG_DEMOS = {
     stance: "lying",
     effort: { neck: 0, head: 0 },
     time: { out: 2.0, back: 1.4 },
-    view: { yaw: -80, tilt: 6, centre: [0, 0.85, -0.2], width: 2.2, height: 2.1 },
-    equipment: [
-      { shape: "box", size: [0.5, 0.95, 0.07], at: [0, 1.2, -0.17], on: "chest", colour: "pad" },
-      ...both({ shape: "box", size: [0.17, 0.07, 0.24], at: [0.19, 1.63, -0.04], on: "chest", colour: "pad" }),
-      ...bothEnds({ shape: "tube", radius: 0.014, ends: [[0.32, 1.42, 0.0], [0.32, 1.42, 0.2]], on: "chest", colour: "steel" }),
-      ...both({ shape: "tube", radius: 0.16, length: 0.05, at: [0.34, 1.0, -0.34], on: "chest", colour: "iron" }),
-      { shape: "box", size: [0.7, 0.04, 0.8], at: [0, HACK.sole[1] - 0.033, HACK.sole[2] + 0.023], pitch: -35, colour: "frame" },
-      ...both({ shape: "box", size: [0.05, 0.25, 0.05], at: [0.28, 0.12, 0.05], colour: "frame" }),
-      ...bothEnds({ shape: "tube", radius: 0.025, ends: [HACK.at(HACK.bottom, -0.6, -0.3, 0.34), HACK.at(HACK.top, 1.1, -0.3, 0.34)], colour: "frame" }),
-      ...bothEnds({ shape: "tube", radius: 0.02, ends: [HACK.at(HACK.bottom, -0.6, -0.3, 0.34), [0.34, 0.02, -0.9]], colour: "frame" }),
-    ],
+    view: { yaw: -80, tilt: 6, centre: [0, 0.95, -0.35], width: 2.9, height: 2.6 },
+    equipment: hackSquat(HACK),
     steps: [
       "Stand on the plate with your back and shoulders against the pads. Put your feet about shoulder width apart, with your toes turned out a little.",
       "Release the safety handles and hold the handles beside your shoulders.",
@@ -403,10 +385,10 @@ export const LEG_DEMOS = {
     rest: {
       pelvis: { at: [0, 0.57, 0.0], pitch: -12 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
       hand: { at: [0.3, 0.62, 0.0], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.5, -1, -0.3],
-      foot: { at: [0.12, 0.095, 0.41], turn: 8, pitch: -20 }, knee: [0.1, 0.3, 1],
+      foot: { at: [0.12, 0.175, 0.41], turn: 8, pitch: -20 }, knee: [0.1, 0.3, 1],
     },
-    far: { foot: { at: [0.12, 0.52, 0.88], turn: 8, pitch: -20 } },
-    arc: { foot: [0.12, 0.53, 0.47] },
+    far: { foot: { at: [0.12, 0.55, 0.91], turn: 8, pitch: -20 }, knee: [0.1, 0.3, 1] },
+    arc: { foot: [0.12, 0.61, 0.47] },
     lowers: false,
     stance: "seated",
     effort: { neck: 0, head: 0 },
@@ -621,28 +603,16 @@ export const LEG_DEMOS = {
     rest: {
       pelvis: { at: [0, 0.57, 0.0], pitch: -16 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
       hand: { at: [0.3, 0.62, 0.0], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.5, -1, -0.3],
-      foot: { at: [0.12, 0.52, 0.88], turn: 8, pitch: -20 }, knee: [0.1, 0.3, 1],
+      foot: { at: [0.12, 0.55, 0.91], turn: 8, pitch: -20 }, knee: [0.1, 0.3, 1],
     },
-    far: { foot: { at: [0.12, 0.095, 0.41], turn: 8, pitch: -20 } },
-    arc: { foot: [0.12, 0.53, 0.47] },
+    far: { foot: { at: [0.12, 0.175, 0.41], turn: 8, pitch: -20 } },
+    arc: { foot: [0.12, 0.61, 0.47] },
     lowers: false,
     stance: "seated",
     effort: { neck: 0, head: 0 },
     time: { out: 1.6, back: 2.0 },
-    view: { yaw: -80, tilt: 6, centre: [0, 0.75, 0.2], width: 2.1, height: 1.8 },
-    equipment: [
-      { shape: "box", size: [0.45, 0.07, 0.9], at: [0, 1.0, -0.22], pitch: 74, colour: "pad" },
-      { shape: "box", size: [0.4, 0.08, 0.5], at: [0, 0.43, 0.1], colour: "pad" },
-      { shape: "box", size: [0.07, 0.4, 0.07], at: [0, 0.2, 0.0], colour: "frame" },
-      { shape: "box", size: [0.08, 0.06, 1.0], at: [0, 0.03, 0.15], colour: "frame" },
-      { shape: "box", size: [0.5, 0.06, 0.08], at: [0, 0.03, 0.6], colour: "frame" },
-      { shape: "box", size: [0.36, 0.08, 0.34], at: [0, 0.69, 0.3], colour: "pad" },
-      { shape: "box", size: [0.07, 0.3, 0.07], at: [0, 0.8, 0.42], colour: "frame" },
-      ...bothEnds({ shape: "tube", radius: 0.022, ends: [[0.22, 0.53, 0.47], [0.22, 0.5, 0.97]], on: "lever", by: "foot", pivot: [0.53, 0.47], colour: "frame" }),
-      { shape: "tube", radius: 0.045, length: 0.3, at: [0, 0.49, 0.95], on: "lever", by: "foot", pivot: [0.53, 0.47], colour: "pad" },
-      { shape: "tube", radius: 0.035, length: 0.5, at: [0, 0.53, 0.47], colour: "steel" },
-      ...Array.from({ length: 4 }, (_, i) => ({ shape: "box", size: [0.3, 0.045, 0.12], at: [0, 0.2 + i * 0.05, -0.55], colour: "iron" })),
-    ],
+    view: { yaw: -80, tilt: 6, centre: [0, 0.9, 0.0], width: 3.0, height: 2.4 },
+    equipment: seatedLegCurl({ side: 1 }),
     steps: [
       "Set the seat and the thigh pad so that your knees line up with the machine's pivot, your thighs are held down and the pad sits on the back of your lower legs, just above your heels. Hold the handles at the sides of the seat.",
       "Bend your knees and pull your heels down and back as far as they go, squeezing the back of your thighs.",
@@ -653,7 +623,7 @@ export const LEG_DEMOS = {
     rest: {
       pelvis: { at: [0, 0.66, 0.0], pitch: 84 }, spine: 0, chest: 0, neck: 12, head: 8, shrug: 0, protract: 0,
       hand: { at: [0.25, 0.6, 0.62], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.5, -1, 0.3],
-      foot: { at: [0.12, 0.6, -0.88], turn: 8, pitch: -10 }, knee: [0.1, -1, -0.3],
+      foot: { at: [0.12, 0.7, -0.88], turn: 8, pitch: -10 }, knee: [0.1, -1, -0.3],
     },
     far: { foot: { at: [0.12, 1.04, -0.39], turn: 8, pitch: 10 } },
     arc: { foot: [0.12, 0.62, -0.46] },
@@ -661,18 +631,8 @@ export const LEG_DEMOS = {
     stance: "lying",
     effort: { neck: 0, head: 0 },
     time: { out: 1.6, back: 2.0 },
-    view: { yaw: 80, tilt: 8, centre: [0, 0.7, -0.15], width: 2.4, height: 1.8 },
-    equipment: [
-      { shape: "box", size: [0.4, 0.12, 1.05], at: [0, 0.5, 0.35], pitch: 0, colour: "pad" },
-      ...both({ shape: "box", size: [0.06, 0.5, 0.06], at: [0.16, 0.25, 0.7], colour: "frame" }),
-      ...both({ shape: "box", size: [0.06, 0.5, 0.06], at: [0.16, 0.25, -0.1], colour: "frame" }),
-      { shape: "box", size: [0.45, 0.06, 1.3], at: [0, 0.03, 0.3], colour: "frame" },
-      ...bothEnds({ shape: "tube", radius: 0.022, ends: [[0.22, 0.62, -0.46], [0.22, 0.6, -0.92]], on: "lever", by: "foot", pivot: [0.62, -0.46], colour: "frame" }),
-      { shape: "tube", radius: 0.045, length: 0.3, at: [0, 0.65, -0.9], on: "lever", by: "foot", pivot: [0.62, -0.46], colour: "pad" },
-      { shape: "tube", radius: 0.035, length: 0.5, at: [0, 0.62, -0.46], colour: "steel" },
-      { shape: "box", size: [0.3, 0.5, 0.12], at: [0, 0.3, -0.7], colour: "iron" },
-      ...bothEnds({ shape: "tube", radius: 0.014, ends: [[0.25, 0.6, 0.55], [0.25, 0.6, 0.75]], colour: "steel" }),
-    ],
+    view: { yaw: 80, tilt: 8, centre: [0, 0.8, 0.4], width: 3.2, height: 2.2 },
+    equipment: lyingLegCurl(),
     steps: [
       "Lie face down with your knees just past the edge of the bench, lined up with the machine's pivot, and the pad on the back of your lower legs, just above your heels. Hold the handles.",
       "Bend your knees and pull your heels up towards your buttocks as far as they go, keeping your hips pressed to the bench.",
@@ -947,14 +907,8 @@ export const LEG_DEMOS = {
     stance: "standing", rides: true,
     effort: { neck: 0, head: 0 },
     time: { out: 1.2, back: 1.8 },
-    view: { yaw: -80, tilt: 6, centre: [0, 1.0, 0], width: 1.9, height: 2.4 },
-    equipment: [
-      { shape: "box", size: [0.6, 0.12, 0.3], at: [0, 0.06, 0.08], colour: "frame" },
-      ...both({ shape: "box", size: [0.14, 0.08, 0.34], at: [0.2, 1.52, -0.05], on: "chest", colour: "pad" }),
-      ...both({ shape: "box", size: [0.06, 1.1, 0.06], at: [0.4, 0.8, -0.05], on: "chest", colour: "frame" }),
-      { shape: "box", size: [0.9, 0.06, 0.06], at: [0, 1.38, -0.05], on: "chest", colour: "frame" },
-      ...bothEnds({ shape: "tube", radius: 0.014, ends: [[0.26, 1.2, 0.35], [0.26, 1.5, 0.35]], colour: "steel" }),
-    ],
+    view: { yaw: -80, tilt: 6, centre: [0, 1.0, -0.3], width: 3.0, height: 2.6 },
+    equipment: standingCalf(),
     steps: [
       "Stand with the balls of your feet on the platform and your heels hanging off it, with the shoulder pads on your shoulders and your knees straight, but not locked.",
       "Lower your heels as far as they go, until you feel a stretch in your calves.",
@@ -968,19 +922,13 @@ export const LEG_DEMOS = {
       hand: { at: [0.17, 0.68, 0.0], bar: [-1, 0, 0], palm: [0, -1, 0], free: true }, elbow: [0.3, -1, 0],
       foot: { at: [0.12, 0.17, 0.4], turn: 8, pitch: 15 }, knee: [0, 1, 0.3],
     },
-    far: { pelvis: { at: [0, 0.68, -0.3], pitch: 0 }, foot: { at: [0.12, 0.27, 0.4], turn: 8, pitch: -22 } },
+    far: { foot: { at: [0.12, 0.27, 0.4], turn: 8, pitch: -22 } }, // the hips stay on the seat: the knees rise
     lowers: false,
     stance: "seated", rides: true,
     effort: { neck: 0, head: 0 },
     time: { out: 1.2, back: 1.8 },
-    view: { yaw: -80, tilt: 6, centre: [0, 0.6, 0.1], width: 2.0, height: 1.8 },
-    equipment: [
-      { shape: "box", size: [0.5, 0.06, 0.4], at: [0, 0.46, -0.3], colour: "pad" },
-      { shape: "box", size: [0.5, 0.12, 0.3], at: [0, 0.06, 0.45], colour: "frame" },
-      { shape: "box", size: [0.4, 0.14, 0.4], at: [0, 0.75, 0.2], pitch: 0, colour: "pad" },
-      ...both({ shape: "box", size: [0.06, 0.5, 0.06], at: [0.22, 0.5, 0.35], colour: "frame" }),
-      { shape: "box", size: [0.5, 0.05, 1.0], at: [0, 0.025, 0.1], colour: "frame" },
-    ],
+    view: { yaw: -80, tilt: 6, centre: [0, 0.7, -0.1], width: 2.6, height: 2.1 },
+    equipment: seatedCalf(),
     steps: [
       "Sit with the balls of your feet on the platform, your heels hanging off, and the pad on your lower thighs just above your knees.",
       "Lower your heels as far as they go, until you feel a stretch in your calves.",
@@ -999,14 +947,8 @@ export const LEG_DEMOS = {
     stance: "seated",
     effort: { neck: 0, head: 0 },
     time: { out: 1.4, back: 2.0 },
-    view: { yaw: -35, tilt: 14, centre: [0, 0.6, 0.1], width: 2.2, height: 1.9 },
-    equipment: [
-      { shape: "box", size: [0.45, 0.07, 0.9], at: [0, 1.0, -0.4], pitch: 76, colour: "pad" },
-      { shape: "box", size: [0.4, 0.08, 0.5], at: [0, 0.46, -0.05], colour: "pad" },
-      { shape: "box", size: [0.7, 0.05, 1.1], at: [0, 0.025, 0.1], colour: "frame" },
-      ...both({ shape: "box", size: [0.07, 0.14, 0.2], at: [0.3, 0.64, 0.3], on: "feet", colour: "pad" }),
-      ...both({ shape: "box", size: [0.05, 0.4, 0.05], at: [0.22, 0.25, -0.05], colour: "frame" }),
-    ],
+    view: { yaw: -55, tilt: 16, centre: [0, 0.8, 0.45], width: 3.3, height: 2.4 },
+    equipment: hipMachine({ pads: 0.27, footX: 0.14 }),
     steps: [
       "Sit with your back against the pad and your feet on the footrests, with the pads against the outsides of your knees. Hold the handles at your sides.",
       "Push your knees apart as far as is comfortable, squeezing the muscles at the sides of your hips and buttocks.",
@@ -1024,14 +966,8 @@ export const LEG_DEMOS = {
     stance: "seated",
     effort: { neck: 0, head: 0 },
     time: { out: 1.4, back: 2.0 },
-    view: { yaw: -35, tilt: 14, centre: [0, 0.6, 0.1], width: 2.2, height: 1.9 },
-    equipment: [
-      { shape: "box", size: [0.45, 0.07, 0.9], at: [0, 1.0, -0.4], pitch: 76, colour: "pad" },
-      { shape: "box", size: [0.4, 0.08, 0.5], at: [0, 0.46, -0.05], colour: "pad" },
-      { shape: "box", size: [0.7, 0.05, 1.1], at: [0, 0.025, 0.1], colour: "frame" },
-      ...both({ shape: "box", size: [0.07, 0.14, 0.2], at: [-0.1, 0.64, 0.3], on: "feet", colour: "pad" }),
-      ...both({ shape: "box", size: [0.05, 0.4, 0.05], at: [0.22, 0.25, -0.05], colour: "frame" }),
-    ],
+    view: { yaw: -55, tilt: 16, centre: [0, 0.8, 0.45], width: 3.3, height: 2.4 },
+    equipment: hipMachine({ pads: 0.33, footX: 0.5 }),
     steps: [
       "Sit with your back against the pad and set the start so that your legs are comfortably apart, with the pads against the insides of your knees. Hold the handles at your sides.",
       "Squeeze your knees together, working the inner thighs.",

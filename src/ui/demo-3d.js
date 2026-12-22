@@ -338,7 +338,8 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
         place(mesh, carry(x), carry(y), carry(z), add(pose.hand.at, carry(sub(offset, rest.hand.at))));
       });
     } else if (part.on === "feet") { // moves with the feet (the sled of a leg press)
-      movers.push((_, pose, rest) => place(mesh, x, y, z, add(offset, sub(pose.foot.at, rest.foot.at))));
+      // `mirror: true`: it follows the foot on the other side (x < 0), which moves the other way (hip abduction pads)
+      movers.push((_, pose, rest) => { const [dx, dy, dz] = sub(pose.foot.at, rest.foot.at); place(mesh, x, y, z, add(offset, [part.mirror ? -dx : dx, dy, dz])); });
     } else if (part.on === "stack") {
       const { from, held } = demo.equipment.find(({ shape }) => shape === "cable");
       const drawn = held ? (_, bones) => length(sub(heldAt(bones), from)) : ({ hand }) => length(sub([0, hand.at[1], hand.at[2]], from));
