@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.38",
+    date: "2026-12-22",
+    lines: [
+      "Three more 3D demos for the back: Barbell Shrug, Dumbbell Shrug and Rack Pull.",
+    ],
+  },
+  {
     version: "0.37",
     date: "2026-12-22",
     lines: [

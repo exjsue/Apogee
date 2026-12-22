@@ -389,11 +389,87 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
     warning: "Keep a firm grip and use a lighter weight: the dumbbell travels over your face and head. Stop if you feel a pinch in your shoulders.",
   };
 
+  // ---- standing pulls and hinges for the traps and the lower back ----
+  const strapsOnBar = { shape: "straps", colour: "strap" };
+  const barbell = [
+    { shape: "tube", radius: 0.015, length: 2.1, on: "hands", colour: "steel" },
+    ...both({ shape: "tube", radius: 0.22, length: 0.05, at: [0.78, 0, 0], on: "hands", colour: "iron" }),
+    ...both({ shape: "tube", radius: 0.17, length: 0.04, at: [0.83, 0, 0], on: "hands", colour: "iron" }),
+  ];
+  const STAND = { pelvis: { at: [0, 1.015, -0.04], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+    foot: { at: [0.12, 0.105, -0.05], turn: 8 }, knee: [0, 0, 1] };
+  const shrugTime = { out: 1.2, back: 2.0 };
+  const barbellShrug = {
+    rest: { ...STAND, hand: { at: [0.3, 0.86, 0.11], bar: [-1, 0, 0], palm: [0, 0, -1], free: true }, elbow: [0.3, -1, -0.3] },
+    far: { shrug: 26, neck: 1, hand: { at: [0.3, 0.945, 0.11], bar: [-1, 0, 0], palm: [0, 0, -1] } },
+    stance: "standing", rides: true,
+    effort: { pelvis: { at: [0, 0.004, 0.006], pitch: 0 }, neck: -1, head: 1, shrug: 3 },
+    time: shrugTime,
+    view: { yaw: -35, tilt: 8, centre: [0, 1.05, 0.05], width: 2.3, height: 2.4 },
+    equipment: [...barbell, strapsOnBar],
+    steps: [
+      "Stand with your feet about hip width apart, holding the bar in front of your thighs with your arms straight and your hands just outside your legs.",
+      "Stand tall, with your head level and your ribs down.",
+      "Lift your shoulders straight up towards your ears, as high as you can, and pause for a moment.",
+      "Keep your arms straight and your elbows still: the movement comes from your shoulders, not from bending your arms.",
+      "Lower your shoulders slowly all the way down, until you feel a stretch along the top of your shoulders.",
+      "Don't roll your shoulders. Lifting straps, as shown, are optional: use them if your grip gives out before your traps do.",
+    ],
+  };
+  const dumbbellShrug = {
+    rest: { ...STAND, hand: { at: [0.33, 0.85, -0.01], bar: [0, 0, 1], palm: [-1, 0, 0] }, elbow: [0.3, -1, -0.2] },
+    far: { shrug: 26, neck: 1, hand: { at: [0.33, 0.935, -0.01], bar: [0, 0, 1], palm: [-1, 0, 0] } },
+    stance: "standing", rides: true,
+    effort: { pelvis: { at: [0, 0.004, 0.006], pitch: 0 }, neck: -1, head: 1, shrug: 3 },
+    time: shrugTime,
+    view: { yaw: -35, tilt: 8, centre: [0, 1.05, 0.05], width: 1.9, height: 2.4 },
+    equipment: [...dumbbell, strapsOnBar],
+    steps: [
+      "Stand with your feet about hip width apart and a dumbbell in each hand at your sides, palms facing your legs.",
+      "Stand tall, with your head level and your ribs down.",
+      "Lift your shoulders straight up towards your ears, as high as you can, and pause for a moment.",
+      "Keep your arms straight and your elbows still: the movement comes from your shoulders, not from bending your arms.",
+      "Lower your shoulders slowly all the way down, until you feel a stretch along the top of your shoulders.",
+      "Don't roll your shoulders. Lifting straps, as shown, are optional: use them if your grip gives out before your traps do.",
+    ],
+  };
+
+  // ---- rack pull: the deadlift from pins at the knees, so the hips do the work from a shorter range ----
+  const rackPull = {
+    rest: { ...STAND, hand: { at: [0.3, 0.86, 0.11], bar: [-1, 0, 0], palm: [0, 0, -1], free: true }, elbow: [0.3, -1, -0.3] },
+    far: { pelvis: { at: [0, 0.97, -0.25], pitch: 55 }, neck: -10, head: -6, spine: 1, hand: { at: [0.3, 0.57, 0.09], bar: [-1, 0, 0], palm: [0, 0, -1] }, knee: [0, 0, 1] },
+    via: [0, 0.04, 0],
+    lowers: true,
+    stance: "standing", rides: true,
+    effort: { pelvis: { at: [0, 0.004, 0.012], pitch: 3 }, spine: 2, chest: 3, neck: -4, head: -3, shrug: 2 },
+    time: { out: 1.8, back: 1.6 },
+    view: { yaw: -112, tilt: 8, centre: [0, 0.95, 0], width: 2.2, height: 2.3 },
+    equipment: [
+      ...barbell, strapsOnBar,
+      ...both({ shape: "box", size: [0.06, 0.55, 0.06], at: [0.6, 0.27, 0.09], colour: "frame" }),
+      ...both({ shape: "box", size: [0.06, 0.06, 0.24], at: [0.6, 0.52, 0.13], colour: "frame" }),
+      ...both({ shape: "box", size: [0.16, 0.04, 0.5], at: [0.6, 0.02, 0.1], colour: "frame" }),
+    ],
+    strapsRecommended: true,
+    steps: [
+      "Set the pins of a power rack so that the bar sits just below your knees. Stand with the bar over the middle of your feet, your feet about hip width apart.",
+      "Bend at your hips and knees and take the bar a little wider than your legs. Pull your chest up, keep your back flat, and take the slack out of the bar.",
+      "Push your feet into the floor and stand up, keeping the bar close to your legs. Your hips and shoulders rise together.",
+      "Squeeze your buttocks at the top and stand tall. Don't lean back.",
+      "Lower the bar under control, back to the pins, with your back still flat.",
+      "Lifting straps, as shown, are recommended here, because your grip usually gives out before your back does. You can do it without them.",
+    ],
+    warning: "Keep your back flat and stop before it rounds. Start light: the bar is higher than for a deadlift, so you can lift more than you can control.",
+  };
+
   return {
     Dumbbell_Floor_Press: floorDumbbell,
     Floor_Press: floorBarbell,
     Smith_Machine_Bench_Press: smithFlat,
     Dumbbell_Flyes: dumbbellFly,
+    Barbell_Shrug: barbellShrug,
+    Dumbbell_Shrug: dumbbellShrug,
+    Rack_Pulls: rackPull,
     Butterfly: machineFly,
     "apogee-pec-deck-forearm-pads": pecDeck,
     "Bent-Arm_Dumbbell_Pullover": dumbbellPullover,
