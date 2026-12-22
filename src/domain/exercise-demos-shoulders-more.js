@@ -8,6 +8,7 @@
 // the elbows at about shoulder height.
 
 import { flyColumn } from "./machines-upper.js";
+import { plateShoulderPress, selectShoulderPress, lateralRaiseMachine } from "./machines-overhead.js";
 import { solvePose, add, sub, scale, unit } from "./body-rig.js";
 
 // The shoulder for a body pose (the trunk only: the hand and foot lines are dummies).
@@ -505,37 +506,26 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
   demos["apogee-band-internal-rotation"] = rotate({ inward: true, equipment: bandAnchor(1), steps: rotSteps({ inward: true, what: "a band anchored to a door or post" }) });
 
 
-  // ---- machine presses: the handles swing about a pivot above and behind the head ----
-  // Plate-loaded (Hammer Strength Iso-Lateral Shoulder Press, matched to the maker's photos: the back pad is reclined about
-  // 40 degrees, the levers hang from above and behind the head, the plates are on horns at the sides) and selectorized
-  // (an upright pad, estimated: no photo of it was found).
-  const machinePress = ({ lean, pivot, grip = "upright", handX = 0.3, one, plates, steps, bar }) => {
-    const body = { pelvis: { at: [0, 0.6, -0.04 - 0.0], pitch: -lean }, spine: 0, chest: -1, neck: lean / 6, head: 1, shrug: 0, protract: -4, foot: { at: [0.17, 0.105, 0.4], turn: 10 }, knee: [0.15, 1, 0.4] };
-    const sh = shoulderOf(body), R0 = [sh[1] + 0.08, sh[2] + 0.2];
-    const radius = Math.hypot(pivot[0] - R0[0], pivot[1] - R0[1]), angle = Math.atan2(R0[1] - pivot[1], R0[0] - pivot[0]);
-    let turned = angle; // swings forward and up, until the arms are almost straight
-    while (Math.hypot(pivot[0] + radius * Math.cos(turned) - sh[1], pivot[1] + radius * Math.sin(turned) - sh[2]) < 0.6 && turned > angle - 1.2) turned -= 0.01;
-    const far = [pivot[0] + radius * Math.cos(turned), pivot[1] + radius * Math.sin(turned)];
-    const rest = { at: [handX, R0[0], R0[1]], bar: grip === "upright" ? [0, 0, 1] : [-1, 0, 0], palm: grip === "upright" ? [-1, 0, 0] : [0, 0.2, 1] };
-    const topHand = { ...rest, at: [handX - 0.02, far[0], far[1]] };
-    const tilt = lean * Math.PI / 180;
+  // ---- machine presses: the hands go from beside the head to straight above the shoulders, on a circle about the machine's
+  // pivot. Drawn after the makers' photos (machines-overhead.js): the plate-loaded Iso-Lateral Shoulder Press, reclined, its
+  // arms hung from in front and above; the selectorized press, nearly upright, its arms reaching forward from behind. ----
+  const machinePress = ({ lean, plate, one, steps }) => {
+    const body = { pelvis: { at: [0, 0.6, -0.04], pitch: -lean }, spine: 0, chest: -1, neck: lean / 6, head: 1, shrug: 0, protract: -4, foot: { at: [0.17, 0.105, 0.4], turn: 10 }, knee: [0.15, 1, 0.4] };
+    const sh = shoulderOf(body), start = [sh[1] + 0.12, sh[2] + 0.19], top = [sh[1] + 0.6, sh[2] + 0.04];
+    // the pivot is as far from the start as from the top: in front and above, or behind at about the height of the start
+    const k = plate ? 1.6 : -1.25, pivot = [(start[0] + top[0]) / 2 - k * (top[1] - start[1]), (start[1] + top[1]) / 2 + k * (top[0] - start[0])];
+    const radius = Math.hypot(start[0] - pivot[0], start[1] - pivot[1]), high = [pivot[0] + radius * Math.cos(Math.atan2(top[1] - pivot[1], top[0] - pivot[0])), pivot[1] + radius * Math.sin(Math.atan2(top[1] - pivot[1], top[0] - pivot[0]))];
+    const handX = 0.33, rest = { at: [handX, start[0], start[1]], bar: [0, 0, 1], palm: [-1, 0, 0] };
     return {
-      rest: { ...body, hand: { ...rest, free: true }, upright: 1, elbow: [0.8, -0.5, 0.5],
-        ...(one ? { other: { hand: { at: [0.3, 0.9, 0.2], bar: [1, 0, 0], palm: [0, 0, 1] }, elbow: [0.3, -1, -0.2], grip: 0.5 } } : {}) },
-      far: { shrug: 14, hand: topHand, elbow: [1, -0.3, 0.3] },
+      rest: { ...body, hand: { ...rest, free: true }, upright: 1, elbow: [0.8, -0.5, 0.4],
+        ...(one ? { other: { hand: { ...rest }, elbow: [0.8, -0.5, 0.4] } } : {}) },
+      far: { shrug: 14, hand: { ...rest, at: [handX, high[0], high[1]] }, elbow: [1, 0, 0.3] },
       arc: { hand: [handX, pivot[0], pivot[1]] },
       stance: "seated",
       effort: { chest: -1, neck: 1, head: 1, shrug: 4 },
       time: { out: 1.8, back: 1.5 },
-      view: { yaw: -50, tilt: 10, centre: [0, 1.0, 0.0], width: 2.4, height: 2.7 },
-      equipment: [
-        ...levers({ pivot, hand: [handX, R0[0], R0[1]], grip, plates }),
-        { shape: "box", size: [0.36, 0.07, 0.36], at: [0, 0.455, -0.03], colour: "pad" },
-        { shape: "box", size: [0.07, 0.42, 0.07], at: [0, 0.21, -0.03], colour: "frame" },
-        { shape: "box", size: [0.34, 0.8, 0.08], at: [0, 0.6 + 0.4 * Math.cos(tilt) + 0.12, -0.04 - 0.4 * Math.sin(tilt) - 0.12 * 0], pitch: -lean, colour: "pad" },
-        { shape: "box", size: [0.07, 0.05, 1.0], at: [0, 0.025, -0.1], colour: "frame" },
-        { shape: "box", size: [0.9, 0.05, 0.07], at: [0, 0.025, -0.45], colour: "frame" },
-      ],
+      view: { yaw: -50, tilt: 10, centre: [0, 1.05, -0.15], width: 2.4, height: 2.7 },
+      equipment: plate ? plateShoulderPress({ lean, pivot, hand: rest.at }) : selectShoulderPress({ lean, pivot, hand: rest.at, one }),
       steps,
     };
   };
@@ -546,12 +536,12 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
     "Lower them slowly until your hands are by your shoulders again. Don't let your shoulders roll forward or your lower back arch off the pad.",
     plate ? "Load the same plates on both horns, so that the machine doesn't pull you to one side." : "Machines differ a little in the angle of the pad and the handles: follow the path that yours gives you.",
   ];
-  demos.Leverage_Shoulder_Press = machinePress({ lean: 38, pivot: [2.15, -0.55], plates: [-0.3, -0.35], steps: machineSteps({ plate: true }) });
-  demos["apogee-plate-loaded-shoulder-press-neutral-grip"] = machinePress({ lean: 38, pivot: [2.15, -0.55], plates: [-0.3, -0.35], steps: machineSteps({ plate: true }) });
-  demos["apogee-iso-lateral-shoulder-press"] = machinePress({ lean: 38, pivot: [2.15, -0.55], plates: [-0.3, -0.35], steps: machineSteps({ plate: true }) });
-  demos.Machine_Shoulder_Military_Press = machinePress({ lean: 8, pivot: [1.9, -0.5], plates: [-0.3, -0.3], steps: machineSteps({}) });
-  demos["apogee-machine-shoulder-press-neutral-grip"] = machinePress({ lean: 8, pivot: [1.9, -0.5], plates: [-0.3, -0.3], steps: machineSteps({}) });
-  demos["apogee-one-arm-machine-shoulder-press"] = machinePress({ lean: 8, pivot: [1.9, -0.5], plates: [-0.3, -0.3], one: true, steps: machineSteps({ one: true }) });
+  demos.Leverage_Shoulder_Press = machinePress({ lean: 32, plate: true, steps: machineSteps({ plate: true }) });
+  demos["apogee-plate-loaded-shoulder-press-neutral-grip"] = machinePress({ lean: 32, plate: true, steps: machineSteps({ plate: true }) });
+  demos["apogee-iso-lateral-shoulder-press"] = machinePress({ lean: 32, plate: true, steps: machineSteps({ plate: true }) });
+  demos.Machine_Shoulder_Military_Press = machinePress({ lean: 10, steps: machineSteps({}) });
+  demos["apogee-machine-shoulder-press-neutral-grip"] = machinePress({ lean: 10, steps: machineSteps({}) });
+  demos["apogee-one-arm-machine-shoulder-press"] = machinePress({ lean: 10, one: true, steps: machineSteps({ one: true }) });
 
 
   // ---- rear delt row: seated at a cable, the rope pulled to the upper chest with the elbows out wide ----
@@ -610,10 +600,13 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
       "Squeeze your shoulder blades together lightly, without shrugging, then let the handles come back slowly.", "Keep your chest on the pad and use a light weight."] });
   demos.Reverse_Machine_Flyes = rearMachine(false);
   demos["apogee-one-arm-machine-rear-delt-fly"] = rearMachine(true);
-  demos["apogee-machine-lateral-raise"] = raise({ ...lat, seated: true, equipment: [{ shape: "tube", radius: 0.045, ends: [[0, 0.02, 0.02], [0, 0.17, 0.02]], on: "hand", colour: "pad" }, ...pecSeat.slice(0, 2)],
-    grip: { bar: [0, 0, 1], palm: [-1, 0, 0] }, farGrip: { bar: [-0.2, 0, 1], palm: [0, -1, 0] },
+  // the elbows stay bent at 90 degrees with the forearms forward, so the hands swing about a line in front of the shoulders
+  const [LX, LY, LZ] = SHOULDER.seated, BICEPS = 0.33, FOREARM = 0.3;
+  demos["apogee-machine-lateral-raise"] = raise({ seated: true, equipment: [],
+    from: { rel: [0.04, -BICEPS, FOREARM] }, to: { rel: [BICEPS + 0.03, 0, FOREARM] }, arc: [LX, LY, LZ + FOREARM], elbow: [0.2, -0.3, -1], farElbow: [1, -0.1, -0.4],
+    grip: { bar: [0, 1, 0], palm: [-1, 0, 0] }, farGrip: { bar: [1, 0, 0], palm: [0, -1, 0] },
     steps: ["Sit upright with your back against the pad and your feet flat on the floor. Set the seat so that your shoulders are level with the machine's turning point.",
-      "Rest your forearms against the pads with your elbows bent about 90 degrees, and let your arms hang at your sides.",
+      "Rest your forearms against the pads with your elbows bent about 90 degrees, and let your upper arms hang at your sides.",
       "Raise your elbows out to the sides until your upper arms are level with your shoulders. Don't shrug.", "Lower them slowly until your arms are at your sides again.", "The machine takes the balance away, so your side delts do all the work."] });
 
   // ---- landmine presses: one end of a bar is held in a holder (or a corner) at the floor in front of you, the other end is at your shoulder and goes up and forward ----
@@ -786,11 +779,14 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
   demos["apogee-kettlebell-lateral-raise"] = raise({ ...lat, equipment: oneHand(KETTLEBELL), other: oneArm(false), steps: lateralSteps({ one: true }).map((x, i) => i === 0 ? "Stand tall with a kettlebell in one hand at your side, held by the handle with your palm facing in, with a slight bend in your elbow." : x) });
   demos["apogee-plate-lateral-raise"] = raise({ ...lat, equipment: oneHand([{ shape: "tube", radius: 0.2, ends: [[-0.015, -0.2, 0], [0.015, -0.2, 0]], on: "hand", colour: "iron" }, { shape: "tube", radius: 0.014, length: 0.1, on: "hand", colour: "steel" }]), other: oneArm(false),
     steps: lateralSteps({ one: true }).map((x, i) => i === 0 ? "Stand tall with a weight plate in one hand at your side, held by its edge between your fingers and thumb, palm facing in, with a slight bend in your elbow." : x) });
+  // its own seat, not the plain one that a seated raise gets
+  demos["apogee-machine-lateral-raise"].equipment = lateralRaiseMachine({ shoulder: SHOULDER.seated });
   demos["apogee-one-arm-machine-lateral-raise"] = (() => {
     const d = demos["apogee-machine-lateral-raise"];
-    return { ...d, rest: { ...d.rest, other: oneArm(true).rest }, far: { ...d.far, other: oneArm(true).far }, equipment: d.equipment.map((p) => p.on === "hand" ? { ...p, only: "l" } : p),
+    const resting = { hand: { ...d.rest.hand, free: undefined }, elbow: d.rest.elbow };
+    return { ...d, rest: { ...d.rest, other: resting }, far: { ...d.far, other: resting }, equipment: lateralRaiseMachine({ shoulder: SHOULDER.seated, one: true }),
       steps: ["Sit upright with your back against the pad and your feet flat on the floor. Set the seat so that your shoulder is level with the machine's turning point.",
-        "Rest one forearm against the pad with your elbow bent about 90 degrees and let your arm hang at your side. Your other arm stays still.",
+        "Rest one arm against the pad with your elbow bent about 90 degrees and let your upper arm hang at your side. Your other arm stays still.",
         "Raise your elbow out to the side until your upper arm is level with your shoulder. Don't shrug.", "Lower it slowly until your arm is at your side again, then change sides.", "The machine takes the balance away, so your side delt does the work."] };
   })();
   demos["Alternating_Deltoid_Raise"] = (() => {

@@ -5,6 +5,7 @@
 // Hypertrophy Evidence Reference, "Exercise form". Rules for what a demo is: exercise-demos.js.
 
 import { ASSISTED_DIP, DIP_BARS, STRAIGHT_BAR_DIP, TRICEPS_DIP } from "./exercise-demos-dips.js";
+import { pulloverMachine } from "./machines-overhead.js";
 import { selectPress, selectPressOneArm, pressPads, pressCage, inclinePressPads, flyColumn } from "./machines-upper.js";
 
 export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRails, levers, tower }) {
@@ -1481,11 +1482,7 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
     lowers: false,
     time: { out: 1.8, back: 2.0 },
     view: { yaw: -80, tilt: 8, centre: [0, 1.05, -0.1], width: 2.6, height: 2.5 },
-    equipment: [
-      ...levers({ pivot: [1.09, -0.12], hand: [0.4, 1.598, 0.236], grip: "level", plates: [0.2, -0.4] }),
-      ...pressSeat,
-      ...both({ shape: "box", size: [0.07, 1.1, 0.07], at: [0.6, 0.55, -0.12], colour: "frame" }),
-    ],
+    equipment: pulloverMachine({ pivot: [1.09, -0.12], hand: [0.4, 1.598, 0.236] }),
     steps: [
       "Adjust the seat so your shoulders are level with the machine's pivot, and sit back against the pad. Load the plates on the pegs of the lever.",
       "Reach up and forward and hold the handles with your arms only slightly bent, pointing overhead.",

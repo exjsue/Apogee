@@ -1,4 +1,5 @@
 import { isoRowFrame, selectRowFrame } from "./machines-rows.js";
+import { frontPulldown, widePulldown, shrugMachine } from "./machines-overhead.js";
 // Demos for the rest of the back exercises: variations of pull-ups, pulldowns, shrugs, back extensions and rows (John's batch,
 // 2026-12-22). Each one is a parent demo (exercise-demos.js, exercise-demos-torso.js) with what defines the variation changed:
 // the grip width and direction, the handle, the bench, the load. exercise-demos.js hands in the demos built so far (`base`) and
@@ -517,22 +518,19 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
     ],
   });
 
-  // ---- lever pulldown machines: two arms that swing down from behind the head. Laid out after the maker's photo of the Hammer
-  // Strength Iso-Lateral Front Pulldown (arms pivot at the rear columns, handles above and in front of the head); the
-  // selectorized and plate-loaded versions of other makers are the same general shape, not matched to a photo. ----
-  const MACHINE_PIVOT = [1.6, -0.3];
-  const pulldownMachine = ({ x, y = 1.855, palm, grip = "level", steps, restElbow = [1, -0.4, 0.4], farElbow = [0.5, -1, 0.1], upright = 1 }) => {
-    const reach = Math.hypot(y - MACHINE_PIVOT[0], 0.17 - MACHINE_PIVOT[1]);
-    const farZ = MACHINE_PIVOT[1] + Math.sqrt(reach * reach - (1.335 - MACHINE_PIVOT[0]) ** 2);
+  // ---- lever pulldown machines, drawn after the makers' photos (machines-overhead.js): the front pulldown's arms hang from
+  // a frame behind the back (plate-loaded, or selectorized with its stack); on the wide pulldown the user faces the frame and
+  // the long arms run from low in front. ----
+  const pulldownMachine = ({ x, y = 1.855, palm, steps, restElbow = [1, -0.4, 0.4], farElbow = [0.5, -1, 0.1], upright = 1, wide = false, stack = false }) => {
+    const pivot = wide ? [1.5, 1.0] : [1.6, -0.3];
+    const reach = Math.hypot(y - pivot[0], 0.17 - pivot[1]);
+    const farZ = pivot[1] + (wide ? -1 : 1) * Math.sqrt(reach * reach - (1.335 - pivot[0]) ** 2);
     return vary(PD, {
       rest: { hand: { at: [x, y, 0.17], palm }, upright, elbow: restElbow },
       far: { hand: { at: [x, 1.335, farZ], palm }, elbow: farElbow },
-      arc: { hand: [x, ...MACHINE_PIVOT] },
+      arc: { hand: [x, ...pivot] },
       equipment: () => [
-        ...levers({ pivot: MACHINE_PIVOT, hand: [x, y, 0.17], grip, plates: [-0.1, -0.5] }),
-        ...PD.equipment.slice(5, 11),
-        ...both({ shape: "box", size: [0.06, 1.65, 0.08], at: [0.46, 0.83, -0.3], colour: "frame" }),
-        ...both({ shape: "box", size: [0.06, 0.05, 1.6], at: [0.46, 0.025, -0.1], colour: "frame" }),
+        ...(wide ? widePulldown({ pivot, hand: [x, y, 0.17] }) : frontPulldown({ pivot, hand: [x, y, 0.17], stack })),
         { shape: "straps", colour: "strap" },
       ],
       steps,
@@ -546,10 +544,10 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
     "Let the handles rise slowly until your arms are straight and you feel the stretch along your sides.",
     STRAPS_RECOMMENDED,
   ];
-  demos["apogee-machine-lat-pulldown"] = pulldownMachine({ x: 0.42, palm: [0, 0.1, 1], steps: machineSteps("a little wider than your shoulders, palms facing away", "and slightly back, close to your sides") });
-  demos["apogee-iso-lateral-wide-pulldown"] = pulldownMachine({ x: 0.5, y: 1.78, palm: [0, 0.1, 1], farElbow: [0.7, -1, 0.1], steps: machineSteps("wider than your shoulders, palms facing away", "and slightly back, out to your sides") });
+  demos["apogee-machine-lat-pulldown"] = pulldownMachine({ stack: true, x: 0.42, palm: [0, 0.1, 1], steps: machineSteps("a little wider than your shoulders, palms facing away", "and slightly back, close to your sides") });
+  demos["apogee-iso-lateral-wide-pulldown"] = pulldownMachine({ wide: true, x: 0.5, y: 1.78, palm: [0, 0.1, 1], farElbow: [0.7, -1, 0.1], steps: machineSteps("wider than your shoulders, palms facing away", "and slightly back, out to your sides") });
   demos["apogee-machine-lat-pulldown-underhand"] = pulldownMachine({
-    x: 0.23, palm: [0, -0.1, -1], restElbow: [0.6, -0.5, 0.5], farElbow: [0.2, -1, 0.3],
+    stack: true, x: 0.23, palm: [0, -0.1, -1], restElbow: [0.6, -0.5, 0.5], farElbow: [0.2, -1, 0.3],
     steps: machineSteps("about shoulder width apart, palms facing you", "towards your sides, close to your body"),
   });
   demos["apogee-iso-lateral-lat-pulldown"] = pulldownMachine({
@@ -636,24 +634,20 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
     ],
   };
 
-  // ---- plate-loaded shrug machine: two levers pivot far in front of the hands, so the hands go almost straight up ----
-  const SHRUG_PIVOT = [0.85, 1.0];
-  const shrugFar = SHRUG_PIVOT[1] - Math.sqrt(1 - 0.085 * 0.085);
+  // ---- plate-loaded shrug machine (machines-overhead.js): the arms turn on hubs behind, so the hands go almost straight up ----
+  const SHRUG_PIVOT = [0.62, -0.75];
+  const shrugFar = SHRUG_PIVOT[1] + Math.sqrt(Math.hypot(0.23, 0.75) ** 2 - 0.315 ** 2);
   demos.Leverage_Shrug = vary(DS, {
     rest: { hand: { at: [0.33, 0.85, 0.0] } },
     far: { hand: { at: [0.33, 0.935, shrugFar] } },
     arc: { hand: [0.33, ...SHRUG_PIVOT] },
     rides: undefined,
     equipment: () => [
-      ...levers({ pivot: SHRUG_PIVOT, hand: [0.33, 0.85, 0.0], grip: "upright", plates: [-0.1, 0.3] }),
-      { shape: "box", size: [0.9, 0.05, 0.4], at: [0, 0.025, 0.0], colour: "frame" },
-      { shape: "box", size: [0.5, 0.05, 1.3], at: [0.5, 0.025, 0.5], colour: "frame" },
-      { shape: "box", size: [0.5, 0.05, 1.3], at: [-0.5, 0.025, 0.5], colour: "frame" },
-      ...both({ shape: "box", size: [0.06, 0.9, 0.08], at: [0.5, 0.45, 1.0], colour: "frame" }),
+      ...shrugMachine({ pivot: SHRUG_PIVOT, hand: [0.33, 0.85, 0.0] }),
       { shape: "straps", colour: "strap" },
     ],
     steps: shrugSteps("Stand between the two levers of the machine, with your feet about hip width apart, holding one handle in each hand at your sides, palms facing in.", [
-      "The levers swing in an arc, so the handles move a little forward as they rise. Let them. " + SHRUG_NOTE,
+      "The levers swing in an arc, so the handles move a little back as they rise. Let them. " + SHRUG_NOTE,
     ]),
   });
 
