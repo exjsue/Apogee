@@ -307,7 +307,11 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
       z = cross(x, y);
     }
     if (part.on === undefined && part.shape !== "cable") place(mesh, x, y, z, offset); // a cable or band always follows the body
-    else if (part.on === "upperarm") { // a machine's pad against an upper arm, and the bar (`cable`) that carries it
+    else if (part.hangs !== undefined) { // a plate on a dip belt: it hangs straight down from the point `hangs` of the hips, however they lean
+      movers.push(({ pelvis }) => place(mesh, x, y, z, add(add(rotate(pelvis.turn, sub(part.hangs, pelvis.from)), pelvis.to), sub(offset, part.hangs))));
+    } else if (part.on === "knees") { // a kneeling pad: stays level under them; `at` is measured from the middle between them
+      movers.push((bones) => place(mesh, x, y, z, add(scale(add(bones["shin.l"].to, bones["shin.r"].to), 0.5), offset)));
+    } else if (part.on === "upperarm") { // a machine's pad against an upper arm, and the bar (`cable`) that carries it
       const bone = part.side === -1 ? "r" : "l";
       const follow = (bones) => {
         const { at, way, out } = onUpperArm(part, bones[`armSwing.${bone}`].to, bones[`foreSwing.${bone}`].to);

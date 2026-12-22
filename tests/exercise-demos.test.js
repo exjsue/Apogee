@@ -543,6 +543,22 @@ test("demos: overhead triceps extensions keep the elbows outside the shoulders a
   }
 });
 
+// John, 2026-12-22: the dip rode straight down and up like a lift; a real one tips forward on the way down, shoulders ahead of the hands.
+test("demos: dips tip forward on the way down, and the chest dip leans further with wider elbows than the triceps dip", () => {
+  const at = (id, k) => {
+    const { bones } = solvePose(demoPose(DEMOS[id], k)), up = rotate(bones.chest.turn, [0, 1, 0]), shoulder = bones["armSwing.l"].to, arm = sub(bones["foreSwing.l"].to, shoulder);
+    return { lean: Math.atan2(up[2], up[1]) * 180 / Math.PI, ahead: shoulder[2] - bones["hand.l"].to[2], out: Math.atan2(arm[0], -arm[2]) * 180 / Math.PI, level: Math.asin(arm[1] / length(arm)) * 180 / Math.PI };
+  };
+  for (const id of ["Dips_-_Triceps_Version", "Parallel_Bar_Dip", "apogee-weighted-dip", "apogee-straight-bar-dip", "Ring_Dips", "apogee-assisted-dip", "Dips_-_Chest_Version"]) {
+    const [top, bottom] = [at(id, 0), at(id, 1)];
+    assert.ok(bottom.lean - top.lean > 15, `${id}: leans only ${(bottom.lean - top.lean).toFixed(0)} degrees further at the bottom`);
+    assert.ok(bottom.ahead > top.ahead + 0.08, `${id}: the shoulders do not move ahead of the hands`);
+    assert.ok(Math.abs(bottom.level) < 15, `${id}: the upper arms end ${bottom.level.toFixed(0)} degrees from level`);
+  }
+  const [triceps, chest] = ["Dips_-_Triceps_Version", "Dips_-_Chest_Version"].map((id) => at(id, 1));
+  assert.ok(triceps.out < 30 && chest.out > triceps.out + 15 && chest.lean > triceps.lean + 10, `elbows ${triceps.out.toFixed(0)} and ${chest.out.toFixed(0)}, lean ${triceps.lean.toFixed(0)} and ${chest.lean.toFixed(0)}`);
+});
+
 test("demos: a movement with poses on the way passes them: the muscle-up goes over the bar and the Jefferson curl starts at the neck", () => {
   const over = DEMOS.Muscle_Up, bar = over.rest.hand.at[1];
   for (let i = 0; i <= STEPS; i++) assert.ok(length(sub(demoPose(over, i / STEPS).hand.at, over.rest.hand.at)) < 1e-9, "the hands leave the bar");

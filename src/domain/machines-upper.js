@@ -172,17 +172,17 @@ export function dipMachine({ pivot: [y, z] = [0.62, 0.95], stack = false } = {})
 }
 
 // Assisted dip and chin: two tall uprights with the weight stack between them, a top beam, two step plates, and the kneeling
-// pad on its arm, which rides with the knees. `pad` [y, z]: the pad; `top`: the height of the top beam; `dip`: the dip
+// pad on its arm. `pad` [y, z]: the pad, which moves with what `on` names (`knees`: measured from between them); `top`: the height of the top beam; `dip`: the dip
 // handles' height, if it has them.
-export function assistTower({ pad: [py, pz], top = 2.3, dip } = {}) {
+export function assistTower({ pad: [py, pz], top = 2.3, dip, on = "pelvis" } = {}) {
   const x = 0.3, back = -0.92;
   return [
     ...pair(bar(0.042, [x, 0.05, back], [x, top, back])),
     bar(0.042, [-x, top, back], [x, top, back]),
     ...weightStack({ at: [0, back], width: 0.34, depth: 0.2, height: 1.1 }),
     ...pair(bar(0.012, [0.07, 1.1, back], [0.07, top, back], "steel")),
-    cushion([0.34, 0.07, 0.36], [0, py, pz], { on: "pelvis", round: 0.033, role: "pad" }),
-    { shape: "box", size: [0.09, 0.06, 0.62], at: [0, py - 0.065, (pz + back) / 2], on: "pelvis", round: 0.02, colour: "shell" },
+    cushion([0.34, 0.07, 0.36], [0, py, pz], { on, round: 0.033, role: "pad" }),
+    { shape: "box", size: [0.09, 0.06, 0.62], at: [0, py - 0.065, (pz + back) / 2], on, round: 0.02, colour: "shell" },
     ...pair(bar(0.042, [x, 0.05, back], [x + 0.12, 0.05, 0.3])),
     ...pair(bar(0.032, [x + 0.12, 0.05, 0.1], [x + 0.12, 0.34, 0.1])),
     ...pair({ shape: "box", size: [0.2, 0.035, 0.16], at: [x + 0.13, 0.36, 0.1], round: 0.014, colour: "trim" }),
@@ -232,7 +232,7 @@ export function redrawnMachines(demos) {
   redraw("apogee-plate-loaded-seated-dip", (demo) => [...levered(demo), ...hubs(demo), ...dipMachine()]);
 
   // assisted dip and chin: the pad rides with the knees; the dip handles and the chin bar are the demo's own
-  redraw("apogee-assisted-dip", (demo) => [...demo.equipment.filter((part) => part.colour === "steel"), ...assistTower({ pad: [0.467, 0.12], top: 1.9, dip: 1.15 })]);
+  redraw("apogee-assisted-dip", (demo) => [...demo.equipment.filter((part) => part.colour === "steel"), ...assistTower({ pad: [-0.1, -0.12], on: "knees", top: 1.9, dip: 1.15 })]);
   redraw("apogee-assisted-chin-up-machine", (demo) => {
     const own = demo.equipment.filter((part) => part.shape === "straps" || part.colour === "steel");
     const rail = own.find((part) => part.shape === "tube"), [, y, z] = rail.at ?? rail.ends[0];

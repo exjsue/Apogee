@@ -15,6 +15,8 @@
 // must name it for `far` to change it.
 // `through: [[at, pose], ...]`: poses that the movement passes on the way, `at` 0 to 1 of it, for what is not one sweep from
 // rest to far (a muscle-up, a spine that rolls down from the neck). What such a pose does not name is where it would be without it.
+// `flow: { pelvis }`: the hips tip on a spring, like the trunk above them, `pelvis` seconds after the movement, instead of exactly with it.
+// Only for a body that hangs free (the dips); its feet then point as `foot.pitch` says.
 // `twist` (body-rig.js) in rest and far turns or bends the trunk to the side; both must name the same parts.
 // `alternates: true`: rest and far are the two sides of the same movement (a Russian twist), so both ways are the work.
 // `hold`: seconds stopped at the far end instead of the usual quarter second, for a stretch that is held (src/domain/exercise-demos-stretch.js).
@@ -27,7 +29,8 @@
 // between them, x along the line from hand to hand), "chest", "head" or "pelvis" (moves with that part, placed at rest), "stack" (rises as the hands draw the cable out) or
 // "lever" (placed at rest, turns about `pivot`, [y, z], as far as the hands go round it: their path must be an `arc` about
 // that same point; with `by: "foot"` as far as the feet go round it, and `arc: { foot }` for their path) or "feet" (moves
-// with the feet, as the sled of a leg press does). Nothing named: it stands still. { shape: "straps" } is a pair of lifting straps, on the wrists and
+// with the feet, as the sled of a leg press does) or "knees" (a kneeling pad, level, `at` measured from between them). A part on the
+// "pelvis" with `hangs: [x, y, z]` hangs straight down from that point of the hips (a plate on a dip belt). Nothing named: it stands still. { shape: "straps" } is a pair of lifting straps, on the wrists and
 // round the bar: John wants them on the back exercises that are held by a bar or handle. What is in the hands, straps too,
 // can be for one hand alone: `only: "l"` or "r".
 //

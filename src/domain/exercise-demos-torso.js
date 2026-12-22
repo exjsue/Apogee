@@ -2,6 +2,7 @@
 // clash. exercise-demos.js passes in its building blocks and adds what this returns to DEMOS. The form of each one is
 // researched first: Hypertrophy Evidence Reference, "Exercise form". Rules for what a demo is: exercise-demos.js.
 
+import { CHEST_DIP, DIP_BARS } from "./exercise-demos-dips.js";
 import { pulloverMachine } from "./machines-overhead.js";
 import { selectPress, pressPads, pressCage, flyColumn } from "./machines-upper.js";
 
@@ -189,28 +190,13 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
 
   // ---- chest dip: parallel bars, the body leaning forward, the elbows a little out ----
   const dip = {
-    rest: {
-      pelvis: { at: [0, 1.405, -0.22], pitch: 28 }, spine: 0, chest: 0, neck: -6, head: -3, shrug: -2, protract: 4,
-      hand: { at: [0.3, 1.15, 0], bar: [0, 0, 1], palm: [-1, 0, 0] }, elbow: [0.9, 0.2, -1],
-      foot: { at: [0.12, 0.6, -0.5], turn: 8 }, knee: [0.1, 0, 1],
-    },
-    far: { pelvis: { at: [0, 1.14, -0.19], pitch: 36 }, protract: -2, neck: -8, elbow: [1, 0.3, -1] },
-    lowers: true,
-    stance: "hanging",
-    effort: { pelvis: { at: [0, 0, 0.02], pitch: -2 }, spine: -2, chest: -2, neck: 1, head: 3 },
-    time: { out: 1.9, back: 1.3 },
-    view: { yaw: -70, tilt: 8, centre: [0, 1.05, -0.1], width: 2.2, height: 2.6 },
-    equipment: [
-      ...bothEnds({ shape: "tube", radius: 0.017, ends: [[0.3, 1.15, -0.35], [0.3, 1.15, 0.35]], colour: "steel" }),
-      ...both({ shape: "box", size: [0.07, 1.2, 0.07], at: [0.3, 0.6, 0.35], colour: "frame" }),
-      ...both({ shape: "box", size: [0.07, 1.2, 0.07], at: [0.3, 0.6, -0.35], colour: "frame" }),
-      ...both({ shape: "box", size: [0.07, 0.05, 1.1], at: [0.3, 0.025, 0], colour: "frame" }),
-    ],
+    ...CHEST_DIP,
+    equipment: DIP_BARS,
     steps: [
       "Hold the bars with your arms straight, your hands at your sides and your thumbs along the bars. Lean your upper body forward a little and bend your knees, so that your feet are behind you.",
       "Pull your shoulder blades down and back, away from your ears.",
-      "Lower yourself slowly, keeping your elbows a little out to the sides and your torso leaning forward. Go down until your upper arms are about level with the floor, or until you feel a stretch across your chest, whichever comes first.",
-      "Press up until your arms are straight again, keeping the same forward lean.",
+      "Lower yourself slowly, keeping your elbows out to the sides, and lean further forward as you go down, so that your shoulders move ahead of your hands. Go down until your upper arms are about level with the floor, or until you feel a stretch across your chest, whichever comes first.",
+      "Press up until your arms are straight again, and stay leaning forward a little at the top.",
       "If it pinches in the front of your shoulders, stop higher up.",
     ],
   };
