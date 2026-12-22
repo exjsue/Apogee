@@ -2,7 +2,7 @@
 // clash. exercise-demos.js passes in its building blocks and adds what this returns to DEMOS. The form of each one is
 // researched first: Hypertrophy Evidence Reference, "Exercise form". Rules for what a demo is: exercise-demos.js.
 
-export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, levers }) {
+export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, levers, tower }) {
   // A flat bench with its stands behind the head.
   const flatBench = [
     { shape: "box", size: [0.3, 0.07, 1.22], at: [0, 0.463, -0.4], colour: "pad" },
@@ -462,6 +462,89 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
     warning: "Keep your back flat and stop before it rounds. Start light: the bar is higher than for a deadlift, so you can lift more than you can control.",
   };
 
+  // ---- straight-arm pulldown: arms straight, the hands swing about the shoulders from overhead to the thighs ----
+  const saStand = {
+    pelvis: { at: [0, 0.99, -0.12], pitch: 18 }, spine: 0, chest: 0, neck: -8, head: -4, shrug: 0, protract: 0,
+    foot: { at: [0.12, 0.105, 0.05], turn: 8 }, knee: [0.1, 0.4, 1],
+    other: { foot: { at: [0.13, 0.105, -0.17], turn: 12 }, knee: [0.1, 0.4, 1] },
+  };
+  const saSteps = (grip) => [
+    "Stand facing a high cable, about an arm's length back, with your feet hip width apart and your hips pushed back so your chest leans forward a little.",
+    `Hold ${grip} with straight arms, reaching up and forward, with your elbows only slightly bent.`,
+    "Pull your arms down in a wide arc, keeping them straight, until your hands reach your thighs. Squeeze your lats at the bottom.",
+    "Let the weight draw your arms back up under control to the start, feeling a stretch under your armpits.",
+    "Keep your hips and chest still. If your body rocks, the weight is too heavy. Lifting straps are recommended, so your grip doesn't give out before your lats do.",
+  ];
+  const straightArm = (hand, grip, rope) => ({
+    rest: { ...saStand, hand: { at: hand.rest, bar: [-1, 0, 0], palm: [0, -0.6, 0.8], free: true }, elbow: rope ? [0.8, 0.3, 0.2] : [0.3, 0.6, 0.2] },
+    far: { hand: { at: hand.far, bar: [-1, 0, 0], palm: [0, 0, -1], free: true }, elbow: rope ? [0.8, 0.3, -0.4] : [0.3, 0.6, -0.4] },
+    arc: { hand: [0.24, 1.42, 0.05] },
+    stance: "standing", rides: true,
+    effort: { pelvis: { at: [0, -0.01, 0.012], pitch: 1 }, spine: 1, neck: 2, head: 1, shrug: 2 },
+    time: { out: 1.3, back: 2.0 },
+    view: { yaw: -35, tilt: 8, centre: [0, 1.25, 0.3], width: 2.3, height: 2.7 },
+    strapsRecommended: true,
+    equipment: [
+      rope
+        ? { shape: "tube", radius: 0.014, length: 0.22, on: "hands", colour: "steel" }
+        : { shape: "tube", radius: 0.014, length: 0.5, on: "hands", colour: "steel" },
+      { shape: "cable", radius: 0.006, from: [0, 2.24, 0.82], on: "hands", colour: "steel" },
+      ...tower({ z: 1.2, height: 2.3, pulley: 2.24, reach: 0.38 }),
+      strapsOnBar,
+    ],
+    steps: saSteps(grip),
+  });
+  // ---- 45 degree back extension: the bench rises towards the heels, the hips are on the pad, the body hangs forward ----
+  const backExtension = {
+    rest: {
+      pelvis: { at: [0, 0.9, -0.05], pitch: 165 }, spine: 0, chest: 0, neck: -20, head: -10, shrug: 0, protract: 0,
+      hand: { at: [0.12, 1.4, 0.3], bar: [1, 0, 0], palm: [0, 0, 1], free: true, frame: "chest" }, elbow: [0.5, -1, 0.1],
+      foot: { at: [0.12, 1.45, -0.63], turn: 0, pitch: 45 }, knee: [0.1, 0.5, 1],
+    },
+    far: { pelvis: { at: [0, 0.9, -0.05], pitch: 135 }, neck: 0, head: 0, foot: { at: [0.12, 1.45, -0.63], turn: 0, pitch: 45 } },
+    lowers: false,
+    stance: "supported",
+    effort: { neck: 0, head: 0 },
+    time: { out: 1.6, back: 2.0 },
+    view: { yaw: -85, tilt: 8, centre: [0, 0.9, -0.2], width: 2.4, height: 2.2 },
+    equipment: [
+      { shape: "box", size: [0.4, 0.1, 0.5], at: [0, 0.8, -0.2], pitch: 45, colour: "pad" },
+      { shape: "box", size: [0.4, 0.1, 0.12], at: [0, 1.36, -0.7], pitch: 45, colour: "pad" },
+      { shape: "box", size: [0.5, 0.05, 1.5], at: [0, 0.025, -0.35], colour: "frame" },
+      { shape: "box", size: [0.07, 0.75, 0.07], at: [0, 0.4, -0.05], colour: "frame" },
+      { shape: "box", size: [0.07, 1.3, 0.07], at: [0, 0.68, -0.85], colour: "frame" },
+    ],
+    steps: [
+      "Set the pad so it sits just below your hip bones, with your hips free to bend, and hook your heels under the rollers with your legs straight.",
+      "Cross your arms over your chest and hang forward from your hips with your back flat and your head in line with your spine.",
+      "Squeeze your glutes and lower back to raise your torso until your body is in one straight line from your heels to your head.",
+      "Stop there. Leaning back past a straight line adds nothing and strains your lower back.",
+      "Lower slowly, under control, back to the hanging position, keeping your back flat rather than rounded.",
+    ],
+  };
+  // ---- machine pullover: seated, the arms swing a lever from overhead down to the hips ----
+  const machinePullover = {
+    rest: { ...SEAT_REST, hand: { at: [0.4, 1.598, 0.236], bar: [-1, 0, 0], palm: [0, 0, 1], free: true }, elbow: [0.8, -0.5, -0.2] },
+    far: { protract: -10, hand: { at: [0.4, 0.691, 0.355], bar: [-1, 0, 0], palm: [0, 0.6, 0.8] }, elbow: [0.9, -0.5, -0.4] },
+    arc: { hand: [0.4, 1.09, -0.12] },
+    stance: "seated",
+    effort: { chest: -1, neck: 1, head: 2, shrug: 2 },
+    lowers: false,
+    time: { out: 1.8, back: 2.0 },
+    view: { yaw: -80, tilt: 8, centre: [0, 1.05, -0.1], width: 2.6, height: 2.5 },
+    equipment: [
+      ...levers({ pivot: [1.09, -0.12], hand: [0.4, 1.598, 0.236], grip: "level", plates: [0.2, -0.4] }),
+      ...pressSeat,
+      ...both({ shape: "box", size: [0.07, 1.1, 0.07], at: [0.6, 0.55, -0.12], colour: "frame" }),
+    ],
+    steps: [
+      "Adjust the seat so your shoulders are level with the machine's pivot, and sit back against the pad.",
+      "Reach up and forward and hold the handles with your arms only slightly bent, pointing overhead.",
+      "Pull the handles down in a wide arc until your hands are in front of your hips, squeezing your lats at the bottom.",
+      "Let the handles rise slowly back to the start, feeling a stretch under your armpits.",
+      "Keep your back against the pad and your shoulders down. Pull with your arms, not by swinging your body.",
+    ],
+  };
   return {
     Dumbbell_Floor_Press: floorDumbbell,
     Floor_Press: floorBarbell,
@@ -470,6 +553,10 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
     Barbell_Shrug: barbellShrug,
     Dumbbell_Shrug: dumbbellShrug,
     Rack_Pulls: rackPull,
+    "apogee-machine-lat-pullover": machinePullover,
+    Hyperextensions_Back_Extensions: backExtension,
+    "Straight-Arm_Pulldown": straightArm({ rest: [0.22, 2.029, 0.404], far: [0.22, 0.85, 0.249] }, "the straight bar with your hands about shoulder width apart, palms down", false),
+    "Rope_Straight-Arm_Pulldown": straightArm({ rest: [0.12, 2.02, 0.4], far: [0.12, 0.86, 0.25] }, "the rope with your palms facing in", true),
     Butterfly: machineFly,
     "apogee-pec-deck-forearm-pads": pecDeck,
     "Bent-Arm_Dumbbell_Pullover": dumbbellPullover,
