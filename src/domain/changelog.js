@@ -4,10 +4,18 @@
 
 export const CHANGELOG = [
   {
-    version: "0.83",
+    version: "0.84",
     date: "2026-12-22",
     lines: [
       "Six more 3D how-to demos for exercises that change sides: heel touches, alternating hang cleans (one kettlebell and two), isometric wipers, the alternating renegade row and elbow to knee.",
+    ],
+  },
+  {
+    version: "0.83",
+    date: "2026-12-22",
+    lines: [
+      "12 more 3D demos for the arms: decline skull crushers, kickbacks with a supported body, seated kickbacks, the kneeling triceps extension, standing concentration curl, high and overhead cable curls, hammer bar curl, katana extension and the cross-body extension.",
+      "Left out for now: the lying curls and a few triceps moves whose movement is unclear, and the arm machines.",
     ],
   },
   {

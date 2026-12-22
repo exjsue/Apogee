@@ -48,6 +48,18 @@ test("demos: hands and feet stay on their targets, limbs keep their length and n
 
 // The arm demos of exercise-demos-arms-more.js (curls, wrist curls and triceps work): added to the form checks below.
 const ARMS_MORE_STILL_ELBOW = [
+  "Decline_EZ_Bar_Triceps_Extension",
+  "Decline_Dumbbell_Triceps_Extension",
+  "Standing_Bent-Over_One-Arm_Dumbbell_Triceps_Extension",
+  "Seated_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension",
+  "Seated_Bent-Over_One-Arm_Dumbbell_Triceps_Extension",
+  "apogee-one-arm-cable-triceps-kickback",
+  "Kneeling_Cable_Triceps_Extension",
+  "Standing_Concentration_Curl",
+  "High_Cable_Curls",
+  "Overhead_Cable_Curl",
+  "apogee-hammer-bar-curl",
+  "apogee-dumbbell-cross-body-triceps-extension",
   "Standing_Dumbbell_Reverse_Curl",
   "apogee-one-arm-hammer-curl",
   "Alternate_Hammer_Curl",
