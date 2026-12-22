@@ -4,12 +4,19 @@
 
 export const CHANGELOG = [
   {
-    version: "0.88",
+    version: "0.89",
     date: "2026-12-22",
     lines: [
       "Rebuilt the shoulder for every 3D demo with the arms overhead: the muscles no longer tear, twist or pass through each other there.",
       "Overhead triceps extensions: the elbows now stay clear of the head.",
       "Rope demos now show the rope: a strand from the end of the cable to each hand, instead of two loose handles.",
+    ],
+  },
+  {
+    version: "0.88",
+    date: "2026-12-22",
+    lines: [
+      "Row machines, and other plate-loaded machines built from the same parts, look more solid in the 3D demos: padded seats and chest pads, heavier frames on feet, pivot hubs and two plates a side.",
     ],
   },
   {

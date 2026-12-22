@@ -125,8 +125,8 @@ const levers = ({ pivot, hand: [x, y, z], grip, plates }) => {
   const by = (out, along) => [out, y + along * way[1], z + along * way[2]];
   const weights = [side, pivot[0] + plates[0], pivot[1] + plates[1]];
   const parts = [
-    grip === "below" ? { shape: "tube", radius: 0.022, ends: [weights, [side, y + 0.09, z]], colour: "frame", ...on } :
-    { shape: "tube", radius: 0.022, ends: [foot, grip === "hanging" ? end : by(side, grip === "upright" ? -0.09 : 0)], colour: "frame", ...on },
+    grip === "below" ? { shape: "tube", radius: 0.032, ends: [weights, [side, y + 0.09, z]], colour: "shell", ...on } :
+    { shape: "tube", radius: 0.032, ends: [foot, grip === "hanging" ? end : by(side, grip === "upright" ? -0.09 : 0)], colour: "shell", ...on },
     ...(grip === "upright" ? [
       { shape: "tube", radius: 0.015, ends: [by(x, -0.09), by(x, 0.075)], colour: "steel", ...on },
       { shape: "tube", radius: 0.016, ends: [by(x - 0.015, -0.09), by(side + 0.02, -0.09)], colour: "frame", ...on },
@@ -137,29 +137,33 @@ const levers = ({ pivot, hand: [x, y, z], grip, plates }) => {
       { shape: "tube", radius: 0.016, ends: [along(-0.09), along(0.1)], colour: "steel", ...on },
       { shape: "tube", radius: 0.016, ends: [end, along(-0.085)], colour: "steel", ...on },
     ] : [{ shape: "tube", radius: 0.015, ends: [by(x - 0.075, 0), by(side + 0.02, 0)], colour: "steel", ...on }]),
-    { shape: "tube", radius: 0.022, ends: [foot, weights], colour: "frame", ...on },
-    { shape: "tube", radius: 0.16, ends: [add(weights, [0.03, 0, 0]), add(weights, [0.11, 0, 0])], colour: "iron", ...on },
+    { shape: "tube", radius: 0.032, ends: [foot, weights], colour: "shell", ...on },
+    { shape: "tube", radius: 0.17, ends: [add(weights, [0.03, 0, 0]), add(weights, [0.07, 0, 0])], colour: "iron", ...on },
+    { shape: "tube", radius: 0.17, ends: [add(weights, [0.078, 0, 0]), add(weights, [0.118, 0, 0])], colour: "iron", ...on },
     { shape: "tube", radius: 0.02, ends: [weights, add(weights, [0.16, 0, 0])], colour: "steel", ...on },
-    { shape: "tube", radius: 0.035, ends: [add(foot, [-0.035, 0, 0]), add(foot, [0.06, 0, 0])], colour: "steel" },
+    { shape: "tube", radius: 0.065, ends: [add(foot, [-0.035, 0, 0]), add(foot, [0.04, 0, 0])], colour: "alloy" },
+    { shape: "tube", radius: 0.028, ends: [add(foot, [0.04, 0, 0]), add(foot, [0.065, 0, 0])], colour: "dark" },
   ];
   const across = ([a, b, c]) => [-a, b, c];
   return [...parts, ...parts.map((part) => ({ ...part, ends: part.ends.map(across) }))];
 };
 // The seat and the chest pad of a rowing machine, each on its post.
 const ROW_PADS = [
-  { shape: "box", size: [0.36, 0.07, 0.36], at: [0, 0.455, -0.03], colour: "pad" },
-  { shape: "box", size: [0.07, 0.42, 0.07], at: [0, 0.21, -0.03], colour: "frame" },
-  { shape: "box", size: [0.24, 0.36, 0.06], at: [0, 1.0, 0.235], colour: "pad" },
-  { shape: "box", size: [0.06, 0.06, 0.1], at: [0, 0.98, 0.3], colour: "frame" },
-  { shape: "box", size: [0.05, 1.02, 0.05], at: [0, 0.51, 0.345], colour: "frame" },
+  { shape: "box", size: [0.38, 0.09, 0.38], at: [0, 0.445, -0.03], round: 0.04, colour: "cushion" },
+  { shape: "box", size: [0.09, 0.4, 0.09], at: [0, 0.2, -0.03], round: 0.03, colour: "shell" },
+  { shape: "box", size: [0.26, 0.38, 0.08], at: [0, 1.0, 0.245], round: 0.035, colour: "cushion" },
+  { shape: "box", size: [0.08, 0.08, 0.08], at: [0, 0.98, 0.31], round: 0.025, colour: "shell" },
+  { shape: "box", size: [0.07, 1.02, 0.07], at: [0, 0.51, 0.35], round: 0.025, colour: "shell" },
 ];
 // The seat, chest pad and frame of a rowing machine whose levers turn at `pivot`, `side` from the middle.
 const rowSeat = ({ pivot: [y, z], side }) => [
   ...ROW_PADS,
-  { shape: "box", size: [0.07, 0.05, 0.7], at: [0, 0.025, 0.03], colour: "frame" },
-  { shape: "box", size: [2 * side + 0.06, 0.05, 0.07], at: [0, 0.025, -0.3], colour: "frame" },
-  ...both({ shape: "box", size: [0.06, 0.05, z + 0.4], at: [side, 0.025, (z - 0.2) / 2], colour: "frame" }),
-  ...both({ shape: "box", size: [0.05, y, 0.07], at: [side, y / 2, z], colour: "frame" }),
+  { shape: "box", size: [0.09, 0.07, 0.7], at: [0, 0.035, 0.03], round: 0.03, colour: "shell" },
+  { shape: "box", size: [2 * side + 0.08, 0.07, 0.09], at: [0, 0.035, -0.3], round: 0.03, colour: "shell" },
+  ...both({ shape: "box", size: [0.08, 0.07, z + 0.4], at: [side, 0.035, (z - 0.2) / 2], round: 0.03, colour: "shell" }),
+  ...both({ shape: "box", size: [0.08, y, 0.09], at: [side, y / 2, z], round: 0.03, colour: "shell" }),
+  ...both({ shape: "box", size: [0.13, 0.03, 0.17], at: [side, 0.015, -0.3], round: 0.014, colour: "trim" }),
+  ...both({ shape: "box", size: [0.13, 0.03, 0.17], at: [side, 0.015, z], round: 0.014, colour: "trim" }),
 ];
 // How the body sits on it.
 const ROW_SEAT = {
@@ -1097,15 +1101,15 @@ const CORE_DEMOS = {
     equipment: [
       ...levers({ pivot: [1.78, 0.8], hand: [0.27, 0.72, 0.6], grip: "below", plates: [-0.12, -0.48] }),
       ...ROW_PADS,
-      { shape: "box", size: [0.07, 0.05, 1.25], at: [0, 0.025, 0.35], colour: "frame" },
-      { shape: "box", size: [0.9, 0.05, 0.07], at: [0, 0.025, -0.25], colour: "frame" },
-      { shape: "box", size: [0.95, 0.05, 0.07], at: [0, 0.025, 0.97], colour: "frame" },
+      { shape: "box", size: [0.07, 0.05, 1.25], at: [0, 0.025, 0.35], colour: "shell" },
+      { shape: "box", size: [0.9, 0.05, 0.07], at: [0, 0.025, -0.25], colour: "shell" },
+      { shape: "box", size: [0.95, 0.05, 0.07], at: [0, 0.025, 0.97], colour: "shell" },
       ...[1, -1].flatMap((way) => [
-        { shape: "tube", radius: 0.03, ends: [[way * 0.3, 0.03, 0.97], [way * 0.3, 1.8, 0.82]], colour: "frame" },
-        { shape: "tube", radius: 0.025, ends: [[way * 0.42, 0.03, 0.97], [way * 0.42, 0.03, -0.25]], colour: "frame" },
+        { shape: "tube", radius: 0.042, ends: [[way * 0.3, 0.03, 0.97], [way * 0.3, 1.8, 0.82]], colour: "shell" },
+        { shape: "tube", radius: 0.035, ends: [[way * 0.42, 0.03, 0.97], [way * 0.42, 0.03, -0.25]], colour: "shell" },
       ]),
-      { shape: "tube", radius: 0.03, ends: [[-0.38, 1.78, 0.8], [0.38, 1.78, 0.8]], colour: "frame" },
-      { shape: "tube", radius: 0.025, ends: [[-0.3, 1.0, 0.89], [0.3, 1.0, 0.89]], colour: "frame" },
+      { shape: "tube", radius: 0.042, ends: [[-0.38, 1.78, 0.8], [0.38, 1.78, 0.8]], colour: "shell" },
+      { shape: "tube", radius: 0.035, ends: [[-0.3, 1.0, 0.89], [0.3, 1.0, 0.89]], colour: "shell" },
       { shape: "straps", colour: "strap" },
     ],
     strapsRecommended: true,
@@ -1165,18 +1169,18 @@ const CORE_DEMOS = {
     equipment: [
       ...levers({ pivot: [1.713, -0.4], hand: [0.34, 1.655, 0.53], grip: "hanging", plates: [-0.45, -0.25] }),
       ...ROW_PADS,
-      { shape: "box", size: [0.07, 0.05, 1.45], at: [0, 0.025, -0.33], colour: "frame" },
-      ...both({ shape: "box", size: [0.2, 0.09, 0.12], at: [0.15, 0.72, 0.27], colour: "pad" }),
-      { shape: "box", size: [0.4, 0.04, 0.04], at: [0, 0.74, 0.345], colour: "frame" },
-      { shape: "box", size: [0.46, 0.05, 0.07], at: [0, 0.025, 0.36], colour: "frame" },
-      { shape: "box", size: [1.0, 0.05, 0.07], at: [0, 0.025, -1.0], colour: "frame" },
+      { shape: "box", size: [0.07, 0.05, 1.45], at: [0, 0.025, -0.33], colour: "shell" },
+      ...both({ shape: "box", size: [0.2, 0.09, 0.12], at: [0.15, 0.72, 0.27], round: 0.03, colour: "cushion" }),
+      { shape: "box", size: [0.4, 0.04, 0.04], at: [0, 0.74, 0.345], colour: "shell" },
+      { shape: "box", size: [0.46, 0.05, 0.07], at: [0, 0.025, 0.36], colour: "shell" },
+      { shape: "box", size: [1.0, 0.05, 0.07], at: [0, 0.025, -1.0], colour: "shell" },
       ...[1, -1].flatMap((way) => [
-        { shape: "tube", radius: 0.03, ends: [[way * 0.44, 0.03, -1.0], [way * 0.44, 1.71, -0.42]], colour: "frame" },
-        { shape: "tube", radius: 0.03, ends: [[way * 0.44, 0.03, -0.42], [way * 0.44, 1.71, -0.4]], colour: "frame" },
-        { shape: "tube", radius: 0.025, ends: [[way * 0.44, 0.03, -1.0], [way * 0.44, 0.03, -0.4]], colour: "frame" },
+        { shape: "tube", radius: 0.042, ends: [[way * 0.44, 0.03, -1.0], [way * 0.44, 1.71, -0.42]], colour: "shell" },
+        { shape: "tube", radius: 0.042, ends: [[way * 0.44, 0.03, -0.42], [way * 0.44, 1.71, -0.4]], colour: "shell" },
+        { shape: "tube", radius: 0.035, ends: [[way * 0.44, 0.03, -1.0], [way * 0.44, 0.03, -0.4]], colour: "shell" },
       ]),
-      { shape: "tube", radius: 0.03, ends: [[-0.52, 1.713, -0.4], [0.52, 1.713, -0.4]], colour: "frame" },
-      { shape: "tube", radius: 0.025, ends: [[-0.44, 0.03, -0.42], [0.44, 0.03, -0.42]], colour: "frame" },
+      { shape: "tube", radius: 0.042, ends: [[-0.52, 1.713, -0.4], [0.52, 1.713, -0.4]], colour: "shell" },
+      { shape: "tube", radius: 0.035, ends: [[-0.44, 0.03, -0.42], [0.44, 0.03, -0.42]], colour: "shell" },
       { shape: "straps", colour: "strap" },
     ],
     strapsRecommended: true,
