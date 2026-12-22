@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.30",
+    date: "2026-12-22",
+    lines: [
+      "Five 3D demos for squats: Front Squat, Goblet Squat, Bodyweight Squat, Box Squat and Smith Machine Squat.",
+    ],
+  },
+  {
     version: "0.29",
     date: "2026-12-22",
     lines: [
