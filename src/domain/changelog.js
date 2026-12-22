@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.74",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 7 foam rolling exercises: quadriceps, hamstrings, calves, feet, lower back, upper back and the deep buttock muscle. The roller stays put and the body slides over it.",
+      "The steps say how long to roll and how hard to press.",
+    ],
+  },
+  {
     version: "0.73",
     date: "2026-12-22",
     lines: [
