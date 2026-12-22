@@ -213,10 +213,193 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
       "If it pinches in the front of your shoulders, stop higher up.",
     ],
   };
+  // ---- flyes: the arms swing about the shoulders and stay slightly bent ----
+  const dumbbellFly = {
+    rest: {
+      pelvis: { at: [0, 0.625, 0], pitch: -90 }, spine: -5, chest: -5, neck: 10, head: 4, shrug: -4, protract: -8,
+      hand: { at: [0.09, 1.176, -0.49], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [1, 0, 0.3],
+      foot: { at: [0.23, 0.105, 0.4], turn: 14 }, knee: [0.25, 1, 0.3],
+    },
+    far: { protract: -16, hand: { at: [0.918, 0.55, -0.49], bar: [0, 0, 1], palm: [-0.5, 0.85, 0] }, elbow: [0.3, -1, 0.4] },
+    arc: { hand: [0.23, 0.5, -0.49] },
+    lowers: true,
+    stance: "lying",
+    effort: { chest: -1.5, neck: 1, head: 2, shrug: 3 },
+    time: { out: 2.0, back: 1.3 },
+    view: { yaw: -35, tilt: 16, centre: [0, 0.72, -0.2], width: 2.2, height: 1.8 },
+    equipment: [...dumbbell, ...flatBench],
+    steps: [
+      "Lie on a flat bench with your feet flat on the floor and a dumbbell in each hand over your chest, palms facing each other.",
+      "Pull your shoulder blades back and down, and keep them there for the whole set.",
+      "Bend your elbows a little, and keep that same bend all the way down and up.",
+      "Open your arms out to the sides in a wide arc, until the dumbbells are level with your chest and you feel a stretch across it. Don't go lower than that.",
+      "Bring the dumbbells back up along the same arc, as if hugging a tree, until they are over your chest.",
+      "Use a lighter weight than for a press. The weight pulls your arms down and out, so your elbows and shoulders take much of the strain.",
+    ],
+    warning: "Stop before the stretch becomes painful in the front of your shoulders. If you fail a rep, bring your elbows in and press the dumbbells up like a press.",
+  };
+
+  // ---- cable flyes: two towers, one hand on each, the arms swinging about the shoulders ----
+  const crossTowers = ({ pulley, z = 0 }) => [
+    ...both({ shape: "box", size: [0.1, 2.3, 0.14], at: [1.0, 1.15, z], colour: "frame" }),
+    ...both({ shape: "box", size: [0.12, 0.05, 0.3], at: [1.0, 0.025, z], colour: "frame" }),
+    { shape: "box", size: [2.1, 0.07, 0.1], at: [0, 2.3, z], colour: "frame" },
+    ...both({ shape: "box", size: [0.16, 0.7, 0.1], at: [1.0, 0.45, z + 0.04], colour: "iron" }),
+    ...both({ shape: "tube", radius: 0.045, length: 0.05, at: [0.94, pulley, z], turn: 90, colour: "steel" }),
+    { shape: "cable", radius: 0.006, from: [0.94, pulley, z], on: "hands", side: 1, colour: "steel" },
+    { shape: "cable", radius: 0.006, from: [-0.94, pulley, z], on: "hands", side: -1, colour: "steel" },
+    { shape: "tube", radius: 0.014, length: 0.12, on: "hand", colour: "steel" },
+  ];
+  const cableStand = {
+    pelvis: { at: [0, 0.99, -0.1], pitch: 12 }, spine: 0, chest: 0, neck: -6, head: -3, shrug: 0, protract: -2,
+    foot: { at: [0.12, 0.105, 0.1], turn: 8 }, knee: [0.1, 0.4, 1],
+    other: { foot: { at: [0.12, 0.105, -0.22], turn: 12 }, knee: [0.1, 0.4, 1] },
+  };
+  const cableFly = ({ rest, far, pulley, view, steps }) => ({
+    rest: { ...cableStand, hand: { at: rest, bar: [0, 1, 0], palm: [-1, 0, 0], free: true }, elbow: [0.5, -1, 0.2] },
+    far: { hand: { at: far, bar: [0, 1, 0], palm: [-1, 0, 0], free: true }, elbow: [0.5, -1, 0.2] },
+    arc: { hand: [0.24, 1.51, -0.01] },
+    stance: "standing", rides: true,
+    effort: { pelvis: { at: [0, -0.006, 0.012], pitch: 1 }, chest: -1, neck: 1, head: 2, shrug: 2 },
+    lowers: false,
+    time: { out: 1.5, back: 2.0 },
+    view,
+    equipment: crossTowers({ pulley }),
+    steps,
+  });
+  const flyView = { yaw: -30, tilt: 8, centre: [0, 1.1, 0.1], width: 2.6, height: 2.6 };
+  const flyFirst = "Stand between two cable towers, with a handle in each hand, one foot a little ahead of the other. Lean forward slightly.";
+  const flyKeep = "Bend your elbows a little, and keep that same bend all the way through.";
+  const flyEnd = "Squeeze your chest for a moment, then let your arms open again under control, along the same arc, until you feel a stretch across your chest.";
+  const crossoverHigh = cableFly({ rest: [0.835, 1.54, -0.081], far: [0.12, 1.149, 0.454], pulley: 2.05, view: flyView, steps: [
+    `Set both pulleys high. ${flyFirst} Start with your arms out to the sides, a little behind your shoulders.`,
+    flyKeep,
+    "Bring your hands down and together in front of your lower chest, along a wide arc, as if hugging a barrel.",
+    flyEnd,
+    "Keep your shoulders down and your ribs still, and don't lean further forward as the weight gets heavy.",
+  ] });
+  const crossoverLow = cableFly({ rest: [0.764, 1.222, -0.062], far: [0.117, 1.479, 0.576], pulley: 0.25, view: flyView, steps: [
+    `Set both pulleys low. ${flyFirst} Start with your arms out to the sides and down, a little behind your shoulders.`,
+    flyKeep,
+    "Bring your hands up and together in front of your upper chest, along a wide arc, with your palms facing each other.",
+    flyEnd,
+    "Keep your shoulders down and don't shrug the weight up. The movement comes from your chest, not from your neck.",
+  ] });
+  const crossoverMid = cableFly({ rest: [0.836, 1.498, -0.081], far: [0.088, 1.449, 0.567], pulley: 1.5, view: flyView, steps: [
+    `Set both pulleys at about chest height. ${flyFirst} Start with your arms out to the sides, a little behind your shoulders.`,
+    flyKeep,
+    "Bring your hands together in front of your chest in a wide arc, as if hugging a tree.",
+    flyEnd,
+    "Stand tall with your ribs down. If you rock back and forth to move the weight, it is too heavy.",
+  ] });
+
+  // ---- machine flyes, seated: the arms swing about the shoulders, so the machine's shafts stand at the shoulders ----
+  const flyPost = (x, top) => ({ shape: "tube", radius: 0.03, ends: [[x, 0.0, -0.12], [x, top, -0.12]], colour: "frame" });
+  const machineFly = {
+    rest: { ...SEAT_REST, hand: { at: [0.877, 1.09, -0.232], bar: [0, 1, 0], palm: [-1, 0, 0], free: true }, elbow: [0.5, -1, 0.3] },
+    far: { protract: -14, hand: { at: [0.065, 1.09, 0.52], bar: [0, 1, 0], palm: [-1, 0, 0], free: true }, elbow: [0.5, -1, 0.3] },
+    arc: { hand: [0.23, 1.09, -0.12] },
+    stance: "seated",
+    effort: { chest: -1, neck: 1, head: 2, shrug: 2 },
+    lowers: false,
+    time: { out: 1.5, back: 2.0 },
+    view: { yaw: -40, tilt: 18, centre: [0, 0.95, 0.1], width: 2.4, height: 2.2 },
+    equipment: [
+      ...pressSeat,
+      { shape: "tube", radius: 0.016, length: 0.17, on: "hand", colour: "steel" },
+      flyPost(0.23, 0.8), flyPost(-0.23, 0.8),
+      ...[1, -1].flatMap((side) => [
+        { shape: "cable", radius: 0.02, from: [side * 0.23, 0.8, -0.12], offset: [0, -0.12, 0], side, on: "hands", colour: "frame" },
+        { shape: "cable", radius: 0.015, start: [0, 0, 0], offset: [0, -0.12, 0], side, on: "hands", colour: "frame" },
+      ]),
+    ],
+    steps: [
+      "Set the seat so that the handles are level with your shoulders or a little below. Sit with your back against the pad and your feet flat on the floor.",
+      "Take the handles with your arms out to the sides, a little behind your shoulders, and your palms facing forward. Pull your shoulder blades back and down against the pad.",
+      "Bend your elbows a little, and keep that same bend all the way through.",
+      "Bring the handles together in front of your chest in a wide arc, and squeeze your chest for a moment.",
+      "Let your arms open again under control, along the same arc, until you feel a stretch across your chest. Don't let the weight stack touch down between reps.",
+      "Many machines have a stop that sets how far back your arms go. Set it so that you feel the stretch without pain in the front of your shoulders.",
+    ],
+  };
+  const pecDeck = {
+    rest: { ...SEAT_REST, hand: { at: [0.524, 1.43, -0.171], bar: [0, 1, 0], palm: [-1, 0, 0] }, upright: 1, elbow: [1, -0.5, -0.2] },
+    far: { protract: -14, hand: { at: [0.065, 1.43, 0.132], bar: [0, 1, 0], palm: [-1, 0, 0] } },
+    arc: { hand: [0.23, 1.43, -0.12] },
+    stance: "seated",
+    effort: { chest: -1, neck: 1, head: 2, shrug: 2 },
+    lowers: false,
+    time: { out: 1.5, back: 2.0 },
+    view: { yaw: -40, tilt: 18, centre: [0, 1.0, 0.1], width: 2.4, height: 2.3 },
+    equipment: [
+      ...pressSeat,
+      { shape: "tube", radius: 0.016, length: 0.17, on: "hand", colour: "steel" },
+      flyPost(0.23, 1.03), flyPost(-0.23, 1.03),
+      ...[1, -1].flatMap((side) => [
+        { shape: "cable", radius: 0.05, start: [0, -0.4, 0], offset: [0, 0.03, 0], side, on: "hands", colour: "pad" },
+        { shape: "cable", radius: 0.02, from: [side * 0.23, 1.03, -0.12], offset: [0, -0.4, 0], side, on: "hands", colour: "frame" },
+      ]),
+    ],
+    steps: [
+      "Set the seat so that your upper arms are level with the floor when your forearms are on the pads. Your elbows should be level with your shoulders, or a little lower.",
+      "Sit with your back against the pad, your feet flat on the floor, and your forearms on the pads with your hands on the handles. Pull your shoulder blades back and down.",
+      "Bring your elbows together in front of your chest, keeping your upper arms level, and squeeze your chest for a moment.",
+      "Let your arms open again under control, until your elbows are in line with your shoulders and you feel a stretch across your chest.",
+      "Don't let your elbows go behind the line of your shoulders: that strains the front of the shoulder.",
+    ],
+  };
+
+  // ---- dumbbell pullover: one dumbbell, the arms nearly straight, swinging about the shoulders over the head ----
+  const pullOver = [-0.42].map((z) => [
+    { shape: "box", size: [0.3, 0.07, 1.0], at: [0, 0.463, z], colour: "pad" },
+    { shape: "box", size: [0.07, 0.05, 0.9], at: [0, 0.4, z], colour: "frame" },
+    ...[0.02, -0.72].flatMap((zz) => [
+      { shape: "box", size: [0.06, 0.38, 0.06], at: [0, 0.2, zz], colour: "frame" },
+      { shape: "box", size: [0.46, 0.04, 0.07], at: [0, 0.02, zz], colour: "frame" },
+    ]),
+  ]).flat();
+  const onLever = { on: "lever", pivot: [0.5, -0.49] };
+  const dumbbellPullover = {
+    rest: {
+      pelvis: { at: [0, 0.625, 0], pitch: -90 }, spine: -5, chest: -5, neck: 10, head: 4, shrug: -4, protract: -8,
+      hand: { at: [0.07, 1.13, -0.49], bar: [0, 1, 0], palm: [-1, 0, 0], free: true }, elbow: [1, 0, -0.3],
+      foot: { at: [0.23, 0.105, 0.4], turn: 14 }, knee: [0.25, 1, 0.3],
+    },
+    far: { protract: -14, hand: { at: [0.07, 0.445, -1.118], bar: [0, 1, 0], palm: [-1, 0, 0] }, elbow: [1, 0, -0.3] },
+    arc: { hand: [0.07, 0.5, -0.49] },
+    lowers: true,
+    stance: "lying",
+    effort: { chest: -1.5, neck: 1, head: 2, shrug: 3 },
+    time: { out: 2.0, back: 1.4 },
+    view: { yaw: -48, tilt: 14, centre: [0, 0.7, -0.45], width: 2.3, height: 1.9 },
+    equipment: [
+      ...pullOver,
+      { shape: "tube", radius: 0.016, length: 0.17, at: [0, 1.09, -0.49], turn: 90, colour: "steel", ...onLever },
+      { shape: "tube", radius: 0.07, length: 0.085, at: [0, 1.205, -0.49], turn: 90, colour: "iron", ...onLever },
+      { shape: "tube", radius: 0.07, length: 0.085, at: [0, 0.975, -0.49], turn: 90, colour: "iron", ...onLever },
+    ],
+    steps: [
+      "Lie on a flat bench with your head near its end and your feet flat on the floor. Hold one dumbbell upright with both hands under its top plate, over your chest.",
+      "Pull your shoulder blades back and down, and bend your elbows a little. Keep that bend all the way through.",
+      "Lower the dumbbell in an arc over your face and behind your head, until your arms are about level with your body and you feel a stretch along your chest and sides.",
+      "Keep your ribs down and your lower back flat on the bench, and don't let your hips rise.",
+      "Bring the dumbbell back over your face to above your chest along the same arc.",
+      "The chest and the back muscles of your sides both work here, and which one you feel more depends on your shape. It is a stretching exercise, so use a lighter weight than for a press.",
+    ],
+    warning: "Keep a firm grip and use a lighter weight: the dumbbell travels over your face and head. Stop if you feel a pinch in your shoulders.",
+  };
+
   return {
     Dumbbell_Floor_Press: floorDumbbell,
     Floor_Press: floorBarbell,
     Smith_Machine_Bench_Press: smithFlat,
+    Dumbbell_Flyes: dumbbellFly,
+    Butterfly: machineFly,
+    "apogee-pec-deck-forearm-pads": pecDeck,
+    "Bent-Arm_Dumbbell_Pullover": dumbbellPullover,
+    Cable_Crossover: crossoverHigh,
+    Low_Cable_Crossover: crossoverLow,
+    "apogee-standing-cable-fly-mid-height": crossoverMid,
     Decline_Barbell_Bench_Press: decline,
     Machine_Bench_Press: machinePress,
     Leverage_Chest_Press: platePress,
