@@ -15,6 +15,8 @@ const merge = (a, b) => {
   return out;
 };
 
+import { roller, leaningPad } from "./machine-parts.js";
+
 export function squatsMoreDemos(base, { both, smithRails, landmine, tower }) {
   const demos = {};
   const vary = (parent, changes) => merge(parent, changes);
@@ -1278,15 +1280,14 @@ export function squatsMoreDemos(base, { both, smithRails, landmine, tower }) {
       ["Finish one side before you swap. A single leg lets you check that both thighs are equally strong."]),
   });
   demos["apogee-iso-lateral-leg-extension"] = vary(LE, {
-    equipment: (equipment) => equipment.map((part) => (part.on === "lever" && part.colour === "pad"
-      ? null : part)).filter(Boolean).concat(
-      [0.12, -0.12].map((x) => ({ shape: "tube", radius: 0.045, length: 0.14, at: [x, 0.16, 0.5], on: "lever", by: "foot", pivot: [0.53, 0.47], colour: "pad" }))),
+    equipment: (equipment) => equipment.filter((part) => part.role !== "roller").concat(
+      [0.12, -0.12].flatMap((x) => roller({ length: 0.14, at: [x, 0.16, 0.5], lever: { on: "lever", by: "foot", pivot: [0.53, 0.47] } }))),
     steps: LEG_STEPS("Set the seat so that your knees line up with the machine's pivot, and the pads sit on your lower shins, just above your ankles. Each leg moves its own lever. Hold the handles at the sides of the seat.",
       ["Lift with both legs, or work one leg at a time, so that a stronger leg can't take over."]),
   });
   demos["apogee-plate-loaded-leg-extension"] = vary(LE, {
     equipment: (equipment) => [
-      ...equipment.filter((part) => !(part.colour === "iron" && part.size?.[0] === 0.3) && !(part.shape === "box" && part.size[0] === 0.07 && part.size[1] === 0.5)),
+      ...equipment.filter((part) => part.role !== "stack"),
       { shape: "tube", radius: 0.02, ends: [[0, 0.53, 0.47], [0, 0.6, -0.25]], on: "lever", by: "foot", pivot: [0.53, 0.47], colour: "frame" },
       ...[0.12, 0.17].flatMap((x) => [x, -x].map((side) => ({ shape: "tube", radius: x === 0.12 ? 0.2 : 0.17, length: 0.04, at: [side, 0.6, -0.25], on: "lever", by: "foot", pivot: [0.53, 0.47], colour: "iron" }))),
     ],
@@ -1294,7 +1295,7 @@ export function squatsMoreDemos(base, { both, smithRails, landmine, tower }) {
   });
   demos["apogee-reclined-leg-extension"] = vary(LE, {
     rest: { pelvis: { at: [0, 0.57, 0.0], pitch: -35 } },
-    equipment: (equipment) => equipment.map((part) => (part.shape === "box" && part.pitch === 78 ? { ...part, at: [0, 0.91, -0.33], pitch: 55 } : part)),
+    equipment: (equipment) => [...equipment.filter((part) => part.role !== "back"), ...leaningPad({ sections: [[0.48, -0.46, -0.04], [0.42, -0.05, 0.2], [0.34, 0.19, 0.46]], face: [0, 0.86, -0.25], pitch: 55, role: "back" })],
     steps: LEG_STEPS("Lean back against the reclined back pad and set the seat so that your knees line up with the machine's pivot, and the pad sits on your lower shins, just above your ankles. Hold the handles at the sides of the seat.",
       ["The reclined back stretches the rectus femoris, the part of your thigh that also crosses the hip, so it works the front of your thighs through a longer range."]),
   });
