@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.57",
+    date: "2026-12-22",
+    lines: [
+      "3D how-to demos for shoulder exercises: overhead presses, lateral and front raises, rear delt raises, face pulls, upright rows and rotator cuff work.",
+    ],
+  },
+  {
     version: "0.56",
     date: "2026-12-22",
     lines: [

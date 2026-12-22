@@ -46,6 +46,7 @@ import { add, sub, scale, dot, length } from "./body-rig.js";
 import { armDemos } from "./exercise-demos-arms.js";
 import { chestMoreDemos } from "./exercise-demos-chest-more.js";
 import { LEG_DEMOS } from "./exercise-demos-legs.js";
+import { shoulderMoreDemos } from "./exercise-demos-shoulders-more.js";
 import { torsoDemos } from "./exercise-demos-torso.js";
 import { twistDemos } from "./exercise-demos-twist.js";
 
@@ -1174,6 +1175,7 @@ export const DEMOS = Object.freeze({
   ...torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, levers, tower }),
   ...twistDemos({ both, dumbbell }),
   ...chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRails, levers, tower }),
+  ...shoulderMoreDemos({ both, dumbbell, longBar, inclineBench, smithRails, levers, tower, landmine }),
 });
 
 export const hasDemo = (exerciseId) => Object.hasOwn(DEMOS, exerciseId);
