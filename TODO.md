@@ -356,3 +356,11 @@
 
 ## Chest demos left out (2026-12-22)
 - [ ] One-Arm Floor Press, pin press overhead, Extended-Range KB Floor Press, cable press around, Plyo Push-up, Plyo Kettlebell Push-ups, Incline Push-Up Depth Jump, Clock Push-Up, Hindu Push-Up, Archer Push-Up, Single-Arm Push-Up, Pseudo-Planche Push-Up, Incline Push-Up Reverse Grip, Korean Dip, Band-Assisted Dip, Around the World, Bodyweight Flyes, Ring Fly, Suspension Chest Fly: no demo yet (need explosive timing, a one-sided body shift, a hand turn or hanging straps the rig can't draw honestly).
+
+## Back demos left out (2026-12-22, src/domain/exercise-demos-back-more.js)
+- [ ] Pull-ups: Behind-the-Neck Pull-Up and Wide-Grip Pull-Up (Behind Neck) (no extra back work and more shoulder strain; the Lat Pulldown rule is never behind the neck), Negative Pull-Up and Negative Chin-Up (the figure would have to be lifted back to the top), Archer, Typewriter and Commando Pull-Up (the body shifts from side to side), One-Arm Chin-Up, Front Lever (a hold, not a repetition), Kipping Muscle Up (explosive), Band-Assisted Pull-Up and Chin-Up (a band tied from the bar to a foot: the engine cannot draw a band between a fixed point and a moving foot), Assisted Pull-Up and Chin-Up Machine (no photo found yet).
+- [ ] Pulldowns: Behind-the-Neck Lat Pulldown (same reason), Cable Lat Pulldown (Crossed Arms), Cross-Body Lat Pulldown, Chest-Supported Lat Pulldown (unclear what it is), One-Arm Half-Kneeling Lat Pulldown (kneeling stance).
+- [ ] Shrugs: Calf Machine Shrug, Machine Kelso Shrug, Cable Kelso Shrug (machines with no photo).
+- [ ] The cable and lever pulldown machines other than the Hammer Strength Iso-Lateral Front Pulldown (looked at in the maker's photo) are the same general shape; the Plate-Loaded Shrug and the Machine Back Extension, the Banded Lat Pulldown's anchor and the Weighted Ball Hyperextension's ball (slices of a sphere) are estimated too.
+- [ ] **Verify on iPhone (0.56):** the 14 pull-up and chin-up variations (wide grip starts with the shoulders up, Scapular Pull-Up, Towel and Ring Pull-Up, L-Sit Pull-Up with straight legs held out, the weighted ones with a plate between the knees), 15 pulldowns (handles, hands and elbows match the steps), 13 shrugs and 6 back extensions.
+

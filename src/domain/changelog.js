@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.56",
+    date: "2026-12-22",
+    lines: [
+      "48 more 3D how-to demos for the back: pull-up and chin-up variations (wide, close, neutral, V-bar, weighted, towel, rings, mixed grip, sternum, chest to bar, L-sit and scapular), lat pulldowns (wide, close, underhand, V-bar, rope, one-arm, banded and machines), shrugs (behind the back, Smith, cable, band, trap bar, Kelso and more) and back extensions (bench, ball, 45 degree and GHD).",
+    ],
+  },
+  {
     version: "0.55",
     date: "2026-12-22",
     lines: [
