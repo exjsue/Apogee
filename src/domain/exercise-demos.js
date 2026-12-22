@@ -49,6 +49,7 @@ import { chestMoreDemos } from "./exercise-demos-chest-more.js";
 import { explosiveDemos } from "./exercise-demos-explosive.js";
 import { coreMoreDemos } from "./exercise-demos-core-more.js";
 import { coreLastDemos } from "./exercise-demos-core-last.js";
+import { coreMachineDemos } from "./exercise-demos-core-machines.js";
 import { coreRestDemos } from "./exercise-demos-core-rest.js";
 import { holdsDemos } from "./exercise-demos-holds.js";
 import { LEG_DEMOS } from "./exercise-demos-legs.js";
@@ -1196,6 +1197,7 @@ export const DEMOS = Object.freeze({
   ...CORE_REST,
   ...CORE_LAST,
   ...SQUATS_MORE,
+  ...coreMachineDemos({ ...CORE_DEMOS, ...CORE_MORE, ...CORE_REST, ...CORE_LAST }),
   ...explosiveDemos(CORE_DEMOS, { both, dumbbell, longBar, inclineBench, smithRails, levers, tower, landmine }),
   ...holdsDemos(CORE_DEMOS, { both }, { ...CORE_MORE, ...CORE_REST, ...CORE_LAST, ...SQUATS_MORE }),
 });

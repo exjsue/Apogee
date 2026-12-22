@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.72",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for two ab machines, drawn from the maker's photos: the plate-loaded ab crunch and the ab and oblique crunch machine.",
+      "The other core machines are still left out: no photo of the real machine could be found for them.",
+    ],
+  },
+  {
     version: "0.71",
     date: "2026-12-22",
     lines: [
