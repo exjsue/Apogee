@@ -12,7 +12,7 @@ Settings tab, Backup section, **Offline** card: it says whether the app is ready
 
 1. A new version is published. Your browser notices when you open the app, and when you come back to it (at most once an hour).
 2. It downloads the new files in the background. All of them, or nothing: if even one file cannot be saved, the new version is not installed, and the version you have keeps working exactly as before. The browser tries again at the next check.
-3. When the new version is ready, **it waits**. A banner at the top says **Update available** with a **Reload** button. The app keeps running the version you started with; nothing changes under you.
+3. When the new version is ready, **it waits**. The bell at the top gets a dot, and the inbox behind it says **Update available** with a **Reload** button. The app keeps running the version you started with; nothing changes under you.
 4. When you click **Reload**, the new version takes over and the page reloads. Your workouts are not changed.
 
 If you have the app open in two tabs and update in one, the other tab shows "The app was updated in another tab. Reload this tab to use the new version." It does not reload by itself.
@@ -26,7 +26,7 @@ One thing you cannot prevent, and need not fear: a waiting version also becomes 
 - On `127.0.0.1`, `localhost` and `[::1]` the worker does **not** register by itself, because an installed copy would keep showing old files after every edit. Add `?sw=1` to the address (`http://127.0.0.1:8080/?sw=1`) to use it. Everywhere else (the live site) it registers automatically.
 - After changing **any** file the app loads (anything under `src/`, `index.html`, `manifest.webmanifest`, the icons) or `sw.js`, run `node tools/build-sw-manifest.js`. It rewrites `sw-manifest.js`: the list of files to save and the version, both found from what the app really loads. `node --test` fails while that file is out of date, so a forgotten rebuild cannot be committed unnoticed.
 - The browser test page (`tests/browser/index.html`) is never served from the offline copy, so it always tests the current files. It also never touches the app's own offline copy.
-- If the page you see is not the code you just edited: you are looking at the installed copy. Rebuild, then use the **Reload** on the banner, or Settings, Backup, Offline, **Reset offline copy**.
+- If the page you see is not the code you just edited: you are looking at the installed copy. Rebuild, then use the **Reload** in the inbox, or Settings, Backup, Offline, **Reset offline copy**.
 
 ## iPhone
 
