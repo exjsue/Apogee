@@ -85,7 +85,7 @@ test("demos: every point of the body follows known bones, by shares that add up 
 });
 
 test("demos: in presses and vertical pulls the forearms stay near upright for the whole repetition", () => {
-  for (const id of ["Dumbbell_Bench_Press", "seed-barbell-bench-press", "seed-overhead-press", "seed-lat-pulldown", "seed-pull-up", "Chin-Up", "Pushups"]) {
+  for (const id of ["Dumbbell_Bench_Press", "seed-barbell-bench-press", "seed-overhead-press", "seed-lat-pulldown", "seed-pull-up", "Chin-Up", "Close-Grip_Barbell_Bench_Press", "Pushups"]) {
     for (let i = 0; i <= STEPS; i++) {
       const { bones } = solvePose(demoPose(DEMOS[id], i / STEPS));
       const fore = sub(bones["hand.l"].to, bones["foreSwing.l"].to);
@@ -108,7 +108,7 @@ test("demos: breathing and body movement never pull a hand or foot off what it h
 });
 
 test("demos: at the bottom of a bench press and a push-up the elbows are as far from the body as the steps say", () => {
-  for (const [id, least, most] of [["Dumbbell_Bench_Press", 45, 60], ["seed-barbell-bench-press", 45, 60], ["Pushups", 40, 50], ["Close-Grip_Barbell_Bench_Press", 20, 35]]) {
+  for (const [id, least, most] of [["Dumbbell_Bench_Press", 45, 60], ["seed-barbell-bench-press", 45, 60], ["Pushups", 40, 50]]) {
     const { bones } = solvePose(demoPose(DEMOS[id], 1));
     const arm = sub(bones["foreSwing.l"].to, bones["armSwing.l"].to), down = rotate(bones.chest.turn, [0, -1, 0]);
     const angle = Math.acos(dot(arm, down) / length(arm)) * 180 / Math.PI;
@@ -135,5 +135,15 @@ test("demos: with the wandering off, the same moment of every repetition is the 
       const [first, later] = [share, share + 5].map((at) => solvePose(demoPoseAt(demo, at * total, 0)).bones);
       for (const name of BONES) assert.ok(length(sub(first[name].to, later[name].to)) < 1e-6, `${id}: ${name} differs at ${share}`);
     }
+  }
+});
+
+test("demos: the \"lifting straps recommended\" tag only goes on a demo whose figure wears straps and whose steps say so", () => {
+  const tagged = Object.entries(DEMOS).filter(([, demo]) => demo.strapsRecommended === true);
+  assert.ok(tagged.length >= 2);
+  for (const [id, demo] of tagged) {
+    assert.ok(demo.equipment.some(({ shape }) => shape === "straps"), `${id}: tagged but the figure has no straps`);
+    assert.ok(demo.steps.some((step) => /straps.*recommended/.test(step)), `${id}: the steps do not say straps are recommended`);
+    assert.ok(!demo.steps.some((step) => /straps.*optional/.test(step)), `${id}: the steps still call straps optional`);
   }
 });

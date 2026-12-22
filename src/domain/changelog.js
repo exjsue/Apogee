@@ -9,6 +9,7 @@ export const CHANGELOG = [
     lines: [
       "Five more 3D demos: Chin-Up, Hammer Curl, Barbell Curl, Close-Grip Bench Press and Dumbbell Romanian Deadlift.",
       "The lifting straps are now light, so you can see them on the wrists, and the Romanian Deadlift has them too.",
+      "A \"Lifting straps recommended\" tag on the two Romanian deadlifts, where your grip usually gives out first.",
     ],
   },
   {

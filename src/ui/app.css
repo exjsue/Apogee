@@ -1855,6 +1855,7 @@ button.menu-item { width: 100%; text-align: left; background: transparent; borde
 .demo-muscle { margin: 0; }
 .demo-muscle::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: #f0664f; }
 .demo-muscle--helps::before { background: #f2afa3; }
+.demo-tag { display: inline-block; margin: 12px 0 0; padding: 4px 12px; border-radius: 999px; background: var(--wash-faint); box-shadow: inset 0 0 0 1px var(--wash-line); font-size: 0.8125rem; font-weight: 600; }
 .demo-warning { display: flex; gap: 12px; margin-top: 16px; padding: 12px 14px; border-radius: 14px; background: var(--wash-faint); box-shadow: inset 0 0 0 1px var(--wash-line); }
 .demo-warning svg { flex: none; }
 .demo-warning p { margin: 0; font-size: 0.9375rem; line-height: 1.4; }

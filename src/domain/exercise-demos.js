@@ -22,6 +22,9 @@
 // Form: each exercise is researched before its demo is built, and shows the best form found, with John's own choice first
 // where sources differ. The findings and their sources are in the Hypertrophy Evidence Reference, "Exercise form".
 //
+// `strapsRecommended`: shows the tag "Lifting straps recommended"; only where the evidence says grip ends the set early (Romanian deadlifts),
+// and then the demo must wear straps. Elsewhere the steps call them optional.
+//
 // `warning`: one or two short sentences in a box above the steps, only for free-weight lifts where a mistake or a failed
 // rep can hurt you (not every exercise, or nobody reads them). Researched like the form.
 //
@@ -411,13 +414,14 @@ export const DEMOS = Object.freeze({
       ...both({ shape: "tube", radius: 0.17, length: 0.04, at: [0.83, 0, 0], on: "hands", colour: "iron" }),
       { shape: "straps", colour: "strap" },
     ],
+    strapsRecommended: true,
     steps: [
       "Stand with your feet about hip width apart, holding the bar in front of your thighs, just outside them, with your knees slightly bent.",
       "Keep your back flat and your shoulders down, and push your hips back as if closing a door behind you with them.",
       "Let the bar slide down your thighs and shins, staying close to your legs, until you feel a strong stretch in the back of your thighs. For most people that's between just below the knees and the middle of the shins.",
       "Keep your knees at the same slight bend. Don't squat down.",
       "Drive your hips forward and stand tall, squeezing your buttocks at the top.",
-      "Lifting straps, as shown, are optional. Use them if your grip gives out before your hamstrings do.",
+      "Lifting straps, as shown, are recommended here, because your grip usually gives out before your hamstrings do. You can do it without them.",
     ],
     warning: "Stop before your back rounds, even if the bar is still high. Start light.",
   },
@@ -443,6 +447,7 @@ export const DEMOS = Object.freeze({
     ],
     steps: [
       "Hold the bar with your palms facing you, about shoulder width apart. Hang with your arms fully straight.",
+      "Underhand is shown because it is the usual chin-up grip. Studies find little difference in which muscles work with palms facing you or away, so use whichever feels better on your shoulders and elbows.",
       "Pull your shoulder blades down, then pull your elbows down and slightly forward towards your ribs.",
       "Keep going until your chin is over the bar. Don't kick or swing.",
       "Lower yourself under control until your arms are completely straight again.",
@@ -508,8 +513,9 @@ export const DEMOS = Object.freeze({
     },
     far: {
       protract: -16,
-      hand: { at: [0.25, 0.788, -0.385], bar: [-1, 0, 0], palm: [0, 0, 1] }, elbow: [1, -1, 0.3],
+      hand: { at: [0.25, 0.788, -0.30], bar: [-1, 0, 0], palm: [0, 0, 1] }, elbow: [1, -1, 0.3],
     },
+    via: [0, 0.05, 0.08],
     lowers: true,
     stance: "lying",
     effort: { chest: -1.5, neck: 1, head: 2, shrug: 4 },
@@ -531,7 +537,7 @@ export const DEMOS = Object.freeze({
     steps: [
       "Lie on a flat bench with your eyes under the bar and your feet flat on the floor. Hold the bar with your hands about shoulder width apart, which is narrower than a normal bench press.",
       "Pull your shoulder blades back and down, and keep them there for the whole set. Unrack the bar over your shoulders.",
-      "Lower the bar slowly to the lower part of your chest, keeping your elbows closer to your body than in a normal bench press, at about 25 to 30 degrees from it.",
+      "Lower the bar slowly to the lower part of your chest, keeping your elbows closer to your body than in a normal bench press.",
       "Keep your forearms upright, so that the bar stays over your elbows. Touch your chest lightly, without bouncing.",
       "Press the bar up until your arms are straight, with your feet and shoulder blades staying put.",
     ],
@@ -557,13 +563,14 @@ export const DEMOS = Object.freeze({
       ...dumbbell,
       { shape: "straps", colour: "strap" },
     ],
+    strapsRecommended: true,
     steps: [
       "Stand with your feet about hip width apart, a dumbbell in each hand in front of your thighs, with your knees slightly bent.",
       "Keep your back flat and your shoulders down, and push your hips back as if closing a door behind you with them.",
       "Let the dumbbells slide down your thighs and shins, staying close to your legs, until you feel a strong stretch in the back of your thighs. For most people that's between just below the knees and the middle of the shins.",
       "Keep your knees at the same slight bend. Don't squat down.",
       "Drive your hips forward and stand tall, squeezing your buttocks at the top.",
-      "Lifting straps, as shown, are optional. Use them if your grip gives out before your hamstrings do.",
+      "Lifting straps, as shown, are recommended here, because your grip usually gives out before your hamstrings do. You can do it without them.",
     ],
     warning: "Stop before your back rounds, even if the dumbbells are still high. Start light.",
   },
