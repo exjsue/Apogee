@@ -259,16 +259,18 @@ function createViewer(THREE, parts, lookup, follow) {
     if (part.on === undefined) place(mesh, x, y, z, offset);
     else if (part.on === "pelvis") { // a belt: moves with the hips
       movers.push(({ pelvis }) => place(mesh, rotate(pelvis.turn, x), rotate(pelvis.turn, y), rotate(pelvis.turn, z), add(rotate(pelvis.turn, sub(offset, pelvis.from)), pelvis.to)));
-    } else if (part.on === "head") {
+    } else if (part.on === "head" && part.shape !== "cable") {
       movers.push(({ head }) => place(mesh, rotate(head.turn, x), rotate(head.turn, y), rotate(head.turn, z), add(rotate(head.turn, sub(offset, head.from)), head.to)));
     } else if (part.on === "held") { // one thing in both hands together: x from the x < 0 hand to the other one
       movers.push((bones) => {
         const along = unit(sub(bones["hand.l"].to, bones["hand.r"].to)), ahead = rotate(bones.chest.turn, [0, 0, 1]);
         const out = unit(sub(ahead, scale(along, dot(ahead, along)))), up = cross(out, along);
         const carry = ([a, b, c]) => add(add(scale(along, a), scale(up, b)), scale(out, c));
-        place(mesh, carry(x), carry(y), carry(z), add(heldAt(bones), carry(offset)));
+        // `between`: it reaches from one hand to the other, a band that stretches as the hands part
+        const span = part.between ? length(sub(bones["hand.l"].to, bones["hand.r"].to)) : 1;
+        place(mesh, scale(carry(x), span), carry(y), carry(z), add(heldAt(bones), carry(offset)));
       });
-    } else if (part.on === "chest") {
+    } else if (part.on === "chest" && part.shape !== "cable") {
       movers.push(({ chest }) => place(mesh, rotate(chest.turn, x), rotate(chest.turn, y), rotate(chest.turn, z), add(rotate(chest.turn, sub(offset, chest.from)), chest.to)));
     } else if (part.on === "lever") { // turns about the pivot as far as the hands have gone round it since the rest pose
       const [py, pz] = part.pivot, angle = (pose) => { const [, y, z] = (part.by === "foot" ? pose.foot : pose.hand).at; return Math.atan2(z - pz, y - py) / DEG; };
@@ -301,15 +303,24 @@ function createViewer(THREE, parts, lookup, follow) {
       movers.push((_, pose) => [[mesh, 1, pose.hand], [other, -1, pose.other?.hand ?? pose.hand]].forEach(([one, side, hand]) => {
         const flip = ([a, b, c]) => [a * side, b, c];
         const bar = unit(flip(hand.bar)), up = unit(sub([0, 1, 0], scale(bar, dot([0, 1, 0], bar))));
-        place(one, bar, up, cross(bar, up), add(flip(hand.at), scale(bar, offset[0])));
+        const where = add(add(flip(hand.at), scale(bar, offset[0])), part.shift === undefined ? [0, 0, 0] : flip(part.shift));
+        // `across: true`: the long axis runs across the hand, from the thumb side to the palm side, instead of along what it holds (a plate hanging by its rim)
+        if (part.across) place(one, cross(bar, up), up, scale(bar, -1), where);
+        else place(one, bar, up, cross(bar, up), where);
       }));
     } else if (part.shape === "cable") {
       // `side`: 1 or -1 for a cable or rod to one hand (x > 0 or x < 0) instead of the middle of both; `start`: where it starts,
       // from that hand, in place of the fixed `from`; `offset`: where it ends, from that hand. `held`: to what both hands hold together.
       movers.push((bones, pose) => {
-        const hand = part.side === -1 ? pose.other?.hand ?? pose.hand : pose.hand;
+        if (part.on === "chest" || part.on === "head") { // a band or chain from a fixed point (`from`) to a point on the ribcage or the head (`offset`, placed at rest)
+          const bone = bones[part.on], to = add(rotate(bone.turn, sub(part.offset, bone.from)), bone.to), line = sub(part.from, to);
+          const way = unit(line), side = unit(cross(way, Math.abs(way[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
+          return place(mesh, scale(way, length(line)), side, cross(way, side), add(to, scale(line, 0.5)));
+        }
+        const hand = part.by === "foot" ? (part.side === -1 ? pose.other?.foot ?? pose.foot : pose.foot) : part.side === -1 ? pose.other?.hand ?? pose.hand : pose.hand; // `by: "foot"`: a band that ends at a foot
         const held = part.held ? heldAt(bones) : part.side === undefined ? [0, hand.at[1], hand.at[2]] : [part.side * hand.at[0], hand.at[1], hand.at[2]];
-        const to = add(held, part.offset ?? [0, 0, 0]), start = part.start === undefined ? part.from : add(held, part.start);
+        const from = part.from === "foot" ? pose.foot.at : part.from; // `from: "foot"`: a belt that starts at the foot
+        const to = add(held, part.offset ?? [0, 0, 0]), start = part.start === undefined ? from : add(held, part.start);
         const line = sub(start, to), way = unit(line), side = unit(cross(way, Math.abs(way[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
         place(mesh, scale(way, length(line)), side, cross(way, side), add(to, scale(line, 0.5)));
       });
