@@ -754,5 +754,116 @@ export function stretchDemos() {
       "Hold for about 10 to 20 seconds, breathing slowly.",
     ],
   });
+
+  // ---- foam rolling ----
+  // The roller lies along x on the floor and stays where it is; the body slides over it. Radius 0.085 (about 15 cm across).
+  const ROLLER_R = 0.085;
+  const roller = (z, y = ROLLER_R, long = 0.62) => ({ shape: "tube", radius: ROLLER_R, length: long, at: [0, y, z], turn: 0, colour: "frame" });
+  const FLAT = (x, y, z) => hand(x, y, z, null, [0, -1, 0], { faces: [0, -1, 0], grip: 0.01 });
+  const rollOn = (d) => stretch({ stance: "plank", view: { yaw: -80, tilt: 12, centre: [0, 0.4, 0.4], width: 2.6, height: 1.5 }, equipment: [mat4, roller(0)], ...d });
+  demos["Quadriceps-SMR"] = (() => {
+    const body = (pz) => ({ pelvis: { at: [0, 0.27, pz], pitch: 76 }, spine: 3, chest: 3, neck: -10, head: -6, protract: 4, grip: 0.01,
+      foot: { at: [0.1, 0.15, pz - 0.92], turn: 0, pitch: 75 }, knee: [0, 1, 0] });
+    const P0 = 0.12, P1 = 0.34, arm = (pz) => [FLAT(0.2, 0.07, pz + 0.78), [0.3, -1, -1]];
+    return rollOn({
+      arms: [[0, [arm(P0), arm(P0)].flat().slice(0, 2), arm(P0)], [1, arm(P1), arm(P1)]],
+      rest: body(P0), far: body(P1),
+      time: { out: 3.4, back: 3.4, hold: 0.3 },
+      steps: [
+      "Lie face down with the roller under your upper thighs, just below your hip bones, and your forearms flat on the floor under your shoulders. Keep your legs straight and lift your feet off the floor, or cross one over the other.",
+      "Tighten your stomach so that your lower back doesn't sag, then pull yourself forward on your forearms until the roller is just above your knees, and back again.",
+      "Roll slowly, about 2 to 3 cm a second. When you find a tender spot, stay on it for 20 to 30 seconds, breathing out, until it eases. The pressure should feel like a firm, tolerable ache, never sharp pain, and never on a joint or bone.",
+      "Spend about 60 to 90 seconds on each muscle, then do the other side. In a 2022 meta-analysis of 20 studies a single bout of foam rolling gave about the same short-term range-of-motion gain as stretching (no significant difference), and most studies used 60 or 90 seconds per muscle. To press harder on one leg, cross the other leg over it.",
+    ], 
+    });
+  })();
+
+  // seated on the floor, leaning back on straight arms, legs lifted onto the roller (hamstrings, calves)
+  const lean = ({ y, pitch, hz, legY, legDz, pz }) => ({
+    pelvis: { at: [0, y, pz], pitch }, spine: 0, chest: 0, neck: 4, head: 2, shrug: 0, protract: 0, grip: 0.01,
+    foot: { at: [0.1, legY, pz + legDz], turn: 4, pitch: -25 }, knee: [0, 1, 0], other: { foot: { at: [0.1, legY, pz + legDz], turn: 4, pitch: -25 }, knee: [0, 1, 0] },
+  });
+  const behind = (z, dir = [0.5, 0.3, -1]) => [FLAT(0.22, 0.07, z), dir];
+  const rollSeated = (d) => stretch({ stance: "seated", view: { yaw: -80, tilt: 10, centre: [0, 0.4, 0.0], width: 3.0, height: 1.6 }, equipment: [mat4, roller(0)], ...d });
+  demos["Hamstring-SMR"] = rollSeated({
+    arms: [[0, behind(-0.74), behind(-0.74)], [1, behind(-0.74), behind(-0.74)]],
+    rest: lean({ y: 0.27, pitch: -50, legY: 0.2, legDz: 0.9, pz: -0.12 }),
+    far: lean({ y: 0.27, pitch: -50, legY: 0.2, legDz: 0.9, pz: -0.4 }),
+    time: { out: 3.4, back: 3.4, hold: 0.3 }, steps: [
+      "Sit on the floor with the roller under your thighs, just below your buttocks. Put your hands on the floor behind you, fingers pointing away from you, and lift your hips off the floor.",
+      "Keep your legs straight and lift them off the floor. Roll down towards the back of your knees by walking your hands back, then return.",
+      "Roll slowly, about 2 to 3 cm a second. When you find a tender spot, stay on it for 20 to 30 seconds, breathing out, until it eases. The pressure should feel like a firm, tolerable ache, never sharp pain, and never on a joint or bone.",
+      "Spend about 60 to 90 seconds on each muscle, then do the other side. In a 2022 meta-analysis of 20 studies a single bout of foam rolling gave about the same short-term range-of-motion gain as stretching (no significant difference), and most studies used 60 or 90 seconds per muscle. To press harder on one leg, cross the other leg over it.",
+    ],
+  });
+  demos["Calves-SMR"] = rollSeated({
+    arms: [[0, behind(-1.2), behind(-1.2)], [1, behind(-1.2), behind(-1.2)]],
+    rest: lean({ y: 0.36, pitch: -55, legY: 0.25, legDz: 0.895, pz: -0.55 }),
+    far: lean({ y: 0.36, pitch: -55, legY: 0.25, legDz: 0.895, pz: -0.82 }),
+    time: { out: 3.4, back: 3.4, hold: 0.3 }, steps: [
+      "Sit on the floor with the roller under your calves, just above your ankles. Put your hands on the floor behind you and lift your hips high off the floor.",
+      "Keep your legs straight and lift them off the floor. Roll up towards the back of your knees by walking your hands back, then return.",
+      "Roll slowly, about 2 to 3 cm a second. When you find a tender spot, stay on it for 20 to 30 seconds, breathing out, until it eases. The pressure should feel like a firm, tolerable ache, never sharp pain, and never on a joint or bone.",
+      "Spend about 60 to 90 seconds on each muscle, then do the other side. In a 2022 meta-analysis of 20 studies a single bout of foam rolling gave about the same short-term range-of-motion gain as stretching (no significant difference), and most studies used 60 or 90 seconds per muscle. To press harder on one calf, cross the other leg over it.",
+    ],
+  });
+  // foot: one foot on the roller (the x > 0 foot), the other on the floor, hands on the hips
+  demos["Foot-SMR"] = stretch({
+    arms: hipsBoth,
+    rest: { foot: { at: [0.13, 0.27, -0.15], turn: 0, pitch: 10 }, knee: [0, 0, 1], other: { foot: { at: [0.13, 0.105, -0.05], turn: 0 }, knee: [0, 0, 1] } },
+    far: { foot: { at: [0.13, 0.25, 0.08], turn: 0, pitch: 5 } },
+    equipment: [mat, roller(0.0, ROLLER_R, 0.4)].map((e) => (e === mat ? e : { ...e, at: [0.13, ROLLER_R, 0] })),
+    time: { out: 3.0, back: 3.0, hold: 0.3 },
+    view: { yaw: -70, tilt: 10, centre: [0, 0.6, 0], width: 2.8, height: 2.3 },
+    steps: [
+      "Stand with one foot on the roller and the other on the floor. Put your hands on your hips, or rest a hand on a wall for balance.",
+      "Let part of your weight onto the foot on the roller and roll it slowly from the ball of the foot to the heel and back, under the arch.",
+      "Keep the pressure light to moderate: this is a small, sensitive area. Stay a while on a tender spot, but stop at any sharp pain.",
+      "Roll for about 60 to 90 seconds, then do the other foot. The roller works equally well if you sit on a chair and roll the foot under you.",
+    ],
+  });
+  // lying on the back, hips lifted, roller under the lower back or the shoulder blades
+  const hipsUp = [FLOOR_HAND[0]];
+  demos["Lower_Back-SMR"] = floor({
+    arms: [[0, [BEHIND_HEAD, [1, 0.2, 0]], [BEHIND_HEAD, [1, 0.2, 0]]], [1, [BEHIND_HEAD, [1, 0.2, 0]], [BEHIND_HEAD, [1, 0.2, 0]]]],
+    rest: { pelvis: { at: [0, 0.27, 0.1], pitch: -74 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0, grip: 0.01, foot: { at: [0.1, 0.105, 0.55], turn: 4 }, knee: [0, 1, 0.2] },
+    far: { pelvis: { at: [0, 0.27, 0.34], pitch: -74 } },
+    equipment: [mat, roller(0)],
+    time: { out: 3.0, back: 3.0, hold: 0.3 }, steps: [
+      "Lie on your back with the roller under your lower back, just above your hips, your knees bent and your feet flat on the floor. Put your hands behind your head to support it.",
+      "Lift your hips slightly and roll a short way up and down with your feet, no further than from your hips to the bottom of your ribs. Keep the roller below your ribs: rolling higher over the unsupported lower ribs puts pressure where it should not be.",
+      "Roll slowly, about 2 to 3 cm a second. When you find a tender spot, stay on it for 20 to 30 seconds, breathing out, until it eases. The pressure should feel like a firm, tolerable ache, never sharp pain, and never on a joint or bone. Stop if it hurts or if it makes your back ache afterwards: the lower back is often tender because it is working hard, and a firm lacrosse ball on the muscles beside the spine or a different stretch is a gentler way in.",
+      "Spend about 60 to 90 seconds on each muscle, then do the other side. In a 2022 meta-analysis of 20 studies a single bout of foam rolling gave about the same short-term range-of-motion gain as stretching (no significant difference), and most studies used 60 or 90 seconds per muscle.",
+    ],
+  });
+  demos["Rhomboids-SMR"] = floor({
+    arms: [[0, [BEHIND_HEAD, [1, 0.2, 0]], [BEHIND_HEAD, [1, 0.2, 0]]], [1, [BEHIND_HEAD, [1, 0.2, 0]], [BEHIND_HEAD, [1, 0.2, 0]]]],
+    rest: { pelvis: { at: [0, 0.4, 0.4], pitch: -100 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0, grip: 0.01, foot: { at: [0.1, 0.105, 0.8], turn: 4 }, knee: [0, 1, 0.2] },
+    far: { pelvis: { at: [0, 0.4, 0.62], pitch: -100 } },
+    equipment: [mat, roller(0)],
+    time: { out: 3.0, back: 3.0, hold: 0.3 }, steps: [
+      "Lie on your back with the roller under your shoulder blades, your knees bent and your feet flat on the floor. Lift your hips off the floor and support your head with your hands, or cross your arms over your chest to open the space between the shoulder blades.",
+      "Roll a short way up and down the middle of your back, from the top of your shoulder blades to the bottom of them, using your feet to push and pull yourself.",
+      "Roll slowly, about 2 to 3 cm a second. When you find a tender spot, stay on it for 20 to 30 seconds, breathing out, until it eases. The pressure should feel like a firm, tolerable ache, never sharp pain, and never on a joint or bone. Keep your neck relaxed and don't let your head drop back.",
+      "Spend about 60 to 90 seconds on each muscle, then do the other side. In a 2022 meta-analysis of 20 studies a single bout of foam rolling gave about the same short-term range-of-motion gain as stretching (no significant difference), and most studies used 60 or 90 seconds per muscle.",
+    ],
+  });
+  const PIRI = (pz) => ({
+    pelvis: { at: [0, 0.27, pz], pitch: -30 }, spine: 0, chest: 0, neck: 2, head: 0, shrug: 0, protract: 0, grip: 0.01,
+    foot: { at: [-0.1, 0.56, pz + 0.38], turn: 0, pitch: 0 }, knee: [1, 0.3, -0.1],
+    other: { foot: { at: [0.13, 0.105, pz + 0.58], turn: 0 }, knee: [0, 1, 0.1] },
+  });
+  demos["Piriformis-SMR"] = stretch({
+    stance: "seated", view: { yaw: -70, tilt: 10, centre: [0, 0.4, 0.0], width: 2.6, height: 1.6 },
+    arms: [[0, behind(-0.28, [0.4, 0.3, -1]), behind(-0.28, [0.4, 0.3, -1])], [1, behind(-0.28, [0.4, 0.3, -1]), behind(-0.28, [0.4, 0.3, -1])]],
+    rest: PIRI(-0.1), far: PIRI(0.1),
+    equipment: [mat, roller(0)],
+    time: { out: 3.0, back: 3.0, hold: 0.3 }, steps: [
+      "Sit on the roller with your hands on the floor behind you. Cross one ankle over the opposite knee, and lean a little towards the side of the crossed leg, so that the roller is under that buttock.",
+      "Roll a short way back and forth, so that the roller moves across the deep buttock muscle, behind the hip joint. Keep the other foot flat on the floor and use it to control the pressure.",
+      "Roll slowly, about 2 to 3 cm a second. When you find a tender spot, stay on it for 20 to 30 seconds, breathing out, until it eases. The pressure should feel like a firm, tolerable ache, never sharp pain, and never on a joint or bone. Avoid rolling onto the sit bone or the bone at the base of the spine.",
+      "Spend about 60 to 90 seconds on each muscle, then do the other side. In a 2022 meta-analysis of 20 studies a single bout of foam rolling gave about the same short-term range-of-motion gain as stretching (no significant difference), and most studies used 60 or 90 seconds per muscle.",
+    ],
+  });
   return demos;
 }
