@@ -260,11 +260,14 @@ export function coreRestDemos(base, { both, dumbbell, longBar, tower, levers, la
   });
 
   // ---- GHD sit-up: the hips on a pad, the feet hooked under rollers, the trunk going from below the hips to upright ----
+  // After the Hammer Strength glute-ham bench photo (2026-12-22): a long thigh pad in two humps, a pair of ankle rollers above the feet and a foot plate below.
   const ghd = (padPitch = 0) => [
-    { shape: "box", size: [0.4, 0.1, 0.5], at: [0, 0.78, 0.22], pitch: padPitch, colour: "pad" },
-    { shape: "box", size: [0.5, 0.1, 0.08], at: [0, 0.74, 1.0], colour: "pad" },
-    { shape: "box", size: [0.5, 0.1, 0.08], at: [0, 0.62, 1.0], colour: "pad" },
-    { shape: "box", size: [0.07, 0.8, 0.07], at: [0, 0.4, 0.22], colour: "frame" },
+    { shape: "box", size: [0.4, 0.1, 0.24], at: [0, 0.78, 0.12], pitch: padPitch, colour: "pad" },
+    { shape: "box", size: [0.4, 0.1, 0.24], at: [0, 0.78, 0.38], pitch: padPitch, colour: "pad" },
+    { shape: "tube", radius: 0.05, length: 0.46, at: [0, 0.8, 0.96], turn: 90, colour: "pad" },
+    { shape: "tube", radius: 0.05, length: 0.46, at: [0, 0.8, 1.06], turn: 90, colour: "pad" },
+    { shape: "box", size: [0.46, 0.03, 0.3], at: [0, 0.6, 0.98], colour: "frame" },
+    { shape: "box", size: [0.07, 0.8, 0.07], at: [0, 0.4, 0.25], colour: "frame" },
     { shape: "box", size: [0.07, 0.8, 0.07], at: [0, 0.4, 1.1], colour: "frame" },
     { shape: "box", size: [0.5, 0.05, 1.5], at: [0, 0.025, 0.55], colour: "frame" },
   ];
@@ -281,10 +284,10 @@ export function coreRestDemos(base, { both, dumbbell, longBar, tower, levers, la
     equipment: ghd(angle),
     steps: [
       "Set the machine so that your hips are just off the end of the pad, and hook your feet under the foot rollers with your legs slightly bent. Cross your arms over your chest.",
-      "Lean back until your trunk is level with, or a little below, your hips, keeping your stomach tight and your lower back from sagging.",
+      "Lean back until your trunk is level with your hips, no further, keeping your stomach tight and your lower back from sagging. Going below level is for later.",
       "Tighten your stomach and curl your head, shoulders and then your back up, one section at a time, until your chest is over your hips.",
       "Lower back down slowly, under control, to the same point, and no further.",
-      "This is a long range, and your hip flexors work hard. Start with your body weight, and stop the lowering where your lower back stays comfortable.",
+      "This is a long range, and your hip flexors work hard, especially on the way up. Start with your body weight, with a spotter if you are new to it, and build up with an ab mat sit-up first.",
     ],
   });
   demos["apogee-ghd-sit-up"] = ghdSitUp(0);
