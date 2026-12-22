@@ -4,11 +4,19 @@
 
 export const CHANGELOG = [
   {
-    version: "0.76",
+    version: "0.77",
     date: "2026-12-22",
     lines: [
       "How-to demos for 5 more stretches: the kneeling hip flexor stretch, the lying quad stretch, the half locust, the belt hip flexor and quad stretch, and the lower back curl.",
       "Where the exercise is described with a partner or a belt, the steps say so and the figure uses its own hand or a drawn belt.",
+    ],
+  },
+  {
+    version: "0.76",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 5 more core exercises: the kettlebell windmill, the double kettlebell windmill, the stability ball pike, the stability ball pull-in and the side jackknife.",
+      "Left out for now: the advanced windmill, Landmine 180s, the medicine ball full twist, the neck side flexion and harness neck moves, and the machines with no photo.",
     ],
   },
   {

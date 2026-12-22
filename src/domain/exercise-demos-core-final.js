@@ -18,6 +18,12 @@ export function coreFinalDemos(base, { both, dumbbell, longBar, tower, levers, l
   const vary = (parent, changes) => merge(parent, changes);
   const mat = { shape: "box", size: [1.0, 0.02, 2.4], at: [0, 0.01, -0.35], colour: "pad" };
   const up = ([x, y, z], dy) => [x, y + dy, z];
+  // A stability ball: a barrel of five discs along x, so that it reads as a drum from the front.
+  const ball = (centre, radius = 0.3, extra = {}) => {
+    const [x, y, z] = centre, k = radius / 0.3;
+    return [[0, 0.3], [0.17, 0.12], [-0.17, 0.12], [0.26, 0.06], [-0.26, 0.06]].map(([dx, long]) => ({
+      shape: "tube", radius: Math.sqrt(Math.max(1e-4, radius * radius - (Math.abs(dx) * k) ** 2)) * 0.98, length: long * k, at: [x + dx * k, y, z], colour: "frame", ...extra }));
+  };
 
   // ---- Bosu ball cable crunch with side bends: the kneeling cable crunch on a Bosu dome, the curl held, the ribs bending side to side ----
   // A Bosu: a flat base and a dome, drawn as a stack of discs that narrow with height.
@@ -212,6 +218,121 @@ export function coreFinalDemos(base, { both, dumbbell, longBar, tower, levers, l
       "Bend sideways at your waist, lowering your upper body towards the floor, until you feel a stretch along the side that is on top. Keep your hips still and your head in line with your chest.",
       "Use the side of your waist that was stretched to lift your upper body back up to the straight line. Don't go beyond straight, and don't twist.",
       "Do all your reps, then switch sides. Start with your body weight: holding a weight makes a hard exercise very hard on your lower back.",
+    ],
+  });
+
+  // ---- kettlebell windmill: the bell locked out overhead in the top hand, the hips pushed out to that side, the body hinging down over the other leg until the free hand reaches the floor ----
+  const BW = base["One-Arm_Overhead_Kettlebell_Squats"];
+  const KB_OVER = [
+    { shape: "tube", radius: 0.012, length: 0.13, on: "hand", only: "l", colour: "steel" },
+    { shape: "tube", radius: 0.085, length: 0.14, at: [-0.14, 0, 0], on: "hand", only: "l", colour: "iron" },
+  ];
+  const WM = {
+    stand: {
+      pelvis: { at: [0.02, 1.0, 0.0], pitch: 0 }, spine: 0, chest: 0, neck: -2, head: -2, shrug: 0, protract: 0,
+      twist: { pelvis: [0, 0], spine: [0, 0], chest: [0, 0], neck: [0, 0], head: [0, 0] },
+      foot: { at: [0.22, 0.105, -0.05], turn: 45 }, knee: [0.3, 0, 1],
+      other: { foot: { at: [0.1, 0.105, 0.0], turn: 10 }, knee: [0.1, 0, 1] },
+    },
+  };
+  demos.Kettlebell_Windmill = {
+    rest: {
+      ...WM.stand,
+      hand: { at: [0.2, 1.97, 0.0], bar: [0, 0, 1], palm: [-1, 0.4, 0] }, elbow: [0.5, 1, 0],
+      other: { ...WM.stand.other, hand: { at: [0.27, 0.9, 0.05], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.5, -1, 0] },
+    },
+    far: {
+      pelvis: { at: [0.1, 0.96, -0.15], pitch: 100 }, neck: -25, head: -10,
+      twist: { pelvis: [24, -4], spine: [-6, 24], chest: [30, 20], neck: [-10, 0], head: [0, 0] },
+      hand: { at: [0.27, 1.44, 0.43] }, elbow: [0.5, 1, 0],
+      other: { hand: { at: [0.2, 0.34, 0.13] } },
+    },
+    stance: "standing", rides: false,
+    effort: { neck: 0, head: 0 },
+    time: { out: 2.6, back: 2.6 },
+    view: { yaw: -15, tilt: 8, centre: [0, 0.98, 0], width: 2.2, height: 2.5 },
+    equipment: KB_OVER,
+    steps: [
+      "Clean and press a kettlebell overhead with one arm, until your arm is locked out beside your ear. Stand with your feet a little wider than your shoulders, the foot on the bell side turned out about 45 degrees, and keep your eyes on the bell.",
+      "Push your hips out to the bell side, and start to hinge forward from your hips, with your knees almost straight, while your free hand slides down the inside of your front leg.",
+      "Keep turning your chest towards the floor in front of your free hand, with the bell directly over your shoulder, until your free hand is as low as you can go without rounding your back.",
+      "Reverse it: push your hips back, turn your chest up, and stand tall, with the bell still over your shoulder.",
+      "Start with a very light bell, or none: go slowly. Finish one side before you swap.",
+    ],
+    warning: "The bell is locked out overhead the whole time. If you lose control of it, let it fall to the side, away from you, and step out of its way. Start with a light bell or a shoe.",
+  };
+
+  // Two bells: the second hangs from the free hand, which is lowered to the floor with it.
+  demos.Double_Kettlebell_Windmill = vary(demos.Kettlebell_Windmill, {
+    equipment: [...KB_OVER,
+      { shape: "tube", radius: 0.012, length: 0.13, on: "hand", only: "r", colour: "steel" },
+      { shape: "tube", radius: 0.085, length: 0.11, on: "hand", only: "r", shift: [0.0, -0.14, 0.0], colour: "iron" }],
+    steps: [
+      "Clean and press one kettlebell overhead with one arm, until your arm is locked out beside your ear, and hold the second kettlebell by its handle in your other hand, at your side. Stand with your feet a little wider than your shoulders, the foot on the overhead bell's side turned out about 45 degrees.",
+      "Push your hips out to the overhead bell's side and hinge forward from your hips, with your knees almost straight, while the hanging bell travels down the inside of your front leg.",
+      "Keep turning your chest towards the floor in front of that hand, with the overhead bell directly over your shoulder, until the hanging bell is as low as you can go without rounding your back.",
+      "Reverse it: push your hips back, turn your chest up, and stand tall, with the overhead bell still over your shoulder.",
+      "Start with two very light bells. The lower bell pulls you forward, so go slowly, and finish one side before you swap.",
+    ],
+  });
+
+  // ---- stability ball pike and pull-in: hands on the floor, shins on the ball; the ball rolls towards the hands as the hips go up (pike) or the knees come in ----
+  const ballShin = (z, y = 0.5) => ball([0, y - 0.26, z], 0.26, { on: "feet" });
+  const PLANK_TOP = { spine: 0, chest: 0, neck: -6, head: -4, shrug: 0, protract: 10, grip: 0.01,
+    hand: { at: [0.19, 0.075, 0.5], bar: [-1, 0, 0], palm: [0, -1, 0], free: true }, elbow: [0.3, 0, -1] };
+  const ON_BALL = (z, y = 0.5) => ({ foot: { at: [0.1, y, z], turn: 0, pitch: 40 } });
+  demos["apogee-stability-ball-pike"] = {
+    rest: { ...PLANK_TOP, pelvis: { at: [0, 0.66, -0.12], pitch: 82 }, ...ON_BALL(-0.92), knee: [0, -1, 0.2] },
+    far: { pelvis: { at: [0, 1.0, 0.1], pitch: 132 }, neck: 6, head: 2, ...ON_BALL(-0.3, 0.52), knee: [0, -1, 0.3] },
+    stance: "plank",
+    effort: { spine: -1, chest: -1, neck: 1, head: 1 },
+    time: { out: 1.8, back: 2.2 },
+    view: { yaw: -80, tilt: 8, centre: [0, 0.6, -0.2], width: 3.0, height: 1.9 },
+    equipment: [mat, ...ballShin(-0.95)],
+    steps: [
+      "Get into a high plank with your hands on the floor under your shoulders and your shins on a stability ball, with your body in one straight line from your head to your ankles.",
+      "Tighten your stomach, and keep your legs straight and your arms straight.",
+      "Roll the ball towards your hands by lifting your hips straight up, until your hips are above your shoulders and your body makes an upside-down V.",
+      "Pause for a moment, then roll the ball back out slowly, under control, until you are in a straight line again. Don't let your hips sag as the ball goes back.",
+      "Keep your shoulders over your hands. If your lower back sags in the plank, make the roll shorter or try a plank with your feet on the floor first.",
+    ],
+  };
+  demos["Exercise_Ball_Pull-In"] = vary(demos["apogee-stability-ball-pike"], {
+    far: { pelvis: { at: [0, 0.78, 0.0], pitch: 98 }, neck: 2, head: 0, ...ON_BALL(-0.2, 0.42), knee: [0, -1, 0.8] },
+    equipment: [mat, ...ballShin(-0.95)],
+    steps: [
+      "Get into a high plank with your hands on the floor under your shoulders and your shins on a stability ball, with your body in one straight line from your head to your ankles.",
+      "Tighten your stomach, and keep your arms straight and your shoulders over your hands.",
+      "Bend your knees and roll the ball towards your hands, pulling your knees towards your chest while your hips rise a little.",
+      "Pause for a moment, then straighten your legs and roll the ball back out slowly, under control, to the straight line. Don't let your hips sag.",
+      "This is easier than the pike, because your hips stay lower. Keep your arms straight and your stomach tight throughout.",
+    ],
+  });
+
+  // ---- side jackknife: lying on one side, the upper body and both straight legs lift towards each other, bending the waist sideways ----
+  const jack = (lift) => ({
+    pelvis: { at: [0, 0.27, -0.03], pitch: 0 },
+    twist: { pelvis: [0, 90], spine: [0, -lift * 0.45], chest: [0, -lift * 0.4], neck: [0, -lift * 0.15], head: [0, 0] },
+  });
+  demos.Side_Jackknife = vary(SIDE, {
+    rest: {
+      ...jack(0), spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+      hand: () => ({ at: [0.12, 1.9, 0.0], bar: [0, 0, 1], palm: [-1, 0, 0], frame: "head", free: true }), elbow: [1, 0, 0.2], grip: 0.3,
+      foot: { at: [0.84, 0.14, 0.05], turn: 0, lean: -90 }, knee: [0, 0, 1],
+      other: { hand: { at: [0.5, 0.11, 0.22], bar: [-1, 0, 0], palm: [0, -1, 0] }, elbow: [0.2, 0.3, 1], grip: 0.3, shrug: 0, foot: { at: [-0.84, 0.12, 0.05], turn: 0, lean: 90 }, knee: [0, 0, 1] },
+    },
+    far: { ...jack(40), foot: { at: [0.72, 0.45, 0.05], turn: 0, lean: -90 }, other: { foot: { at: [-0.72, 0.43, 0.05], turn: 0, lean: 90 } } },
+    lowers: false,
+    stance: "plank",
+    time: { out: 1.8, back: 2.0 },
+    view: { yaw: -15, tilt: 14, centre: [0, 0.3, 0], width: 2.6, height: 1.6 },
+    equipment: [{ shape: "box", size: [2.4, 0.02, 1.0], at: [0, 0.01, 0.05], colour: "pad" }],
+    steps: [
+      "Lie on your side on a mat with your legs straight and together. Reach your lower arm along the floor above your head, and put your top hand lightly behind your head.",
+      "Tighten your stomach and bend sideways at your waist, lifting your upper body and both legs off the floor towards each other.",
+      "Stop when you have lifted as far as you can without rolling forwards or back, and hold for a moment. Your hips stay stacked.",
+      "Lower slowly, under control, until you are almost back on the floor, and go again. Do all your reps on one side, then switch.",
+      "Don't pull on your head or neck with your hand. If this is too hard, lift only your legs or only your upper body.",
     ],
   });
 
