@@ -345,4 +345,5 @@
 - [x] Body panel: remove the Details button and the Trend and Balance lines; show the guide under Weekly sets. Done 2026-12-13.
 - [ ] Zottman Curl demo (needs a hand turn that differs between the way up and the way down: the demo format moves only between two poses). Farmer's Walk and Turkish Get-Up demos (shoulder and arm batch): a carry and a many-step movement, not a repeated rep.
 - [ ] Check the Machine Preacher Curl demo against photos of a real machine (built without one, 2026-12-22).
+- [ ] **Verify on iPhone (0.39):** Barbell Shrug, Dumbbell Shrug (shoulders rise, arms stay straight, no elbow bend) and Rack Pull (bar goes down to the knees on the pins, back flat, straps on).
 - [ ] Check the Triceps Machine Extension and Dip Machine demos against photos of real machines (built without any, 2026-12-22).
