@@ -215,6 +215,11 @@ function createViewer(THREE, parts, lookup, follow) {
     geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(index), 1));
     return geometry;
   }
+  // The middle between what both hands hold, where the hands really are (they may be placed on the turning ribcage).
+  const heldAt = (bones) => scale(add(...["hand.l", "hand.r"].map((name) => {
+    const { turn, from, to } = bones[name], point = name === "hand.l" ? GRIP : [-GRIP[0], GRIP[1], GRIP[2]];
+    return add(rotate(turn, sub(point, from)), to);
+  })), 0.5);
   let movers = []; // (bones, pose, k) => void, one per piece that moves
   const place = (mesh, x, y, z, origin) => { // x, y, z: where its own directions point
     mesh.matrixAutoUpdate = false;
@@ -254,6 +259,15 @@ function createViewer(THREE, parts, lookup, follow) {
     if (part.on === undefined) place(mesh, x, y, z, offset);
     else if (part.on === "pelvis") { // a belt: moves with the hips
       movers.push(({ pelvis }) => place(mesh, rotate(pelvis.turn, x), rotate(pelvis.turn, y), rotate(pelvis.turn, z), add(rotate(pelvis.turn, sub(offset, pelvis.from)), pelvis.to)));
+    } else if (part.on === "head") {
+      movers.push(({ head }) => place(mesh, rotate(head.turn, x), rotate(head.turn, y), rotate(head.turn, z), add(rotate(head.turn, sub(offset, head.from)), head.to)));
+    } else if (part.on === "held") { // one thing in both hands together: x from the x < 0 hand to the other one
+      movers.push((bones) => {
+        const along = unit(sub(bones["hand.l"].to, bones["hand.r"].to)), ahead = rotate(bones.chest.turn, [0, 0, 1]);
+        const out = unit(sub(ahead, scale(along, dot(ahead, along)))), up = cross(out, along);
+        const carry = ([a, b, c]) => add(add(scale(along, a), scale(up, b)), scale(out, c));
+        place(mesh, carry(x), carry(y), carry(z), add(heldAt(bones), carry(offset)));
+      });
     } else if (part.on === "chest") {
       movers.push(({ chest }) => place(mesh, rotate(chest.turn, x), rotate(chest.turn, y), rotate(chest.turn, z), add(rotate(chest.turn, sub(offset, chest.from)), chest.to)));
     } else if (part.on === "lever") { // turns about the pivot as far as the hands have gone round it since the rest pose
@@ -275,9 +289,10 @@ function createViewer(THREE, parts, lookup, follow) {
     } else if (part.on === "feet") { // moves with the feet (the sled of a leg press)
       movers.push((_, pose, rest) => place(mesh, x, y, z, add(offset, sub(pose.foot.at, rest.foot.at))));
     } else if (part.on === "stack") {
-      const { from } = demo.equipment.find(({ shape }) => shape === "cable");
-      const drawn = ({ hand }) => length(sub([0, hand.at[1], hand.at[2]], from));
-      movers.push((_, pose, rest) => place(mesh, x, y, z, add(offset, [0, Math.max(0, drawn(pose) - drawn(rest)), 0])));
+      const { from, held } = demo.equipment.find(({ shape }) => shape === "cable");
+      const drawn = held ? (_, bones) => length(sub(heldAt(bones), from)) : ({ hand }) => length(sub([0, hand.at[1], hand.at[2]], from));
+      const start = drawn(demo.rest, solvePose(demo.rest).bones);
+      movers.push((bones, pose) => place(mesh, x, y, z, add(offset, [0, Math.max(0, drawn(pose, bones) - start), 0])));
     } else if (part.on === "hand") {
       const other = make();
       // `only: "l"` or "r": in one hand alone (the x > 0 or the x < 0 side; the pose's `other` is the x < 0 hand)
@@ -290,10 +305,10 @@ function createViewer(THREE, parts, lookup, follow) {
       }));
     } else if (part.shape === "cable") {
       // `side`: 1 or -1 for a cable or rod to one hand (x > 0 or x < 0) instead of the middle of both; `start`: where it starts,
-      // from that hand, in place of the fixed `from`; `offset`: where it ends, from that hand.
-      movers.push((_, pose) => {
+      // from that hand, in place of the fixed `from`; `offset`: where it ends, from that hand. `held`: to what both hands hold together.
+      movers.push((bones, pose) => {
         const hand = part.side === -1 ? pose.other?.hand ?? pose.hand : pose.hand;
-        const held = part.side === undefined ? [0, hand.at[1], hand.at[2]] : [part.side * hand.at[0], hand.at[1], hand.at[2]];
+        const held = part.held ? heldAt(bones) : part.side === undefined ? [0, hand.at[1], hand.at[2]] : [part.side * hand.at[0], hand.at[1], hand.at[2]];
         const to = add(held, part.offset ?? [0, 0, 0]), start = part.start === undefined ? part.from : add(held, part.start);
         const line = sub(start, to), way = unit(line), side = unit(cross(way, Math.abs(way[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
         place(mesh, scale(way, length(line)), side, cross(way, side), add(to, scale(line, 0.5)));

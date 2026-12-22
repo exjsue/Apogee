@@ -125,15 +125,18 @@ export function trunkOf(pose) {
 // Solves a pose:
 //   pelvis: { at: [x, y, z], pitch }      where the pelvis joint is, and its lean (positive: forwards)
 //   spine, chest, neck, head              forward bend at that joint, degrees, on top of the one below
-//   twist: { chest: [turn, lean] }        a part of the trunk turned and leaning to the side, degrees (small: for life)
+//   twist: { chest: [turn, lean] }        a part of the trunk turned and leaning to the side, degrees, on top of the one
+//                                         below: turn > 0 brings the front round to x > 0, lean > 0 takes the top to x < 0.
+//                                         A person has about 5 of turn in the spine and 35 in the chest, and 25 and 20 of lean
 //   shrug, protract                       shoulder girdle up, and forwards, degrees
 //   hand: { at, bar, palm, frame, free }  where the middle of what is held is, the direction along it towards the thumb,
-//                                         and where the palm faces; frame "chest" gives them relative to the ribcage at rest;
+//                                         and where the palm faces; frame "chest", "head" or "pelvis" gives them relative to that part at rest;
 //                                         free: the palm turns with the forearm, so that the wrist stays straight
 //   elbow                                 the direction the elbows point to (same frame as the hand)
 //   upright                               1: the elbows stay under the hands as far as the arms allow, -1: above them
 //                                         (`elbow` then only decides when both would do)
-//   foot: { at, turn, pitch }, knee       the ankle, how far the toes turn out and point down (degrees), the knees' direction
+//   foot: { at, turn, pitch, lean }, knee the ankle, how far the toes turn out and point down (degrees), the knees' direction;
+//                                         lean: the foot on its side (90: its outer edge down, for x > 0), as in a side plank
 //   grip                                  0 an open hand to 1 a closed one
 //   other                                 optional: the same names, for the side with x < 0 where it does something else
 //                                         (one-sided work, a lunge), written as if it were the side with x > 0
@@ -150,10 +153,11 @@ export function solvePose(whole) {
     const pose = flip && whole.other !== undefined ? { ...whole, ...whole.other } : whole;
     const own = {}; // this side's bones, solved as if it were x > 0
     const set = (name, turn, from, to) => { own[name] = { turn, from, to }; };
-    const trunk = flip ? { chest: mirrored(bones.chest), pelvis: mirrored(bones.pelvis) } : bones;
+    const trunk = flip ? { chest: mirrored(bones.chest), pelvis: mirrored(bones.pelvis), head: mirrored(bones.head) } : bones;
     const at = (bone, point) => { const b = own[bone] ?? trunk[bone]; return add(rotate(b.turn, sub(point, b.from)), b.to); };
     const chest = trunk.chest.turn, pelvis = trunk.pelvis.turn;
-    const toWorld = pose.hand.frame === "chest" ? { point: (p) => at("chest", p), way: (v) => rotate(chest, v) } : { point: (p) => p, way: (v) => v };
+    const { frame } = pose.hand;
+    const toWorld = frame !== undefined ? { point: (p) => at(frame, p), way: (v) => rotate(trunk[frame].turn, v) } : { point: (p) => p, way: (v) => v };
 
     const girdle = quatMultiply(chest, quatMultiply(quatAxis([0, 0, 1], pose.shrug ?? 0), quatAxis([0, 1, 0], -(pose.protract ?? 0))));
     set("clavicle", girdle, J.clavicle, at("chest", J.clavicle));
@@ -192,7 +196,8 @@ export function solvePose(whole) {
     set("thumb2", quatMultiply(handTurn, partOf(THUMB.second, grip)), J.thumbMiddle, at("thumb1", J.thumbMiddle));
 
     const hip = at("pelvis", J.hip);
-    const footTurn = quatMultiply(quatAxis([0, 1, 0], pose.foot.turn ?? 0), bend(pose.foot.pitch ?? 0));
+    const flat = quatMultiply(quatAxis([0, 1, 0], pose.foot.turn ?? 0), bend(pose.foot.pitch ?? 0));
+    const footTurn = pose.foot.lean === undefined ? flat : quatMultiply(quatAxis([0, 0, 1], -pose.foot.lean), flat);
     const leg = solveLimb(hip, pose.foot.at, LENGTHS.thigh, LENGTHS.shin, pose.knee);
     const thigh = unit(sub(leg.middle, hip)), shin = unit(sub(leg.end, leg.middle));
     const thighRest = sub(J.knee, J.hip), shinRest = sub(J.ankle, J.knee);
