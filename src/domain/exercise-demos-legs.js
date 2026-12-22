@@ -12,6 +12,7 @@ const smithRails = (z, off = -0.12) => [
   ...both({ shape: "box", size: [0.07, 0.05, 0.2], at: [0.62, 2.15, z + off / 2], colour: "frame" }),
   { shape: "box", size: [1.31, 0.07, 0.07], at: [0, 2.17, z + off], colour: "frame" },
 ];
+const bothEnds = (part) => [part, { ...part, ends: part.ends.map(([x, y, z]) => [-x, y, z]) }];
 // A barbell on the ribcage (placed at rest), with `big` plates each side.
 const barOnChest = (at) => [
   { shape: "tube", radius: 0.015, length: 2.1, at, on: "chest", colour: "steel" },
@@ -20,7 +21,66 @@ const barOnChest = (at) => [
   ...both({ shape: "tube", radius: 0.028, length: 0.3, at: [0.9, at[1], at[2]], on: "chest", colour: "steel" }),
 ];
 
+// The 45 degree leg press: the sled runs up a slope that points `up` forward, the seat back leans against its own slope.
+const PRESS = (() => {
+  const angle = Math.PI / 4, u = [0, Math.sin(angle), Math.cos(angle)], down = [0, -Math.sin(angle), Math.cos(angle)];
+  const hip = [0.09, 0.42, -0.6], on = (s, side = 0, off = 0) => [side, hip[1] + s * u[1] + off * down[1], hip[2] + s * u[2] + off * down[2]];
+  const back = 50 * Math.PI / 180, torso = [0, Math.sin(back), -Math.cos(back)], facing = [0, Math.cos(back), Math.sin(back)];
+  const along = (s, off) => [0, hip[1] + s * torso[1] + off * facing[1], hip[2] + s * torso[2] + off * facing[2]];
+  const near = 0.68, far = 0.85, sled = 0.125; // ankle distance from the hip, and the sole's plate beyond the ankle
+  const ankle = (s, side) => on(s, side);
+  return { u, hip, near, far, ankle, along, on, sled, facing, torso };
+})();
+
+// Machines where the back rides a pad up and down a slope while the feet stay on a plate. `top` and `bottom` are where the
+// hip joint is, `ankle` the feet; the pad lies along the line between the two hips (up and back).
+const slope = ({ ankle, top, bottom, plateTilt }) => {
+  const line = [0, top[1] - bottom[1], top[2] - bottom[2]], size = Math.hypot(line[1], line[2]);
+  const t = [0, line[1] / size, line[2] / size], face = [0, -t[2], t[1]]; // along the back, and out of the chest
+  const lean = -(90 - Math.atan2(t[1], -t[2]) * 180 / Math.PI);
+  const at = (hip, s, off, side = 0) => [side, hip[1] + s * t[1] + off * face[1], hip[2] + s * t[2] + off * face[2]];
+  const pelvis = (hip) => ({ at: [0, hip[1] + 0.02, hip[2]], pitch: lean });
+  const tilt = plateTilt * Math.PI / 180, sole = [0, ankle[1] - 0.105 * Math.cos(tilt), ankle[2] + 0.105 * Math.sin(tilt)];
+  return { t, face, lean, at, pelvis, sole, ankle, top, bottom };
+};
+const V = slope({ ankle: [0.2, 0.27, 0], top: [0.09, 0.95, -0.46], bottom: [0.09, 0.6, -0.4], plateTilt: 15 });
+const PEND = slope({ ankle: [0.2, 0.27, 0], top: [0.09, 0.95, -0.5], bottom: [0.09, 0.6, -0.36], plateTilt: 15 });
+const HACK = slope({ ankle: [0.2, 0.27, 0], top: [0.09, 0.93, -0.55], bottom: [0.09, 0.6, -0.33], plateTilt: 20 });
+
 export const LEG_DEMOS = {
+  "seed-leg-press": {
+    rest: {
+      pelvis: { at: [0, PRESS.hip[1] + 0.02, PRESS.hip[2]], pitch: -40 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+      hand: { at: [0.33, 0.5, -0.68], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.5, -1, -0.3],
+      foot: { at: PRESS.ankle(PRESS.far, 0.19), turn: 12, pitch: -135 }, knee: [0.3, 0.6, -0.5],
+    },
+    far: { foot: { at: PRESS.ankle(PRESS.near, 0.19), turn: 12, pitch: -135 } },
+    lowers: true,
+    stance: "lying",
+    effort: { neck: 0, head: 0 },
+    time: { out: 2.0, back: 1.4 },
+    view: { yaw: -85, tilt: 6, centre: [0, 0.68, -0.15], width: 2.1, height: 1.6 },
+    equipment: [
+      { shape: "box", size: [0.5, 0.07, 0.95], at: PRESS.along(0.4, -0.12), pitch: 50, colour: "pad" },
+      { shape: "box", size: [0.4, 0.08, 0.5], at: [0, PRESS.hip[1] - 0.15, PRESS.hip[2] + 0.02], colour: "pad" },
+      ...both({ shape: "box", size: [0.05, 0.4, 0.05], at: [0.3, 0.2, PRESS.hip[2] + 0.02], colour: "frame" }),
+      ...bothEnds({ shape: "tube", radius: 0.025, ends: [PRESS.on(-0.3, 0.42, 0.3), PRESS.on(1.4, 0.42, 0.3)], colour: "frame" }),
+      { shape: "box", size: [0.9, 0.05, 0.06], at: [0, 0.03, PRESS.hip[2] - 0.2], colour: "frame" },
+      // the sled: its plate, the arms behind it that carry the weights, and the weights
+      { shape: "box", size: [0.62, 0.6, 0.04], at: PRESS.on(PRESS.far + PRESS.sled), pitch: -45, on: "feet", colour: "frame" },
+      ...bothEnds({ shape: "tube", radius: 0.025, ends: [PRESS.on(PRESS.far + PRESS.sled, 0.4, 0.28), PRESS.on(PRESS.far + PRESS.sled, 0.4, -0.2)], on: "feet", colour: "steel" }),
+      ...both({ shape: "tube", radius: 0.14, length: 0.04, at: [0.52, ...PRESS.on(PRESS.far + PRESS.sled, 0, 0.3).slice(1)], turn: 0, on: "feet", colour: "iron" }),
+      ...both({ shape: "tube", radius: 0.12, length: 0.04, at: [0.57, ...PRESS.on(PRESS.far + PRESS.sled, 0, 0.3).slice(1)], turn: 0, on: "feet", colour: "iron" }),
+    ],
+    steps: [
+      "Set the seat so that your knees are bent to about a right angle, or a little more, when the sled is at its lowest and your hips stay on the seat. Put your feet flat on the plate, about shoulder width apart, with your toes turned out a little.",
+      "Hold the handles at the sides of the seat and keep your head and back on the pad.",
+      "Push the plate away until your legs are almost straight, without locking your knees.",
+      "Let the plate come back slowly until your knees are bent as far as they go without your hips lifting off the seat or your lower back rounding.",
+      "Push through the whole foot, keeping your knees in line with your toes.",
+    ],
+    warning: "Stop lowering before your hips lift off the seat. Never lock your knees at the top, and put the safety stops in place before you start.",
+  },
   "Front_Barbell_Squat": {
     rest: {
       pelvis: { at: [0, 1.015, 0.055], pitch: 3 }, spine: 0, chest: 0, neck: -2, head: -2, shrug: 3, protract: -10,
@@ -145,5 +205,184 @@ export const LEG_DEMOS = {
       "Drive up through the middle of your feet until you stand tall, then hook the bar back on its pegs when the set is done.",
     ],
     warning: "Know where the hooks and safety stops are before you start, and set them just below your lowest point.",
+  },
+  Hack_Squat: {
+    rest: {
+      pelvis: HACK.pelvis(HACK.top), spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+      hand: { at: [0.3, 1.42, 0.1], bar: [0, 0, 1], palm: [-1, 0, 0], frame: "chest", free: true }, elbow: [0.5, -1, -0.3],
+      foot: { at: HACK.ankle, turn: 18, pitch: -20 }, knee: [0.3, 0.3, 1],
+    },
+    far: { pelvis: HACK.pelvis(HACK.bottom) },
+    lowers: true,
+    stance: "lying",
+    effort: { neck: 0, head: 0 },
+    time: { out: 2.0, back: 1.4 },
+    view: { yaw: -80, tilt: 6, centre: [0, 0.85, -0.2], width: 2.2, height: 2.1 },
+    equipment: [
+      { shape: "box", size: [0.5, 0.95, 0.07], at: [0, 1.2, -0.17], on: "chest", colour: "pad" },
+      ...both({ shape: "box", size: [0.17, 0.07, 0.24], at: [0.19, 1.63, -0.04], on: "chest", colour: "pad" }),
+      ...bothEnds({ shape: "tube", radius: 0.014, ends: [[0.32, 1.42, 0.0], [0.32, 1.42, 0.2]], on: "chest", colour: "steel" }),
+      ...both({ shape: "tube", radius: 0.16, length: 0.05, at: [0.34, 1.0, -0.34], on: "chest", colour: "iron" }),
+      { shape: "box", size: [0.62, 0.04, 0.7], at: [0, HACK.sole[1] - 0.019, HACK.sole[2] + 0.007], pitch: -20, colour: "frame" },
+      ...both({ shape: "box", size: [0.05, 0.25, 0.05], at: [0.28, 0.12, 0.05], colour: "frame" }),
+      ...bothEnds({ shape: "tube", radius: 0.025, ends: [HACK.at(HACK.bottom, -0.6, -0.3, 0.34), HACK.at(HACK.top, 1.1, -0.3, 0.34)], colour: "frame" }),
+      ...bothEnds({ shape: "tube", radius: 0.02, ends: [HACK.at(HACK.bottom, -0.6, -0.3, 0.34), [0.34, 0.02, -0.9]], colour: "frame" }),
+    ],
+    steps: [
+      "Stand on the plate with your back and shoulders against the pads. Put your feet about shoulder width apart, with your toes turned out a little.",
+      "Release the safety handles and hold the handles beside your shoulders.",
+      "Bend your knees and let the sled down until your thighs are about level with the floor or a little below, with your heels flat and your knees in line with your toes.",
+      "Keep your back and hips against the pad, so that your lower back doesn't round.",
+      "Push through the whole foot until your legs are almost straight, without locking your knees.",
+    ],
+    warning: "Lock the safety handles back on before you let go of the sled, and never lock your knees at the top.",
+  },
+  "apogee-v-squat": {
+    rest: {
+      pelvis: V.pelvis(V.top), spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+      hand: { at: [0.3, 1.42, 0.1], bar: [0, 0, 1], palm: [-1, 0, 0], frame: "chest", free: true }, elbow: [0.5, -1, -0.3],
+      foot: { at: V.ankle, turn: 18, pitch: -15 }, knee: [0.3, 0.3, 1],
+    },
+    far: { pelvis: V.pelvis(V.bottom) },
+    lowers: true,
+    stance: "lying",
+    effort: { neck: 0, head: 0 },
+    time: { out: 2.0, back: 1.4 },
+    view: { yaw: -80, tilt: 6, centre: [0, 0.85, -0.2], width: 2.2, height: 2.1 },
+    equipment: [
+      { shape: "box", size: [0.5, 0.95, 0.07], at: [0, 1.2, -0.17], on: "chest", colour: "pad" },
+      ...both({ shape: "box", size: [0.17, 0.07, 0.24], at: [0.19, 1.63, -0.04], on: "chest", colour: "pad" }),
+      ...bothEnds({ shape: "tube", radius: 0.014, ends: [[0.32, 1.42, 0.0], [0.32, 1.42, 0.2]], on: "chest", colour: "steel" }),
+      ...both({ shape: "tube", radius: 0.16, length: 0.05, at: [0.34, 1.0, -0.34], on: "chest", colour: "iron" }),
+      { shape: "box", size: [0.62, 0.04, 0.7], at: [0, V.sole[1] - 0.019, V.sole[2] + 0.007], pitch: -15, colour: "frame" },
+      ...both({ shape: "box", size: [0.05, 0.25, 0.05], at: [0.28, 0.12, 0.05], colour: "frame" }),
+      ...bothEnds({ shape: "tube", radius: 0.025, ends: [V.at(V.bottom, -0.6, -0.3, 0.34), V.at(V.top, 1.1, -0.3, 0.34)], colour: "frame" }),
+      ...bothEnds({ shape: "tube", radius: 0.02, ends: [V.at(V.bottom, -0.6, -0.3, 0.34), [0.34, 0.02, -0.9]], colour: "frame" }),
+    ],
+    steps: [
+      "Step onto the plate and put your shoulders under the pads, with your back against the back pad. Put your feet about shoulder width apart, a little forward, with your toes turned out a little.",
+      "Release the safety handles and hold the handles beside your shoulders.",
+      "Bend your knees and let the pads come down until your thighs are about level with the floor or a little below, with your heels flat and your knees in line with your toes.",
+      "Keep your back against the pad, so that your lower back doesn't round.",
+      "Push through the whole foot until your legs are almost straight, without locking your knees.",
+    ],
+    warning: "Lock the safety handles back on before you let go of the pads, and never lock your knees at the top.",
+  },
+  "apogee-pendulum-squat": {
+    rest: {
+      pelvis: PEND.pelvis(PEND.top), spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+      hand: { at: [0.3, 1.42, 0.1], bar: [0, 0, 1], palm: [-1, 0, 0], frame: "chest", free: true }, elbow: [0.5, -1, -0.3],
+      foot: { at: PEND.ankle, turn: 18, pitch: -15 }, knee: [0.3, 0.3, 1],
+    },
+    far: { pelvis: PEND.pelvis(PEND.bottom) },
+    arc: { pelvis: [0, 0.1, -1.9] },
+    lowers: true,
+    stance: "lying",
+    effort: { neck: 0, head: 0 },
+    time: { out: 2.0, back: 1.4 },
+    view: { yaw: -80, tilt: 6, centre: [0, 0.85, -0.45], width: 2.8, height: 2.2 },
+    equipment: [
+      { shape: "box", size: [0.5, 0.95, 0.07], at: [0, 1.2, -0.17], on: "chest", colour: "pad" },
+      ...both({ shape: "box", size: [0.17, 0.07, 0.24], at: [0.19, 1.63, -0.04], on: "chest", colour: "pad" }),
+      ...bothEnds({ shape: "tube", radius: 0.014, ends: [[0.32, 1.42, 0.0], [0.32, 1.42, 0.2]], on: "chest", colour: "steel" }),
+      ...both({ shape: "tube", radius: 0.16, length: 0.05, at: [0.34, 0.95, -0.34], on: "chest", colour: "iron" }),
+      { shape: "box", size: [0.62, 0.04, 0.7], at: [0, PEND.sole[1] - 0.019, PEND.sole[2] + 0.007], pitch: -15, colour: "frame" },
+      ...both({ shape: "box", size: [0.05, 0.25, 0.05], at: [0.28, 0.12, 0.05], colour: "frame" }),
+      ...both({ shape: "tube", radius: 0.045, length: 0.14, at: [0.3, 0.1, -1.9], colour: "steel" }),
+      ...both({ shape: "box", size: [0.05, 0.3, 0.05], at: [0.3, 0.12, -1.9], colour: "frame" }),
+      { shape: "box", size: [0.7, 0.05, 2.3], at: [0, 0.025, -1.0], colour: "frame" },
+    ],
+    steps: [
+      "Step onto the plate and put your shoulders under the pads, with your back against the back pad. Put your feet about shoulder width apart, with your toes turned out a little.",
+      "Release the safety handles and hold the handles beside your shoulders.",
+      "Bend your knees and let the arm swing you down until your thighs are about level with the floor or a little below, with your heels flat and your knees in line with your toes. The arm swings about a pivot behind you, so your hips travel back as well as down.",
+      "Keep your back against the pad.",
+      "Push through the whole foot until your legs are almost straight, without locking your knees.",
+    ],
+    warning: "Lock the safety handles back on before you let go of the pads, and never lock your knees at the top.",
+  },
+  "apogee-belt-squat": {
+    rest: {
+      pelvis: { at: [0, 1.315, 0.055], pitch: 3 }, spine: 0, chest: 0, neck: -2, head: -2, shrug: 0, protract: 0,
+      hand: { at: [0.26, 1.15, 0.2], bar: [0, 0, 1], palm: [-1, 0, 0], frame: "chest", free: true }, elbow: [0.5, -1, -0.3],
+      foot: { at: [0.2, 0.405, -0.05], turn: 20 }, knee: [0.3, 0, 1],
+    },
+    far: { pelvis: { at: [0, 0.7, -0.2], pitch: 30 }, spine: 2, chest: 0, neck: -12, head: -9, knee: [0.45, 0, 1] },
+    lowers: true,
+    stance: "standing",
+    effort: { pelvis: { at: [0, 0.01, -0.01], pitch: 4 }, spine: 1, chest: 1, neck: -4, head: -3 },
+    time: { out: 1.9, back: 1.3 },
+    view: { yaw: -45, tilt: 8, centre: [0, 0.95, 0.0], width: 2.2, height: 2.3 },
+    equipment: [
+      { shape: "tube", radius: 0.17, length: 0.12, at: [0, 0.99, 0.0], turn: 90, on: "pelvis", colour: "pad" },
+      { shape: "tube", radius: 0.012, ends: [[0, 0.99, 0.0], [0, 0.35, 0.0]], on: "pelvis", colour: "steel" },
+      { shape: "tube", radius: 0.14, length: 0.05, at: [0, 0.3, 0.0], turn: 90, on: "pelvis", colour: "iron" },
+      { shape: "tube", radius: 0.12, length: 0.04, at: [0, 0.25, 0.0], turn: 90, on: "pelvis", colour: "iron" },
+      ...bothEnds({ shape: "tube", radius: 0.012, ends: [[0.26, 1.08, 0.1], [0.26, 1.08, 0.32]], on: "chest", colour: "steel" }),
+      ...both({ shape: "box", size: [0.4, 0.3, 0.8], at: [0.32, 0.15, -0.05], colour: "frame" }),
+    ],
+    steps: [
+      "Fasten the belt snugly round your hips, and stand with a foot on each platform, a little wider than your shoulders, toes turned out a little. The weight hangs from the belt between the platforms.",
+      "Hold the handles for balance. Stand tall.",
+      "Sit down and back, bending your hips and knees together, until your thighs are about level with the floor or a little below. Keep your whole foot on the floor and your knees in line with your toes.",
+      "Your back carries no weight, so you can stay upright and go as deep as your heels allow.",
+      "Drive up through the middle of your feet until you stand tall.",
+    ],
+  },
+  "apogee-sissy-squat": {
+    rest: {
+      pelvis: { at: [0, 1.1, 0.0], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+      hand: { at: [0.3, 1.5, 0.45], bar: [0, 1, 0], palm: [-1, 0, 0], free: true }, elbow: [0.5, -1, -0.3],
+      foot: { at: [0.15, 0.19, 0.0], turn: 10, pitch: 30 }, knee: [0.1, 0, 1],
+      other: { hand: { at: [0.12, 1.62, 0.52], bar: [0, 0, 1], palm: [-1, 0, 0], free: true } },
+    },
+    far: { pelvis: { at: [0, 0.95, 0.16], pitch: -22 }, spine: 0, chest: 0, neck: 12, head: 8 },
+    lowers: true,
+    stance: "standing",
+    effort: { pelvis: { at: [0, 0.01, -0.01], pitch: 3 }, neck: 0, head: 0 },
+    time: { out: 2.2, back: 1.6 },
+    view: { yaw: -85, tilt: 8, centre: [0, 0.95, 0.1], width: 2.1, height: 2.2 },
+    equipment: [
+      { shape: "tube", radius: 0.02, length: 1.55, at: [0.3, 0.775, 0.45], turn: 90, colour: "steel" },
+      { shape: "box", size: [0.4, 0.04, 0.4], at: [0.3, 0.02, 0.45], colour: "frame" },
+    ],
+    steps: [
+      "Stand on the balls of your feet, with your feet about hip width apart. Hold a post or rack with one hand and keep the other arm out in front of you for balance.",
+      "Lean back and push your knees forward, so that your knees, hips and shoulders stay in one line, down to your knees.",
+      "Go down as far as you can control, with your heels lifted and your hips pushed forward, not sitting back.",
+      "Squeeze your thighs to bring your knees back and stand up.",
+    ],
+    warning: "This puts a lot of load on the knees for a short time. Start with a small range, and only as far as you can control it with your hands on the post.",
+  },
+  Leg_Extensions: {
+    rest: {
+      pelvis: { at: [0, 0.57, 0.0], pitch: -12 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+      hand: { at: [0.3, 0.62, 0.0], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.5, -1, -0.3],
+      foot: { at: [0.12, 0.095, 0.41], turn: 8, pitch: -20 }, knee: [0.1, 0.3, 1],
+    },
+    far: { foot: { at: [0.12, 0.52, 0.88], turn: 8, pitch: -20 } },
+    arc: { foot: [0.12, 0.53, 0.47] },
+    lowers: false,
+    stance: "seated",
+    effort: { neck: 0, head: 0 },
+    time: { out: 1.5, back: 1.9 },
+    view: { yaw: -80, tilt: 6, centre: [0, 0.75, 0.2], width: 2.1, height: 1.8 },
+    equipment: [
+      { shape: "box", size: [0.45, 0.07, 0.9], at: [0, 1.0, -0.2], pitch: 78, colour: "pad" },
+      { shape: "box", size: [0.4, 0.08, 0.5], at: [0, 0.43, 0.1], colour: "pad" },
+      { shape: "box", size: [0.07, 0.4, 0.07], at: [0, 0.2, 0.0], colour: "frame" },
+      { shape: "box", size: [0.08, 0.06, 1.0], at: [0, 0.03, 0.15], colour: "frame" },
+      { shape: "box", size: [0.5, 0.06, 0.08], at: [0, 0.03, 0.6], colour: "frame" },
+      ...bothEnds({ shape: "tube", radius: 0.022, ends: [[0.22, 0.53, 0.47], [0.22, 0.16, 0.5]], on: "lever", by: "foot", pivot: [0.53, 0.47], colour: "frame" }),
+      { shape: "tube", radius: 0.045, length: 0.3, at: [0, 0.16, 0.5], on: "lever", by: "foot", pivot: [0.53, 0.47], colour: "pad" },
+      { shape: "tube", radius: 0.035, length: 0.5, at: [0, 0.53, 0.47], colour: "steel" },
+      ...Array.from({ length: 4 }, (_, i) => ({ shape: "box", size: [0.3, 0.045, 0.12], at: [0, 0.2 + i * 0.05, -0.55], colour: "iron" })),
+      { shape: "box", size: [0.07, 0.5, 0.07], at: [0.17, 0.3, -0.55], colour: "frame" },
+    ],
+    steps: [
+      "Set the seat so that your knees line up with the machine's pivot, and the pad sits on your lower shins, just above your ankles. Hold the handles at the sides of the seat.",
+      "Straighten your legs until your knees are fully extended, squeezing your thighs at the top.",
+      "Lower slowly, under control, until your knees are bent to about a right angle. Keep your hips on the seat.",
+    ],
   },
 };

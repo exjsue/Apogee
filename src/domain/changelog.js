@@ -11,6 +11,13 @@ export const CHANGELOG = [
     ],
   },
   {
+    version: "0.33",
+    date: "2026-12-22",
+    lines: [
+      "Seven 3D demos for leg machines and squats on a slope: Leg Press, Hack Squat, V-Squat, Pendulum Squat, Belt Squat, Sissy Squat and Leg Extension.",
+    ],
+  },
+  {
     version: "0.32",
     date: "2026-12-22",
     lines: [
