@@ -266,7 +266,9 @@ function createViewer(THREE, parts, lookup, follow) {
         const along = unit(sub(bones["hand.l"].to, bones["hand.r"].to)), ahead = rotate(bones.chest.turn, [0, 0, 1]);
         const out = unit(sub(ahead, scale(along, dot(ahead, along)))), up = cross(out, along);
         const carry = ([a, b, c]) => add(add(scale(along, a), scale(up, b)), scale(out, c));
-        place(mesh, carry(x), carry(y), carry(z), add(heldAt(bones), carry(offset)));
+        // `between`: it reaches from one hand to the other, a band that stretches as the hands part
+        const span = part.between ? length(sub(bones["hand.l"].to, bones["hand.r"].to)) : 1;
+        place(mesh, scale(carry(x), span), carry(y), carry(z), add(heldAt(bones), carry(offset)));
       });
     } else if (part.on === "chest" && part.shape !== "cable") {
       movers.push(({ chest }) => place(mesh, rotate(chest.turn, x), rotate(chest.turn, y), rotate(chest.turn, z), add(rotate(chest.turn, sub(offset, chest.from)), chest.to)));
