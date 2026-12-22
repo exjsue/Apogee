@@ -279,7 +279,7 @@ function createViewer(THREE, parts, lookup, follow) {
       y = unit(cross(Math.abs(x[2]) < 0.9 ? [0, 0, 1] : [0, 1, 0], x));
       z = cross(x, y);
     }
-    if (part.on === undefined) place(mesh, x, y, z, offset);
+    if (part.on === undefined && part.shape !== "cable") place(mesh, x, y, z, offset); // a cable or band always follows the body
     else if (part.on === "pelvis" && part.shape !== "cable") { // a belt: moves with the hips
       movers.push(({ pelvis }) => place(mesh, rotate(pelvis.turn, x), rotate(pelvis.turn, y), rotate(pelvis.turn, z), add(rotate(pelvis.turn, sub(offset, pelvis.from)), pelvis.to)));
     } else if (part.on === "head" && part.shape !== "cable") {

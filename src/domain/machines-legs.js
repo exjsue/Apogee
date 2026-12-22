@@ -323,7 +323,7 @@ export function gluteDrive({ plates = true } = {}) {
 // Hammer Strength Select Hip and Glute: a platform between two looped rails, the stack in front with a grip bar, and beside
 // the working hip the round cam whose arm carries the roller behind the leg. `pivot` [y, z] is level with the hip.
 export function hipAndGlute({ pivot = [1.0, -0.05] } = {}) {
-  const LEVER = { on: "lever", by: "foot", pivot }, [py, pz] = pivot, x = 0.34;
+  const [py, pz] = pivot, x = 0.34; // the arm is drawn from the cam to the foot, not as a lever: the leg does not swing on a true circle
   return [
     { shape: "box", size: [0.66, 0.06, 0.62], at: [0, 0.03, 0.02], round: 0.02, colour: "shell" },
     { shape: "box", size: [0.56, 0.012, 0.54], at: [0, 0.062, 0.02], colour: "dark" },
@@ -337,16 +337,16 @@ export function hipAndGlute({ pivot = [1.0, -0.05] } = {}) {
     bar(0.05, [x + 0.12, 0.05, pz + 0.22], [x + 0.1, py, pz]),
     { shape: "tube", radius: 0.15, length: 0.03, at: [x + 0.06, py, pz], colour: "alloy" },
     { shape: "tube", radius: 0.05, length: 0.06, at: [x + 0.09, py, pz], colour: "dark" },
-    bar(0.03, [x, py, pz], [x, 0.44, pz + 0.07], { colour: "alloy", ...LEVER }),
-    bar(0.025, [x, 0.44, pz + 0.07], [0.24, 0.44, pz + 0.07], { colour: "alloy", ...LEVER }),
-    ...roller({ length: 0.2, radius: 0.058, at: [0.13, 0.44, pz + 0.07], lever: LEVER }),
+    { shape: "cable", radius: 0.03, from: [x, py, pz], by: "foot", side: 1, offset: [x - 0.12, 0.11, -0.05], colour: "alloy" },
+    bar(0.025, [x, 0.44, pz + 0.07], [0.24, 0.44, pz + 0.07], { colour: "alloy", on: "feet" }),
+    ...roller({ length: 0.2, radius: 0.058, at: [0.13, 0.44, pz + 0.07], on: "feet" }),
   ];
 }
 
 // A standing leg curl with the parts of the Hammer Strength Kneeling Leg Curl (no photo of a standing one was found): a pad
 // for the thighs and one for the forearms, the lever hinged level with the working knee, and its roller behind the ankle.
 export function standingLegCurl({ plates = false } = {}) {
-  const pivot = [0.56, -0.1], LEVER = { on: "lever", by: "foot", pivot }, [py, pz] = pivot, x = 0.3;
+  const [py, pz] = [0.56, -0.1], x = 0.3; // the hub is level with the knee; the arm is drawn from it to the foot
   return [
     cushion([0.46, 0.34, 0.1], [0, 0.82, 0.155], { pitch: 8, role: "back" }),
     cushion([0.52, 0.09, 0.2], [0, 1.0, 0.27], { pitch: 10 }),
@@ -360,11 +360,11 @@ export function standingLegCurl({ plates = false } = {}) {
     bar(0.03, [0.38, 0.05, 0.3], [0, 0.45, 0.3]),
     { shape: "tube", radius: 0.12, length: 0.03, at: [x + 0.04, py, pz], colour: "alloy" },
     { shape: "tube", radius: 0.045, length: 0.06, at: [x + 0.07, py, pz], colour: "dark" },
-    bar(0.03, [x, py, pz], [x, 0.2, -0.235], { colour: "alloy", ...LEVER }),
-    bar(0.025, [x, 0.2, -0.235], [0.2, 0.2, -0.235], { colour: "alloy", ...LEVER }),
-    ...roller({ length: 0.18, radius: 0.052, at: [0.12, 0.2, -0.235], lever: LEVER }),
+    { shape: "cable", radius: 0.03, from: [x, py, pz], by: "foot", side: 1, offset: [x - 0.12, 0.095, -0.135], colour: "alloy" },
+    bar(0.025, [x, 0.2, -0.235], [0.2, 0.2, -0.235], { colour: "alloy", on: "feet" }),
+    ...roller({ length: 0.18, radius: 0.052, at: [0.12, 0.2, -0.235], on: "feet" }),
     ...(plates
-      ? [bar(0.022, [x, 0.34, -0.19], [0.58, 0.34, -0.19], { colour: "steel", ...LEVER }), { shape: "tube", radius: 0.17, length: 0.05, at: [0.48, 0.34, -0.19], colour: "iron", ...LEVER }]
+      ? [bar(0.022, [0.36, 0.34, 0.3], [0.62, 0.34, 0.3], { colour: "steel" }), { shape: "tube", radius: 0.17, length: 0.05, at: [0.5, 0.34, 0.3], colour: "iron" }]
       : stackTower({ at: [0, 0.74], width: 0.4, depth: 0.4, height: 1.2 })),
   ];
 }
@@ -384,7 +384,7 @@ export function seatedLegPress({ hip, plate }) {
     bar(0.045, [0, y - 0.12, z], [0, y - 0.12, z + 0.2]),
     ...pair(bar(0.022, [0.33, y - 0.02, z - 0.02], [0.33, y - 0.02, z + 0.14], { colour: "trim" })),
     ...pair(bar(0.02, [0.33, y - 0.02, z - 0.02], [0.24, y - 0.12, z - 0.02])),
-    ...stackTower({ at: [0.78, z + 0.45], width: 0.4, depth: 0.5, height: 1.6 }),
+    ...stackTower({ at: [-0.78, z + 0.45], width: 0.4, depth: 0.5, height: 1.6 }),
     ...pair(cushion([0.3, 0.34, 0.07], [0.19, py, pz], { colour: "dark", round: 0.028, ...feet })),
     bar(0.035, [-0.34, py - 0.05, pz + 0.07], [0.34, py - 0.05, pz + 0.07], feet),
     ...[-1, 1].map((side) => ({ shape: "cable", radius: 0.045, from: [side * 0.34, 0.1, pz - 0.2], by: "foot", side, offset: [side * 0.15, -0.09, 0.2], colour: "shell" })),

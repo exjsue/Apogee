@@ -426,6 +426,6 @@
 
 ## Machines not yet redrawn (2026-12-22)
 
-- Legs: pendulum, vertical, horizontal and pivot presses; V-squat and belt squat; glute kickback (no photo shows which side its pad is on), hip thrust machines, standing leg curl.
-- Rows, then chest and shoulder presses, pulldowns, curls and triceps, flys, core and Smith machines.
+- Chest and shoulder presses, pulldowns, curls and triceps, flys, core and Smith machines.
+- Drawn without a photo of that exact machine, so their shape is a best guess: vertical leg press, pivot and pendulum leg press (shown on the 45 degree press), standing leg curl (parts of the kneeling leg curl), machine squat and multi squat, chest-supported T-bar and incline rows.
 - The dumbbell and barbell seated calf raises still lift the hips off the bench; the machine ones no longer do.

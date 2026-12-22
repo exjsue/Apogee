@@ -1,3 +1,4 @@
+import { isoRowFrame, selectRowFrame } from "./machines-rows.js";
 // Demos for the rest of the back exercises: variations of pull-ups, pulldowns, shrugs, back extensions and rows (John's batch,
 // 2026-12-22). Each one is a parent demo (exercise-demos.js, exercise-demos-torso.js) with what defines the variation changed:
 // the grip width and direction, the handle, the bench, the load. exercise-demos.js hands in the demos built so far (`base`) and
@@ -1076,7 +1077,14 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
   // ======== machine rows: copies of the machines already built (laid out after the maker's photos), and two new hand heights ========
   const M_VERT = base.Leverage_Iso_Row, M_HORIZ = base["apogee-machine-row-horizontal-grip"];
   const M_LOW = base["apogee-iso-lateral-low-row-vertical-grip"], M_HIGH = base.Leverage_High_Row;
+  // "machine row" is the selectorized one (weight stack); "iso-lateral" is the plate-loaded one
   demos["apogee-machine-row-vertical-grip"] = vary(M_VERT, {
+    view: M_HORIZ.view,
+    equipment: () => [
+      ...levers({ pivot: [0.15, 0.399], hand: [0.26, 0.9, 0.72], grip: "upright", plates: null }),
+      ...selectRowFrame({ pivot: [0.15, 0.399], side: 0.4 }),
+      { shape: "straps", colour: "strap" },
+    ],
     steps: [
       "Set the seat so that the handles are level with your chest, and the chest pad so that you can just reach them with straight arms.",
       "Sit tall with your chest on the pad and your feet flat on the floor. Hold the upright handles, palms facing each other.",
@@ -1087,6 +1095,11 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
     ],
   });
   demos["apogee-iso-lateral-row-horizontal-grip"] = vary(M_HORIZ, {
+    equipment: () => [
+      ...levers({ pivot: [0.2, 0.41], hand: [0.44, 0.985, 0.7], grip: "level", plates: [0.1, 0.42] }),
+      ...isoRowFrame({ pivot: [0.2, 0.41], side: 0.61 }),
+      { shape: "straps", colour: "strap" },
+    ],
     steps: [
       ...M_HORIZ.steps.slice(0, 4),
       "Let the handles go forward slowly until your arms are straight and your shoulder blades spread apart. The two sides move separately, so you can also do one arm at a time.",
@@ -1103,8 +1116,8 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
       far: { hand: { at: [x, farY, farZ] }, ...(elbows === undefined ? {} : { elbow: elbows[1] }) },
       arc: { hand: [x, ...pivot] },
       equipment: () => [
-        ...levers({ pivot, hand: [x, y, z], grip: "level", plates: [0.1, 0.42] }),
-        ...rowSeat({ pivot, side: 0.61 }),
+        ...levers({ pivot, hand: [x, y, z], grip: "level", plates: null }),
+        ...selectRowFrame({ pivot, side: 0.61 }),
         { shape: "straps", colour: "strap" },
       ],
       steps,
