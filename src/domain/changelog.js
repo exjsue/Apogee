@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.76",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for 5 more core exercises: the kettlebell windmill, the double kettlebell windmill, the stability ball pike, the stability ball pull-in and the side jackknife.",
+      "Left out for now: the advanced windmill, Landmine 180s, the medicine ball full twist, the neck side flexion and harness neck moves, and the machines with no photo.",
+    ],
+  },
+  {
     version: "0.75",
     date: "2026-12-22",
     lines: [
