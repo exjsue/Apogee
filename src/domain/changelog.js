@@ -4,10 +4,17 @@
 
 export const CHANGELOG = [
   {
-    version: "0.30",
+    version: "0.31",
     date: "2026-12-22",
     lines: [
       "Seven more 3D demos, for the chest: Dumbbell Floor Press, Barbell Floor Press, Smith Machine Bench Press, Decline Bench Press, Machine Chest Press, Plate-Loaded Chest Press and Chest Dip.",
+    ],
+  },
+  {
+    version: "0.30",
+    date: "2026-12-22",
+    lines: [
+      "Five 3D demos for squats: Front Squat, Goblet Squat, Bodyweight Squat, Box Squat and Smith Machine Squat.",
     ],
   },
   {
