@@ -86,7 +86,8 @@ test("demos: every point of the body follows known bones, by shares that add up 
 
 test("demos: in presses and vertical pulls the forearms stay near upright for the whole repetition", () => {
   for (const id of ["Dumbbell_Bench_Press", "seed-barbell-bench-press", "seed-overhead-press", "seed-lat-pulldown", "seed-pull-up", "Chin-Up", "Close-Grip_Barbell_Bench_Press", "Pushups",
-    "seed-incline-dumbbell-press", "Barbell_Incline_Bench_Press_-_Medium_Grip", "Smith_Machine_Incline_Bench_Press"]) {
+    "seed-incline-dumbbell-press", "Barbell_Incline_Bench_Press_-_Medium_Grip", "Smith_Machine_Incline_Bench_Press",
+    "Dumbbell_Floor_Press", "Floor_Press", "Smith_Machine_Bench_Press", "Decline_Barbell_Bench_Press"]) {
     for (let i = 0; i <= STEPS; i++) {
       const { bones } = solvePose(demoPose(DEMOS[id], i / STEPS));
       const fore = sub(bones["hand.l"].to, bones["foreSwing.l"].to);
@@ -110,7 +111,8 @@ test("demos: breathing and body movement never pull a hand or foot off what it h
 
 test("demos: at the bottom of a bench press and a push-up the elbows are as far from the body as the steps say", () => {
   for (const [id, least, most] of [["Dumbbell_Bench_Press", 45, 60], ["seed-barbell-bench-press", 45, 60], ["Pushups", 40, 50],
-    ["seed-incline-dumbbell-press", 45, 60], ["Barbell_Incline_Bench_Press_-_Medium_Grip", 45, 60], ["Smith_Machine_Incline_Bench_Press", 45, 60], ["Leverage_Incline_Chest_Press", 45, 60]]) {
+    ["seed-incline-dumbbell-press", 45, 60], ["Barbell_Incline_Bench_Press_-_Medium_Grip", 45, 60], ["Smith_Machine_Incline_Bench_Press", 45, 60], ["Leverage_Incline_Chest_Press", 45, 60],
+    ["Dumbbell_Floor_Press", 45, 60], ["Floor_Press", 45, 60], ["Smith_Machine_Bench_Press", 45, 60], ["Decline_Barbell_Bench_Press", 45, 60], ["Machine_Bench_Press", 45, 60], ["Leverage_Chest_Press", 45, 60]]) {
     const { bones } = solvePose(demoPose(DEMOS[id], 1));
     const arm = sub(bones["foreSwing.l"].to, bones["armSwing.l"].to), down = rotate(bones.chest.turn, [0, -1, 0]);
     const angle = Math.acos(dot(arm, down) / length(arm)) * 180 / Math.PI;
@@ -201,6 +203,19 @@ test("demos: a hand that leans on a bench or the floor touches it for the whole 
       assert.ok(Math.abs(gap) < 0.005, `${id}: the hand is ${gap.toFixed(3)} off what it leans on at ${i}/${STEPS}`);
       const [[shoulder, wrist]] = solvePose(pose).lines[side];
       assert.ok(length(sub(wrist, shoulder)) <= LIMBS.arm + LIMBS.fore, `${id}: the arm does not reach at ${i}/${STEPS}`);
+    }
+  }
+});
+
+test("demos: on a machine whose lever turns with the feet, the feet go round the lever's own pivot", () => {
+  const machines = Object.entries(DEMOS).filter(([, demo]) => demo.equipment.some(({ on, by }) => on === "lever" && by === "foot"));
+  assert.ok(machines.length >= 1);
+  for (const [id, demo] of machines) {
+    const total = demoSeconds(demo), [y, z] = demo.equipment.find(({ on, by }) => on === "lever" && by === "foot").pivot;
+    const from = ({ foot }) => Math.hypot(foot.at[1] - y, foot.at[2] - z), long = from(demo.rest);
+    for (let i = 0; i <= STEPS; i++) {
+      const off = Math.abs(from(demoPoseAt(demo, total * i / STEPS)) - long);
+      assert.ok(off < 0.04, `${id}: the feet are ${off.toFixed(3)} off the pad's circle at ${i}/${STEPS}`);
     }
   }
 });
