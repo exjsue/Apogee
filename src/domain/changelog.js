@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.45",
+    date: "2026-12-22",
+    lines: [
+      "Nine more 3D demos for the legs and hips.",
+      "Deadlifts: Conventional, Sumo and Trap Bar. Glutes: Hip Thrust, Barbell Glute Bridge and Glute Bridge. Calves: Standing and Seated Calf Raise.",
+    ],
+  },
+  {
     version: "0.44",
     date: "2026-12-22",
     lines: [
