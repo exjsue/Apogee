@@ -525,6 +525,24 @@ test("demos: a side bend goes straight to the side, towards the dumbbell, withou
   assert.ok(Math.abs(up[2]) < 0.05 && Math.abs(across[2]) < 0.05);
 });
 
+// John, 2026-12-22: the elbows point out a little, and the bottom is as far as an elbow really bends (the demos went down to 43 degrees up to 0.90).
+test("demos: overhead triceps extensions keep the elbows outside the shoulders and never bend them further than an arm can", () => {
+  const ids = ["Triceps_Overhead_Extension_with_Rope", "Seated_Triceps_Press", "Standing_Dumbbell_Triceps_Extension", "Standing_One-Arm_Dumbbell_Triceps_Extension", "Dumbbell_One-Arm_Triceps_Extension",
+    "Standing_Overhead_Barbell_Triceps_Extension", "apogee-seated-barbell-overhead-triceps-extension", "apogee-seated-ez-bar-overhead-extension", "apogee-overhead-cable-extension-straight-bar",
+    "apogee-overhead-cable-extension-bar-high-pulley", "apogee-overhead-cable-extension-ez-bar", "Low_Cable_Triceps_Extension", "Speed_Band_Overhead_Triceps", "apogee-katana-triceps-extension", "Kettlebell_Overhead_Triceps_Extension"];
+  for (const id of ids) {
+    const bend = [], out = [];
+    for (let i = 0; i <= STEPS; i++) {
+      const { bones } = solvePose(demoPose(DEMOS[id], i / STEPS)), [shoulder, elbow, wrist] = ["armSwing.l", "foreSwing.l", "hand.l"].map((name) => bones[name].to);
+      const back = sub(shoulder, elbow), on = sub(wrist, elbow);
+      bend.push(Math.acos(dot(back, on) / length(back) / length(on)) * 180 / Math.PI);
+      out.push(elbow[0] - shoulder[0]);
+    }
+    assert.ok(Math.min(...bend) > 57, `${id}: the elbow bends to ${Math.min(...bend).toFixed(0)} degrees`);
+    assert.ok(out[0] > 0.04 && Math.min(...out) > 0 && out[0] > out[STEPS], `${id}: elbows ${out[0].toFixed(2)} outside the shoulders at the bottom, ${out[STEPS].toFixed(2)} at the top`);
+  }
+});
+
 test("demos: a movement with poses on the way passes them: the muscle-up goes over the bar and the Jefferson curl starts at the neck", () => {
   const over = DEMOS.Muscle_Up, bar = over.rest.hand.at[1];
   for (let i = 0; i <= STEPS; i++) assert.ok(length(sub(demoPose(over, i / STEPS).hand.at, over.rest.hand.at)) < 1e-9, "the hands leave the bar");

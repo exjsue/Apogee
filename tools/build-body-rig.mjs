@@ -149,7 +149,20 @@ const armsUp = ({ to, roll, rise }) => {
 const from = (p, middle) => length(sub([Math.abs(p[0]), p[1], p[2]], middle));
 const hold = points.map((p) => smooth((from(p, [0.22, 1.525, -0.045]) - 0.1) / 0.07)); // 0: free, 1: stays where the bones put it
 const corner = points.map((p) => 1 - smooth((from(p, [0.205, 1.58, 0.03]) - 0.05) / 0.07)); // the front corner of the shoulder: rounded off at the end
-const touched = points.map((_, i) => i).filter((i) => hold[i] < 1 || corner[i] > 0), free = touched.filter((i) => hold[i] < 1);
+// With the arm overhead the triceps is stretched over the elbow and stands out: how much each point of the upper arm swells, 0 to 1. Most at the
+// belly of the triceps, in the middle of the arm, nothing at the elbow, and little on the biceps' side.
+const FLARE = 0.014, FLARE_AT = 0.5, FLARE_BELOW = 0.5, FLARE_ABOVE = 0.42; // metres; where along the upper arm (0 shoulder, 1 elbow) it is most, and how far it runs to each side
+const armOf = new Map();
+{
+  const belly = parts.findIndex(({ id }) => id === "triceps"), axis = unit(sub(J.elbow, J.shoulder)), arms = new Set(parts.flatMap(({ id }, k) => (ARM.has(id) && id !== "ctx_hands" && id !== "forearms" ? pointOf[k] : [])));
+  const beside = (i) => { const p = [Math.abs(points[i][0]), points[i][1], points[i][2]], t = along(p, J.shoulder, J.elbow), off = sub(sub(p, J.shoulder), scale(axis, dot(sub(p, J.shoulder), axis))); return [t, off]; };
+  const middle = unit([...new Set(pointOf[belly])].map(beside).filter(([t]) => t > 0.3 && t < 0.6).reduce((sum, [, off]) => add(sum, off), [0, 0, 0]));
+  for (const i of arms) {
+    const [t, off] = beside(i), rise = t < FLARE_AT ? smooth((t - FLARE_AT + FLARE_BELOW) / FLARE_BELOW) : 1 - smooth((t - FLARE_AT) / FLARE_ABOVE), size = length(off);
+    if (rise > 0 && size > 0.01) armOf.set(i, rise * (0.15 + 0.85 * smooth((dot(off, middle) / size + 0.6) / 1.4)));
+  }
+}
+const touched = points.map((_, i) => i).filter((i) => hold[i] < 1 || corner[i] > 0 || armOf.has(i)), free = touched.filter((i) => hold[i] < 1);
 const triangles = parts.flatMap(({ index }, k) => Array.from({ length: index.length / 3 }, (_, t) => [0, 1, 2].map((c) => pointOf[k][index[t * 3 + c]])));
 // Cotangent weights and areas of the resting surface.
 const link = points.map(() => new Map()), area = new Float64Array(points.length);
@@ -208,10 +221,142 @@ const normalsOf = (at) => {
   return sums.map(unit);
 };
 const restNormals = normalsOf(points);
-const shapes = OVERHEAD.map((key) => {
+// The wrapped shoulder: with the arm up, the first shape's skin is laid over a surface of its own: the posed body
+// joined with a rounded cap (an ellipsoid at the joint, where the deltoid bulges) and a full upper arm (a second one, so that the
+// triceps runs into the shoulder without a waist) and smoothed. `from` is from the shoulder joint; lengths in metres.
+const FILL = [{ from: [-0.01, 0.04, 0], radii: [0.065, 0.1, 0.07] }, { from: [0.035, 0.085, 0.015], radii: [0.07, 0.12, 0.072] }], WRAP = { blur: 0.016, rounds: 800 };
+// The front deltoid starts folded across the front of the arm: for the first rounds it is drawn backward, over the top.
+const DRAW = { by: -0.004, rounds: 500 };
+// What is left of that fold is tucked under the muscle that lies over it, deeper under the arm's, which turn; the higher rank stays on top.
+const TUCK = 0.008, TUCK_ARM = 0.02, RANK = { front_delts: 1, rear_delts: 2, side_delts: 3, triceps: 5, biceps: 5 }, OTHER_RANK = 4;
+// How firmly the skin of a muscle keeps its size while it slides over that surface: the deltoid gives, so it covers the cap.
+const FIRM = { triceps: 2.5, biceps: 2.5, lats: 2.5, chest: 2.5, front_delts: 0.6, side_delts: 0.6, rear_delts: 0.6 };
+const grip = points.map(() => 1);
+parts.forEach(({ id }, k) => { for (const i of new Set(pointOf[k])) grip[i] *= FIRM[id] ?? 1; });
+// The distance to that surface (below 0 inside) and the way out of it, near `middle` on one side, from the points `at` (mirrored for the right).
+const wrapField = (at, side, middle) => {
+  const { blur } = WRAP;
+  const H = 0.005, HALF = 0.2, N = Math.round(2 * HALF / H), base = middle.map((v) => v - HALF), id = (x, y, z) => (x * N + y) * N + z;
+  const wind = new Float32Array(N * N * (N + 1));
+  for (const [ia, ib, ic] of triangles) {
+    const [a, b, c] = [at[ia], at[ib], at[ic]].map((p) => p.map((v, k) => (v - base[k]) / H - 0.5 + (k < 2 ? 1e-5 * (k + 1) : 0)));
+    const x0 = Math.max(0, Math.ceil(Math.min(a[0], b[0], c[0]))), x1 = Math.min(N - 1, Math.floor(Math.max(a[0], b[0], c[0])));
+    const y0 = Math.max(0, Math.ceil(Math.min(a[1], b[1], c[1]))), y1 = Math.min(N - 1, Math.floor(Math.max(a[1], b[1], c[1])));
+    const size = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); if (size === 0) continue;
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+      const u = ((x - a[0]) * (c[1] - a[1]) - (y - a[1]) * (c[0] - a[0])) / size, v = ((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])) / size;
+      if (u < 0 || v < 0 || u + v > 1) continue;
+      const z = a[2] + u * (b[2] - a[2]) + v * (c[2] - a[2]), k = Math.max(0, Math.ceil(z));
+      if (k <= N) wind[(x * N + y) * (N + 1) + k] -= Math.sign(size) * side; // crossing upward into the body is a face looking down
+    }
+  }
+  let solid = new Float32Array(N ** 3);
+  for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) {
+    let depth = 0;
+    for (let z = 0; z < N; z++) {
+      depth += wind[(x * N + y) * (N + 1) + z];
+      const p = [x, y, z].map((v, k) => (v + 0.5) * H + base[k] - middle[k]);
+      if (depth > 0.5 || FILL.some(({ from, radii }) => Math.hypot(...p.map((v, k) => (v - from[k]) / radii[k])) < 1)) solid[id(x, y, z)] = 1;
+    }
+  }
+  const wide = Math.ceil(2.5 * blur / H), bell = Array.from({ length: 2 * wide + 1 }, (_, k) => Math.exp(-(((k - wide) * H / blur) ** 2) / 2)), whole = bell.reduce((a, b) => a + b);
+  for (const step of [N * N, N, 1]) {
+    const next = new Float32Array(N ** 3);
+    for (let i = 0; i < N ** 3; i++) { const place = Math.floor(i / step) % N; let sum = 0; for (let k = -wide; k <= wide; k++) sum += bell[k + wide] * solid[i + (Math.max(0, Math.min(N - 1, place + k)) - place) * step]; next[i] = sum / whole; }
+    solid = next;
+  }
+  // Distance to the half-full surface: read off beside it, swept outward elsewhere.
+  const far = new Float32Array(N ** 3).fill(9), known = new Uint8Array(N ** 3), steps = [N * N, N, 1];
+  for (let x = 1; x < N - 1; x++) for (let y = 1; y < N - 1; y++) for (let z = 1; z < N - 1; z++) {
+    const i = id(x, y, z), v = solid[i] - 0.5;
+    if (!steps.some((s) => (solid[i + s] - 0.5) * v <= 0 || (solid[i - s] - 0.5) * v <= 0)) continue;
+    far[i] = Math.min(1.5, Math.abs(v) / Math.max(1e-4, Math.hypot(...steps.map((s) => (solid[i + s] - solid[i - s]) / 2)))); known[i] = 1;
+  }
+  for (let pass = 0; pass < 16; pass++) for (let q = 0; q < N ** 3; q++) {
+    let x = Math.floor(q / N / N), y = Math.floor(q / N) % N, z = q % N;
+    if (pass & 1) x = N - 1 - x; if (pass & 2) y = N - 1 - y; if (pass & 4) z = N - 1 - z;
+    const i = id(x, y, z); if (known[i]) continue;
+    const m = [[x, N * N], [y, N], [z, 1]].map(([v, s]) => Math.min(v > 0 ? far[i - s] : 9, v < N - 1 ? far[i + s] : 9)).sort((a, b) => a - b);
+    let d = m[0] + 1;
+    if (d > m[1]) { d = (m[0] + m[1] + Math.sqrt(Math.max(0, 2 - (m[0] - m[1]) ** 2))) / 2; if (d > m[2]) { const s = m[0] + m[1] + m[2]; d = (s + Math.sqrt(Math.max(0, s * s - 3 * (m[0] ** 2 + m[1] ** 2 + m[2] ** 2 - 1)))) / 3; } }
+    if (d < far[i]) far[i] = d;
+  }
+  for (let i = 0; i < N ** 3; i++) far[i] *= solid[i] > 0.5 ? -H : H;
+  const read = (p) => {
+    const g = p.map((v, k) => Math.max(0, Math.min(N - 1.001, (v - base[k]) / H - 0.5))), c = g.map(Math.floor), f = g.map((v, k) => v - c[k]); let sum = 0;
+    for (let k = 0; k < 8; k++) { const o = [k >> 2, (k >> 1) & 1, k & 1]; sum += far[id(c[0] + o[0], c[1] + o[1], c[2] + o[2])] * o.reduce((m, v, n) => m * (v ? f[n] : 1 - f[n]), 1); }
+    return sum;
+  };
+  return (p) => ({ far: read(p), out: unit([0, 1, 2].map((k) => { const d = [0, 0, 0]; d[k] = H; return read(add(p, d)) - read(sub(p, d)); })) });
+};
+const frontDelt = new Set(pointOf[parts.findIndex(({ id }) => id === "front_delts")]);
+// Tucks the skin that lies double on the wrapped surface under the layer on top, so the two never show through each other.
+const tuck = (goal, facing) => {
+  const rank = points.map(() => 0), faces = [];
+  parts.forEach(({ id, index }, k) => {
+    const mine = RANK[id] ?? OTHER_RANK;
+    for (const i of pointOf[k]) rank[i] = Math.max(rank[i], mine);
+    for (let t = 0; t < index.length; t += 3) { const face = [0, 1, 2].map((c) => pointOf[k][index[t + c]]); if (face.every((i) => facing.has(i))) faces.push([face, mine]); }
+  });
+  const outward = ([a, b, c]) => dot(cross(sub(goal[b], goal[a]), sub(goal[c], goal[a])), facing.get(a)[0]) > 0;
+  const NEAR = 0.004, cellOf = (p) => p.map((v) => Math.floor(v / 0.012)), cells = new Map(), turned = new Set();
+  for (const entry of faces) {
+    const corners = entry[0].map((i) => goal[i]);
+    if (!outward(entry[0])) { for (const i of entry[0]) turned.add(i); continue; }
+    const low = cellOf([0, 1, 2].map((k) => Math.min(...corners.map((p) => p[k])) - NEAR)), high = cellOf([0, 1, 2].map((k) => Math.max(...corners.map((p) => p[k])) + NEAR));
+    for (let x = low[0]; x <= high[0]; x++) for (let y = low[1]; y <= high[1]; y++) for (let z = low[2]; z <= high[2]; z++) { const name = `${x},${y},${z}`; if (!cells.has(name)) cells.set(name, []); cells.get(name).push(entry); }
+  }
+  const covers = ([a, b, c], p, out) => {
+    const e = sub(goal[b], goal[a]), f = sub(goal[c], goal[a]), m = cross(e, f), size = dot(m, m), d = sub(p, goal[a]);
+    if (size < 1e-16 || Math.abs(dot(d, out)) > NEAR) return false;
+    const u = dot(cross(d, f), m) / size, v = dot(cross(e, d), m) / size;
+    return u >= 0 && v >= 0 && u + v <= 1;
+  };
+  const may = ([i, [, share]]) => rank[i] < RANK.triceps && share >= 0.3;
+  const under = new Map(); // how deep each tucked point goes
+  for (const [i, [out, share]] of facing) {
+    if (!may([i, [out, share]])) continue;
+    const over = (cells.get(cellOf(goal[i]).join()) ?? []).filter(([face, above]) => above > rank[i] && !face.includes(i) && covers(face, goal[i], out));
+    if (over.length) under.set(i, over.some(([, above]) => above === RANK.triceps) ? TUCK_ARM : TUCK);
+  }
+  // The inside-out strip beside a tucked layer goes with it.
+  for (let round = 0; round < 2; round++) for (const i of turned) if (!under.has(i) && may([i, facing.get(i)])) {
+    const deep = Math.max(...[...link[i].keys()].map((j) => under.get(j) ?? 0));
+    if (deep > 0) under.set(i, deep);
+  }
+  for (const [i, deep] of under) { const [out, share] = facing.get(i); goal[i] = sub(goal[i], scale(out, deep * share)); }
+  // Single points left standing above their neighbours join them.
+  for (let round = 0; round < 6; round++) for (const [i, [out]] of facing) {
+    const near = [...link[i].keys()], middle = scale(near.reduce((sum, j) => add(sum, goal[j]), [0, 0, 0]), 1 / near.length);
+    if (dot(sub(goal[i], middle), out) > 0.005) goal[i] = middle;
+  }
+};
+const shapes = OVERHEAD.map((key, shapeAt) => {
   const bones = armsUp(key), posed = points.map((p, i) => skinPoint(p, bonesOf[i], bones));
   const flat = [0, 1, 2].map((k) => fair(posed.map((p) => p[k]))), goal = points.map((_, i) => flat.map((g) => g[i]));
-  for (let round = 0; round < 200; round++) {
+  const swollen = normalsOf(goal);
+  for (const [i, share] of armOf) goal[i] = add(goal[i], scale(swollen[i], FLARE * share * (shapeAt === 0 ? 1 : 0.5)));
+  const wrapped = shapeAt === 0, girdle = quatAxis([0, 0, 1], key.rise), joint = add(rotate(girdle, sub(J.shoulder, J.clavicle)), J.clavicle);
+  const leanTo = new Map(); // the wrapped points: which way the surface faces there, and how far they follow it
+  if (wrapped) for (const side of [1, -1]) {
+    const flip = (p) => [p[0] * side, p[1], p[2]];
+    const field = wrapField(goal.map(flip), side, joint);
+    const mine = free.filter((i) => points[i][0] * side > 0.02), at = new Map(mine.map((i) => [i, flip(goal[i])]));
+    const share = new Map(mine.map((i) => [i, 1 - smooth((length(sub(at.get(i), joint)) - 0.115) / 0.045)]));
+    const place = (j) => at.get(j) ?? flip(goal[j]);
+    for (let round = 0; round < WRAP.rounds; round++) for (const i of mine) {
+      const w = share.get(i) * (1 - hold[i]); if (w <= 0) continue;
+      let sum = [0, 0, 0], all = 0;
+      for (const [j, k] of link[i]) { const g = k * grip[i] * grip[j]; sum = add(sum, scale(place(j), g)); all += g; }
+      const here = at.get(i); let to = add(here, scale(sub(scale(sum, 1 / all), here), 0.9 * w));
+      if (round < DRAW.rounds && frontDelt.has(i)) to = add(to, [0, 0, DRAW.by * w * (1 - round / DRAW.rounds)]);
+      const { far, out } = field(to);
+      at.set(i, sub(to, scale(out, far * w)));
+    }
+    for (const i of mine) { goal[i] = flip(at.get(i)); leanTo.set(i, [flip(field(at.get(i)).out), share.get(i) * (1 - hold[i])]); }
+  }
+  if (wrapped) tuck(goal, leanTo);
+  else for (let round = 0; round < 200; round++) {
     const next = touched.map((i) => {
       if (corner[i] === 0) return goal[i];
       let sum = [0, 0, 0], all = 0;
@@ -220,10 +365,11 @@ const shapes = OVERHEAD.map((key) => {
     });
     touched.forEach((i, k) => { goal[i] = next[k]; });
   }
-  const normals = normalsOf(goal), shape = points.map(() => [0, 0, 0, 0, 0, 0]);
+  const normals = normalsOf(goal).map((n, i) => { const [out, w] = leanTo.get(i) ?? [n, 0]; return unit(add(scale(n, 1 - w), scale(out, w))); });
+  const shape = points.map(() => [0, 0, 0, 0, 0, 0]);
   for (const i of touched) { // as seen before the bones turn it
     const back = conjugate(blendTurn(bonesOf[i], bones));
-    shape[i] = [...rotate(back, sub(goal[i], posed[i])), ...scale(sub(rotate(back, normals[i]), restNormals[i]), Math.max(1 - hold[i], corner[i]))];
+    shape[i] = [...rotate(back, sub(goal[i], posed[i])), ...scale(sub(rotate(back, normals[i]), restNormals[i]), Math.max(1 - hold[i], corner[i], Math.min(1, 3 * (armOf.get(i) ?? 0))))];
   }
   return shape;
 });

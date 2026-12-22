@@ -295,17 +295,20 @@ export function skinPoint(point, follows, bones) {
 }
 
 // The skin of the shoulder has its own shape where the arm points overhead (assets/body/body-rig.js): between bones that are half a turn
-// apart, no mix of the two is a shoulder. There is one shape for an arm straight up and one for an arm up and out to the side; `to` is where
+// apart, no mix of the two is a shoulder. There is one shape for an arm all but straight up and one for an arm up and out to the side; `to` is where
 // the upper arm points in the girdle's own space, `roll` how far it is rolled from `armSwingOf` there, in degrees, `rise` the girdle's.
-export const OVERHEAD = Object.freeze([{ to: unit([0.06, 1, 0]), roll: -30, rise: 14 }, { to: unit([0.72, 0.69, 0]), roll: -5, rise: 9 }]);
+export const OVERHEAD = Object.freeze([{ to: unit([0.36, 0.93, 0]), roll: 0, rise: 14 }, { to: unit([0.72, 0.69, 0]), roll: -5, rise: 9 }]);
 const OVERHEAD_FADE = 60; // degrees from its own direction to where a shape has gone
 // How much of each shape each side takes: [l first, l second, r first, r second], each 0 to 1, together at most 1 for a side.
 export function overheadOf({ bones }) {
   return ["l", "r"].flatMap((side) => {
     const bone = (name) => (side === "r" ? mirrored(bones[`${name}.r`]) : bones[`${name}.l`]);
     const arm = rotate(conjugate(bone("clavicle").turn), unit(sub(bone("foreSwing").to, bone("armSwing").to)));
-    const shares = OVERHEAD.map(({ to }) => 1 - smoothstep(0, OVERHEAD_FADE, Math.acos(Math.max(-1, Math.min(1, dot(arm, to)))) / DEG_));
-    const all = Math.max(1, shares[0] + shares[1]);
-    return shares.map((share) => share / all);
+    // The nearest place between the two directions: how far it is fades both shapes, where it lies shares them out.
+    const [first, second] = OVERHEAD.map(({ to }) => to), across = unit(sub(second, scale(first, dot(first, second))));
+    const span = Math.acos(dot(first, second)), place = Math.max(0, Math.min(span, Math.atan2(dot(arm, across), dot(arm, first))));
+    const near = add(scale(first, Math.cos(place)), scale(across, Math.sin(place)));
+    const all = 1 - smoothstep(0, OVERHEAD_FADE, Math.acos(Math.max(-1, Math.min(1, dot(arm, near)))) / DEG_), other = all * smoothstep(0, 1, place / span);
+    return [all - other, other];
   });
 }

@@ -4,6 +4,15 @@
 
 export const CHANGELOG = [
   {
+    version: "0.92",
+    date: "2026-12-22",
+    lines: [
+      "Overhead triceps extensions: the elbows now point out a little, as they do in real life, and the weight goes down as far as the elbows comfortably bend. The written steps say the same.",
+      "Two-hand dumbbell and kettlebell triceps extensions: the weight now passes behind the head instead of through it.",
+      "3D demos with the arms overhead: the triceps stays full through the whole repetition instead of caving in, and the shoulder keeps its rounded cap.",
+    ],
+  },
+  {
     version: "0.91",
     date: "2026-12-22",
     lines: [
