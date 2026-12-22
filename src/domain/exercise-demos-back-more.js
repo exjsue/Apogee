@@ -1212,5 +1212,129 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
     arc: { pelvis: [0, 0.105, 0.5] },
     steps: invSteps("a little wider than your shoulders, palms facing your feet, with the bar at about waist height", ["Bending your knees makes your legs lighter to hold, so this is easier than the straight-leg version. Walk your feet forward to make it harder."], "Put your feet flat on the floor with your knees bent, and lift your hips until your body is one straight line from head to knees."),
   });
+  // ---- Kelso shrug on a cable: the same prone shrug, with a low pulley under the hands in place of dumbbells ----
+  demos["apogee-cable-kelso-shrug"] = vary(demos.Middle_Back_Shrug, {
+    equipment: (equipment) => [
+      ...equipment.filter((part) => part.on !== "hand"),
+      ...[1, -1].map((side) => ({ shape: "cable", radius: 0.006, side, from: [0.1 * side, 0.1, 0.25], on: "hands", colour: "steel" })),
+      { shape: "tube", radius: 0.014, length: 0.13, on: "hand", colour: "steel" },
+      ...tower({ z: 0.62, height: 2.3, pulley: 0.1, reach: 0.37 }),
+    ],
+    steps: proneSteps([
+      "Squeeze your shoulder blades together and back, without bending your elbows, so that your hands come up a little behind you.",
+      "Pause for a moment. The movement is small: it comes from your shoulder blades, not your arms.",
+    ], ["This is the Kelso shrug on a cable. The cable keeps pulling at the top, where a dumbbell gets easier, and the chest pad takes your lower back out of it."]).map((step, i) => i === 0 ? "Set a bench to about 30 to 45 degrees and lie face down on it, with your chest near the top edge and your toes on the floor. Put a low pulley under your hands, with a handle on each cable, and hold the handles." : step.replace("dumbbells", "handles")),
+  });
+
+  // ---- kneeling high cable row: the seated high row, on both knees on a pad, elbows out ----
+  demos["Kneeling_High_Pulley_Row"] = vary(demos["apogee-seated-high-cable-row"], {
+    rest: {
+      pelvis: { at: [0, 0.6, -0.25], pitch: 10 }, protract: 6, shrug: 0, neck: -6, head: -3,
+      hand: { at: [0.2, 1.14, 0.5], bar: [0, 1, 0], palm: [-1, 0, 0], free: true }, elbow: [1, 0, -0.4],
+      foot: { at: [0.12, 0.2, -0.66], turn: 0, pitch: 80 }, knee: [0.1, -1, 0.3],
+    },
+    far: { pelvis: { pitch: 6 }, hand: { at: [0.25, 1.1, -0.03] }, elbow: [1, 0.15, -0.8], protract: -10, shrug: -2, chest: -2, neck: -4 },
+    stance: "standing",
+    equipment: (equipment) => [...equipment.filter((part) => part.shape !== "box" || part.at[2] > 1.2), { shape: "box", size: [0.5, 0.06, 0.9], at: [0, 0.03, -0.4], colour: "pad" }],
+    view: { yaw: -122, tilt: 10, centre: [0, 0.8, 0.5], width: 2.6, height: 1.9 },
+    steps: [
+      "Set a cable pulley above your head. Kneel on a pad facing the tower, about an arm's length away, with your hips over your knees and a handle in each hand, palms facing in. Sit tall.",
+      "Pull your shoulder blades back and pull the handles towards your upper chest, with your elbows going out and back, level with your shoulders.",
+      "Squeeze your shoulder blades together at the end, without leaning back.",
+      "Let the handles go forward under control, and let your shoulder blades spread apart.",
+      "Kneeling takes your legs out of it, so you can't swing. With your elbows out, your rear shoulders and upper back do more of the work than your lats. " + STRAPS_RECOMMENDED,
+    ],
+  });
+
+  // ---- iso-lateral low row with the horizontal handles (palms down), and one arm at a time ----
+  {
+    const LOW = base["apogee-iso-lateral-low-row-vertical-grip"];
+    const LOW_LEVERS = levers({ pivot: [1.78, 0.8], hand: [0.27, 0.72, 0.6], grip: "below", plates: [-0.12, -0.48] }).length;
+    const over = { bar: [-1, 0, 0], palm: [0, -1, 0] };
+    const lowHorizontal = (extra) => vary(LOW, {
+      rest: { hand: { ...over }, elbow: [1, -0.5, -0.1], ...(extra.rest ?? {}) },
+      far: { hand: { ...over }, elbow: [1, -0.3, -0.8] },
+      equipment: (equipment) => [...levers({ pivot: [1.78, 0.8], hand: [0.27, 0.72, 0.6], grip: "level", plates: [-0.12, -0.48] }), ...equipment.slice(LOW_LEVERS)],
+      steps: extra.steps,
+    });
+    const lowSteps = (hold, pull, last) => [
+      "Set the seat so that the handles are just above the height of your hips, and the chest pad so that you can just reach them with straight arms.",
+      `Sit tall with your chest on the pad and your feet flat on the floor. ${hold}`,
+      pull,
+      "Keep your shoulders down and your chest on the pad.",
+      "Let the handles go forward slowly until your arms are straight and you feel a stretch along your sides.",
+      last,
+      STRAPS_RECOMMENDED,
+    ];
+    demos["apogee-iso-lateral-low-row-horizontal-grip"] = lowHorizontal({ steps: lowSteps(
+      "Hold the horizontal handles, palms facing down.",
+      "Pull your elbows back and a little out, until your hands are beside your lower chest. With palms down, your upper back and rear shoulders do a little more of the work.",
+      "The two sides move separately, so you can also do one arm at a time.") });
+  }
+
+  // ======== what the first batches left out (2026-12-22, second pass) ========
+  // ---- alternating kettlebell row: both kettlebells in hand, one pulls while the other hangs, then they swap ----
+  {
+    const pulled = (x, y, z) => ({ at: [x, y, z], ...NEUTRAL_Z });
+    const rowing = { hand: pulled(0.27, 0.84, -0.01), elbow: [0.65, 1, -0.6] }, hanging = { hand: pulled(0.27, 0.39, 0.09), elbow: [0.6, 0.6, -0.7] };
+    const trunk = { chest: -5, protract: 0, shrug: 0 };
+    demos["Alternating_Kettlebell_Row"] = vary(RB, {
+      rest: { ...trunk, ...rowing, other: hanging },
+      far: { ...trunk, ...hanging, other: rowing },
+      // not `alternates: true`: that is for twists (a test wants the ribs to turn); here far is simply the mirror image of rest
+      time: { out: 1.6, back: 1.6 },
+      equipment: () => KB_EQUIP,
+      steps: bentSteps("a kettlebell in each hand by its handle, palms facing each other", "Pull one kettlebell to your lower ribs, with your elbow going up and back, close to your body, while the other one hangs.", [
+        "Lower it, and pull the other one straight away. Don't twist your body to get the weight up: your shoulders stay level.",
+      ], "Stand with your feet about hip width apart and hold"),
+    });
+  }
+
+  // ---- assisted pull-ups: kneel on a pad that a counterweight lifts, or loop a band over the bar and put your feet in it ----
+  {
+    const KNEEL = (y, z) => ({ foot: { at: [0.1, y, z], turn: 8, pitch: 0 }, knee: [0.1, 0, 1] });
+    const lifted = 0.553; // how far the hips rise in a pull-up
+    const assisted = (parent, steps) => vary(parent, {
+      rest: KNEEL(0.8, -0.52),
+      far: { foot: { at: [0.1, 0.8 + lifted, parent.far.pelvis.at[2] - parent.rest.pelvis.at[2] - 0.52] } },
+      equipment: (equipment) => [
+        ...equipment,
+        { shape: "box", size: [0.34, 0.06, 0.36], at: [0, 0.64, -0.1], on: "pelvis", colour: "pad" }, // the kneeling pad
+        { shape: "box", size: [0.1, 0.05, 0.5], at: [0, 0.61, -0.5], on: "pelvis", colour: "frame" }, // its arm, back to the machine
+        { shape: "box", size: [0.4, 2.2, 0.3], at: [0, 1.1, -0.9], colour: "frame" }, // the weight stack
+        { shape: "box", size: [0.5, 0.05, 0.7], at: [0, 0.025, -0.6], colour: "frame" },
+      ],
+      view: { yaw: -35, tilt: 6, centre: [0, 1.36, -0.2], width: 2.1, height: 3 },
+      steps,
+    });
+    const kneelSteps = (grip, pull) => [
+      `Set the weight so that it lifts you: the heavier the setting, the more it helps. Kneel on the pad with both knees, and hold the handles ${grip}. Straighten your arms.`,
+      "Pull your shoulder blades down, then pull your elbows down towards your ribs.",
+      pull,
+      "Lower yourself under control until your arms are completely straight again. The pad goes down with you.",
+      "Use less assistance as you get stronger, until you can do it without the machine. Lifting straps, as shown, are optional.",
+    ];
+    demos["apogee-assisted-pull-up-machine"] = assisted(PU, kneelSteps("with your palms facing away, a little wider than your shoulders", "Keep going until your chin is over the handles. Don't kick or swing."));
+    demos["apogee-assisted-chin-up-machine"] = assisted(CU, kneelSteps("with your palms facing you, about shoulder width apart", "Keep going until your chin is over the handles. Don't kick or swing."));
+
+    // a band over the bar, both feet in its loop: the band leaves the bar and ends at each foot
+    const banded = (parent, steps) => vary(parent, {
+      equipment: (equipment) => [
+        ...equipment,
+        ...[1, -1].map((side) => ({ shape: "cable", radius: 0.012, on: "hands", by: "foot", side, from: [0.03 * side, 2.43, parent.rest.pelvis.at[2]], colour: "strap" })),
+      ],
+      steps,
+    });
+    const bandSteps = (grip) => [
+      `Loop a thick resistance band over the bar and let it hang. Hold the bar ${grip}. Put both feet in the loop, one on top of the other, and hang with your arms fully straight.`,
+      "Pull your shoulder blades down, then pull your elbows down towards your ribs.",
+      "Keep going until your chin is over the bar. Don't kick or swing: let the band do the helping.",
+      "Lower yourself under control until your arms are completely straight again.",
+      "A band helps most at the bottom, where you are weakest, and gives no help at the top. Use a thinner band as you get stronger. Lifting straps, as shown, are optional.",
+    ];
+    demos["Band_Assisted_Pull-Up"] = banded(PU, bandSteps("with your palms facing away, a little wider than your shoulders"));
+    demos["apogee-band-assisted-chin-up"] = banded(CU, bandSteps("with your palms facing you, about shoulder width apart"));
+  }
+
   return demos;
 }
