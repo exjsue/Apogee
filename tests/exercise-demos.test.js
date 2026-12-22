@@ -158,7 +158,8 @@ test("demos: the \"lifting straps recommended\" tag only goes on a demo whose fi
 
 test("demos: every row and pulldown has the \"lifting straps recommended\" tag (John's choice), pull-ups and chin-ups do not", () => {
   const names = new Map([...SEED_EXERCISES, ...CATALOG].map(({ id, name }) => [id, name]));
-  const back = Object.keys(DEMOS).filter((id) => /\brow\b|pulldown/i.test(names.get(id)));
+  // Nordic Curl (On Pulldown Pad) is a hamstring exercise whose name contains "pulldown" (owner agreed 2026-12-22)
+  const back = Object.keys(DEMOS).filter((id) => id !== "Natural_Glute_Ham_Raise" && /\brow\b|pulldown/i.test(names.get(id)));
   assert.ok(back.length >= 12);
   for (const id of back) assert.equal(DEMOS[id].strapsRecommended, true, id);
   for (const id of ["seed-pull-up", "Chin-Up"]) assert.equal(DEMOS[id].strapsRecommended, undefined, id);

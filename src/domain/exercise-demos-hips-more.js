@@ -906,6 +906,15 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     ],
   });
   demos["apogee-band-nordic-curl"] = vary(demos["apogee-assisted-nordic-curl"], {});
+  // the Nordic curl with the ankles held under the thigh pad of a lat pulldown machine (its name has "pulldown" but it is no pulldown: not a back exercise, no straps)
+  demos.Natural_Glute_Ham_Raise = vary(NF, {
+    steps: [
+      "Kneel on a soft pad in front of a lat pulldown machine and hook your ankles under its thigh pad, or have a partner hold them down. Stand tall on your knees with your arms bent in front of you.",
+      "Lower your body forward as slowly as you can, keeping your body in one line from knees to head. Your hamstrings hold you back.",
+      "When you can no longer hold on, catch yourself with your hands, as in a push-up, and let your chest touch the floor.",
+      "Push off the floor with your hands only as much as you need to, and pull yourself back up with your hamstrings.",
+    ],
+  });
 
 
   // ---- calf raises: the heels go down off an edge, then up on the balls of the feet ----
