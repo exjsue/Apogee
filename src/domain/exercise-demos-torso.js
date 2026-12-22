@@ -170,7 +170,7 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
     time: { out: 1.9, back: 1.2 },
     view: { yaw: -58, tilt: 10, centre: [0, 1.0, 0.0], width: 2.4, height: 2.6 },
     equipment: [
-      ...levers({ pivot: [2.35, -0.1], hand: [0.38, 1.0, 0.55], grip: "level", plates: [-0.45, -0.3] }),
+      ...levers({ pivot: [2.35, -0.1], hand: [0.38, 1.0, 0.55], grip: "level", plates: [-1.1, -0.4] }),
       ...pressSeat,
       { shape: "box", size: [0.07, 2.4, 0.07], at: [0, 1.2, -0.4], colour: "frame" },
       { shape: "box", size: [1.0, 0.07, 0.07], at: [0, 2.37, -0.1], colour: "frame" },
