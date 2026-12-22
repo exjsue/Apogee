@@ -139,8 +139,9 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
     { shape: "box", size: [0.5, 0.05, 0.07], at: [0, 0.025, -0.4], colour: "frame" },
   ];
   const machinePress = {
-    rest: { ...SEAT_REST, hand: { at: [0.38, 1.0, 0.55], bar: [-1, 0, 0], palm: [0, 0, 1], free: true }, elbow: [0.9, -0.6, -0.2] },
-    far: { protract: -16, hand: { at: [0.38, 1.0, 0.08], bar: [-1, 0, 0], palm: [0, 0, 1] }, elbow: [0.9, -0.9, -0.3] },
+    rest: { ...SEAT_REST, hand: { at: [0.38, 0.9777, 0.5], bar: [-1, 0, 0], palm: [0, 0, 1], free: true }, elbow: [0.9, -0.6, -0.2] },
+    far: { protract: -16, hand: { at: [0.38, 0.9777, 0.08], bar: [-1, 0, 0], palm: [0, 0, 1] }, elbow: [0.9, -0.9, -0.3] },
+    arc: { hand: [0.38, 0, 0.29] },
     stance: "seated",
     effort: { chest: -1, neck: 1, head: 2, shrug: 3 },
     lowers: true,
@@ -148,8 +149,10 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
     view: { yaw: -58, tilt: 10, centre: [0, 0.95, 0.0], width: 2.3, height: 2.2 },
     equipment: [
       ...pressSeat,
-      ...bothEnds({ shape: "tube", radius: 0.018, ends: [[0.47, 0, -0.55], [0.47, 0, 0.0]], on: "hands", colour: "frame" }),
-      ...bothEnds({ shape: "tube", radius: 0.016, ends: [[0.395, 0, 0.0], [0.47, 0, 0.0]], on: "hands", colour: "frame" }),
+      // the arms hang from pivots low at the back (as in the maker's photo), so each handle swings on a long, nearly flat arc
+      ...bothEnds({ shape: "tube", radius: 0.025, ends: [[0.47, 0, 0.29], [0.47, 0.9777, 0.5]], on: "lever", pivot: [0, 0.29], colour: "frame" }),
+      ...bothEnds({ shape: "tube", radius: 0.016, ends: [[0.395, 0.9777, 0.5], [0.47, 0.9777, 0.5]], on: "lever", pivot: [0, 0.29], colour: "steel" }),
+      { shape: "box", size: [0.5, 1.3, 0.3], at: [0, 0.7, -0.78], colour: "frame" },
     ],
     steps: [
       "Set the seat so that the handles are level with the middle of your chest. Sit with your back against the pad and your feet flat on the floor.",
@@ -294,6 +297,12 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
   ] });
 
   // ---- machine flyes, seated: the arms swing about the shoulders, so the machine's shafts stand at the shoulders ----
+  // both fly machines hang their arms from pivots above the head (the maker's Pectoral Fly photo), not from posts at the shoulders
+  const overheadPivot = [
+    { shape: "box", size: [0.62, 0.07, 0.09], at: [0, 2.0, -0.12], colour: "frame" },
+    { shape: "tube", radius: 0.025, ends: [[0, 2.0, -0.12], [0, 2.0, -0.34]], colour: "frame" },
+    { shape: "box", size: [0.07, 0.7, 0.07], at: [0, 1.65, -0.34], colour: "frame" },
+  ];
   const flyPost = (x, top) => ({ shape: "tube", radius: 0.03, ends: [[x, 0.0, -0.12], [x, top, -0.12]], colour: "frame" });
   const machineFly = {
     rest: { ...SEAT_REST, hand: { at: [0.877, 1.09, -0.232], bar: [0, 1, 0], palm: [-1, 0, 0], free: true }, elbow: [0.5, -1, 0.3] },
@@ -307,10 +316,10 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
     equipment: [
       ...pressSeat,
       { shape: "tube", radius: 0.016, length: 0.17, on: "hand", colour: "steel" },
-      flyPost(0.23, 0.8), flyPost(-0.23, 0.8),
+      ...overheadPivot,
       ...[1, -1].flatMap((side) => [
-        { shape: "cable", radius: 0.02, from: [side * 0.23, 0.8, -0.12], offset: [0, -0.12, 0], side, on: "hands", colour: "frame" },
-        { shape: "cable", radius: 0.015, start: [0, 0, 0], offset: [0, -0.12, 0], side, on: "hands", colour: "frame" },
+        { shape: "cable", radius: 0.02, from: [side * 0.23, 1.97, -0.12], offset: [0, 0.88, 0], side, on: "hands", colour: "frame" },
+        { shape: "cable", radius: 0.02, start: [0, 0.88, 0], offset: [0, 0, 0], side, on: "hands", colour: "frame" },
       ]),
     ],
     steps: [
@@ -334,10 +343,11 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
     equipment: [
       ...pressSeat,
       { shape: "tube", radius: 0.016, length: 0.17, on: "hand", colour: "steel" },
-      flyPost(0.23, 1.03), flyPost(-0.23, 1.03),
+      ...overheadPivot,
       ...[1, -1].flatMap((side) => [
         { shape: "cable", radius: 0.05, start: [0, -0.4, 0], offset: [0, 0.03, 0], side, on: "hands", colour: "pad" },
-        { shape: "cable", radius: 0.02, from: [side * 0.23, 1.03, -0.12], offset: [0, -0.4, 0], side, on: "hands", colour: "frame" },
+        { shape: "cable", radius: 0.02, from: [side * 0.23, 1.97, -0.12], offset: [0, 0.54, 0], side, on: "hands", colour: "frame" },
+        { shape: "cable", radius: 0.02, start: [0, 0.54, 0], offset: [0, -0.4, 0], side, on: "hands", colour: "frame" },
       ]),
     ],
     steps: [
@@ -702,6 +712,111 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
       "Do all your reps on one side, then switch sides. If you twist, step further from the machine or use less weight.",
     ],
   };
+  // ---- core, kneeling and machine work ----
+  const KNEEL = { spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0, foot: { at: [0.12, 0.12, -0.41], turn: 0, pitch: 80 }, knee: [0.1, -1, 0.3] };
+  const kneelPad = { shape: "box", size: [0.5, 0.06, 0.9], at: [0, 0.03, -0.1], colour: "pad" };
+  const abRoller = {
+    rest: { ...KNEEL, pelvis: { at: [0, 0.5, 0.12], pitch: 80 }, neck: -22, head: -10, hand: { at: [0.2, 0.1, 0.62], bar: [1, 0, 0], palm: [0, 0, -1], free: true }, elbow: [0.5, 0.5, 0] },
+    far: { pelvis: { at: [0, 0.2, 0.42], pitch: 84 }, neck: -22, head: -8, hand: { at: [0.2, 0.1, 1.4], bar: [1, 0, 0], palm: [0, 0, -1], free: true } },
+    via: [0, 0, 0.1],
+    arc: { pelvis: [0, 0.09, 0] },
+    lowers: false,
+    stance: "standing",
+    effort: { spine: 1, chest: 1, neck: 0, head: 0 },
+    time: { out: 2.4, back: 2.2 },
+    view: { yaw: -85, tilt: 8, centre: [0, 0.4, 0.45], width: 3.0, height: 1.6 },
+    equipment: [
+      kneelPad,
+      { shape: "tube", radius: 0.012, length: 0.4, on: "hands", colour: "steel" },
+      { shape: "tube", radius: 0.085, length: 0.07, on: "hands", colour: "iron" },
+    ],
+    steps: [
+      "Kneel on a soft pad with your hands on the handles of an ab wheel directly under your shoulders. Round your back slightly and tuck your hips under, so your stomach is tight.",
+      "Roll the wheel slowly forward, keeping your arms straight, while your hips and shoulders move forward together.",
+      "Go only as far as you can with your stomach tight and your lower back flat. Don't let your hips sag or your lower back arch.",
+      "Pull the wheel back towards your knees by tightening your stomach, tucking your hips under as you come back.",
+      "This is a hard exercise. Start with a short range, for example rolling out only to a wall, and build up.",
+    ],
+    warning: "Stop when your lower back starts to arch. Rolling out further than you can control strains your lower back.",
+  };
+  const cableCrunch = {
+    rest: { ...KNEEL, pelvis: { at: [0, 0.57, 0], pitch: 8 }, neck: -4, head: -2, hand: { at: [0.17, 1.2, 0.2], bar: [0, 1, 0], palm: [-1, 0, 0], free: true }, elbow: [0.6, -1, 0.3] },
+    far: { pelvis: { at: [0, 0.57, 0], pitch: 22 }, spine: 28, chest: 30, neck: 12, head: 6, hand: { at: [0.17, 0.66, 0.5], bar: [0, 1, 0], palm: [-1, 0, 0], free: true } },
+    arc: { hand: [0.17, 0.78, 0.0] },
+    lowers: false,
+    stance: "standing",
+    effort: { spine: 1, chest: 1, neck: 1, head: 1 },
+    time: { out: 1.6, back: 2.0 },
+    view: { yaw: -80, tilt: 8, centre: [0, 1.0, 0.3], width: 2.5, height: 2.6 },
+    equipment: [
+      kneelPad,
+      { shape: "cable", radius: 0.006, from: [0, 2.2, 0.35], on: "hands", colour: "steel" },
+      { shape: "tube", radius: 0.014, length: 0.2, on: "hands", colour: "steel" },
+      ...tower({ z: 0.75, height: 2.3, pulley: 2.2, reach: 0.4 }),
+    ],
+    steps: [
+      "Attach a rope to a high cable and kneel a little behind it on a soft pad, facing the machine. Hold the rope with both hands beside your head.",
+      "Keep your hips still and your hands next to your head throughout: the rope only follows your body.",
+      "Curl your ribs towards your hips by tightening your stomach, until your head is moving towards your knees.",
+      "Pause, then uncurl slowly back to the start, without sitting back onto your heels.",
+      "Don't pull with your arms and don't hinge from your hips. If your hips move, the weight is too heavy.",
+    ],
+  };
+  const ABCRUNCH_REST = { pelvis: { at: [0, 0.5, -0.05], pitch: -8 }, spine: 0, chest: -4, neck: 2, head: 0, shrug: 0, protract: 0, foot: { at: [0.17, 0.105, 0.4], turn: 10 }, knee: [0.15, 1, 0.4] };
+  const abCrunchMachine = {
+    rest: { ...ABCRUNCH_REST, hand: { at: [0.22, 1.5, 0.12], bar: [0, 0, 1], palm: [-1, 0, 0], free: true, frame: "chest" }, elbow: [0.6, -1, 0] },
+    far: { pelvis: { at: [0, 0.5, -0.05], pitch: 0 }, spine: 14, chest: 16, neck: 6, head: 2 },
+    lowers: false,
+    stance: "seated",
+    effort: { chest: 1, neck: 1, head: 1 },
+    time: { out: 1.6, back: 2.0 },
+    view: { yaw: -60, tilt: 10, centre: [0, 0.9, 0.1], width: 2.4, height: 2.1 },
+    equipment: [
+      { shape: "box", size: [0.4, 0.08, 0.4], at: [0, 0.43, -0.02], colour: "pad" },
+      { shape: "box", size: [0.07, 0.4, 0.07], at: [0, 0.2, -0.02], colour: "frame" },
+      { shape: "box", size: [0.34, 0.6, 0.08], at: [0, 0.82, -0.28], pitch: -8, colour: "pad" },
+      { shape: "box", size: [0.07, 1.0, 0.07], at: [0, 0.5, -0.4], colour: "frame" },
+      { shape: "box", size: [0.5, 0.05, 1.1], at: [0, 0.025, 0.0], colour: "frame" },
+      { shape: "box", size: [0.38, 0.22, 0.1], at: [0, 1.3, 0.2], on: "chest", colour: "pad" },
+      ...both({ shape: "tube", radius: 0.014, length: 0.22, at: [0.25, 1.52, 0.1], on: "chest", colour: "steel" }),
+      { shape: "box", size: [0.5, 1.3, 0.3], at: [0, 0.7, -0.8], colour: "frame" },
+    ],
+    steps: [
+      "Adjust the seat so that your chest is against the upper pad and the handles are beside your shoulders. Sit back against the seat pad and keep your feet flat on the floor.",
+      "Hold the handles lightly. They are only there to keep you in place.",
+      "Curl your ribs towards your hips, bringing the pad forward and down, until your stomach is fully shortened.",
+      "Pause, then let the pad rise slowly back to the start without letting the weight stack touch down.",
+      "Move from your stomach, not by pulling with your arms or pushing with your feet.",
+    ],
+  };
+  const kneeRaise = {
+    rest: {
+      pelvis: { at: [0, 0.97, -0.1], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+      hand: { at: [0.3, 1.2, 0.14], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.2, -1, -0.7],
+      foot: { at: [0.1, 0.22, -0.12], turn: 4 }, knee: [0, 0, 1],
+    },
+    far: { pelvis: { at: [0, 0.97, -0.1], pitch: -18 }, spine: 12, chest: 6, foot: { at: [0.1, 0.78, 0.2], turn: 4 }, knee: [0, 1, 0.6] },
+    lowers: false,
+    stance: "hanging",
+    effort: { spine: -1, chest: -1, neck: 0, head: 1 },
+    time: { out: 1.6, back: 2.0 },
+    view: { yaw: -45, tilt: 8, centre: [0, 0.9, 0.0], width: 2.2, height: 2.4 },
+    equipment: [
+      { shape: "box", size: [0.4, 0.8, 0.08], at: [0, 1.15, -0.25], colour: "pad" },
+      { shape: "box", size: [0.07, 2.0, 0.07], at: [0, 1.0, -0.32], colour: "frame" },
+      ...both({ shape: "box", size: [0.08, 0.06, 0.4], at: [0.3, 1.12, -0.02], colour: "pad" }),
+      ...both({ shape: "box", size: [0.05, 1.1, 0.05], at: [0.4, 0.55, -0.1], colour: "frame" }),
+      ...both({ shape: "box", size: [0.05, 0.05, 0.6], at: [0.4, 0.04, -0.1], colour: "frame" }),
+      ...bothEnds({ shape: "tube", radius: 0.015, ends: [[0.3, 1.2, 0.1], [0.3, 1.2, 0.2]], colour: "steel" }),
+    ],
+    steps: [
+      "Stand on the foot rest of a vertical knee raise station, then rest your forearms on the pads and hold the handles, with your back against the back pad.",
+      "Let your legs hang, and press your shoulders down away from your ears.",
+      "Bring your knees up towards your chest, rolling your hips up and under at the top.",
+      "Lower them slowly and stop swinging. Keep your back against the pad throughout.",
+      "If your lower back lifts off the pad, bring your knees up less far.",
+    ],
+  };
   return {
     Dumbbell_Floor_Press: floorDumbbell,
     Floor_Press: floorBarbell,
@@ -711,6 +826,10 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
     Dumbbell_Shrug: dumbbellShrug,
     Rack_Pulls: rackPull,
     Crunches: crunch,
+    Ab_Roller: abRoller,
+    Cable_Crunch: cableCrunch,
+    Ab_Crunch_Machine: abCrunchMachine,
+    Knee_Hip_Raise_On_Parallel_Bars: kneeRaise,
     Pallof_Press: pallof,
     Plank: plank,
     Flat_Bench_Lying_Leg_Raise: lyingLegRaise,
