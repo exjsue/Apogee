@@ -26,6 +26,7 @@ const SIDE_ARM = { at: [0.31, 0.87, 0.06], bar: [0, 0, 1], palm: [-1, 0, 0], fre
 // x < 0 side (`r`, written as if it were on the x > 0 side), where the hand is and which way the upper arm points. The elbow is then
 // made to lie that way (a bare "elbow points out" on a straight-line hand path makes the arm flip when the hand passes the shoulder).
 let SHOULDER = [0.24, 1.545, -0.045]; // where the shoulder is while the arms of one demo are planned (see `stretch`)
+export const setShoulder = (point) => { SHOULDER = point; }; // used by the side-lying demos file
 const poleOf = (hand, dir) => { // the part of the wanted upper-arm direction that is at right angles to the line from shoulder to hand
   const line = unit(sub(hand.at, SHOULDER)), want = unit(dir), side = sub(want, scale(line, dot(want, line)));
   return length(side) < 0.2 ? add(side, scale([0, -1, 0], 0.5)) : side;
