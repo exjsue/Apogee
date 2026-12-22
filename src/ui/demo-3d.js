@@ -8,7 +8,8 @@
 
 import { loadBodyFiles, fromBase64, muscleOfMesh, SILVER, CONTEXT, vec } from "./body-3d.js";
 import { BONES, JOINTS, HAND, GRIP, solvePose, writeBones, rotate, add, sub, scale, unit, length, dot, cross } from "../domain/body-rig.js";
-import { demoPhase, demoPose, demoSeconds } from "../domain/exercise-demos.js";
+import { demoSeconds } from "../domain/exercise-demos.js";
+import { demoPoseAt } from "../domain/demo-motion.js";
 
 const DEG = Math.PI / 180;
 const FOV = 28;
@@ -18,6 +19,7 @@ const ZOOM_MIN = 0.6, ZOOM_MAX = 4; // 1: the view the demo opens with
 const DRAG_RADIANS_PER_PX = 0.012, DRAG_TILT_PER_PX = 0.008, TILT_DEAD = 0.4, DPR_CAP = 3;
 const WORKING = "F0664F", HELPS = "F2AFA3"; // not one of the Body tab's three status colours: here a colour says "works", not "how much"
 const COLOURS = { steel: "A9AFB8", iron: "2A2D33", frame: "5A606A", pad: "1D1F23", strap: "141518" };
+const SETTLE = 0.35; // seconds the body takes to stop, or start, wandering
 const SHADOW_SIZE = 256, SHADOW_SPAN = 1.5; // the floor shadow: texels, and how far it reaches from the middle
 
 let loading = null;
@@ -51,7 +53,9 @@ function createViewer(THREE, parts, lookup, follow) {
       vec3 light = base * (1.25 * L.r) + ${vec("FFF9F1")} * (0.25 * L.g) + ${vec("C2E3FC")} * L.b;
       return min(light, vec3(0.78)) + 0.22 * (1.0 - exp(-max(light - 0.78, 0.0) / 0.22));
     }`;
-  // Dual quaternion skinning: a joint keeps its thickness when it bends or twists.
+  // Dual quaternion skinning: a joint keeps its thickness when it bends or twists. Not so under the arm: there it would
+  // carry the skin round the shoulder at full distance, like a wing. The armpit goes most of the straight way between
+  // where its bones take it (linear skinning), so it folds in towards the joint when the arm goes up.
   // The model's elbow caps have a ragged edge that shows when the arm bends: drawn like the muscles around them.
   const bodyMaterial = (context, joints) => new THREE.ShaderMaterial({
     uniforms: { lut: shared.lut, bones: shared.bones, flat_: shared.flat, works: { value: 0 }, helps: { value: 0 } },
@@ -60,14 +64,19 @@ function createViewer(THREE, parts, lookup, follow) {
       varying vec3 vNormal; varying float vAo; varying float vFade; varying float vSeam; varying float vArm;
       vec3 turned(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
       void main() {
+        vec3 straight = vec3(0.0);
         vec4 q = vec4(0.0), d = vec4(0.0), first = bones[int(bone.x) * 2];
         for (int k = 0; k < 4; k++) {
           int at = int(bone[k]) * 2;
           float w = dot(bones[at], first) < 0.0 ? -share[k] : share[k];
           q += w * bones[at]; d += w * bones[at + 1];
+          vec4 a = bones[at], b = bones[at + 1];
+          straight += share[k] * (turned(a, position) + 2.0 * (a.w * b.xyz - b.w * a.xyz + cross(a.xyz, b.xyz)));
         }
         float size = length(q); q /= size; d /= size;
         vec3 p = turned(q, position) + 2.0 * (q.w * d.xyz - d.w * q.xyz + cross(q.xyz, d.xyz));
+        float armpit = smoothstep(0.1, 0.16, abs(position.x)) * smoothstep(1.2, 1.3, position.y) * (1.0 - smoothstep(1.42, 1.54, position.y));
+        p = mix(p, straight, 0.65 * armpit);
         vNormal = normalMatrix * turned(q, normal); vAo = ao; vFade = fade; vSeam = seam; vArm = step(1.0, position.y);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
       }`,
@@ -75,7 +84,9 @@ function createViewer(THREE, parts, lookup, follow) {
       void main() {
         if (flat_ > 0.5) { gl_FragColor = vec4(1.0); return; }
         vec3 base = ${joints ? `mix(${vec(CONTEXT)}, ${vec(SILVER)}, step(0.5, vArm))` : context ? vec(CONTEXT) : `mix(${vec(SILVER)}, mix(${vec(HELPS)}, ${vec(WORKING)}, works), max(works, helps) * mix(0.75, 1.0, clamp(6.0 * vFade, 0.0, 1.0)))`};
-        gl_FragColor = vec4(lit(base) * max(0.26, 1.0 - 1.27 * vAo) * (1.0 - 0.32 * vSeam), 1.0);
+        // The helping colour keeps more of its light in the shade: dark, its pale rose would pass for the working red.
+        float shade = mix(max(0.26, 1.0 - 1.27 * vAo), 1.0, 0.6 * helps);
+        gl_FragColor = vec4(lit(base) * shade * (1.0 - 0.32 * vSeam), 1.0);
         #include <colorspace_fragment>
       }`,
   });
@@ -236,10 +247,15 @@ function createViewer(THREE, parts, lookup, follow) {
     else if (part.on === "chest") {
       movers.push(({ chest }) => place(mesh, rotate(chest.turn, x), rotate(chest.turn, y), rotate(chest.turn, z), add(rotate(chest.turn, sub(offset, chest.from)), chest.to)));
     } else if (part.on === "stack") {
-      movers.push((_, pose, rest) => place(mesh, x, y, z, add(offset, [0, rest.hand.at[1] - pose.hand.at[1], 0])));
+      const { from } = demo.equipment.find(({ shape }) => shape === "cable");
+      const drawn = ({ hand }) => length(sub([0, hand.at[1], hand.at[2]], from));
+      movers.push((_, pose, rest) => place(mesh, x, y, z, add(offset, [0, Math.max(0, drawn(pose) - drawn(rest)), 0])));
     } else if (part.on === "hand") {
       const other = make();
-      movers.push((_, { hand }) => [[mesh, 1], [other, -1]].forEach(([one, side]) => {
+      // `only: "l"` or "r": in one hand alone (the x > 0 or the x < 0 side; the pose's `other` is the x < 0 hand)
+      if (part.only === "l") other.visible = false;
+      if (part.only === "r") mesh.visible = false;
+      movers.push((_, pose) => [[mesh, 1, pose.hand], [other, -1, pose.other?.hand ?? pose.hand]].forEach(([one, side, hand]) => {
         const flip = ([a, b, c]) => [a * side, b, c];
         const bar = unit(flip(hand.bar)), up = unit(sub([0, 1, 0], scale(bar, dot([0, 1, 0], bar))));
         place(one, bar, up, cross(bar, up), add(flip(hand.at), scale(bar, offset[0])));
@@ -256,7 +272,7 @@ function createViewer(THREE, parts, lookup, follow) {
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 50);
   const tanHalf = Math.tan(FOV / 2 * DEG);
   const view = { yaw: 0, tilt: 0, zoom: 1, x: 0, y: 0 };
-  let demo = null, seconds = 0, playing = false, stageW = 1, stageH = 1, container = null, onLost = () => {}, onView = () => {};
+  let demo = null, seconds = 0, playing = false, loose = 0, stageW = 1, stageH = 1, container = null, onLost = () => {}, onView = () => {}, onTime = () => {};
   const lift = new THREE.Matrix4();
   function applyView() {
     const { centre, width, height } = demo.view;
@@ -272,6 +288,7 @@ function createViewer(THREE, parts, lookup, follow) {
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   }
 
+  const share = () => (seconds / demoSeconds(demo)) % 1; // of the repetition, 0 to 1
   let scheduled = false, last = null, lost = false, missed = 0;
   const live = () => demo !== null && !lost && canvas.isConnected && canvas.ownerDocument.visibilityState !== "hidden";
   function wake() {
@@ -280,14 +297,19 @@ function createViewer(THREE, parts, lookup, follow) {
     requestAnimationFrame((t) => {
       scheduled = false;
       if (!live()) { last = null; return; }
-      if (playing && last !== null) seconds += Math.min(100, t - last) / 1000;
-      last = playing ? t : null;
+      const passed = last === null ? 0 : Math.min(100, t - last) / 1000;
+      if (playing) seconds += passed;
+      // Stopped, the body settles out of its wandering, so that the same moment always shows the same pose.
+      loose = Math.max(0, Math.min(1, loose + (playing ? passed : -passed) / SETTLE));
+      const moving = playing || loose > 0;
+      last = moving ? t : null;
       render();
-      if (playing) wake();
+      if (playing) onTime(share());
+      if (moving) wake();
     });
   }
   function render() {
-    const pose = demoPose(demo, demoPhase(demo, seconds)), solved = solvePose(pose);
+    const pose = demoPoseAt(demo, seconds, loose), solved = solvePose(pose);
     missed = solved.missed;
     writeBones(solved, shared.bones.value);
     for (const move of movers) move(solved.bones, pose, demo.rest);
@@ -362,12 +384,13 @@ function createViewer(THREE, parts, lookup, follow) {
   const resetView = () => { Object.assign(view, { yaw: demo.view.yaw * DEG, tilt: demo.view.tilt * DEG, zoom: 1, x: 0, y: 0 }); changed(); };
   return {
     canvas,
-    // Shows a demo in `stage`. primary and secondary are app muscle ids; onView is called when the person moves the view.
-    show(stage, next, { label, primary, secondary, play, onLost: lostHandler, onView: viewHandler }) {
+    // Shows a demo in `stage`. primary and secondary are app muscle ids; onView is called when the person moves the view,
+    // onTime with how far the repetition is (0 to 1) while it plays.
+    show(stage, next, { label, primary, secondary, play, onLost: lostHandler, onView: viewHandler, onTime: timeHandler }) {
       for (const mesh of [...things.children]) { things.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); }
       movers = [];
-      [demo, seconds, last, playing] = [next, 0, null, play];
-      [onLost, onView] = [lostHandler ?? (() => {}), () => {}];
+      [demo, seconds, last, playing, loose] = [next, 0, null, play, 0];
+      [onLost, onView, onTime] = [lostHandler ?? (() => {}), () => {}, timeHandler ?? (() => {})];
       pointers.clear();
       demo.equipment.forEach(addThing);
       for (const { id, mesh: { material } } of muscles) {
@@ -384,11 +407,18 @@ function createViewer(THREE, parts, lookup, follow) {
       resize();
     },
     resetView,
-    setPlaying(on) { playing = on; last = null; wake(); },
-    // For the tests and for looking at one moment: stops at `share` (0 to 1) of a repetition and draws it now.
-    drawAt(share, change = {}) {
+    setPlaying(on) { playing = on; wake(); },
+    // Stops at `to` (0 to 1) of the repetition.
+    seek(to) {
+      const total = demoSeconds(demo);
       playing = false;
-      seconds = share * demoSeconds(demo);
+      seconds = (Math.floor(seconds / total) + Math.max(0, Math.min(0.9999, to))) * total; // the end is not yet the next start
+      wake();
+    },
+    // For the tests and for looking at one moment: stops at `at` (0 to 1) of a repetition and draws it now.
+    drawAt(at, change = {}) {
+      [playing, loose] = [false, 0];
+      seconds = at * demoSeconds(demo);
       Object.assign(view, change);
       render();
       return { missed };

@@ -7256,12 +7256,12 @@ rule("new tab: How to do it is the first row of the three-dot menu of an exercis
   await withApp(ctx, async ({ root, adapter, frame }) => {
     const doc = frame.contentDocument;
     const forId = (name, id) => $(root, `[data-action="${name}"][data-exercise-id="${id}"]`);
-    const SQ = "seed-barbell-squat";
-    await pickExercise(root, "bench", BENCH);
+    const SQ = "seed-barbell-squat", OWN = "own-exercise"; // an exercise the user made never has a demo
+    await pickExercise(root, "own exercise", OWN);
     await pickExercise(root, "squat", SQ);
-    click(await waitFor(() => forId("exercise-menu", BENCH), "the bench's three dots"));
-    await waitFor(() => forId("delete-exercise", BENCH), "the bench's menu");
-    ctx.assert.equal(forId("show-demo", BENCH), null, "no demo, no row");
+    click(await waitFor(() => forId("exercise-menu", OWN), "the own exercise's three dots"));
+    await waitFor(() => forId("delete-exercise", OWN), "the own exercise's menu");
+    ctx.assert.equal(forId("show-demo", OWN), null, "no demo, no row");
     click(forId("exercise-menu", SQ));
     const row = await waitFor(() => forId("show-demo", SQ), "How to do it");
     ctx.assert.equal(row, row.parentElement.firstElementChild);
@@ -7280,6 +7280,43 @@ rule("new tab: How to do it is the first row of the three-dot menu of an exercis
     ctx.assert.equal(root.inert, false);
     ctx.assert.equal(doc.activeElement, forId("exercise-menu", SQ));
     ctx.assert.deepEqual(await rawCounts(adapter), { workouts: 0, entries: 0, sets: 0 }, "nothing is stored");
+    ctx.assert.equal(errorText(root), "");
+  }, {
+    width: 390, height: 800,
+    prepare: (store) => store.saveExercise(createExercise({ id: "own-exercise", name: "Own exercise", primaryMuscles: ["chest"], secondaryMuscles: [], equipmentTags: ["other"], isCustom: true })),
+  });
+});
+
+rule("new tab: the bar under a demo stops the movement where the finger is; Play goes on from there; arrow keys move it", async (ctx) => {
+  await withApp(ctx, async ({ root, frame }) => {
+    const doc = frame.contentDocument, SQ = "seed-barbell-squat";
+    await pickExercise(root, "squat", SQ);
+    click(await waitFor(() => $(root, `[data-action="exercise-menu"][data-exercise-id="${SQ}"]`), "the three dots"));
+    click(await waitFor(() => $(root, `[data-action="show-demo"][data-exercise-id="${SQ}"]`), "How to do it"));
+    const sheet = await waitFor(() => doc.querySelector('[data-region="demo-sheet"]'), "the demo");
+    const playButton = sheet.querySelector('[data-action="demo-play"]'), bar = sheet.querySelector('[data-region="demo-scrub"]'), range = sheet.querySelector('[data-field="demo-scrub"]');
+    await waitFor(() => bar.getBoundingClientRect().width > 0, "the bar", 20000);
+    const box = range.getBoundingClientRect(), x = (share) => box.left + 11 + (box.width - 22) * share;
+    const touch = (type, share) => bar.dispatchEvent(new PointerEvent(type, { pointerId: 9, clientX: x(share), clientY: box.top + 5, bubbles: true, cancelable: true }));
+    const near = (share) => Math.abs(Number(range.value) / 1000 - share) < 0.005;
+    touch("pointerdown", 0.2);
+    touch("pointermove", 0.6);
+    ctx.assert.ok(near(0.6), `follows the finger: ${range.value}`);
+    ctx.assert.equal(playButton.getAttribute("aria-label"), "Play", "it stopped");
+    touch("pointermove", 1.4);
+    ctx.assert.ok(near(1), "past the end: the end");
+    touch("pointermove", 0.5);
+    touch("pointerup", 0.5);
+    touch("pointermove", 0.9);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    ctx.assert.ok(near(0.5), `stays where it was let go: ${range.value}`);
+    range.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    ctx.assert.ok(near(0.51), "an arrow key moves it by a hundredth");
+    click(playButton);
+    ctx.assert.equal(playButton.getAttribute("aria-label"), "Pause");
+    await waitFor(() => Number(range.value) > 520, "the movement to go on from there", 10000);
+    click(sheet.querySelector('[data-action="demo-close"]'));
+    await waitFor(() => doc.querySelector('[data-region="demo-sheet"]') === null, "the demo to go");
     ctx.assert.equal(errorText(root), "");
   }, { width: 390, height: 800 });
 });

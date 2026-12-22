@@ -5,7 +5,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import zlib from "node:zlib";
 import { DEMOS, demoPhase, demoPose, demoSeconds } from "../src/domain/exercise-demos.js";
-import { BONES, LIMBS, solvePose, writeBones, sub, length } from "../src/domain/body-rig.js";
+import { demoPoseAt } from "../src/domain/demo-motion.js";
+import { BONES, LIMBS, solvePose, writeBones, sub, dot, rotate, length } from "../src/domain/body-rig.js";
 import { SEED_EXERCISES } from "../src/domain/seed.js";
 import { CATALOG } from "../src/catalog/catalog.js";
 import { RIG_POINTS, RIG_DEFLATED_BASE64 } from "../assets/body/body-rig.js";
@@ -45,6 +46,24 @@ test("demos: hands and feet stay on their targets, limbs keep their length and n
   }
 });
 
+test("demos: what turns about a joint keeps that joint still, half way too", () => {
+  const drift = (id, bone) => {
+    const at = Array.from({ length: STEPS + 1 }, (_, i) => solvePose(demoPose(DEMOS[id], i / STEPS)).bones[bone].to);
+    return Math.max(...at.map((point) => length(sub(point, at[STEPS / 2]))));
+  };
+  for (const id of ["seed-dumbbell-curl", "seed-triceps-pushdown"]) assert.ok(drift(id, "foreSwing.l") < 0.07, `${id}: the elbow moves`);
+  for (let i = 0; i <= STEPS; i++) { // the raise is done by the shoulder: the elbow keeps its slight bend
+    const { bones } = solvePose(demoPose(DEMOS["seed-dumbbell-lateral-raise"], i / STEPS));
+    assert.ok(length(sub(bones["armSwing.l"].to, bones["hand.l"].to)) > 0.93 * (LIMBS.arm + LIMBS.fore), `the raise folds the arm at ${i}/${STEPS}`);
+  }
+});
+
+test("demos: a pose's `other` is for the x < 0 side alone", () => {
+  const { bones } = solvePose(demoPose(DEMOS.Split_Squat_with_Dumbbells, 1));
+  assert.ok(bones["foot.l"].to[0] > 0 && bones["foot.l"].to[2] > 0.3, "the front foot");
+  assert.ok(bones["foot.r"].to[0] < 0 && bones["foot.r"].to[2] < -0.6, "the back foot");
+});
+
 test("demos: a repetition starts and ends at rest, reaches the far end, and repeats without a jump", () => {
   for (const demo of Object.values(DEMOS)) {
     const total = demoSeconds(demo);
@@ -62,5 +81,59 @@ test("demos: every point of the body follows known bones, by shares that add up 
     let sum = 0;
     for (let k = 0; k < 4; k++) { assert.ok(data[i * 4 + k] < BONES.length); sum += data[(RIG_POINTS + i) * 4 + k]; }
     assert.equal(sum, 255, `point ${i}`);
+  }
+});
+
+test("demos: in presses and vertical pulls the forearms stay near upright for the whole repetition", () => {
+  for (const id of ["Dumbbell_Bench_Press", "seed-barbell-bench-press", "seed-overhead-press", "seed-lat-pulldown", "seed-pull-up", "Pushups"]) {
+    for (let i = 0; i <= STEPS; i++) {
+      const { bones } = solvePose(demoPose(DEMOS[id], i / STEPS));
+      const fore = sub(bones["hand.l"].to, bones["foreSwing.l"].to);
+      const tilt = Math.acos(Math.abs(fore[1]) / length(fore)) * 180 / Math.PI;
+      assert.ok(tilt < 30, `${id}: the forearm leans ${tilt.toFixed(0)} degrees at ${i}/${STEPS}`);
+    }
+  }
+});
+
+test("demos: breathing and body movement never pull a hand or foot off what it holds, and repeat without a jump", () => {
+  for (const [id, demo] of Object.entries(DEMOS)) {
+    const total = demoSeconds(demo);
+    for (let i = 0; i < 2 * STEPS; i++) {
+      const { missed } = solvePose(demoPoseAt(demo, total * i / (2 * STEPS)));
+      assert.ok(missed < 0.002, `${id}: a hand or foot is ${missed.toFixed(3)} from its target`);
+    }
+    const [end, start] = [total - 1e-4, total].map((seconds) => solvePose(demoPoseAt(demo, seconds)).bones);
+    for (const name of BONES) assert.ok(length(sub(end[name].to, start[name].to)) < 0.001, `${id}: ${name} jumps when it repeats`);
+  }
+});
+
+test("demos: at the bottom of a bench press and a push-up the elbows are as far from the body as the steps say", () => {
+  for (const [id, least, most] of [["Dumbbell_Bench_Press", 45, 60], ["seed-barbell-bench-press", 45, 60], ["Pushups", 40, 50]]) {
+    const { bones } = solvePose(demoPose(DEMOS[id], 1));
+    const arm = sub(bones["foreSwing.l"].to, bones["armSwing.l"].to), down = rotate(bones.chest.turn, [0, -1, 0]);
+    const angle = Math.acos(dot(arm, down) / length(arm)) * 180 / Math.PI;
+    assert.ok(angle >= least && angle <= most, `${id}: ${angle.toFixed(0)} degrees`);
+  }
+});
+
+test("demos: the body moves with the effort, but never teaches leaning back or swinging the weight up", () => {
+  const still = { "seed-overhead-press": 9, "seed-dumbbell-curl": 7, "seed-dumbbell-lateral-raise": 7, "seed-lat-pulldown": 6, Seated_Cable_Rows: 6 };
+  for (const [id, most] of Object.entries(still)) {
+    const total = demoSeconds(DEMOS[id]);
+    for (let i = 0; i < 6 * STEPS; i++) { // several repetitions: no two are the same
+      const up = rotate(solvePose(demoPoseAt(DEMOS[id], total * i / STEPS)).bones.chest.turn, [0, 1, 0]);
+      const back = -Math.atan2(up[2], up[1]) * 180 / Math.PI;
+      assert.ok(back < most, `${id}: leans back ${back.toFixed(1)} degrees`);
+    }
+  }
+});
+
+test("demos: with the wandering off, the same moment of every repetition is the same pose (the scrubber)", () => {
+  for (const [id, demo] of Object.entries(DEMOS)) {
+    const total = demoSeconds(demo);
+    for (const share of [0, 0.31, 0.5, 0.77]) {
+      const [first, later] = [share, share + 5].map((at) => solvePose(demoPoseAt(demo, at * total, 0)).bones);
+      for (const name of BONES) assert.ok(length(sub(first[name].to, later[name].to)) < 1e-6, `${id}: ${name} differs at ${share}`);
+    }
   }
 });

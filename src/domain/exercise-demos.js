@@ -4,12 +4,19 @@
 //
 // A movement goes between two poses. `rest` is where a repetition starts and ends, `far` is the other end of it. `out` is
 // the time from rest to far and `back` the way back, with a short stop at each end. `via` bends the path of the hands
-// (added in full half way). Everything not named in `far` stays as in `rest`.
+// (added in full half way). `arc` names the point that the hands or the pelvis swing around, for what turns about a joint
+// (a curl about the elbows, a push-up about the toes): on a straight line between its ends the arm would fold on the way.
+// `sway` does for the body what `via` does for the hands: what a trunk does on the way, such as leaning back a little to let
+// the bar pass the face. `lowers: true` when the way out lets the weight down (for the timing and the breathing).
+// `stance` and `effort` are for src/domain/demo-motion.js, which makes the figure move like a person: how it is held up, and
+// what the body does at the hardest part of the drive. `rides: true`: what the hands hold moves along with the body.
+// Everything not named in `far` stays as in `rest`. What one side does differently is in `other` (body-rig.js); `rest`
+// must name it for `far` to change it.
 //
 // Equipment is a list of simple shapes: { shape: "box" | "tube", size, at, colour } where a tube lies along x unless
 // `axis` says otherwise. `on` ties it to something that moves: "hands" (the middle between both hands), "hand" (one in
-// each hand, along what it holds), "chest" (moves with the ribcage, placed at rest) or "stack" (rises as the hands go
-// down). Nothing named: it stands still. { shape: "straps" } is a pair of lifting straps, on the wrists and round the bar:
+// each hand, along what it holds; `only: "l"` or "r" for one hand alone), "chest" (moves with the ribcage, placed at
+// rest) or "stack" (rises as the hands draw the cable out). Nothing named: it stands still. { shape: "straps" } is a pair of lifting straps, on the wrists and round the bar:
 // John wants them on the back exercises that are held by a bar or handle. Their written step says that they are optional.
 //
 // Form: each exercise is researched before its demo is built, and shows the best form found, with John's own choice first
@@ -20,25 +27,41 @@
 //
 // Lengths: the body is 2 tall, so 1 is about 90 cm.
 
+import { add, sub, scale, dot, length } from "./body-rig.js";
+
 const dumbbell = [
   { shape: "tube", radius: 0.016, length: 0.17, on: "hand", colour: "steel" },
   { shape: "tube", radius: 0.07, length: 0.085, at: [0.115, 0, 0], on: "hand", colour: "iron" },
   { shape: "tube", radius: 0.07, length: 0.085, at: [-0.115, 0, 0], on: "hand", colour: "iron" },
 ];
 const both = (part) => [part, { ...part, at: [-part.at[0], part.at[1], part.at[2]], turn: part.turn === undefined ? undefined : -part.turn }];
+// A cable machine's tower with its weights: its cable leaves from a pulley at height `pulley`, `reach` in front of it.
+const tower = ({ z, height, pulley, reach }) => [
+  ...both({ shape: "box", size: [0.06, height, 0.08], at: [0.27, height / 2, z], colour: "frame" }),
+  { shape: "box", size: [0.6, 0.07, 0.08], at: [0, height, z], colour: "frame" },
+  { shape: "box", size: [0.6, 0.05, 0.1], at: [0, 0.025, z], colour: "frame" },
+  { shape: "box", size: [0.07, 0.06, reach], at: [0, pulley + 0.06, z - reach / 2], colour: "frame" },
+  { shape: "tube", radius: 0.05, length: 0.03, at: [0, pulley, z - reach], colour: "steel" },
+  ...both({ shape: "tube", radius: 0.009, length: height - 0.05, at: [0.1, height / 2, z], turn: 90, colour: "steel" }),
+  ...Array.from({ length: 5 }, (_, i) => ({ shape: "box", size: [0.3, 0.045, 0.12], at: [0, 0.3 + i * 0.05, z], on: "stack", colour: "iron" })),
+  ...Array.from({ length: 4 }, (_, i) => ({ shape: "box", size: [0.3, 0.045, 0.12], at: [0, 0.075 + i * 0.05, z], colour: "iron" })),
+];
 
 export const DEMOS = Object.freeze({
   Dumbbell_Bench_Press: {
     rest: {
       pelvis: { at: [0, 0.625, 0], pitch: -90 }, spine: -5, chest: -5, neck: 10, head: 4, shrug: -4, protract: -8,
-      hand: { at: [0.215, 1.228, -0.5], bar: [-1, 0, 0.12], palm: [0.12, 0, 1] }, elbow: [0.9, -0.25, 0.45],
+      hand: { at: [0.215, 1.228, -0.5], bar: [-1, 0, 0.12], palm: [0.12, 0, 1], free: true }, upright: 1, elbow: [0.9, -0.25, 0.45],
       foot: { at: [0.23, 0.105, 0.4], turn: 14 }, knee: [0.25, 1, 0.3],
     },
     far: {
       protract: -16,
-      hand: { at: [0.475, 0.885, -0.32], bar: [-1, 0.05, 0.4], palm: [0.4, 0, 1] }, elbow: [0.6, -1, 0.5],
+      hand: { at: [0.455, 0.86, -0.35], bar: [-1, 0.05, 0.4], palm: [0.4, 0, 1] }, elbow: [0, -0.3, 1],
     },
     via: [0.05, 0, 0],
+    lowers: true,
+    stance: "lying",
+    effort: { chest: -1.5, neck: 1, head: 2, shrug: 4 },
     time: { out: 1.9, back: 1.2 },
     view: { yaw: -52, tilt: 16, centre: [0, 0.62, -0.12], width: 1.9, height: 1.75 },
     equipment: [
@@ -65,6 +88,9 @@ export const DEMOS = Object.freeze({
       foot: { at: [0.19, 0.105, -0.05], turn: 18 }, knee: [0.3, 0, 1],
     },
     far: { pelvis: { at: [0, 0.42, -0.27], pitch: 42 }, spine: 3, chest: 0, neck: -18, head: -12, knee: [0.42, 0, 1] },
+    lowers: true,
+    stance: "standing",
+    effort: { pelvis: { at: [0, 0.012, -0.012], pitch: 6 }, spine: 2, chest: 2, neck: -5, head: -4 },
     time: { out: 1.9, back: 1.3 },
     view: { yaw: -38, tilt: 8, centre: [0, 0.98, -0.02], width: 2.1, height: 2.3 },
     equipment: [
@@ -87,13 +113,15 @@ export const DEMOS = Object.freeze({
   "seed-lat-pulldown": {
     rest: {
       pelvis: { at: [0, 0.6, 0], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 24, protract: 4,
-      hand: { at: [0.42, 1.855, 0.17], bar: [-1, 0, 0], palm: [0, 0.1, 1] }, elbow: [1, -0.4, 0.25],
+      hand: { at: [0.42, 1.855, 0.17], bar: [-1, 0, 0], palm: [0, 0.1, 1], free: true }, upright: 1, elbow: [1, -0.4, 0.4],
       foot: { at: [0.17, 0.105, 0.42], turn: 10 }, knee: [0.15, 1, 0.4],
     },
     far: {
-      shrug: -6, protract: -6,
+      chest: -2, neck: 1, shrug: -6, protract: -6,
       hand: { at: [0.42, 1.335, 0.19], bar: [-1, 0, 0], palm: [0, 0.1, 1] }, elbow: [0.35, -1, 0.1],
     },
+    stance: "seated",
+    effort: { pelvis: { at: [0, 0.008, 0], pitch: 0 }, chest: -1, neck: -2, head: 4, shrug: -3 },
     time: { out: 1.2, back: 1.9 },
     view: { yaw: 148, tilt: 10, centre: [0, 1.13, 0.12], width: 1.7, height: 2.5 },
     equipment: [
@@ -125,21 +153,332 @@ export const DEMOS = Object.freeze({
       "Lifting straps, as shown, are optional. Use them if your grip gives out before your back does.",
     ],
   },
+  "seed-barbell-bench-press": {
+    rest: {
+      pelvis: { at: [0, 0.625, 0], pitch: -90 }, spine: -5, chest: -5, neck: 10, head: 4, shrug: -4, protract: -8,
+      hand: { at: [0.4, 1.2, -0.5], bar: [-1, 0, 0], palm: [0, 0, 1], free: true }, upright: 1, elbow: [0.9, -0.25, 0.45],
+      foot: { at: [0.23, 0.105, 0.4], turn: 14 }, knee: [0.25, 1, 0.3],
+    },
+    far: {
+      protract: -16,
+      hand: { at: [0.4, 0.788, -0.385], bar: [-1, 0, 0], palm: [0, 0, 1] }, elbow: [0, -0.3, 1],
+    },
+    lowers: true,
+    stance: "lying",
+    effort: { chest: -1.5, neck: 1, head: 2, shrug: 4 },
+    time: { out: 1.9, back: 1.2 },
+    view: { yaw: -52, tilt: 16, centre: [0, 0.62, -0.12], width: 2.4, height: 1.9 },
+    equipment: [
+      { shape: "tube", radius: 0.015, length: 2.2, on: "hands", colour: "steel" },
+      ...both({ shape: "tube", radius: 0.22, length: 0.05, at: [0.8, 0, 0], on: "hands", colour: "iron" }),
+      ...both({ shape: "tube", radius: 0.17, length: 0.04, at: [0.85, 0, 0], on: "hands", colour: "iron" }),
+      { shape: "box", size: [0.3, 0.07, 1.22], at: [0, 0.463, -0.4], colour: "pad" },
+      { shape: "box", size: [0.07, 0.05, 1.1], at: [0, 0.4, -0.4], colour: "frame" },
+      ...[0.08, -0.88].flatMap((z) => [
+        { shape: "box", size: [0.06, 0.38, 0.06], at: [0, 0.2, z], colour: "frame" },
+        { shape: "box", size: [0.46, 0.04, 0.07], at: [0, 0.02, z], colour: "frame" },
+      ]),
+      ...both({ shape: "box", size: [0.06, 1.3, 0.06], at: [0.55, 0.65, -1.0], colour: "frame" }),
+      ...both({ shape: "box", size: [0.06, 0.06, 0.2], at: [0.55, 1.3, -0.93], colour: "frame" }),
+    ],
+    steps: [
+      "Lie on a flat bench with your eyes under the bar and your feet flat on the floor. Hold the bar a little wider than your shoulders, no more than one and a half times their width.",
+      "Pull your shoulder blades back and down, and keep them there for the whole set. Unrack the bar over your shoulders.",
+      "Lower the bar slowly to the lower part of your chest, with your elbows at about 45 to 60 degrees from your body, not straight out.",
+      "Keep your forearms upright, so that the bar stays over your elbows. Touch your chest lightly, without bouncing.",
+      "Press the bar up and slightly back until your arms are straight, with your feet and shoulder blades staying put.",
+    ],
+    warning: "Use a spotter, or safety bars just below chest height. Keep your thumbs around the bar.",
+  },
+  "seed-overhead-press": {
+    rest: {
+      pelvis: { at: [0, 1.03, -0.03], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 4, protract: 0,
+      hand: { at: [0.39, 1.58, 0.1], bar: [-1, 0, 0], palm: [0, 0.2, 1], free: true }, upright: 1, elbow: [0.6, -0.4, 1],
+      foot: { at: [0.13, 0.105, -0.052], turn: 8 }, knee: [0, 0, 1],
+    },
+    far: {
+      shrug: 22, neck: -4,
+      hand: { at: [0.39, 2.3, -0.05], bar: [-1, 0, 0], palm: [0, 0.2, 1] }, elbow: [1, -0.4, 0.5],
+    },
+    via: [0, 0, 0.06],
+    sway: { pelvis: { at: [0, -0.006, 0.014] }, chest: -2, neck: -8, head: -6 },
+    stance: "standing",
+    effort: { pelvis: { at: [0, -0.01, 0.032], pitch: -2 }, neck: -1, shrug: 5 },
+    time: { out: 1.8, back: 1.5 },
+    view: { yaw: -40, tilt: 8, centre: [0, 1.22, 0], width: 1.9, height: 2.9 },
+    equipment: [
+      { shape: "tube", radius: 0.015, length: 2.1, on: "hands", colour: "steel" },
+      ...both({ shape: "tube", radius: 0.22, length: 0.05, at: [0.78, 0, 0], on: "hands", colour: "iron" }),
+      ...both({ shape: "tube", radius: 0.17, length: 0.04, at: [0.83, 0, 0], on: "hands", colour: "iron" }),
+    ],
+    steps: [
+      "Stand with your feet about hip width apart, the bar resting on the front of your shoulders and your hands just outside them.",
+      "Squeeze your buttocks and brace your middle, so your ribs stay down and your lower back doesn't arch.",
+      "Keep your forearms upright. Press the bar straight up, moving your head back a little so the bar passes your face.",
+      "Once the bar is past your forehead, push your head forward again until your arms are straight and the bar is over the middle of your feet.",
+      "Lower the bar to your shoulders under control, moving your head back again to let it pass.",
+    ],
+    warning: "Don't lean back or arch your lower back to finish a rep. If it stalls, lower the bar to your shoulders.",
+  },
+  "seed-dumbbell-curl": {
+    rest: {
+      pelvis: { at: [0, 1.018, -0.03], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+      hand: { at: [0.33, 0.85, -0.01], bar: [1, 0, 0], palm: [0, 0, 1] }, elbow: [0.3, -1, -0.2],
+      foot: { at: [0.13, 0.105, -0.052], turn: 8 }, knee: [0, 0, 1],
+    },
+    far: {
+      hand: { at: [0.31, 1.52, 0.17], bar: [1, 0, 0], palm: [0, 0.57, -0.82] }, elbow: [0.3, -1, -0.2],
+    },
+    sway: { pelvis: { at: [0, -0.004, 0.006] }, chest: -1.5, neck: 1 },
+    arc: { hand: [0.285, 1.215, -0.04] },
+    stance: "standing", rides: true,
+    effort: { pelvis: { at: [0, -0.012, 0.022], pitch: -1 }, chest: -1, neck: 3, head: 3, shrug: 4, protract: 3 },
+    time: { out: 1.3, back: 2.0 },
+    view: { yaw: -35, tilt: 8, centre: [0, 1.0, 0.05], width: 1.7, height: 2.2 },
+    equipment: [...dumbbell],
+    steps: [
+      "Stand tall with a dumbbell in each hand, arms straight at your sides and palms facing forward.",
+      "Keep your elbows next to your sides and your upper arms still.",
+      "Curl the dumbbells up until your forearms are close to your shoulders, and squeeze your biceps.",
+      "Lower them under control until your arms are straight again. Don't cut the bottom short: that half of the curl matters most.",
+      "Don't swing or lean back to get the weight up. If you have to, it's too heavy.",
+    ],
+  },
+  "seed-triceps-pushdown": {
+    rest: {
+      pelvis: { at: [0, 1.0, -0.075], pitch: 7 }, spine: 0, chest: 0, neck: -4, head: -2, shrug: 0, protract: 0,
+      hand: { at: [0.17, 1.28, 0.385], bar: [-1, 0, 0], palm: [0, -0.96, 0.28], free: true }, elbow: [0.3, -1, -0.3],
+      foot: { at: [0.12, 0.105, 0.05], turn: 8 }, knee: [0, 0, 1],
+      other: { foot: { at: [0.13, 0.105, -0.17], turn: 14 } },
+    },
+    far: {
+      pelvis: { at: [0, 0.98, -0.095], pitch: 14 }, chest: 4, neck: -9, head: -4,
+      hand: { at: [0.17, 0.835, 0.12], bar: [-1, 0, 0], palm: [0, 0, -1] }, elbow: [0.3, -1, -0.3],
+    },
+    arc: { hand: [0.285, 1.2, 0.03] },
+    stance: "standing", rides: true,
+    effort: { pelvis: { at: [0, -0.014, -0.012], pitch: 3 }, spine: 2, chest: 2, neck: -4, head: 2, shrug: 3 },
+    time: { out: 1.2, back: 1.8 },
+    view: { yaw: 58, tilt: 8, centre: [0, 1.15, 0.35], width: 1.9, height: 2.7 },
+    equipment: [
+      { shape: "tube", radius: 0.014, length: 0.5, on: "hands", colour: "steel" },
+      { shape: "cable", radius: 0.006, from: [0, 2.24, 0.42], on: "hands", colour: "steel" },
+      ...tower({ z: 0.85, height: 2.3, pulley: 2.24, reach: 0.38 }),
+    ],
+    steps: [
+      "Stand close to a high cable, one foot a little ahead of the other and leaning forward slightly, and hold the bar with your palms down.",
+      "Start with your forearms just above level.",
+      "Keep your elbows next to your sides and pointing down. They shouldn't move forward or back.",
+      "Push the bar down until your arms are completely straight, and squeeze your triceps.",
+      "Let the bar rise under control to where you started, without your elbows drifting forward.",
+      "Keep your shoulders down. Your body gives a little as you push, but only your forearms move the bar.",
+    ],
+  },
+  "seed-dumbbell-lateral-raise": {
+    rest: {
+      pelvis: { at: [0, 1.018, -0.03], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+      hand: { at: [0.31, 0.87, 0.06], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.4, 0, -1],
+      foot: { at: [0.13, 0.105, -0.052], turn: 8 }, knee: [0, 0, 1],
+    },
+    far: {
+      pelvis: { at: [0, 1.01, -0.026], pitch: 3 }, chest: -3, neck: 1, shrug: 6,
+      hand: { at: [0.912, 1.55, 0.13], bar: [-0.2, 0, 1], palm: [0, -1, 0] }, elbow: [0.2, 0.3, -1],
+    },
+    arc: { hand: [0.24, 1.55, -0.04] },
+    stance: "standing", rides: true,
+    effort: { pelvis: { at: [0, -0.014, 0.016], pitch: -1 }, chest: -2, neck: 3, head: 2, shrug: 3 },
+    time: { out: 1.3, back: 2.0 },
+    view: { yaw: -30, tilt: 16, centre: [0, 1.05, 0.05], width: 2.4, height: 2.2 },
+    equipment: [
+      { shape: "tube", radius: 0.016, length: 0.17, on: "hand", colour: "steel" },
+      ...both({ shape: "tube", radius: 0.07, length: 0.085, at: [0.115, 0, 0], on: "hand", colour: "iron" }),
+    ],
+    steps: [
+      "Stand tall with a dumbbell in each hand at your sides, palms facing in, and a slight bend in your elbows.",
+      "Raise your arms out to the sides, a little in front of your body, leading with your elbows.",
+      "Stop when your hands are about level with your shoulders. Don't shrug.",
+      "Lower them under control, keeping the slight bend in your elbows.",
+      "Use a weight you can control without swinging your body.",
+    ],
+  },
+  "seed-pull-up": {
+    rest: {
+      pelvis: { at: [0, 1.207, -0.03], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 14, protract: 0,
+      hand: { at: [0.43, 2.45, -0.04], bar: [-1, 0, 0], palm: [0, 0, 1], free: true }, upright: 1, elbow: [0.8, -0.4, 0.4],
+      foot: { at: [0.07, 0.46, -0.3], turn: 8 }, knee: [0, 0, 1],
+    },
+    far: {
+      pelvis: { at: [0, 1.76, -0.12], pitch: -10 }, spine: -3, chest: -5, neck: 8, head: 6, shrug: -6, protract: -4,
+      foot: { at: [0.07, 1.09, -0.38], turn: 8 }, elbow: [0.4, -1, -0.1],
+    },
+    stance: "hanging",
+    effort: { pelvis: { at: [0, 0, 0.02], pitch: -4 }, spine: -2, chest: -2, neck: 1, head: 3 },
+    time: { out: 1.9, back: 2.0 },
+    view: { yaw: 148, tilt: 6, centre: [0, 1.36, 0], width: 1.9, height: 3 },
+    equipment: [
+      { shape: "tube", radius: 0.017, length: 1.3, at: [0, 2.45, -0.04], colour: "steel" },
+      { shape: "straps", colour: "strap" },
+      ...both({ shape: "box", size: [0.07, 2.5, 0.07], at: [0.68, 1.25, -0.04], colour: "frame" }),
+      ...both({ shape: "box", size: [0.1, 0.04, 0.8], at: [0.68, 0.02, -0.04], colour: "frame" }),
+    ],
+    steps: [
+      "Hold the bar with your palms facing away, a little wider than your shoulders. Hang with your arms fully straight.",
+      "Pull your shoulder blades down, then pull your elbows down towards your ribs.",
+      "Keep going until your chin is over the bar. Don't kick or swing.",
+      "Lower yourself under control until your arms are completely straight again.",
+      "Lifting straps, as shown, are optional. Use them if your grip gives out before your back does.",
+    ],
+  },
+  Pushups: {
+    rest: {
+      pelvis: { at: [0, 0.474, 0.034], pitch: 70 }, spine: 0, chest: 0, neck: -6, head: -4, shrug: 0, protract: 10, grip: 0,
+      hand: { at: [0.4, 0.037, 0.485], bar: [-1, 0, 0], palm: [0, -1, 0] }, upright: -1, elbow: [0.6, 0.3, -1],
+      foot: { at: [0.133, 0.21, -0.85], pitch: 60 }, knee: [0, -1, 0.2],
+    },
+    far: {
+      pelvis: { at: [0, 0.266, 0.071], pitch: 85 }, protract: -4,
+      elbow: [1, 0.3, -0.2],
+    },
+    arc: { pelvis: [0, 0.21, -0.85] },
+    lowers: true,
+    stance: "plank",
+    effort: { spine: -3, chest: -2, neck: 4, head: 4 },
+    time: { out: 1.8, back: 1.2 },
+    view: { yaw: -75, tilt: 10, centre: [0, 0.45, -0.15], width: 2.7, height: 1.3 },
+    equipment: [
+      { shape: "box", size: [0.9, 0.02, 2.6], at: [0, 0.01, -0.15], colour: "pad" },
+    ],
+    steps: [
+      "Put your hands on the floor a little wider than your shoulders, under them, and your toes on the floor behind you.",
+      "Make a straight line from your head to your heels: tighten your buttocks and your middle, so your hips don't sag or rise.",
+      "Lower your chest towards the floor, with your elbows at about 45 degrees from your body, not flared out.",
+      "Stop when your chest is a fist's width from the floor, then push the floor away until your arms are straight.",
+      "At the top, push a little further, so that your shoulder blades spread apart.",
+    ],
+  },
+  Split_Squat_with_Dumbbells: {
+    rest: {
+      pelvis: { at: [0, 0.86, -0.08], pitch: 8 }, spine: 0, chest: 0, neck: -4, head: -2, shrug: 0, protract: 0,
+      hand: { at: [0.33, 0.684, 0], bar: [0, 0, 1], palm: [-1, 0, 0] }, elbow: [0.5, -1, -0.3],
+      foot: { at: [0.12, 0.105, 0.36], turn: 8 }, knee: [0.2, 0, 1],
+      other: { foot: { at: [0.12, 0.66, -0.66], pitch: 65 }, knee: [0, -1, 0] },
+    },
+    far: {
+      pelvis: { at: [0, 0.55, -0.05], pitch: 14 },
+      hand: { at: [0.33, 0.364, 0.06], bar: [0, 0, 1], palm: [-1, 0, 0] },
+    },
+    lowers: true,
+    stance: "standing", rides: true,
+    effort: { pelvis: { at: [0, 0, 0.012], pitch: 5 }, spine: 2, neck: -4, head: -3 },
+    time: { out: 1.9, back: 1.2 },
+    view: { yaw: -80, tilt: 8, centre: [0, 0.75, -0.1], width: 2.5, height: 2.0 },
+    equipment: [
+      { shape: "tube", radius: 0.016, length: 0.17, on: "hand", colour: "steel" },
+      ...both({ shape: "tube", radius: 0.07, length: 0.085, at: [0.115, 0, 0], on: "hand", colour: "iron" }),
+      { shape: "box", size: [0.3, 0.06, 0.9], at: [0, 0.42, -1.03], colour: "pad" },
+      ...[-0.7, -1.36].flatMap((z) => [
+        { shape: "box", size: [0.06, 0.4, 0.06], at: [0, 0.2, z], colour: "frame" },
+        { shape: "box", size: [0.4, 0.04, 0.07], at: [0, 0.02, z], colour: "frame" },
+      ]),
+    ],
+    steps: [
+      "Stand about one leg length in front of a low bench, with a dumbbell in each hand. Put the toes of one foot on the bench behind you.",
+      "Keep your front foot flat, with your weight on its whole sole and your torso upright, leaning a little forward at most.",
+      "Lower straight down until your front thigh is about level with the floor, with your front knee in line with your toes.",
+      "Keep your front heel down. Your back knee goes towards the floor, but doesn't need to touch it.",
+      "Push through the middle of your front foot to stand back up. Finish one side before you swap.",
+    ],
+  },
+  "seed-romanian-deadlift": {
+    rest: {
+      pelvis: { at: [0, 1.015, -0.04], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+      hand: { at: [0.3, 0.86, 0.11], bar: [-1, 0, 0], palm: [0, 0, -1], free: true }, elbow: [0.3, -1, -0.3],
+      foot: { at: [0.12, 0.105, -0.05], turn: 8 }, knee: [0, 0, 1],
+    },
+    far: {
+      pelvis: { at: [0, 0.95, -0.29], pitch: 70 }, neck: -14, head: -8,
+      spine: 2, hand: { at: [0.3, 0.445, 0.045], bar: [-1, 0, 0], palm: [0, 0, -1] },
+    },
+    via: [0, 0.065, 0],
+    lowers: true,
+    stance: "standing", rides: true,
+    effort: { pelvis: { at: [0, 0.004, 0.012], pitch: 3 }, spine: 2, chest: 3, neck: -5, head: -3, shrug: 2 },
+    time: { out: 2.0, back: 1.6 },
+    view: { yaw: -112, tilt: 8, centre: [0, 0.95, 0], width: 1.9, height: 2.3 },
+    equipment: [
+      { shape: "tube", radius: 0.015, length: 2.1, on: "hands", colour: "steel" },
+      ...both({ shape: "tube", radius: 0.22, length: 0.05, at: [0.78, 0, 0], on: "hands", colour: "iron" }),
+      ...both({ shape: "tube", radius: 0.17, length: 0.04, at: [0.83, 0, 0], on: "hands", colour: "iron" }),
+    ],
+    steps: [
+      "Stand with your feet about hip width apart, holding the bar in front of your thighs, just outside them, with your knees slightly bent.",
+      "Keep your back flat and your shoulders down, and push your hips back as if closing a door behind you with them.",
+      "Let the bar slide down your thighs and shins, staying close to your legs, until you feel a strong stretch in the back of your thighs. For most people that's between just below the knees and the middle of the shins.",
+      "Keep your knees at the same slight bend. Don't squat down.",
+      "Drive your hips forward and stand tall, squeezing your buttocks at the top.",
+    ],
+    warning: "Stop before your back rounds, even if the bar is still high. Start light.",
+  },
+  Seated_Cable_Rows: {
+    rest: {
+      pelvis: { at: [0, 0.52, -0.25], pitch: 8 }, spine: 0, chest: 0, neck: -4, head: -2, shrug: 2, protract: 10,
+      hand: { at: [0.075, 0.9, 0.503], bar: [0, 1, 0], palm: [-1, 0, 0], free: true }, elbow: [1, -0.5, 0],
+      foot: { at: [0.13, 0.25, 0.57], pitch: -75, turn: 4 }, knee: [0, 1, 0.3],
+    },
+    far: {
+      pelvis: { pitch: 0 }, chest: -2, neck: -2, protract: -12, shrug: -4,
+      hand: { at: [0.1, 0.8, -0.08], bar: [0, 1, 0], palm: [-1, 0, 0] }, elbow: [1, 0, -1],
+    },
+    stance: "seated",
+    effort: { pelvis: { at: [0, 0.004, 0], pitch: -1 }, chest: -1, neck: 3, head: 2 },
+    time: { out: 1.2, back: 2.0 },
+    view: { yaw: -122, tilt: 10, centre: [0, 0.72, 0.6], width: 2.6, height: 1.9 },
+    equipment: [
+      { shape: "tube", radius: 0.013, length: 0.13, on: "hand", colour: "steel" },
+      { shape: "tube", radius: 0.012, length: 0.15, at: [0, 0.07, 0], on: "hands", colour: "steel" },
+      { shape: "straps", colour: "strap" },
+      { shape: "cable", radius: 0.006, from: [0, 0.8, 1.35], on: "hands", colour: "steel" },
+      ...tower({ z: 1.6, height: 1.5, pulley: 0.8, reach: 0.25 }),
+      { shape: "box", size: [0.34, 0.07, 0.42], at: [0, 0.385, -0.27], colour: "pad" },
+      { shape: "box", size: [0.08, 0.33, 0.08], at: [0, 0.19, -0.27], colour: "frame" },
+      { shape: "box", size: [0.4, 0.05, 0.08], at: [0, 0.025, -0.27], colour: "frame" },
+      { shape: "box", size: [0.08, 0.05, 1.85], at: [0, 0.025, 0.65], colour: "frame" },
+      { shape: "box", size: [0.5, 0.32, 0.04], at: [0, 0.33, 0.7], colour: "frame" },
+      { shape: "box", size: [0.07, 0.2, 0.05], at: [0, 0.12, 0.71], colour: "frame" },
+    ],
+    steps: [
+      "Sit with your feet on the plate and your knees slightly bent, holding the handle with your arms straight in front of you.",
+      "Start with your shoulder blades spread and your chest tall. A slight lean forward at the stretch is fine.",
+      "Pull the handle to your lower ribs, moving your elbows past your body and squeezing your shoulder blades together.",
+      "Keep your torso still, without rocking back. Your back should do the work, not your swing.",
+      "Let your arms straighten slowly until you feel the stretch in your back, then repeat.",
+      "Lifting straps, as shown, are optional. Use them if your grip gives out before your back does.",
+    ],
+  },
 });
 
 export const hasDemo = (exerciseId) => Object.hasOwn(DEMOS, exerciseId);
 
-const HOLD = { far: 0.2, rest: 0.4 }; // seconds stopped at each end
+export const HOLD = { far: 0.25, rest: 0.5 }; // seconds stopped at each end
 export const demoSeconds = ({ time }) => time.out + HOLD.far + time.back + HOLD.rest;
+
+// Where something is, 0 to 1, that gets up to speed in the first part `up` of the time and slows down in the last `down`.
+const run = (x, up, down) => {
+  const speed = 1 / (1 - up / 2 - down / 2);
+  if (x < up) return speed * x * x / (2 * up);
+  return x > 1 - down ? 1 - speed * (1 - x) * (1 - x) / (2 * down) : speed * (x - up / 2);
+};
+// A weight is driven: off quickly, slower and slower towards the end. It is let down at an even speed.
+const DRIVE = [0.2, 0.6], LOWER = [0.35, 0.4];
 
 // How far the movement is from rest (0) to far (1), `seconds` after a repetition began. Repeats.
 export function demoPhase(demo, seconds) {
   const { out, back } = demo.time;
-  const ease = (x) => x * x * (3 - 2 * x);
   const t = ((seconds % demoSeconds(demo)) + demoSeconds(demo)) % demoSeconds(demo);
-  if (t < out) return ease(t / out);
+  const [going, coming] = demo.lowers ? [LOWER, DRIVE] : [DRIVE, LOWER];
+  if (t < out) return run(t / out, ...going);
   if (t < out + HOLD.far) return 1;
-  if (t < out + HOLD.far + back) return 1 - ease((t - out - HOLD.far) / back);
+  if (t < out + HOLD.far + back) return 1 - run((t - out - HOLD.far) / back, ...coming);
   return 0;
 }
 
@@ -151,9 +490,29 @@ const between = (a, b, k) => {
   return a;
 };
 
+// From a to b around a centre: the direction turns evenly, the distance changes evenly.
+function around(centre, a, b, k) {
+  const [from, to] = [sub(a, centre), sub(b, centre)], [near, far] = [length(from), length(to)];
+  const angle = Math.acos(Math.max(-1, Math.min(1, dot(from, to) / (near * far))));
+  if (angle < 1e-4) return between(a, b, k);
+  const way = add(scale(from, Math.sin((1 - k) * angle) / near), scale(to, Math.sin(k * angle) / far));
+  return add(centre, scale(way, (near + (far - near) * k) / Math.sin(angle)));
+}
+
 // The pose `k` of the way from rest to far, for solvePose.
 export function demoPose(demo, k) {
-  const pose = between(demo.rest, demo.far, k);
-  if (demo.via !== undefined) pose.hand.at = pose.hand.at.map((x, i) => x + 4 * k * (1 - k) * demo.via[i]);
+  const { rest, far, via, arc, sway } = demo;
+  const pose = between(rest, far, k);
+  if (arc?.pelvis !== undefined) pose.pelvis.at = around(arc.pelvis, rest.pelvis.at, far.pelvis.at, k);
+  if (arc?.hand !== undefined) {
+    pose.hand.at = around(arc.hand, rest.hand.at, far.hand.at, k);
+    for (const way of ["bar", "palm"]) pose.hand[way] = around([0, 0, 0], rest.hand[way], far.hand[way], k);
+  }
+  const middle = 4 * k * (1 - k);
+  if (via !== undefined) pose.hand.at = add(pose.hand.at, scale(via, middle));
+  if (sway !== undefined) for (const [name, by] of Object.entries(sway)) {
+    if (name === "pelvis") pose.pelvis = { at: add(pose.pelvis.at, scale(by.at ?? [0, 0, 0], middle)), pitch: pose.pelvis.pitch + (by.pitch ?? 0) * middle };
+    else pose[name] = (pose[name] ?? 0) + by * middle;
+  }
   return pose;
 }
