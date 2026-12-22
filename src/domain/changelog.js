@@ -4,6 +4,15 @@
 
 export const CHANGELOG = [
   {
+    version: "0.95",
+    date: "2026-12-22",
+    lines: [
+      "The 3D figure has a shorter, more natural neck, in the Body tab and in every exercise demo.",
+      "Pull-ups still end with the chin over the bar, and pulldowns with the bar at the chin.",
+      "Behind-the-neck, trap bar and Smith machine shoulder presses: the bar now keeps clearer of the head. Dumbbell Good Morning: the dumbbell now stays against the chest instead of floating.",
+    ],
+  },
+  {
     version: "0.94",
     date: "2026-12-22",
     lines: [

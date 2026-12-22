@@ -714,8 +714,8 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
     warning: "Stop when your lower back starts to arch. Rolling out further than you can control strains your lower back.",
   };
   const cableCrunch = {
-    rest: { ...KNEEL, pelvis: { at: [0, 0.57, 0], pitch: 8 }, neck: -4, head: -2, hand: { at: [0.17, 1.2, 0.2], bar: [0, 1, 0], palm: [-1, 0, 0], free: true }, elbow: [0.6, -1, 0.3] },
-    far: { pelvis: { at: [0, 0.57, 0], pitch: 22 }, spine: 28, chest: 30, neck: 12, head: 6, hand: { at: [0.17, 0.66, 0.5], bar: [0, 1, 0], palm: [-1, 0, 0], free: true } },
+    rest: { ...KNEEL, pelvis: { at: [0, 0.57, 0], pitch: 8 }, neck: -4, head: -2, hand: { at: [0.17, 1.17, 0.215], bar: [0, 1, 0], palm: [-1, 0, 0], free: true }, elbow: [0.6, -1, 0.3] },
+    far: { pelvis: { at: [0, 0.57, 0], pitch: 22 }, spine: 28, chest: 30, neck: 12, head: 6, hand: { at: [0.17, 0.635, 0.505], bar: [0, 1, 0], palm: [-1, 0, 0], free: true } },
     arc: { hand: [0.17, 0.78, 0.0] },
     lowers: false,
     stance: "standing",

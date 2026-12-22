@@ -261,7 +261,7 @@ const CORE_DEMOS = {
     },
     far: {
       chest: -2, neck: 1, shrug: -6, protract: -6,
-      hand: { at: [0.42, 1.335, 0.19], bar: [-1, 0, 0], palm: [0, 0.1, 1] }, elbow: [0.35, -1, 0.1],
+      hand: { at: [0.42, 1.285, 0.19], bar: [-1, 0, 0], palm: [0, 0.1, 1] }, elbow: [0.35, -1, 0.1],
     },
     stance: "seated",
     effort: { pelvis: { at: [0, 0.008, 0], pitch: 0 }, chest: -1, neck: -2, head: 4, shrug: -3 },
@@ -452,8 +452,8 @@ const CORE_DEMOS = {
       foot: { at: [0.07, 0.46, -0.3], turn: 8 }, knee: [0, 0, 1],
     },
     far: {
-      pelvis: { at: [0, 1.76, -0.12], pitch: -10 }, spine: -3, chest: -5, neck: 8, head: 6, shrug: -6, protract: -4,
-      foot: { at: [0.07, 1.09, -0.38], turn: 8 }, elbow: [0.4, -1, -0.1],
+      pelvis: { at: [0, 1.805, -0.12], pitch: -10 }, spine: -3, chest: -5, neck: 8, head: 6, shrug: -6, protract: -4,
+      foot: { at: [0.07, 1.135, -0.38], turn: 8 }, elbow: [0.4, -1, -0.1],
     },
     stance: "hanging",
     effort: { pelvis: { at: [0, 0, 0.02], pitch: -4 }, spine: -2, chest: -2, neck: 1, head: 3 },
@@ -573,8 +573,8 @@ const CORE_DEMOS = {
       foot: { at: [0.07, 0.46, -0.3], turn: 8 }, knee: [0, 0, 1],
     },
     far: {
-      pelvis: { at: [0, 1.76, -0.06], pitch: -10 }, spine: -3, chest: -5, neck: 8, head: 6, shrug: -6, protract: -4,
-      foot: { at: [0.07, 1.09, -0.38], turn: 8 }, elbow: [0.4, -1, 0.1],
+      pelvis: { at: [0, 1.805, -0.06], pitch: -10 }, spine: -3, chest: -5, neck: 8, head: 6, shrug: -6, protract: -4,
+      foot: { at: [0.07, 1.135, -0.38], turn: 8 }, elbow: [0.4, -1, 0.1],
     },
     stance: "hanging",
     effort: { pelvis: { at: [0, 0, 0.02], pitch: -4 }, spine: -2, chest: -2, neck: 1, head: 3 },

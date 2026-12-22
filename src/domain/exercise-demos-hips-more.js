@@ -515,8 +515,12 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     warning: GM_WARNING,
   });
   demos["apogee-dumbbell-good-morning"] = vary(GM, {
-    rest: { hand: { at: [0.1, 1.38, 0.2], bar: [0, 0, 1], palm: [-1, 0, 0], frame: "chest", free: true }, elbow: [0.5, -1, 0.3], protract: 0 },
-    equipment: () => [...[0.0].map(() => ({ shape: "tube", radius: 0.016, length: 0.2, on: "hand", colour: "steel" })), { shape: "tube", radius: 0.07, length: 0.085, at: [0.11, 0, 0], on: "hand", colour: "iron" }, { shape: "tube", radius: 0.07, length: 0.085, at: [-0.11, 0, 0], on: "hand", colour: "iron" }],
+    rest: { hand: { at: [0.06, 1.32, 0.2], bar: [0, 0, 1], palm: [-1, 0, 0], frame: "chest", free: undefined }, elbow: [0.4, -1, 0.1], protract: 0 },
+    equipment: () => [ // on end against the chest, so that it goes along with the ribs
+      { shape: "tube", radius: 0.016, length: 0.17, at: [0, 1.24, 0.2], turn: 90, on: "chest", colour: "steel" },
+      { shape: "tube", radius: 0.07, length: 0.085, at: [0, 1.36, 0.2], turn: 90, on: "chest", colour: "iron" },
+      { shape: "tube", radius: 0.07, length: 0.085, at: [0, 1.13, 0.2], turn: 90, on: "chest", colour: "iron" },
+    ],
     steps: [
       "Stand with your feet about shoulder width apart and your knees slightly bent, holding one dumbbell against your chest with both hands, as in a goblet squat.",
       "Keep your back flat and push your hips straight back, letting your torso tip forward as one piece.",

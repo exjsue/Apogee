@@ -7,7 +7,7 @@
 // page and the page is shown. A drag turns and tilts, two fingers zoom and move, as in the Body tab.
 
 import { loadBodyFiles, fromBase64, muscleOfMesh, SILVER, CONTEXT, vec } from "./body-3d.js";
-import { BONES, JOINTS, HAND, GRIP, solvePose, writeBones, overheadOf, rotate, quatAxis, add, sub, scale, unit, length, dot, cross } from "../domain/body-rig.js";
+import { BONES, JOINTS, HAND, GRIP, solvePose, writeBones, overheadOf, onHead, rotate, quatAxis, add, sub, scale, unit, length, dot, cross } from "../domain/body-rig.js";
 import { demoSeconds } from "../domain/exercise-demos.js";
 import { demoPoseAt } from "../domain/demo-motion.js";
 import { onUpperArm } from "../domain/machines-overhead.js";
@@ -330,7 +330,7 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
     else if (part.on === "pelvis" && part.shape !== "cable") { // a belt: moves with the hips
       movers.push(({ pelvis }) => place(mesh, rotate(pelvis.turn, x), rotate(pelvis.turn, y), rotate(pelvis.turn, z), add(rotate(pelvis.turn, sub(offset, pelvis.from)), pelvis.to)));
     } else if (part.on === "head" && part.shape !== "cable") {
-      movers.push(({ head }) => place(mesh, rotate(head.turn, x), rotate(head.turn, y), rotate(head.turn, z), add(rotate(head.turn, sub(offset, head.from)), head.to)));
+      movers.push(({ head }) => place(mesh, rotate(head.turn, x), rotate(head.turn, y), rotate(head.turn, z), onHead(head, offset)));
     } else if (part.on === "held") { // one thing in both hands together: x from the x < 0 hand to the other one
       movers.push((bones) => {
         const along = unit(sub(bones["hand.l"].to, bones["hand.r"].to)), ahead = rotate(bones.chest.turn, [0, 0, 1]);
@@ -385,7 +385,7 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
       // from that hand, in place of the fixed `from`; `offset`: where it ends, from that hand. `held`: to what both hands hold together.
       movers.push((bones, pose) => {
         if (part.on === "chest" || part.on === "head" || part.on === "pelvis") { // a band or chain from a fixed point (`from`) to a point on the ribcage or the head (`offset`, placed at rest)
-          const bone = bones[part.on], to = add(rotate(bone.turn, sub(part.offset, bone.from)), bone.to), line = sub(part.from, to);
+          const bone = bones[part.on], to = part.on === "head" ? onHead(bone, part.offset) : add(rotate(bone.turn, sub(part.offset, bone.from)), bone.to), line = sub(part.from, to);
           const way = unit(line), side = unit(cross(way, Math.abs(way[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
           return place(mesh, scale(way, length(line)), side, cross(way, side), add(to, scale(line, 0.5)));
         }

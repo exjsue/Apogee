@@ -60,8 +60,8 @@ export function coreRestDemos(base, { both, dumbbell, longBar, tower, levers, la
   const CC = base.Cable_Crunch;
   const standingCrunch = vary(CC, {
     rest: { foot: { at: [0.14, 0.105, -0.1], turn: 6, pitch: 0 }, knee: [0, 0, 1], pelvis: { at: [0, 0.98, -0.1], pitch: 16 }, spine: 6, chest: 6, neck: -2, head: 0,
-      hand: { at: [0.17, 1.72, 0.12], bar: [0, 1, 0], palm: [-1, 0, 0], free: true }, elbow: [0.6, -1, 0.3] },
-    far: { pelvis: { at: [0, 0.98, -0.12], pitch: 20 }, spine: 24, chest: 24, neck: 12, head: 6, hand: { at: [0.17, 1.2, 0.42], bar: [0, 1, 0], palm: [-1, 0, 0], free: true } },
+      hand: { at: [0.17, 1.675, 0.1], bar: [0, 1, 0], palm: [-1, 0, 0], free: true }, elbow: [0.6, -1, 0.3] },
+    far: { pelvis: { at: [0, 0.98, -0.12], pitch: 20 }, spine: 24, chest: 24, neck: 12, head: 6, hand: { at: [0.17, 1.19, 0.37], bar: [0, 1, 0], palm: [-1, 0, 0], free: true } },
     arc: { hand: [0.17, 1.4, -0.1] },
     equipment: (list) => list.filter((part) => !(part.shape === "box" && part.size[1] === 0.06 && part.at[1] === 0.03)),
     steps: [

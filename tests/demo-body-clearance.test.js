@@ -7,7 +7,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DEMOS, demoSeconds } from "../src/domain/exercise-demos.js";
 import { demoPoseAt } from "../src/domain/demo-motion.js";
-import { solvePose, add, sub, rotate, length } from "../src/domain/body-rig.js";
+import { solvePose, add, sub, rotate, length, JOINTS, HEAD_MARK } from "../src/domain/body-rig.js";
+import { NECK_TRIM } from "../tools/neck-trim.mjs";
 
 // Lying on the side with the head resting on the arm: the arm is meant to be under the head.
 const HEAD_ON_ARM = new Set(["Latissimus_Dorsi-SMR", "Side_Lying_Groin_Stretch", "On_Your_Side_Quad_Stretch", "Quad_Stretch", "Side-Lying_Floor_Stretch"]);
@@ -31,4 +32,9 @@ test("demos: the upper arms never go through the head", () => {
       }
     }
   }
+});
+
+// The skeleton's head joint has to go down by as much as the model's head, or the head turns about the wrong point in every demo.
+test("demos: the head joint is as much lower as the model's neck is shorter", () => {
+  assert.ok(Math.abs(HEAD_MARK[1] - JOINTS.head[1] - NECK_TRIM) < 1e-9);
 });

@@ -796,7 +796,7 @@ export const LEG_DEMOS = {
       foot: { at: [0.17, 0.105, 0.48], turn: 12 }, knee: [0.1, 1, 0.3],
     },
     far: {
-      pelvis: { at: [0, 0.52, 0.0], pitch: -90 }, neck: -6, head: -4,
+      pelvis: { at: [0, 0.52, 0.0], pitch: -90 }, neck: 2, head: 0,
     },
     arc: { pelvis: [0, 0.55, -0.52] },
     lowers: false,

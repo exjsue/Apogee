@@ -62,13 +62,17 @@ export const SIDE_BONES = Object.freeze(["clavicle", "armSwing", "armTwist", "fo
 export const BONES = Object.freeze([...CENTRE_BONES, ...SIDE_BONES.map((name) => `${name}.l`), ...SIDE_BONES.map((name) => `${name}.r`)]); // .l: x > 0
 
 export const JOINTS = Object.freeze({
-  pelvis: [0, 1.03, -0.03], spine: [0, 1.12, -0.05], chest: [0, 1.3, -0.055], neck: [0, 1.62, -0.045], head: [0, 1.77, -0.02],
+  pelvis: [0, 1.03, -0.03], spine: [0, 1.12, -0.05], chest: [0, 1.3, -0.055], neck: [0, 1.62, -0.045], head: [0, 1.72, -0.02],
   clavicle: [0.03, 1.57, -0.02], shoulder: [0.24, 1.545, -0.045], elbow: [0.284, 1.215, -0.036], wrist: [0.322, 0.945, 0.012],
   knuckles: [0.334, 0.852, 0.036], fingers: [0.336, 0.806, 0.047], fingertips: [0.338, 0.752, 0.061],
   thumb: [0.352, 0.905, 0.042], thumbMiddle: [0.386, 0.864, 0.076], thumbTip: [0.4, 0.822, 0.097],
   hip: [0.092, 1.01, -0.03], knee: [0.115, 0.545, -0.024], ankle: [0.133, 0.105, -0.052], toes: [0.158, 0.02, 0.15],
 });
 const J = JOINTS;
+// Places on the head (a hand behind it, a harness, a plate on the forehead) are written down with the head joint here, where it was before the neck was
+// made shorter (tools/neck-trim.mjs). They are measured from this point, so they stay at the same spot on the head whatever the neck's length.
+export const HEAD_MARK = Object.freeze([0, 1.77, -0.02]);
+export const onHead = (head, place) => add(rotate(head.turn, sub(place, HEAD_MARK)), head.to);
 // The hand's own directions at rest (it hangs with its palm to the front): along the knuckles towards the thumb, along
 // the fingers, and out of the palm.
 export const HAND = (() => {
@@ -184,7 +188,7 @@ export function solvePose(whole, lift) {
     const own = {}; // this side's bones, solved as if it were x > 0
     const set = (name, turn, from, to) => { own[name] = { turn, from, to }; };
     const trunk = flip ? { chest: mirrored(bones.chest), pelvis: mirrored(bones.pelvis), head: mirrored(bones.head) } : bones;
-    const at = (bone, point) => { const b = own[bone] ?? trunk[bone]; return add(rotate(b.turn, sub(point, b.from)), b.to); };
+    const at = (bone, point) => { if (bone === "head") return onHead(trunk.head, point); const b = own[bone] ?? trunk[bone]; return add(rotate(b.turn, sub(point, b.from)), b.to); };
     const chest = trunk.chest.turn, pelvis = trunk.pelvis.turn;
     const { frame } = pose.hand;
     const toWorld = frame !== undefined ? { point: (p) => at(frame, p), way: (v) => rotate(trunk[frame].turn, v) } : { point: (p) => p, way: (v) => v };
