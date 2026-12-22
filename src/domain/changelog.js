@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.61",
+    date: "2026-12-22",
+    lines: [
+      "3D how-to demos for 80 shoulder exercises: overhead presses (dumbbell, barbell, Smith, cable, band, machine, landmine, push press), lateral and front raises, rear delt raises and flyes, face pulls, upright rows and rotator cuff work.",
+    ],
+  },
+  {
     version: "0.60",
     date: "2026-12-22",
     lines: [
