@@ -369,7 +369,7 @@
 
 ## Machines not yet redrawn (2026-12-22)
 
-- Shoulder press, pulldowns and pullover (left until the overhead shoulder work settles), and the machine lateral raise and shrug.
+- Shoulder press, pulldowns, pullover, lateral raise and plate-loaded shrug were redrawn in 0.93. Selectorized pulldown: the handles run on the same path as the plate-loaded one; only the frame and stack differ.
 - Chest, fly, arm, dip, core and Smith machines were redrawn in 0.91. Without a photo of that exact machine: the standing chest press (not redrawn). The plate-loaded chest fly stays upright; the maker's plate-loaded Super Fly is a reclined bench, which would need a new movement.
 - Drawn without a photo of that exact machine, so their shape is a best guess: vertical leg press, pivot and pendulum leg press (shown on the 45 degree press), standing leg curl (parts of the kneeling leg curl), machine squat and multi squat, chest-supported T-bar and incline rows.
 - The dumbbell and barbell seated calf raises still lift the hips off the bench; the machine ones no longer do.

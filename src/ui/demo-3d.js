@@ -10,6 +10,7 @@ import { loadBodyFiles, fromBase64, muscleOfMesh, SILVER, CONTEXT, vec } from ".
 import { BONES, JOINTS, HAND, GRIP, solvePose, writeBones, overheadOf, rotate, quatAxis, add, sub, scale, unit, length, dot, cross } from "../domain/body-rig.js";
 import { demoSeconds } from "../domain/exercise-demos.js";
 import { demoPoseAt } from "../domain/demo-motion.js";
+import { onUpperArm } from "../domain/machines-overhead.js";
 
 const DEG = Math.PI / 180;
 const FOV = 28;
@@ -306,6 +307,22 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
       z = cross(x, y);
     }
     if (part.on === undefined && part.shape !== "cable") place(mesh, x, y, z, offset); // a cable or band always follows the body
+    else if (part.on === "upperarm") { // a machine's pad against an upper arm, and the bar (`cable`) that carries it
+      const bone = part.side === -1 ? "r" : "l";
+      const follow = (bones) => {
+        const { at, way, out } = onUpperArm(part, bones[`armSwing.${bone}`].to, bones[`foreSwing.${bone}`].to);
+        if (part.shape === "cable") {
+          const line = sub(add(at, scale(part.axis, part.shift ?? 0)), part.from), to = unit(line);
+          const across = unit(cross(to, Math.abs(to[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
+          place(mesh, scale(to, length(line)), across, cross(to, across), add(part.from, scale(line, 0.5)));
+        } else {
+          const long = part.across ? part.axis : way;
+          place(mesh, long, out, cross(long, out), at);
+        }
+      };
+      // `still`: the arm of a one-arm machine that stays where it starts
+      if (part.still) follow(solvePose(demo.rest).bones); else movers.push(follow);
+    }
     else if (part.on === "pelvis" && part.shape !== "cable") { // a belt: moves with the hips
       movers.push(({ pelvis }) => place(mesh, rotate(pelvis.turn, x), rotate(pelvis.turn, y), rotate(pelvis.turn, z), add(rotate(pelvis.turn, sub(offset, pelvis.from)), pelvis.to)));
     } else if (part.on === "head" && part.shape !== "cable") {

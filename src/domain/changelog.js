@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.93",
+    date: "2026-12-22",
+    lines: [
+      "Redrawn from photos of real machines in the 3D demos: shoulder presses, lat pulldowns, machine pullovers, the machine lateral raise and the plate-loaded shrug.",
+      "Shoulder press machines now press overhead, not forward. The lateral raise keeps the elbows bent against its pads.",
+    ],
+  },
+  {
     version: "0.92",
     date: "2026-12-22",
     lines: [
