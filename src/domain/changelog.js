@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.65",
+    date: "2026-12-22",
+    lines: [
+      "How-to demos for the last 10 shoulder exercises: leaning dumbbell and cable lateral raises, seated incline-back raise, bent-arm side raise, behind-the-back cable raise, one-dumbbell front raise, band pull-apart, landmine lateral raise, half-kneeling landmine press and the Poliquin raise. The landmine presses now have the holder in front of you, as in the gym.",
+    ],
+  },
+  {
     version: "0.64",
     date: "2026-12-22",
     lines: [
