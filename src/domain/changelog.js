@@ -4,6 +4,30 @@
 
 export const CHANGELOG = [
   {
+    version: "0.32",
+    date: "2026-12-22",
+    lines: [
+      "Thirteen more 3D demos for biceps and forearms.",
+      "Curls: Cable, EZ-Bar, Rope Hammer, Reverse Barbell, Incline Dumbbell, Recline Dumbbell, Preacher, Machine Preacher, Spider, Bayesian Cable and Concentration.",
+      "Wrist curls: the barbell and dumbbell ones, palms up, over a bench.",
+    ],
+  },
+  {
+    version: "0.31",
+    date: "2026-12-22",
+    lines: [
+      "One-Arm Dumbbell Row and Push-Up demos: the hands now rest on the bench and the floor instead of floating above them.",
+      "Plate-Loaded High Row demo: the machine is now laid out like a real one, with its arms coming over your head from behind.",
+    ],
+  },
+  {
+    version: "0.30",
+    date: "2026-12-22",
+    lines: [
+      "Five 3D demos for squats: Front Squat, Goblet Squat, Bodyweight Squat, Box Squat and Smith Machine Squat.",
+    ],
+  },
+  {
     version: "0.29",
     date: "2026-12-22",
     lines: [
