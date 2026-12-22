@@ -319,7 +319,8 @@ function createViewer(THREE, parts, lookup, follow) {
         }
         const hand = part.by === "foot" ? (part.side === -1 ? pose.other?.foot ?? pose.foot : pose.foot) : part.side === -1 ? pose.other?.hand ?? pose.hand : pose.hand; // `by: "foot"`: a band that ends at a foot
         const held = part.held ? heldAt(bones) : part.side === undefined ? [0, hand.at[1], hand.at[2]] : [part.side * hand.at[0], hand.at[1], hand.at[2]];
-        const to = add(held, part.offset ?? [0, 0, 0]), start = part.start === undefined ? part.from : add(held, part.start);
+        const from = part.from === "foot" ? pose.foot.at : part.from; // `from: "foot"`: a belt that starts at the foot
+        const to = add(held, part.offset ?? [0, 0, 0]), start = part.start === undefined ? from : add(held, part.start);
         const line = sub(start, to), way = unit(line), side = unit(cross(way, Math.abs(way[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
         place(mesh, scale(way, length(line)), side, cross(way, side), add(to, scale(line, 0.5)));
       });
