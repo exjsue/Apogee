@@ -8,7 +8,8 @@
 //   a comfort choice (supinated or neutral) the steps say so.
 // - A curl turns the forearm about the elbow only: forearm() below gives the hand's path as a circle about it.
 
-import { solvePose, add, scale, unit, LIMBS } from "./body-rig.js";
+import { solvePose, add, sub, scale, unit, dot, LIMBS } from "./body-rig.js";
+const sub3 = sub, dot3 = dot, cross3 = ([a, b, c], [d, e, f]) => [b * f - c * e, c * d - a * f, a * e - b * d];
 
 const DEG = Math.PI / 180;
 const spin = ([x, y, z], a) => [x, y * Math.cos(a * DEG) + z * Math.sin(a * DEG), z * Math.cos(a * DEG) - y * Math.sin(a * DEG)];
@@ -524,16 +525,16 @@ export const armsMoreDemos = ({ dumbbell, both, tower, inclineBench, smithRails,
   // ---- Triceps pushdowns ----
   const PD = { pelvis: { at: [0, 1.0, -0.075], pitch: 7 }, spine: 0, chest: 0, neck: -4, head: -2, shrug: 0, protract: 0, foot: { at: [0.12, 0.105, 0.05], turn: 8 }, knee: [0, 0, 1] };
   const PD_FAR = { pelvis: { at: [0, 0.98, -0.095], pitch: 14 }, chest: 4, neck: -9, head: -4 };
-  const pushdown = ({ grip, x = 0.2, parts, steps, one = false, band = false }) => {
-    const g = GRIPS[grip], straight = add(shoulderOf({ ...PD, ...PD_FAR }), scale(unit([0.1, -1, 0.1]), LIMBS.arm + 0.37));
-    const hand = forearm({ elbow: elbowOf(PD, [0.14, -1, 0.06]), x, from: 14, to: -82, bar: g.bar, palm: g.palm, farAt: [x, straight[1], straight[2]] });
-    const rest = { ...PD, hand: hand.rest, elbow: [0.3, -1, -0.3], other: { foot: { at: [0.13, 0.105, -0.17], turn: 14 } } };
+  const pushdown = ({ grip, x = 0.2, parts, steps, one = false, band = false, body = PD, bodyFar = PD_FAR, feet = { foot: { at: [0.13, 0.105, -0.17], turn: 14 } }, ground = [] }) => {
+    const g = GRIPS[grip], straight = add(shoulderOf({ ...body, ...bodyFar }), scale(unit([0.1, -1, 0.1]), LIMBS.arm + 0.37));
+    const hand = forearm({ elbow: elbowOf(body, [0.14, -1, 0.06]), x, from: 14, to: -82, bar: g.bar, palm: g.palm, farAt: [x, straight[1], straight[2]] });
+    const rest = { ...body, hand: hand.rest, elbow: [0.3, -1, -0.3], other: feet };
     if (one) rest.other = { ...rest.other, hand: { at: [0.3, 0.85, -0.05], bar: g.bar, palm: g.palm, free: true }, elbow: [0.3, -1, -0.2], grip: 0.3 };
     const pull = band ? [{ shape: "cable", radius: 0.011, from: [one ? 0.2 : 0, 2.1, 0.42], on: "hands", ...(one ? { side: 1 } : {}), colour: "strap" }, ...[0.3, -0.3].map((x) => ({ shape: "box", size: [0.06, 2.12, 0.06], at: [x, 1.06, 0.45], colour: "frame" })), { shape: "box", size: [0.66, 0.05, 0.06], at: [0, 2.12, 0.45], colour: "frame" }] :
       [{ shape: "cable", radius: 0.006, from: [one ? 0.2 : 0, 2.24, 0.42], on: "hands", ...(one ? { side: 1 } : {}), colour: "steel" }, ...tower({ z: 0.85, height: 2.3, pulley: 2.24, reach: 0.38 })];
-    return { rest, far: { ...PD_FAR, hand: hand.far }, arc: { hand: hand.arc }, roll: hand.roll, stance: "standing", rides: true,
+    return { rest, far: { ...bodyFar, hand: hand.far }, arc: { hand: hand.arc }, roll: hand.roll, stance: "standing", rides: true,
       effort: { pelvis: { at: [0, -0.014, -0.012], pitch: 3 }, spine: 2, chest: 2, neck: -4, head: 2, shrug: 3 }, time: { out: 1.2, back: 1.8 },
-      view: { yaw: 58, tilt: 8, centre: [0, 1.15, 0.35], width: 1.9, height: 2.7 }, equipment: [...(typeof parts === "function" ? parts(hand) : parts), ...pull], steps };
+      view: { yaw: 58, tilt: 8, centre: [0, 1.15, 0.35], width: 1.9, height: 2.7 }, equipment: [...ground, ...(typeof parts === "function" ? parts(hand) : parts), ...pull], steps };
   };
   const pdSteps = (what, grip, extra = []) => [`Stand facing a high cable, a step back, with your feet hip width apart and a slight lean forward. Hold ${what} ${grip} with your elbows by your sides.`,
     "Keep your elbows pinned to your sides and your upper arms still: only your forearms move.", "Push the handle down until your arms are straight, and squeeze your triceps.", "Let it rise slowly until your forearms are just past level, without letting your elbows drift forward.", ...extra, "Don't lean over the weight to push it down: if you have to, it's too heavy."];
@@ -598,6 +599,131 @@ export const armsMoreDemos = ({ dumbbell, both, tower, inclineBench, smithRails,
   add1("Low_Cable_Triceps_Extension", cableOh({ grip: "rev", x: 0.12, equipment: behindCable(0.35, [{ shape: "tube", radius: 0.014, length: 0.5, on: "hands", colour: "steel" }]), steps: cohSteps("a straight bar", "low") }));
   add1("Tate_Press", skull({ grip: "ham", x: 0.3, tilt: 0, from: 95, to: -5, equipment: DB(false), steps: [`${skullLead} Hold a dumbbell in each hand over your chest with your arms straight and your palms facing your feet.`, "Let your elbows point out to the sides, and keep your upper arms still and pointing up: only your forearms move.",
     "Bend your elbows to lower the dumbbells until their inner ends touch your chest.", "Extend your elbows to push them back up.", "Use a weight you can control: the dumbbells are lowered towards your chest, so use a spotter on heavy sets."] }));
+  // ---- Last arm batch (2026-12-22, third thread): decline skull crushers and supported kickbacks ----
+  const declineBench = [
+    { shape: "box", size: [0.3, 0.07, 1.2], at: [0, 0.525, -0.227], pitch: -20, colour: "pad" },
+    { shape: "box", size: [0.07, 0.05, 1.3], at: [0, 0.46, -0.2], pitch: -20, colour: "frame" },
+    { shape: "box", size: [0.06, 0.3, 0.06], at: [0, 0.15, -0.72], colour: "frame" },
+    { shape: "box", size: [0.06, 0.62, 0.06], at: [0, 0.31, 0.2], colour: "frame" },
+    ...[-0.72, 0.2, 0.62].map((z) => ({ shape: "box", size: [0.46, 0.04, 0.07], at: [0, 0.02, z], colour: "frame" })),
+    { shape: "box", size: [0.06, 0.66, 0.06], at: [0, 0.33, 0.62], colour: "frame" },
+    { shape: "tube", radius: 0.03, ends: [[0, 0.58, 0.2], [0, 0.6, 0.62]], colour: "frame" },
+    ...[0.7, 0.54].map((z) => ({ shape: "tube", radius: 0.045, length: 0.3, at: [0, 0.7, z], colour: "pad" })),
+  ];
+  const DECLINE_BODY = { ...LYING, pelvis: { at: [0, 0.78, 0], pitch: -110 }, foot: { at: [0.13, 0.64, 0.62], turn: 14 }, knee: [0.2, 1, 0.1] };
+  const declineSkull = (o) => skull({ body: DECLINE_BODY, bench: declineBench, to: 228, view: { yaw: -52, tilt: 16, centre: [0, 0.8, -0.35], width: 2.4, height: 1.9 }, ...o });
+  const declineLead = "Lie back on a bench set to a slight decline, about 15 to 30 degrees, and hook your legs in at the high end.";
+  const declineSteps = (what, extra = []) => [`${declineLead} Hold ${what} over your shoulders with your arms straight, then tilt your upper arms back a little, so that the weight is over your forehead rather than your face.`,
+    "Keep your upper arms still and pointing up: only your forearms move. Your elbows stay pointing at the ceiling, not out to the sides.",
+    "Bend your elbows to lower the weight until it is just above your forehead, or until you feel a good stretch in the backs of your arms.",
+    "Extend your elbows to push the weight back up, without letting your upper arms swing.", ...extra,
+    "Use a weight you can control: with your head low, a failed rep is lowered towards your head, so use a spotter on heavy sets. A steeper decline adds nothing for your triceps and makes the weight harder to control."];
+  add1("Decline_EZ_Bar_Triceps_Extension", declineSkull({ equipment: ezOver(0.14), steps: declineSteps("an EZ bar by its angled grips with your palms facing forward") }));
+  add1("Decline_Dumbbell_Triceps_Extension", declineSkull({ grip: "ham", x: 0.2, equipment: DB(false), steps: declineSteps("a dumbbell in each hand with your palms facing each other") }));
+
+  // Kickbacks with a supported body. `dir` is the upper arm's direction: along the back, a little above it.
+  const kickArm = ({ body, dir, equipment, steps, one = false, other, bench = [], stance = "standing", view }) => {
+    const toDeg = Math.atan2(dir[1], dir[2]) / DEG, far = toDeg > 0 ? toDeg - 360 : toDeg;
+    const hand = forearm({ elbow: elbowOf(body, dir), x: 0.26, from: far + 100, to: far, bar: [0, 0, 1], palm: [-1, 0, 0] });
+    const rest = { ...body, hand: hand.rest, elbow: [0.2, 1, -0.4], ...(one ? { other } : {}) };
+    return { rest, far: { hand: hand.far }, arc: { hand: hand.arc }, roll: hand.roll, stance, rides: true,
+      effort: { pelvis: { at: [0, 0.004, 0], pitch: -1.5 }, chest: -1, neck: 2, head: 2, shrug: 1 }, time: { out: 1.2, back: 1.9 },
+      view: view ?? { yaw: -70, tilt: 12, centre: [0, 0.7, -0.15], width: 2.1, height: 1.9 },
+      equipment: [...(typeof equipment === "function" ? equipment(hand) : equipment), ...bench], steps };
+  };
+  const ROW_BENCH = [
+    { shape: "box", size: [0.3, 0.07, 1.2], at: [-0.17, 0.413, -0.14], colour: "pad" },
+    { shape: "box", size: [0.07, 0.05, 1.08], at: [-0.17, 0.35, -0.14], colour: "frame" },
+    ...[0.3, -0.58].flatMap((z) => [{ shape: "box", size: [0.06, 0.33, 0.06], at: [-0.17, 0.175, z], colour: "frame" }, { shape: "box", size: [0.4, 0.04, 0.07], at: [-0.17, 0.02, z], colour: "frame" }]),
+  ];
+  add1("Standing_Bent-Over_One-Arm_Dumbbell_Triceps_Extension", kickArm({ body: KICK, dir: [0.06, 0.2, -1], one: true, equipment: DB(true), bench: ROW_BENCH,
+    other: { upright: undefined, hand: { at: [0.2, 0.449, 0.27], bar: [-1, 0, 0], palm: [0, -1, 0] }, elbow: [0.6, 0, -1], protract: 0, grip: 0, foot: { at: [0.13, 0.105, -0.55], turn: 10 }, knee: [0.1, 0, 1] },
+    steps: ["Stand beside a flat bench with your feet apart, one foot a little behind the other, lean forward from your hips and rest your free hand on the bench. Keep your back flat and your head in line with it. Hold a dumbbell in your other hand with your palm facing in and your upper arm along your side.",
+      "Keep your upper arm still and close to your body, in line with your back. Only your forearm moves.", "Straighten your elbow to swing your hand back until your arm is straight, and squeeze your triceps.",
+      "Bend your elbow to bring the dumbbell back to the start, slowly, without letting your upper arm drop. Finish all the reps on one arm, then change.", "Use a light weight: the triceps are working at a disadvantage here, and a heavy weight makes you swing."] }));
+  const SEATK = { pelvis: { at: [0, 0.6, -0.12], pitch: 55 }, spine: 0, chest: -2, neck: -14, head: -6, shrug: 2, protract: 8, foot: { at: [0.2, 0.105, 0.3], turn: 10 }, knee: [0.15, 1, 0.4] };
+  const kneeHand = { hand: { at: [0.2, 0.66, 0.22], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.9, -0.2, -0.3], grip: 0.3 };
+  const seatKick = (one, steps) => kickArm({ body: SEATK, dir: [0.06, -0.32, -0.82], one, other: kneeHand, stance: "seated", equipment: DB(one), bench: SEAT_BENCH,
+    view: { yaw: -60, tilt: 10, centre: [0, 0.6, -0.1], width: 2.0, height: 1.7 }, steps });
+  const seatKickSteps = (what, tail = []) => [`Sit on the end of a bench with your feet flat and apart, and lean forward from your hips about halfway to level, with your back flat and your head in line with it. Hold ${what} with your palms facing each other and your upper ${what.includes("each") ? "arms" : "arm"} along your side${what.includes("each") ? "s" : ""}.`,
+    "Keep your upper arms still and close to your body, in line with your back. Only your forearms move.", "Straighten your elbows to swing your hands back until your arms are straight, and squeeze your triceps.",
+    "Bend your elbows to bring the dumbbells back to the start, slowly, without letting your upper arms drop.", ...tail];
+  add1("Seated_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension", seatKick(false, seatKickSteps("a dumbbell in each hand", ["Sitting takes away the leg drive, so use a light weight and keep it strict."])));
+  add1("Seated_Bent-Over_One-Arm_Dumbbell_Triceps_Extension", seatKick(true, seatKickSteps("a dumbbell in one hand", ["Rest your other hand on your knee. Finish all the reps on one arm, then change."])));
+  add1("apogee-one-arm-cable-triceps-kickback", kickArm({ body: KICK, dir: [0.06, 0.2, -1], one: true, bench: ROW_BENCH,
+    equipment: [...oneHand([handle]), { shape: "cable", radius: 0.006, from: [0.26, 0.18, 1.1], on: "hands", side: 1, colour: "steel" }, ...tower({ z: 1.46, height: 2.3, pulley: 0.18, reach: 0.36 })],
+    other: { upright: undefined, hand: { at: [0.2, 0.449, 0.27], bar: [-1, 0, 0], palm: [0, -1, 0] }, elbow: [0.6, 0, -1], protract: 0, grip: 0, foot: { at: [0.13, 0.105, -0.55], turn: 10 }, knee: [0.1, 0, 1] },
+    steps: ["Stand facing a low cable, a step or two back, with one foot a little behind the other. Lean forward from your hips and rest your free hand on a bench. Keep your back flat. Hold the handle in your other hand with your palm facing in and your upper arm along your side.",
+      "Keep your upper arm still and close to your body, in line with your back. Only your forearm moves.", "Straighten your elbow to swing your hand back until your arm is straight, and squeeze your triceps.",
+      "Bend your elbow to bring the handle back to the start, slowly, without letting your upper arm drop. Finish all the reps on one arm, then change.", "The cable pulls the same all the way, so the top is no easier than the bottom."] }));
+  // Kneeling pushdown
+  const KNEEL_PD = { pelvis: { at: [0, 0.58, -0.04], pitch: 7 }, spine: 0, chest: 0, neck: -4, head: -2, shrug: 0, protract: 0, foot: { at: [0.12, 0.2, -0.41], turn: 0, pitch: 80 }, knee: [0.1, -1, 0.3] };
+  const KNEEL_PD_FAR = { pelvis: { at: [0, 0.57, -0.06], pitch: 14 }, chest: 4, neck: -9, head: -4 };
+  add1("Kneeling_Cable_Triceps_Extension", pushdown({ grip: "ham", parts: [rope], body: KNEEL_PD, bodyFar: KNEEL_PD_FAR, feet: {}, ground: [{ shape: "box", size: [0.5, 0.06, 0.9], at: [0, 0.03, -0.1], colour: "pad" }],
+    steps: ["Kneel on a soft pad facing a high cable, a little back from it, with your hips over your knees and a slight lean forward. Hold the ends of a rope with your palms facing each other and your elbows by your sides.",
+      "Keep your elbows pinned to your sides and your upper arms still: only your forearms move.", "Push the rope down until your arms are straight, and squeeze your triceps. At the bottom, spread the ends of the rope a little.",
+      "Let it rise slowly until your forearms are a little above level, without letting your elbows come forward.", "Kneeling takes the legs out of it: don't rock back onto your heels to push the weight down."] }));
+  // Standing concentration curl: hinged forward, one arm hanging, the other hand on the thigh
+  const CONC = { pelvis: { at: [0, 0.95, -0.25], pitch: 50 }, spine: 0, chest: -2, neck: -10, head: -4, shrug: 0, protract: 4, foot: { at: [0.3, 0.105, 0.0], turn: 20 }, knee: [0.4, 0, 1] };
+  {
+    const base = standing({ grip: "sup", one: true, equipment: DB(true), body: CONC, flare: 0.08, x: elbowOf(CONC, [0.08, -1, 0])[0], zdir: 0, view: { yaw: -60, tilt: 10, centre: [0, 0.8, 0], width: 2.0, height: 2.0 }, steps: [
+      "Stand with your feet wider than your shoulders and your knees slightly bent. Hinge forward from your hips until your back is at about 45 degrees, with your back flat, and rest your free hand on your thigh. Let a dumbbell in your other hand hang straight down from your shoulder, palm facing forward.",
+      "Keep your upper arm still and pointing straight down: only your forearm moves.", "Curl the dumbbell up until your forearm is close to your shoulder, and squeeze your biceps.",
+      "Lower it slowly until your arm is straight again. Finish all the reps on one arm, then change.", "Bracing your body takes away the swing, so use a lighter weight than for a standing curl."] });
+    base.rest.other = { hand: { at: [0.3, 0.68, -0.02], bar: [0, 0, 1], palm: [0, 1, 0], free: true }, elbow: [1, -0.3, -0.5], grip: 0.3 };
+    add1("Standing_Concentration_Curl", base);
+  }
+  // ---- Two-cable curls: standing between two high pulleys, the arms out to the sides and the forearms swinging up beside the head ----
+  const cableLateral = ({ up, steps }) => {
+    const sh = shoulderOf(STAND), dir = unit([1, up, -0.1]), elbow = add(sh, scale(dir, LIMBS.arm));
+    const hand = (a) => [elbow[0] + 0.378 * Math.cos(a * DEG), elbow[1] + 0.378 * Math.sin(a * DEG), elbow[2]];
+    const rot = (v, a) => [v[0] * Math.cos(a * DEG) - v[1] * Math.sin(a * DEG), v[0] * Math.sin(a * DEG) + v[1] * Math.cos(a * DEG), v[2]];
+    const a0 = Math.atan2(dir[1], dir[0]) / DEG - 0, a1 = 128;
+    return { rest: { ...STAND, hand: { at: hand(a0), bar: [0, 0, -1], palm: rot([0, 1, 0], a0) }, elbow: [0.3, -1, 0.2], other: {} }, far: { hand: { at: hand(a1), bar: [0, 0, -1], palm: rot([0, 1, 0], a1) } },
+      arc: { hand: elbow }, stance: "standing", rides: true, effort: { neck: 2, head: 2, shrug: 2 }, time: { out: 1.3, back: 2.0 },
+      view: { yaw: -20, tilt: 8, centre: [0, 1.2, 0], width: 3.0, height: 2.6 },
+      equipment: [...[1, -1].flatMap((side) => [{ shape: "cable", radius: 0.006, from: [side * 1.15, 2.1, 0], on: "hands", side, colour: "steel" },
+        { shape: "box", size: [0.12, 2.3, 0.1], at: [side * 1.15, 1.15, 0], colour: "frame" }, { shape: "box", size: [0.3, 0.9, 0.1], at: [side * 1.15, 0.45, 0.0], colour: "iron" }]), handle], steps };
+  };
+  const latSteps = (lead) => [lead, "Keep your upper arms level where they are, in line with your shoulders, and still: only your forearms move.",
+    "Curl the handles in towards your head until your hands are beside your ears, and squeeze your biceps.", "Lower slowly until your arms are straight again. The cable keeps pulling at the bottom.", "Use a light weight: your arms are held up without any help."];
+  add1("High_Cable_Curls", cableLateral({ up: 0, steps: latSteps("Stand between two high cables, with a handle in each hand and your arms out to the sides at shoulder height, palms facing up.") }));
+  add1("Overhead_Cable_Curl", cableLateral({ up: 0.5, steps: latSteps("Stand between two high cables, with a handle in each hand and your arms out to the sides and a little above shoulder height, palms facing up.") }));
+  // Hammer (multi-grip) bar curl: parallel handles, palms facing each other
+  const swissBar = ({ x, y, z, roll }) => {
+    const along = spin([0, 0, 1], roll), h = 0.07, p = (t, side = 1, dx = 0) => [side * x + dx * side, y + t * along[1], z + t * along[2]];
+    const piece = (ends, radius = 0.014, colour = "steel") => ({ shape: "tube", radius, ends, on: "grip", colour });
+    return [...[1, -1].flatMap((side) => [piece([p(-h, side), p(h, side)], 0.016), piece([p(h, side), p(h, side, 0.45)]), piece([p(h, side, 0.38), p(h, side, 0.5)], 0.026), piece([p(h, side, 0.42), p(h, side, 0.47)], 0.13, "iron")]),
+      piece([p(-h, 1), p(-h, -1)]), piece([p(h, 1), p(h, -1)])];
+  };
+  add1("apogee-hammer-bar-curl", standing({ grip: "ham", x: 0.2, flare: 0.3, equipment: (hand, from) => swissBar({ x: 0.2, y: hand.rest.at[1], z: hand.rest.at[2], roll: from + 90 }), steps: [
+    tall("a multi-grip (hammer) bar by its parallel handles", "in front of your thighs, palms facing each other"), still,
+    "Curl the bar up until your forearms are close to your shoulders, keeping your palms facing each other all the way.", lowerBar, NO_SWING] }));
+  // Cross-body dumbbell extension: lying, the upper arm up, the forearm swings across to the opposite shoulder
+  {
+    const body = LYING, shoulder = shoulderOf(body), elbow = elbowOf(body, [0, 1, -0.15]);
+    const target = [-shoulder[0] - 0.03, shoulder[1] + 0.1, shoulder[2] + 0.06];
+    const farDir = unit(sub3(target, elbow)), restDir = unit([0.02, 1, 0.12]);
+    const at = (d) => add(elbow, scale(d, 0.37));
+    const bar = scale(unit(cross3(restDir, farDir)), -1), palmOf = (d) => unit(sub3(farDir, scale(restDir, dot3(farDir, restDir)))) && d;
+    const palm0 = unit(sub3(farDir, scale(restDir, dot3(farDir, restDir))));
+    const palm1 = scale(restDir, -1);
+    void palmOf;
+    add1("apogee-dumbbell-cross-body-triceps-extension", { rest: { ...body, hand: { at: at(restDir), bar, palm: palm0 }, elbow: [0.5, 1, 0], other: { hand: { at: [0.3, 0.5, 0.1], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.6, -0.4, 0.4], grip: 0.3 } },
+      far: { hand: { at: at(farDir), bar, palm: palm1 } }, arc: { hand: elbow }, lowers: true, stance: "lying", rides: true,
+      effort: { chest: -1.5, neck: 1, head: 2, shrug: 3 }, time: { out: 1.9, back: 1.3 }, view: { yaw: -52, tilt: 16, centre: [0, 0.85, -0.45], width: 2.0, height: 1.8 },
+      equipment: [...DB(true), ...FLAT_BENCH], steps: [`${skullLead} Hold a dumbbell in one hand over your shoulder with your arm straight and your palm facing across your body, and rest your other hand on your chest.`,
+        "Keep your upper arm still and pointing up: only your forearm moves. Your elbow stays pointing at the ceiling.", "Bend your elbow to lower the dumbbell across your body, until it is next to your opposite shoulder.",
+        "Extend your elbow to push the dumbbell back up in the same arc, without letting your upper arm swing. Finish all the reps on one arm, then change.",
+        "Use a weight you can control: the dumbbell is lowered next to your neck, so use a spotter on heavy sets."] });
+  }
+  // Katana extension: each hand holds the cable from the OPPOSITE tower, so the cables cross behind the head
+  const towerSide = (side) => [{ shape: "box", size: [0.12, 2.3, 0.1], at: [side * 1.15, 1.15, -1.0], colour: "frame" }, { shape: "box", size: [0.3, 0.9, 0.1], at: [side * 1.15, 0.45, -1.0], colour: "iron" }];
+  add1("apogee-katana-triceps-extension", cableOh({ grip: "ham", view: { yaw: 150, tilt: 10, centre: [0, 1.1, -0.4], width: 3.0, height: 2.6 },
+    equipment: [handle, ...[1, -1].map((side) => ({ shape: "cable", radius: 0.006, from: [-side * 1.15, 1.3, -1.0], on: "hands", side, colour: "steel" })), ...towerSide(1), ...towerSide(-1)],
+    steps: ["Stand between two cable towers with the cables set at about chest height, facing away from them. Take the cable from the opposite tower in each hand (right hand to the left tower, left hand to the right tower), step forward a couple of steps, and bring your hands behind your head with your elbows pointing at the ceiling.",
+      "Keep your upper arms in the same place, close to your head, and still: only your forearms move.", "Bend your elbows slowly until your hands can't go any closer to your head, then extend your arms fully, so that your arms and the cables form one line.",
+      "Squeeze your triceps at the top. Don't use momentum, keep a stable stance and don't arch your lower back."] }));
   if (arms?.Machine_Triceps_Extension) add1("apogee-plate-loaded-triceps-extension", { ...arms.Machine_Triceps_Extension, steps: arms.Machine_Triceps_Extension.steps.map((t) => t.replace("handles", "handles of the plate-loaded machine")) });
   return out;
 };

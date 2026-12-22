@@ -48,6 +48,18 @@ test("demos: hands and feet stay on their targets, limbs keep their length and n
 
 // The arm demos of exercise-demos-arms-more.js (curls, wrist curls and triceps work): added to the form checks below.
 const ARMS_MORE_STILL_ELBOW = [
+  "Decline_EZ_Bar_Triceps_Extension",
+  "Decline_Dumbbell_Triceps_Extension",
+  "Standing_Bent-Over_One-Arm_Dumbbell_Triceps_Extension",
+  "Seated_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension",
+  "Seated_Bent-Over_One-Arm_Dumbbell_Triceps_Extension",
+  "apogee-one-arm-cable-triceps-kickback",
+  "Kneeling_Cable_Triceps_Extension",
+  "Standing_Concentration_Curl",
+  "High_Cable_Curls",
+  "Overhead_Cable_Curl",
+  "apogee-hammer-bar-curl",
+  "apogee-dumbbell-cross-body-triceps-extension",
   "Standing_Dumbbell_Reverse_Curl",
   "apogee-one-arm-hammer-curl",
   "Alternate_Hammer_Curl",
@@ -474,7 +486,9 @@ test("demos: an exercise that goes from side to side is the same on both sides, 
   assert.ok(alternating.length >= 2);
   for (const [id, demo] of alternating) for (let i = 0; i <= STEPS / 2; i++) {
     const [one, other] = [i / STEPS, 1 - i / STEPS].map((k) => solvePose(demoPose(demo, k)).bones);
-    if (i === 0) assert.ok(Math.abs(turned(one)) > 25 && turned(one) * turned(other) < 0, `${id}: turns ${turned(one).toFixed(0)} and ${turned(other).toFixed(0)} degrees`);
+    // A demo that twists must turn the ribs against the hips. One that only swaps sides without a twist (heel touches, the alternating clean) has no turn in its `twist` and is held to the mirror check alone.
+    const twists = [demo.rest.twist, demo.far.twist].some((parts) => parts && Object.values(parts).some(([turn]) => turn));
+    if (i === 0 && twists) assert.ok(Math.abs(turned(one)) > 25 && turned(one) * turned(other) < 0, `${id}: turns ${turned(one).toFixed(0)} and ${turned(other).toFixed(0)} degrees`);
     for (const name of BONES) {
       const twin = name.endsWith(".l") ? name.replace(".l", ".r") : name.replace(".r", ".l"), [x, y, z] = other[twin].to;
       assert.ok(length(sub(one[name].to, [-x, y, z])) < 1e-6, `${id}: ${name} is not mirrored at ${i}/${STEPS}`);
