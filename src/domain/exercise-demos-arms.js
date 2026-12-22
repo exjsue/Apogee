@@ -3,6 +3,7 @@
 // exercise-demos.js calls armDemos() with the equipment helpers that it defines (this file imports nothing from it, which
 // would be a cycle) and adds what comes back to DEMOS.
 
+import { preacherDesk } from "./machines-upper.js";
 import { solvePose, add, scale, unit, LIMBS } from "./body-rig.js";
 
 const DEG = Math.PI / 180;
@@ -61,14 +62,7 @@ export const armDemos = ({ dumbbell, both, tower, inclineBench, smithRails, leve
     pelvis: { at: [0, 0.58, -0.05], pitch: 12 }, spine: 4, chest: 4, neck: -8, head: -4, shrug: -2, protract: 0,
     foot: { at: [0.19, 0.105, 0.42], turn: 10 }, knee: [0.15, 1, 0.4],
   };
-  const PREACHER_BENCH = [
-    { shape: "box", size: [0.34, 0.06, 0.62], at: [0, 0.872, 0.15], pitch: 48.6, colour: "pad" },
-    { shape: "tube", radius: 0.025, ends: [[0, 0.04, 0.5], [0, 0.62, 0.36]], colour: "frame" },
-    { shape: "box", size: [0.36, 0.07, 0.34], at: [0, 0.435, -0.06], colour: "pad" },
-    { shape: "box", size: [0.07, 0.4, 0.07], at: [0, 0.2, -0.06], colour: "frame" },
-    { shape: "box", size: [0.07, 0.05, 1.0], at: [0, 0.025, 0.2], colour: "frame" },
-    ...[0.6, -0.25].map((z) => ({ shape: "box", size: [0.5, 0.04, 0.07], at: [0, 0.02, z], colour: "frame" })),
-  ];
+  const PREACHER_BENCH = preacherDesk();
   // Spider curl: face down on a bench set at about 40 degrees (as for the chest-supported row).
   const SPIDER_BENCH = [
     { shape: "box", size: [0.26, 0.07, 0.92], at: [0, 0.75, 0.05], pitch: -37, colour: "pad" },

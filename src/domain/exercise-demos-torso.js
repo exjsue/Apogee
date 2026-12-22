@@ -2,6 +2,8 @@
 // clash. exercise-demos.js passes in its building blocks and adds what this returns to DEMOS. The form of each one is
 // researched first: Hypertrophy Evidence Reference, "Exercise form". Rules for what a demo is: exercise-demos.js.
 
+import { selectPress, pressPads, pressCage, flyColumn } from "./machines-upper.js";
+
 export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, levers, tower }) {
   // A flat bench with its stands behind the head.
   const flatBench = [
@@ -148,11 +150,8 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
     time: { out: 1.9, back: 1.2 },
     view: { yaw: -58, tilt: 10, centre: [0, 0.95, 0.0], width: 2.3, height: 2.2 },
     equipment: [
-      ...pressSeat,
-      // the arms hang from pivots low at the back (as in the maker's photo), so each handle swings on a long, nearly flat arc
-      ...bothEnds({ shape: "tube", radius: 0.025, ends: [[0.47, 0, 0.29], [0.47, 0.9777, 0.5]], on: "lever", pivot: [0, 0.29], colour: "frame" }),
-      ...bothEnds({ shape: "tube", radius: 0.016, ends: [[0.395, 0.9777, 0.5], [0.47, 0.9777, 0.5]], on: "lever", pivot: [0, 0.29], colour: "steel" }),
-      { shape: "box", size: [0.5, 1.3, 0.3], at: [0, 0.7, -0.78], colour: "frame" },
+      // the arms swing from hubs low at the back (as in the maker's photo), so each handle moves on a long, nearly flat arc
+      ...selectPress(),
     ],
     steps: [
       "Set the seat so that the handles are level with the middle of your chest. Sit with your back against the pad and your feet flat on the floor.",
@@ -174,10 +173,8 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
     view: { yaw: -58, tilt: 10, centre: [0, 1.0, 0.0], width: 2.4, height: 2.6 },
     equipment: [
       ...levers({ pivot: [2.35, -0.1], hand: [0.38, 1.0, 0.55], grip: "level", plates: [-1.1, -0.4] }),
-      ...pressSeat,
-      { shape: "box", size: [0.07, 2.4, 0.07], at: [0, 1.2, -0.4], colour: "frame" },
-      { shape: "box", size: [1.0, 0.07, 0.07], at: [0, 2.37, -0.1], colour: "frame" },
-      { shape: "box", size: [0.07, 0.07, 0.3], at: [0, 2.37, -0.25], colour: "frame" },
+      ...pressPads(),
+      ...pressCage({ pivot: [2.35, -0.1] }),
     ],
     steps: [
       "Set the seat so that the handles are level with the middle of your chest. Sit with your back against the pad and your feet flat on the floor.",
@@ -297,13 +294,7 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
   ] });
 
   // ---- machine flyes, seated: the arms swing about the shoulders, so the machine's shafts stand at the shoulders ----
-  // both fly machines hang their arms from pivots above the head (the maker's Pectoral Fly photo), not from posts at the shoulders
-  const overheadPivot = [
-    { shape: "box", size: [0.62, 0.07, 0.09], at: [0, 2.0, -0.12], colour: "frame" },
-    { shape: "tube", radius: 0.025, ends: [[0, 2.0, -0.12], [0, 2.0, -0.34]], colour: "frame" },
-    { shape: "box", size: [0.07, 0.7, 0.07], at: [0, 1.65, -0.34], colour: "frame" },
-  ];
-  const flyPost = (x, top) => ({ shape: "tube", radius: 0.03, ends: [[x, 0.0, -0.12], [x, top, -0.12]], colour: "frame" });
+  // both fly machines hang their arms from pivots above the head, on one column behind the seat (the maker's Pectoral Fly photo)
   const machineFly = {
     rest: { ...SEAT_REST, hand: { at: [0.877, 1.09, -0.232], bar: [0, 1, 0], palm: [-1, 0, 0], free: true }, elbow: [0.5, -1, 0.3] },
     far: { protract: -14, hand: { at: [0.065, 1.09, 0.52], bar: [0, 1, 0], palm: [-1, 0, 0], free: true }, elbow: [0.5, -1, 0.3] },
@@ -314,9 +305,9 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
     time: { out: 1.5, back: 2.0 },
     view: { yaw: -40, tilt: 18, centre: [0, 0.95, 0.1], width: 2.4, height: 2.2 },
     equipment: [
-      ...pressSeat,
+      ...pressPads(),
       { shape: "tube", radius: 0.016, length: 0.17, on: "hand", colour: "steel" },
-      ...overheadPivot,
+      ...flyColumn(),
       ...[1, -1].flatMap((side) => [
         { shape: "cable", radius: 0.02, from: [side * 0.23, 1.97, -0.12], offset: [0, 0.88, 0], side, on: "hands", colour: "frame" },
         { shape: "cable", radius: 0.02, start: [0, 0.88, 0], offset: [0, 0, 0], side, on: "hands", colour: "frame" },
@@ -341,9 +332,9 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
     time: { out: 1.5, back: 2.0 },
     view: { yaw: -40, tilt: 18, centre: [0, 1.0, 0.1], width: 2.4, height: 2.3 },
     equipment: [
-      ...pressSeat,
+      ...pressPads(),
       { shape: "tube", radius: 0.016, length: 0.17, on: "hand", colour: "steel" },
-      ...overheadPivot,
+      ...flyColumn(),
       ...[1, -1].flatMap((side) => [
         { shape: "cable", radius: 0.05, start: [0, -0.4, 0], offset: [0, 0.03, 0], side, on: "hands", colour: "pad" },
         { shape: "cable", radius: 0.02, from: [side * 0.23, 1.97, -0.12], offset: [0, 0.54, 0], side, on: "hands", colour: "frame" },

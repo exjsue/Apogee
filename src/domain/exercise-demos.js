@@ -43,6 +43,7 @@
 //
 // Lengths: the body is 2 tall, so 1 is about 90 cm.
 
+import { smithFrame, redrawnMachines } from "./machines-upper.js";
 import { isoRowFrame, selectRowFrame, lowRowFrame, highRowFrame } from "./machines-rows.js";
 import { add, sub, scale, dot, length } from "./body-rig.js";
 import { armDemos } from "./exercise-demos-arms.js";
@@ -101,13 +102,7 @@ const inclineBench = (angle) => {
   ];
 };
 // Vertical rails for a bar that only goes up and down, and the frame that holds them, `off` in front of them or behind.
-const smithRails = (z, off = -0.12) => [
-  ...both({ shape: "tube", radius: 0.014, length: 2.1, at: [0.62, 1.08, z], turn: 90, colour: "steel" }),
-  ...both({ shape: "box", size: [0.07, 2.2, 0.07], at: [0.62, 1.1, z + off], colour: "frame" }),
-  ...both({ shape: "box", size: [0.07, 0.05, 1.1], at: [0.62, 0.025, z], colour: "frame" }),
-  ...both({ shape: "box", size: [0.07, 0.05, 0.2], at: [0.62, 2.15, z + off / 2], colour: "frame" }),
-  { shape: "box", size: [1.31, 0.07, 0.07], at: [0, 2.17, z + off], colour: "frame" },
-];
+const smithRails = smithFrame;
 const longBar = [
   { shape: "tube", radius: 0.015, length: 2.2, on: "hands", colour: "steel" },
   ...both({ shape: "tube", radius: 0.22, length: 0.05, at: [0.8, 0, 0], on: "hands", colour: "iron" }),
@@ -139,10 +134,10 @@ const levers = ({ pivot, hand: [x, y, z], grip, plates }) => {
       { shape: "tube", radius: 0.016, ends: [end, along(-0.085)], colour: "steel", ...on },
     ] : [{ shape: "tube", radius: 0.015, ends: [by(x - 0.075, 0), by(side + 0.02, 0)], colour: "steel", ...on }]),
     ...(weights === null ? [] : [
-      { shape: "tube", radius: 0.032, ends: [foot, weights], colour: "shell", ...on },
-      { shape: "tube", radius: 0.17, ends: [add(weights, [0.03, 0, 0]), add(weights, [0.07, 0, 0])], colour: "iron", ...on },
-      { shape: "tube", radius: 0.17, ends: [add(weights, [0.078, 0, 0]), add(weights, [0.118, 0, 0])], colour: "iron", ...on },
-      { shape: "tube", radius: 0.02, ends: [weights, add(weights, [0.16, 0, 0])], colour: "steel", ...on },
+      { shape: "tube", radius: 0.032, ends: [foot, weights], colour: "shell", ...on, role: "weights" },
+      { shape: "tube", radius: 0.17, ends: [add(weights, [0.03, 0, 0]), add(weights, [0.07, 0, 0])], colour: "iron", ...on, role: "weights" },
+      { shape: "tube", radius: 0.17, ends: [add(weights, [0.078, 0, 0]), add(weights, [0.118, 0, 0])], colour: "iron", ...on, role: "weights" },
+      { shape: "tube", radius: 0.02, ends: [weights, add(weights, [0.16, 0, 0])], colour: "steel", ...on, role: "weights" },
     ]),
     { shape: "tube", radius: 0.065, ends: [add(foot, [-0.035, 0, 0]), add(foot, [0.04, 0, 0])], colour: "alloy" },
     { shape: "tube", radius: 0.028, ends: [add(foot, [0.04, 0, 0]), add(foot, [0.065, 0, 0])], colour: "dark" },
@@ -1191,7 +1186,7 @@ const CORE_LAST = coreLastDemos({ ...CORE_DEMOS, ...CORE_MORE, ...CORE_REST }, {
 const CORE_MACHINES = coreMachineDemos({ ...CORE_DEMOS, ...CORE_MORE, ...CORE_REST, ...CORE_LAST });
 const CORE_FINAL = coreFinalDemos({ ...CORE_DEMOS, ...CORE_MORE, ...CORE_REST, ...CORE_LAST, ...CORE_MACHINES }, { both, dumbbell, longBar, tower, levers, landmine });
 const EXPLOSIVE = explosiveDemos(CORE_DEMOS, { both, dumbbell, longBar, inclineBench, smithRails, levers, tower, landmine });
-export const DEMOS = Object.freeze({
+const BUILT = {
   ...CORE_DEMOS,
   ...backMoreDemos(CORE_DEMOS, { both, dumbbell, longBar, inclineBench, smithRails, levers, tower, rowSeat, landmine }),
   ...hipsMoreDemos(CORE_DEMOS, { both, dumbbell, longBar, smithRails, tower, landmine }),
@@ -1208,7 +1203,8 @@ export const DEMOS = Object.freeze({
   ...kneelingDemos(),
   ...kneelingMoreDemos(),
   ...holdsDemos(CORE_DEMOS, { both }, { ...CORE_MORE, ...CORE_REST, ...CORE_LAST, ...SQUATS_MORE }),
-});
+};
+export const DEMOS = Object.freeze({ ...BUILT, ...redrawnMachines(BUILT) });
 
 export const hasDemo = (exerciseId) => Object.hasOwn(DEMOS, exerciseId);
 
