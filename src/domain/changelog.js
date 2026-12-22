@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.42",
+    date: "2026-12-22",
+    lines: [
+      "Seven more 3D demos for the stomach and core: Crunch, Sit-Up, Decline Sit-Up, Lying Leg Raise, Hanging Leg Raise (with straps), Plank and Pallof Press.",
+    ],
+  },
+  {
     version: "0.41",
     date: "2026-12-22",
     lines: [
