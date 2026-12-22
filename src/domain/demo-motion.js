@@ -124,7 +124,7 @@ export function demoPoseAt(demo, seconds, loose = 1) {
   }
 
   // A limb never snaps straight: near its full length it gives way, softly. A free weight comes along with the hand; on
-  // something fixed, and over the feet, the hips give way instead.
+  // something fixed, and over the feet or a supporting hand, the hips give way instead.
   const free = demo.equipment.some(({ on }) => on === "hand");
   for (let round = 0; round < 4; round++) {
     const { lines } = solvePose(pose), [left, right] = [lines.l, lines.r];
@@ -133,7 +133,8 @@ export function demoPoseAt(demo, seconds, loose = 1) {
     let give = scale(add(...legs), 0.5);
     if (free) {
       const [x, y, z] = arms[1], hand = pose.other?.hand ?? pose.hand;
-      pose.other = { ...pose.other, hand: { ...hand, at: sub(hand.at, [-x, y, z]) } };
+      if (demo.rest.other?.hand === undefined) pose.other = { ...pose.other, hand: { ...hand, at: sub(hand.at, [-x, y, z]) } };
+      else give = add(give, scale(arms[1], 0.5)); // a hand on a bench never leaves it: the body comes down to it
       pose.hand = { ...pose.hand, at: sub(pose.hand.at, arms[0]) };
     } else if (demo.equipment.every(({ on }) => on !== "chest")) give = add(give, scale(add(...arms), 0.5));
     pose.pelvis = { ...pose.pelvis, at: add(pose.pelvis.at, give) };

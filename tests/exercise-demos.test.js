@@ -185,3 +185,22 @@ test("demos: in bent-over and one-arm rows the upper body stays where it is, ins
     assert.ok(swing < 8, `${id}: the upper body swings ${swing.toFixed(1)} degrees`);
   }
 });
+
+test("demos: a hand that leans on a bench or the floor touches it for the whole repetition", () => {
+  const leaning = Object.entries(DEMOS).flatMap(([id, { rest }]) => [
+    ...(rest.grip === 0 ? [[id, "l", (pose) => pose.hand], [id, "r", (pose) => pose.hand]] : []),
+    ...(rest.other?.grip === 0 ? [[id, "r", (pose) => pose.other.hand]] : []),
+  ]);
+  assert.ok(leaning.length >= 3);
+  for (const [id, side, handOf] of leaning) {
+    const demo = DEMOS[id], total = demoSeconds(demo);
+    for (let i = 0; i <= 3 * STEPS; i++) {
+      const pose = demoPoseAt(demo, total * i / STEPS), { at } = handOf(pose), x = side === "l" ? at[0] : -at[0];
+      const under = demo.equipment.filter((part) => part.shape === "box" && part.on === undefined && Math.abs(x - part.at[0]) <= part.size[0] / 2 && Math.abs(at[2] - part.at[2]) <= part.size[2] / 2);
+      const top = Math.max(0, ...under.map((part) => part.at[1] + part.size[1] / 2)), gap = at[1] - top; // an open palm's skin is as low as its `at`
+      assert.ok(Math.abs(gap) < 0.005, `${id}: the hand is ${gap.toFixed(3)} off what it leans on at ${i}/${STEPS}`);
+      const [[shoulder, wrist]] = solvePose(pose).lines[side];
+      assert.ok(length(sub(wrist, shoulder)) <= LIMBS.arm + LIMBS.fore, `${id}: the arm does not reach at ${i}/${STEPS}`);
+    }
+  }
+});

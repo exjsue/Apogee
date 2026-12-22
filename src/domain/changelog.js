@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.30",
+    date: "2026-12-22",
+    lines: [
+      "One-Arm Dumbbell Row and Push-Up demos: the hands now rest on the bench and the floor instead of floating above them.",
+      "Plate-Loaded High Row demo: the machine is now laid out like a real one, with its arms coming over your head from behind.",
+    ],
+  },
+  {
     version: "0.29",
     date: "2026-12-22",
     lines: [
