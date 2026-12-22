@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.83",
+    date: "2026-12-22",
+    lines: [
+      "12 more 3D demos for the arms: decline skull crushers, kickbacks with a supported body, seated kickbacks, the kneeling triceps extension, standing concentration curl, high and overhead cable curls, hammer bar curl, katana extension and the cross-body extension.",
+      "Left out for now: the lying curls and a few triceps moves whose movement is unclear, and the arm machines.",
+    ],
+  },
+  {
     version: "0.82",
     date: "2026-12-22",
     lines: [
