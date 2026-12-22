@@ -347,3 +347,4 @@
 - [ ] Check the Machine Preacher Curl demo against photos of a real machine (built without one, 2026-12-22).
 - [ ] **Verify on iPhone (0.39):** Barbell Shrug, Dumbbell Shrug (shoulders rise, arms stay straight, no elbow bend) and Rack Pull (bar goes down to the knees on the pins, back flat, straps on).
 - [ ] Check the Triceps Machine Extension and Dip Machine demos against photos of real machines (built without any, 2026-12-22).
+- [ ] **Verify on iPhone (0.41):** Straight-Arm Pulldown and the rope version (arms nearly straight, hands sweep from overhead to the thighs), Back Extension (body ends in one straight line, heels under the roller) and Machine Lat Pullover (levers beside the arms). Not built: Lying Face Up Plate Neck Resistance, Muscle Up, Jefferson Curl.

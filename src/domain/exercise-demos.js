@@ -1163,7 +1163,7 @@ export const DEMOS = Object.freeze({
   },
   ...armDemos({ dumbbell, both, tower, inclineBench, smithRails, levers, rowSeat, landmine }),
   ...LEG_DEMOS,
-  ...torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, levers }),
+  ...torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, levers, tower }),
 });
 
 export const hasDemo = (exerciseId) => Object.hasOwn(DEMOS, exerciseId);
