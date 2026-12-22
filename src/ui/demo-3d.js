@@ -259,10 +259,8 @@ function createViewer(THREE, parts, lookup, follow) {
     if (part.on === undefined) place(mesh, x, y, z, offset);
     else if (part.on === "pelvis") { // a belt: moves with the hips
       movers.push(({ pelvis }) => place(mesh, rotate(pelvis.turn, x), rotate(pelvis.turn, y), rotate(pelvis.turn, z), add(rotate(pelvis.turn, sub(offset, pelvis.from)), pelvis.to)));
-    } else if (part.on === "head" && part.shape !== "cable") { // `hang: [x, y, z]`: it hangs that far from the point on the head and stays upright, a plate on a chain
-      movers.push(({ head }) => part.hang === undefined
-        ? place(mesh, rotate(head.turn, x), rotate(head.turn, y), rotate(head.turn, z), add(rotate(head.turn, sub(offset, head.from)), head.to))
-        : place(mesh, x, y, z, add(add(rotate(head.turn, sub(offset, head.from)), head.to), part.hang)));
+    } else if (part.on === "head") {
+      movers.push(({ head }) => place(mesh, rotate(head.turn, x), rotate(head.turn, y), rotate(head.turn, z), add(rotate(head.turn, sub(offset, head.from)), head.to)));
     } else if (part.on === "held") { // one thing in both hands together: x from the x < 0 hand to the other one
       movers.push((bones) => {
         const along = unit(sub(bones["hand.l"].to, bones["hand.r"].to)), ahead = rotate(bones.chest.turn, [0, 0, 1]);
@@ -311,8 +309,8 @@ function createViewer(THREE, parts, lookup, follow) {
       // `side`: 1 or -1 for a cable or rod to one hand (x > 0 or x < 0) instead of the middle of both; `start`: where it starts,
       // from that hand, in place of the fixed `from`; `offset`: where it ends, from that hand. `held`: to what both hands hold together.
       movers.push((bones, pose) => {
-        if (part.on === "chest" || part.on === "head") { // a band or chain from a fixed point (`from`) to a point on the ribcage or head (`offset`, placed at rest)
-          const chest = bones[part.on], to = add(rotate(chest.turn, sub(part.offset, chest.from)), chest.to), line = sub(part.hang === undefined ? part.from : add(to, part.hang), to);
+        if (part.on === "chest") { // a band or chain from a fixed point (`from`) to a point on the ribcage (`offset`, placed at rest)
+          const { chest } = bones, to = add(rotate(chest.turn, sub(part.offset, chest.from)), chest.to), line = sub(part.from, to);
           const way = unit(line), side = unit(cross(way, Math.abs(way[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
           return place(mesh, scale(way, length(line)), side, cross(way, side), add(to, scale(line, 0.5)));
         }

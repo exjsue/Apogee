@@ -63,26 +63,6 @@ export function coreLastDemos(base, { both, dumbbell, longBar, tower, levers, la
     ],
   });
 
-  // ---- neck work with a head harness: a plate hangs on a chain from the harness, so the chain stays upright while the head moves ----
-  const FD = base.Lying_Face_Down_Plate_Neck_Resistance;
-  const crown = [0, 1.98, 0], hang = [0, -0.22, 0];
-  const harness = [
-    { shape: "cable", radius: 0.008, on: "head", offset: crown, hang, colour: "steel" },
-    { shape: "tube", radius: 0.11, length: 0.05, at: crown, on: "head", hang, colour: "iron" },
-  ];
-  const onBench = { at: [0.2, 0.5, 0.3], bar: [0, 0, 1], palm: [-1, 0, 0], free: true };
-  demos["Seated_Head_Harness_Neck_Resistance"] = vary(FD, {
-    rest: { hand: () => onBench, elbow: [0.8, -1, 0.2], grip: 0.3 },
-    equipment: (list) => [...list.filter((part) => part.on !== "head"), ...harness],
-    steps: [
-      "Put on a head harness and lie face down on a bench with your head and neck over the end, your chest on the bench and your hands holding the sides of it. Hang a light plate from the harness chain.",
-      "Let your head drop forward and down, a little, until you feel the back of your neck stretch. Don't let the plate swing.",
-      "Lift your head up, until your neck is in line with your back or just above it, using the back of your neck, not by throwing it.",
-      "Lower slowly, under control, to the stretch.",
-      "Start very light, with just the harness, and add weight in small steps: your neck is small and sensitive to load. Never go to failure.",
-    ],
-  });
-
   // ---- seated cable crunch: the cable crunch from a bench instead of the knees ----
   const CC = base.Cable_Crunch;
   demos.Cable_Seated_Crunch = vary(CC, {
