@@ -60,6 +60,7 @@ import { squatsMoreDemos } from "./exercise-demos-squats-more.js";
 import { stretchDemos } from "./exercise-demos-stretch.js";
 import { sideStretchDemos } from "./exercise-demos-side.js";
 import { kneelingDemos } from "./exercise-demos-kneeling.js";
+import { kneelingMoreDemos } from "./exercise-demos-kneeling-more.js";
 import { torsoDemos } from "./exercise-demos-torso.js";
 import { twistDemos } from "./exercise-demos-twist.js";
 
@@ -1210,6 +1211,7 @@ export const DEMOS = Object.freeze({
   ...stretchDemos(),
   ...sideStretchDemos(),
   ...kneelingDemos(),
+  ...kneelingMoreDemos(),
   ...holdsDemos(CORE_DEMOS, { both }, { ...CORE_MORE, ...CORE_REST, ...CORE_LAST, ...SQUATS_MORE }),
 });
 
