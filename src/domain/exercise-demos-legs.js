@@ -61,16 +61,17 @@ const PEND = slope({ ankle: [0.2, 0.27, 0], top: [0.09, 0.95, -0.5], bottom: [0.
 const HACK = slope({ ankle: [0.2, 0.27, 0], top: [0.09, 0.93, -0.55], bottom: [0.09, 0.64, -0.29], plateTilt: 35 });
 
 // The leg extension machine, made from photos of the real one: a padded back and seat with thickness on a frame with feet,
-// a housed weight stack behind, a lever with a hub at each knee and a thick shin roller. The lever pivot is [y, z] = [0.53, 0.47].
-const LEVER = { on: "lever", by: "foot", pivot: [0.53, 0.47] };
+// a housed weight stack behind, a lever with a hub at each knee and a thick shin roller. The lever pivot is [y, z] = [0.61, 0.47], at the knee: the
+// seat slopes up to it under the thighs, which stay on it through the whole rep.
+const LEVER = { on: "lever", by: "foot", pivot: [0.61, 0.47] };
 const LEG_EXTENSION_MACHINE = [
-  ...leaningPad({ sections: [[0.48, -0.46, -0.04], [0.42, -0.05, 0.2], [0.34, 0.19, 0.46]], face: [0, 0.98, -0.12], pitch: 78, role: "back" }),
-  { shape: "box", size: [0.44, 0.13, 0.66], at: [0, 0.4, 0.13], pitch: -5, round: 0.055, colour: "cushion", role: "seat" },
+  ...leaningPad({ sections: [[0.48, -0.46, -0.04], [0.42, -0.05, 0.2], [0.34, 0.19, 0.46]], face: [0, 0.98, -0.2], pitch: 78, role: "back" }),
+  { shape: "box", size: [0.44, 0.13, 0.52], at: [0, 0.405, 0.06], pitch: -7, round: 0.055, colour: "cushion", role: "seat" },
   ...footFrame({ back: -0.45, front: 0.22, across: 0.7, colour: "alloy" }),
   // The frame sits behind the roller, which is out in front of it: on the stack side (x < 0) a thick upright rises from the
   // feet to the pivot hub, carrying the lever. On the near side the leg only holds up the seat.
-  { shape: "tube", radius: 0.055, ends: [[-0.33, 0.07, 0.22], [-0.33, 0.53, 0.46]], colour: "alloy" },
-  { shape: "tube", radius: 0.045, ends: [[-0.33, 0.53, 0.46], [-0.3, 0.33, -0.12]], colour: "alloy" },
+  { shape: "tube", radius: 0.055, ends: [[-0.33, 0.07, 0.22], [-0.33, 0.61, 0.46]], colour: "alloy" },
+  { shape: "tube", radius: 0.045, ends: [[-0.33, 0.61, 0.46], [-0.3, 0.33, -0.12]], colour: "alloy" },
   { shape: "tube", radius: 0.045, ends: [[0.3, 0.36, 0.34], [0.3, 0.33, -0.12]], colour: "alloy" },
   { shape: "tube", radius: 0.05, ends: [[0.33, 0.07, 0.22], [0.3, 0.36, 0.34]], colour: "alloy" },
   ...pair({ shape: "tube", radius: 0.045, ends: [[0.3, 0.33, -0.12], [0.3, 0.07, -0.42]], colour: "alloy" }),
@@ -82,12 +83,12 @@ const LEG_EXTENSION_MACHINE = [
   ...pair({ shape: "tube", radius: 0.022, ends: [[0.17, 0.5, -0.36], [0.3, 0.33, -0.12]], colour: "alloy" }),
   // the lever: one big round hub at the knee on the stack side, one solid wide arm down to the roller, which reaches out
   // across both shins and ends in a free capped end on the near side; a bracket joins the hub to the weight stack
-  { shape: "tube", radius: 0.09, length: 0.07, at: [-0.34, 0.53, 0.47], colour: "shell" },
-  { shape: "tube", radius: 0.06, length: 0.04, at: [-0.37, 0.53, 0.47], colour: "dark" },
-  { shape: "box", size: [0.07, 0.42, 0.075], at: [-0.225, 0.345, 0.485], pitch: 5, round: 0.025, colour: "shell", ...LEVER },
-  { shape: "box", size: [0.07, 0.11, 0.11], at: [-0.225, 0.17, 0.5], round: 0.03, colour: "shell", ...LEVER },
-  ...roller({ length: 0.4, radius: 0.062, at: [0, 0.16, 0.5], lever: LEVER }),
-  { shape: "tube", radius: 0.045, ends: [[-0.33, 0.53, 0.46], [-0.5, 0.6, 0.3]], colour: "shell", role: "stack" },
+  { shape: "tube", radius: 0.09, length: 0.07, at: [-0.34, 0.61, 0.47], colour: "shell" },
+  { shape: "tube", radius: 0.06, length: 0.04, at: [-0.37, 0.61, 0.47], colour: "dark" },
+  { shape: "box", size: [0.07, 0.42, 0.075], at: [-0.225, 0.425, 0.485], pitch: 5, round: 0.025, colour: "shell", ...LEVER },
+  { shape: "box", size: [0.07, 0.11, 0.11], at: [-0.225, 0.25, 0.5], round: 0.03, colour: "shell", ...LEVER },
+  ...roller({ length: 0.4, radius: 0.062, at: [0, 0.24, 0.5], lever: LEVER }),
+  { shape: "tube", radius: 0.045, ends: [[-0.33, 0.61, 0.46], [-0.5, 0.66, 0.3]], colour: "shell", role: "stack" },
   ...weightStack({ at: [-0.64, 0.02] }),
 ];
 
@@ -403,10 +404,10 @@ export const LEG_DEMOS = {
     rest: {
       pelvis: { at: [0, 0.57, 0.0], pitch: -12 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
       hand: { at: [0.3, 0.62, 0.0], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.5, -1, -0.3],
-      foot: { at: [0.12, 0.095, 0.41], turn: 8, pitch: -20 }, knee: [0.1, 0.3, 1],
+      foot: { at: [0.12, 0.175, 0.41], turn: 8, pitch: -20 }, knee: [0.1, 0.3, 1],
     },
-    far: { foot: { at: [0.12, 0.52, 0.88], turn: 8, pitch: -20 } },
-    arc: { foot: [0.12, 0.53, 0.47] },
+    far: { foot: { at: [0.12, 0.55, 0.91], turn: 8, pitch: -20 }, knee: [0.1, 0.3, 1] },
+    arc: { foot: [0.12, 0.61, 0.47] },
     lowers: false,
     stance: "seated",
     effort: { neck: 0, head: 0 },
