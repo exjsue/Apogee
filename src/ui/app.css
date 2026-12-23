@@ -1242,6 +1242,9 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 [data-at=""] > .knob { opacity: 0; }
 [data-at="1"] > .knob { transform: translateX(100%); }
 [data-at="2"] > .knob { transform: translateX(200%); }
+[data-at="3"] > .knob { transform: translateX(300%); }
+[data-at="4"] > .knob { transform: translateX(400%); }
+.segments[data-knob="streak"] { --places: 5; max-width: 260px; } /* the streak goal, 2 to 6 */
 .segments button { min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 9px; background: none; color: var(--muted); font-size: 0.9375rem; font-weight: 600; }
 .segments button[aria-pressed="true"] { color: var(--knob-text); }
 
@@ -2007,6 +2010,9 @@ html { overscroll-behavior-y: contain; } /* the Body tab: none, above */
 section.card:is([data-region="templates"], .was-templates) { margin-top: 28px; padding: 0; border: 0; background: none; }
 /* This month on the New tab: seven columns from Sunday; a day with a workout is a disc with a dumbbell under its number. */
 .month { margin-top: 28px; }
+.streak { margin-bottom: 20px; }
+.streak p { margin: 0; }
+.streak-count { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .month-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 6px; justify-items: center; margin-top: 12px; }
 .month-day { display: flex; flex-direction: column; align-items: center; justify-content: center; width: min(44px, 100% - 4px); aspect-ratio: 1; border: 1px solid transparent; border-radius: 50%; color: var(--text-secondary); font-size: 1rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .month-day.is-future { color: var(--muted); }

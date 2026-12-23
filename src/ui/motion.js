@@ -437,9 +437,9 @@ export function fadeAway(body, { part, rect, path }, css = "ghost") {
   for (const [name, css] of path.reverse()) picture = h(name, { class: `${css} ghost-path` }, picture);
   const inSheet = path.some(([, css]) => css.split(" ").includes("sheet"));
   const ghost = h("div", { class: `${css}${inSheet ? " ghost-over" : ""}`, "aria-hidden": "true" }, picture);
+  part.classList.add("is-ghost"); // before it is in the page: a tall part in the flow, even for a moment, moves the scroll
   body.append(ghost);
   layOver(ghost);
-  part.classList.add("is-ghost");
   hold(part, { top: `${rect.top}px`, left: `${rect.left}px`, width: `${rect.width}px`, height: `${rect.height}px` });
   // The menu goes back into its dots. It stays solid until it is well on its way: fading from the first frame on the sheet's
   // curve, it was all but gone after four frames, and looked as if it closed at once.

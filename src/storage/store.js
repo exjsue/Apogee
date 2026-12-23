@@ -33,6 +33,7 @@ import {
   createTemplate,
 } from "../domain/model.js";
 import { normalizeTargets, withTarget } from "../domain/body-status.js";
+import { normalizeGoalSteps, withStreakGoal } from "../domain/streak.js";
 import { WORKOUT_META_KEYS, SESSION_CONFLICT, WORKOUT_CHANGED, CATALOG_VERSION_META_KEY, CONTINUED_WORKOUT_KEY, UPDATE_STEPS, SETTINGS_META_KEYS, DEFAULT_PREFERRED_UNIT } from "./schema.js";
 import { normalizePlan, emptyPlan } from "../domain/workout-plan.js";
 import { requireFreeName } from "../domain/exercise-names.js";
@@ -42,6 +43,7 @@ const SCHEMA_KEY = "schemaVersion";
 const PREFERRED_UNIT_KEY = SETTINGS_META_KEYS.unit;
 // The user's weekly set targets (src/domain/body-status.js).
 const MUSCLE_TARGETS_KEY = SETTINGS_META_KEYS.targets;
+const STREAK_GOAL_KEY = SETTINGS_META_KEYS.streak;
 const SEED_VERSION_KEY = "seedVersion";
 const PERSIST_STATUS_KEY = "persistStatus";
 // The unchecked sets of the session and the one running rest timer live in meta
@@ -595,6 +597,18 @@ export function createStore(adapter) {
     });
   }
 
+  // The streak goal as steps over the weeks (src/domain/streak.js); the default when none or unreadable.
+  const getStreakGoal = async () => normalizeGoalSteps(await readSetting(STREAK_GOAL_KEY));
+
+  // Chooses the days a week the streak needs, from `now`. Resolves the steps. One transaction, as for the targets.
+  async function setStreakGoal(days, now) {
+    return adapter.transaction(["meta"], "readwrite", async (tx) => {
+      const next = withStreakGoal(normalizeGoalSteps((await tx.get("meta", STREAK_GOAL_KEY))?.value), days, now);
+      await tx.put("meta", { key: STREAK_GOAL_KEY, value: next });
+      return next;
+    });
+  }
+
   // The unfinished workout the user chose to Continue, or null.
   async function getContinuedWorkoutId() {
     const stored = await readSetting(CONTINUED_WORKOUT_KEY);
@@ -684,6 +698,8 @@ export function createStore(adapter) {
     setPreferredUnit,
     getMuscleTargets,
     setMuscleTarget,
+    getStreakGoal,
+    setStreakGoal,
     getContinuedWorkoutId,
     setContinuedWorkoutId,
   };

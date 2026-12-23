@@ -640,15 +640,27 @@ function templatesSection(ctx, templates) {
   );
 }
 
+// The weekly streak above the month (src/domain/streak.js): the run of weeks, then how far this week is and, when an
+// earlier run was longer, that one.
+function streakLines({ current, best, done, goal }) {
+  return h(
+    "div",
+    { class: "streak", "data-region": "streak" },
+    h("p", { class: "streak-count", "data-region": "streak-count" }, current === 0 ? "No streak yet" : `${current}-week streak`),
+    h("p", { class: "muted", "data-region": "streak-week" }, `${done} of ${goal} days this week${best > current ? ` · best ${formatCount(best, "week")}` : ""}`),
+  );
+}
+
 // This month at a glance: the days with a finished workout have a dumbbell under their number. Nothing in it can be
 // tapped. A screen reader gets one sentence instead of 31 numbers.
-function monthSection({ blanks, days, date }) {
+function monthSection({ blanks, days, date, streak }) {
   const { month } = formatDateParts(date);
   const trained = days.filter((day) => day.trained).map((day) => day.day);
   const cell = ({ day, trained: done, when }) => h("div", { class: `month-day is-${when}${done ? " is-trained" : ""}` }, String(day), done ? svgIcon("dumbbell", { size: 16 }) : null);
   return h(
     "section",
     { class: "month", "aria-label": "This month", "data-region": "month", "data-flow": "month" },
+    streakLines(streak),
     h("h2", {}, month),
     h("p", { class: "visually-hidden", "data-region": "month-text" }, trained.length === 0 ? "No workouts yet this month." : `Workouts on ${formatCount(trained.length, "day")}: ${trained.join(", ")}.`),
     h("div", { class: "month-days", "aria-hidden": "true" }, Array.from({ length: blanks }, () => h("span")), days.map(cell)),
