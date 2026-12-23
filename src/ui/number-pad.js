@@ -212,7 +212,8 @@ function showRow({ again = false } = {}) {
   const win = pad.root.ownerDocument.defaultView;
   const { top, bottom } = row.getBoundingClientRect();
   const low = win.innerHeight - pad.element.offsetHeight - 12;
-  const high = (pad.root.querySelector(".workout-bar")?.getBoundingClientRect().bottom ?? 0) + 8;
+  const head = row.closest(".superset")?.querySelector(".superset-head").offsetHeight ?? 0; // it sticks under the title bar
+  const high = (pad.root.querySelector(".workout-bar")?.getBoundingClientRect().bottom ?? 0) + head + 8;
   const by = bottom > low ? bottom - low : top < high ? top - high : 0;
   if (by !== 0) win.scrollBy({ top: by, behavior: isStill(pad.element) ? "auto" : "smooth" });
   const { element } = pad;

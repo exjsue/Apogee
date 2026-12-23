@@ -459,7 +459,9 @@ export function createTemplate(input) {
     seen.add(exerciseId);
     const setCount = requireInteger(item.setCount, `${where}.setCount`, 1);
     if (setCount > TEMPLATE_MAX_SETS) fail(`${where}.setCount must be at most ${TEMPLATE_MAX_SETS}`);
-    return { exerciseId, setCount };
+    // Neighbours with the same group are a superset (superset.js). Absent when it is in none, never null.
+    if (item.supersetGroup === undefined) return { exerciseId, setCount };
+    return { exerciseId, setCount, supersetGroup: requireNonEmptyString(item.supersetGroup, `${where}.supersetGroup`) };
   });
   return { id: resolveId(id), name: requireName(name, "name"), exercises: items };
 }

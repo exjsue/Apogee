@@ -10,6 +10,7 @@ import { loggerRules } from "../logger-rules.js";
 import { sessionRules } from "../session-rules.js";
 import { reorderRules } from "../reorder-rules.js";
 import { undoRules } from "../undo-rules.js";
+import { supersetRules } from "../superset-rules.js";
 import { templateRules } from "../template-rules.js";
 import { editRules } from "../edit-rules.js";
 import { customExerciseRules } from "../custom-exercise-rules.js";
@@ -390,7 +391,7 @@ async function runAll() {
   }
 
   const rules = [
-    ...storeRules, ...backupRules, ...templateRules, ...editRules, ...customExerciseRules, ...domainRules, ...storeExtraRules, ...loggerRules, ...sessionRules, ...reorderRules, ...undoRules, ...browserOnlyRules, ...upgradeRules, ...uiRules,
+    ...storeRules, ...backupRules, ...templateRules, ...editRules, ...customExerciseRules, ...domainRules, ...storeExtraRules, ...loggerRules, ...sessionRules, ...reorderRules, ...undoRules, ...supersetRules, ...browserOnlyRules, ...upgradeRules, ...uiRules,
     ...[...catalogRules, ...catalogWiringRules, ...catalogBrowserRules].map((rule) => ({ ...rule, ownDatabase: true })),
   ];
   notes.length = 0;

@@ -6,10 +6,14 @@
 // a real set with the same id; unchecking deletes that set and makes the row
 // again.
 //
-// plan = { exercises: [exerciseId, ...], rows: [row, ...], rev, name?, note?, notes? }
+// plan = { exercises: [exerciseId, ...], rows: [row, ...], rev, name?, note?, notes?, supersets? }
 //   note       optional: the note of a workout not yet started; moved and kept exactly as name is.
 //   notes      optional: { exerciseId: text }, the notes of exercises in the plan that have no checked set (no
 //              entry to hold them). checkSet moves one onto the entry; unchecking the last set brings it back.
+//   supersets  optional: { exerciseId: group id }, the superset (superset.js) of exercises in the plan that have no
+//              checked set. It moves to the entry (supersetGroup) and back exactly as notes does.
+//   supersetRests  optional: { group id: seconds }, the rest after a round where it was chosen; otherwise it is the
+//              longest usual rest among the superset's exercises.
 //   name       optional: the name of a workout not yet started (checkSet moves it onto the workout). Kept
 //              only while the plan has exercises; absent when unset, never null or "".
 //   exercises  the exercises of the session, in the order shown
@@ -25,7 +29,8 @@
 // blank: shown in the field, never stored (see ghostFor). Checking takes it.
 
 import { WEIGHT_UNITS, RIR_MAX, convertWeight, workoutNameFromText, noteFromText } from "./model.js";
-import { DEFAULT_REST_SECONDS, setPhase, remainingSeconds, fractionRemaining } from "./rest-timer.js";
+import { supersetGroups } from "./superset.js";
+import { DEFAULT_REST_SECONDS, MAX_REST_SECONDS, setPhase, remainingSeconds, fractionRemaining } from "./rest-timer.js";
 
 const UNKNOWN_EXERCISE = "Unknown exercise";
 
@@ -37,16 +42,19 @@ export const bumpPlan = (plan) => ({ ...plan, rev: plan.rev + 1 });
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const isText = (value) => typeof value === "string" && value !== "";
 
-// `next` with `plan`'s pending name and notes, only while `next` has exercises, so none can outlive its plan.
-// An exercise's note goes with the exercise.
+// `next` with `plan`'s pending name, notes and supersets, only while `next` has exercises, so none can outlive its plan.
+// An exercise's note and superset go with the exercise.
 function keepName(plan, next) {
   if (next.exercises.length === 0) return next;
-  const notes = Object.fromEntries(Object.entries(plan.notes ?? {}).filter(([id]) => next.exercises.includes(id)));
+  const kept = (byId = {}) => Object.fromEntries(Object.entries(byId).filter(([id]) => next.exercises.includes(id)));
+  const [notes, supersets] = [kept(plan.notes), kept(plan.supersets)];
   return {
     ...next,
     ...(plan.name === undefined ? {} : { name: plan.name }),
     ...(plan.note === undefined ? {} : { note: plan.note }),
     ...(Object.keys(notes).length === 0 ? {} : { notes }),
+    ...(Object.keys(supersets).length === 0 ? {} : { supersets }),
+    ...(plan.supersetRests === undefined ? {} : { supersetRests: plan.supersetRests }),
   };
 }
 export const withoutName = ({ name, ...plan }) => plan;
@@ -68,6 +76,14 @@ export function setPlanExerciseNote(plan, exerciseId, text) {
   const { [exerciseId]: _, ...notes } = old ?? {};
   if (text !== "") notes[exerciseId] = text;
   return Object.keys(notes).length === 0 ? rest : { ...rest, notes };
+}
+
+// The pending superset of one exercise; null removes it.
+export function setPlanSuperset(plan, exerciseId, group) {
+  const { supersets: old, ...rest } = plan;
+  const { [exerciseId]: _, ...supersets } = old ?? {};
+  if (group !== null) supersets[exerciseId] = group;
+  return Object.keys(supersets).length === 0 ? rest : { ...rest, supersets };
 }
 
 // A damaged stored name is dropped by the requireName rule, never thrown on.
@@ -113,7 +129,11 @@ export function normalizePlan(value) {
   const notes = isObject(value.notes)
     ? Object.fromEntries(Object.entries(value.notes).map(([id, text]) => [id, cleanNote(text)]).filter(([, text]) => text !== undefined))
     : {};
-  return keepName({ name: cleanName(value.name), note: cleanNote(value.note), notes }, { exercises, rows, rev });
+  const supersets = isObject(value.supersets) ? Object.fromEntries(Object.entries(value.supersets).filter(([, group]) => isText(group))) : {};
+  const rests = isObject(value.supersetRests)
+    ? Object.entries(value.supersetRests).filter(([, seconds]) => Number.isInteger(seconds) && seconds >= 0 && seconds <= MAX_REST_SECONDS) : [];
+  const supersetRests = rests.length === 0 ? undefined : Object.fromEntries(rests);
+  return keepName({ name: cleanName(value.name), note: cleanNote(value.note), notes, supersets, supersetRests }, { exercises, rows, rev });
 }
 
 export function addRow(plan, row) {
@@ -288,6 +308,12 @@ export function displayedExerciseIds(entries, plan) {
   return [...loggedFirst.filter((id) => !plan.exercises.includes(id)), ...plan.exercises];
 }
 
+// Map exerciseId -> group id, for the exercises of `ids` (as shown) that are in a superset.
+export function supersetsShown(ids, entries, plan) {
+  const ofEntry = new Map(entries.map((entry) => [entry.exerciseId, entry.supersetGroup]));
+  return supersetGroups(ids, (id) => (ofEntry.has(id) ? ofEntry.get(id) : plan.supersets?.[id]));
+}
+
 // The entries with their order set to their exercise's place in `ids` (displayedExerciseIds, or the list after
 // a move), counted from 0 over the exercises that have an entry. ONLY `order` changes: every other field of
 // every entry, and the entries themselves, stay exactly as they are. Callers pass the entries of the CURRENT
@@ -332,14 +358,19 @@ export function applyRowOrders(plan, orders) {
 // the fraction of the pie. Warm-up rows have no timer line (hasTimer false).
 //   defaults  exerciseId -> that exercise's defaultRestSeconds (null or missing = 3:00)
 //   lastBest  exerciseId -> the heaviest set of its last session (heaviestSet), for the first row's ghost
-// Every row has a ghost (see ghostFor): null for logged rows.
+// Every row has a ghost (see ghostFor): null for logged rows. A block in a superset has superset, its group id, and
+// roundRest, the seconds of rest after a round.
 export function buildExerciseBlocks({ entries, sets, plan, names, timer, nowMs, defaults = new Map(), lastBest = new Map() }) {
   const entryOf = new Map(entries.map((entry) => [entry.exerciseId, entry]));
   const ids = displayedExerciseIds(entries, plan);
+  const supersets = supersetsShown(ids, entries, plan);
+  const usualRest = (id) => defaults.get(id) ?? DEFAULT_REST_SECONDS;
+  const roundRest = (group) => plan.supersetRests?.[group] ?? Math.max(...ids.filter((id) => supersets.get(id) === group).map(usualRest));
 
   return ids.map((exerciseId) => {
     const entry = entryOf.get(exerciseId) ?? null;
-    const fallback = defaults.get(exerciseId) ?? DEFAULT_REST_SECONDS;
+    const fallback = usualRest(exerciseId);
+    const group = supersets.get(exerciseId);
     const logged = entry === null ? [] : sets.filter((set) => set.entryId === entry.id).map((set) => loggedRow(set, fallback));
     const planned = plan.rows.filter((row) => row.exerciseId === exerciseId).map((row) => plannedRow(row, fallback));
     const ordered = [...logged, ...planned]
@@ -365,6 +396,7 @@ export function buildExerciseBlocks({ entries, sets, plan, names, timer, nowMs, 
     const note = (entry === null ? plan.notes?.[exerciseId] : entry.notes) || undefined;
     return {
       ...(note === undefined ? {} : { note }),
+      ...(group === undefined ? {} : { superset: group, roundRest: roundRest(group) }),
       exerciseId,
       exerciseName: names.get(exerciseId) ?? UNKNOWN_EXERCISE,
       entryId: entry === null ? null : entry.id,

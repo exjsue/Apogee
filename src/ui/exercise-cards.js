@@ -6,13 +6,14 @@
 import { h, button, exerciseHeading } from "./dom.js";
 import { noteField } from "./note-field.js";
 import { svgIcon } from "./svg-icon.js";
-import { pulse, flowing } from "./motion.js";
+import { pulse, flowing, play, isStill, MS, OUT, SHEET } from "./motion.js";
 import { openPad, syncPad, closePad, isLong } from "./number-pad.js";
 import { swipeRows, slideOff } from "./swipe-row.js";
 import { showToast } from "./toast.js";
-import { openExerciseMenu, openRir, openRunningRest } from "./workout-sheets.js";
+import { openExerciseMenu, openSupersetMenu, openRir, openRunningRest } from "./workout-sheets.js";
+import { supersetUnits, roundOf, roundWith, leavesRoundOpen, nextInSuperset } from "../domain/superset.js";
 import {
-  formatSetWeightParts, formatWeight, parseDecimal, formatSetDuration, isTimedSet, formatEffort, formatDateTime, RIR_CHOICES,
+  formatCount, formatSetWeightParts, formatWeight, parseDecimal, formatSetDuration, isTimedSet, formatEffort, formatDateTime, RIR_CHOICES,
 } from "../domain/format.js";
 import { formatRest, isRunning, remainingSeconds, fractionRemaining } from "../domain/rest-timer.js";
 
@@ -33,18 +34,35 @@ export async function perform(ctx, action) {
 
 // ---- the active set: the next one to do, drawn brighter than the ones after it ----
 
+// The exercises as they are done: a superset, or one by itself.
+const unitsOf = (blocks) => supersetUnits(blocks, (block) => block.superset);
+
 // Which unchecked row it is: the one the person last typed in, while it is still unchecked; else the next
-// unchecked set of the exercise logged last; else the first unchecked set on the screen. null when nothing is unchecked.
+// unchecked set of the exercise logged last (in a superset, of its round); else the first unchecked set on the screen.
+// null when nothing is unchecked.
 function activeSetId(ctx, blocks, lastExerciseId) {
-  const planned = blocks.flatMap((block) => block.rows.filter((row) => row.kind !== "logged").map((row) => ({ id: row.id, exerciseId: block.exerciseId })));
+  const planned = blocks.flatMap((block) => block.rows.filter((row) => row.kind !== "logged"));
   const typedIn = planned.find((row) => row.id === ctx.state.log.activeSetId);
-  return (typedIn ?? planned.find((row) => row.exerciseId === lastExerciseId) ?? planned[0])?.id ?? null;
+  if (typedIn !== undefined) return typedIn.id;
+  const next = (unit) => (unit.length > 1 ? nextInSuperset(unit) : unit[0].rows.find((row) => row.kind !== "logged"))?.id ?? null;
+  const units = unitsOf(blocks);
+  const last = units.find((unit) => unit.some((block) => block.exerciseId === lastExerciseId));
+  return (last === undefined ? null : next(last)) ?? units.map(next).find((id) => id !== null) ?? null;
 }
+
+// The soft light on a superset's next set. It is one part of the page wherever it is, so it glides from set to set (motion.js).
+const supersetLight = () => h("span", { class: "superset-light", "data-flow": "superset-light", "aria-hidden": "true" });
 
 // Typing in another unchecked row makes it the active one, in place.
 function makeActive(item) {
-  for (const other of item.closest(".entries").querySelectorAll("li.set-row[data-active]")) if (other !== item) delete other.dataset.active;
-  item.dataset.active = "true";
+  if (item.dataset.active !== undefined) return;
+  flowing(item, () => {
+    const list = item.closest(".entries");
+    for (const other of list.querySelectorAll("li.set-row[data-active]")) delete other.dataset.active;
+    list.querySelector(".superset-light")?.remove();
+    item.dataset.active = "true";
+    if (item.closest(".superset") !== null) item.append(supersetLight());
+  });
 }
 
 // ---- deleting, always with Undo ----
@@ -176,8 +194,9 @@ function rirChip(ctx, row, exerciseName, arrived) {
 }
 
 // The rest that is running after a set: the time and a bar that empties. Tapped, it can be made longer, shorter or skipped.
-function restLine(ctx, row, { exerciseId, exerciseName }) {
+function restLine(ctx, row, { exerciseId, exerciseName, superset }) {
   if (row.phase !== "resting") return null;
+  if (superset !== undefined) return null; // it is in the superset's head
   return button([
     h("span", { class: "rest-time", "data-region": "rest-time" }, `Rest ${formatRest(row.seconds)}`),
     h("progress", { class: "rest-bar", max: "1", value: row.fraction, "aria-hidden": "true" }),
@@ -207,7 +226,10 @@ function setRow(ctx, act, row, block, active) {
     "aria-pressed": String(logged),
     "aria-label": `${logged ? "Uncheck" : "Check"} ${row.name.toLowerCase()} of ${exerciseName}`,
     "data-anim": toggled ? (logged ? "check" : "uncheck") : null,
-    onClick: () => perform(ctx, () => (logged ? logger.uncheckSet(row.id) : logger.checkSet(row.id, {}, { shownGhost: row.ghost }))),
+    onClick: () => {
+      if (!logged && block.superset !== undefined) ctx.state.log.activeSetId = null; // the round leads on from here, not a set typed in earlier
+      return perform(ctx, () => (logged ? logger.uncheckSet(row.id) : logger.checkSet(row.id, {}, { shownGhost: row.ghost })));
+    },
   });
   if (toggled && logged) ctx.afterAttach(() => pulse(toggle));
   const line = restLine(ctx, row, block);
@@ -237,7 +259,64 @@ function setRow(ctx, act, row, block, active) {
       ),
     ),
     line,
+    active && block.superset !== undefined ? supersetLight() : null,
   );
+}
+
+// ---- a superset: its exercises in one card, under a head with the round and the rest ----
+
+// The head keeps its height and stays in sight, so nothing under it moves when a rest starts or ends.
+function supersetHead(ctx, unit, blocks) {
+  const { superset } = unit[0];
+  const { index, total } = roundOf(unit);
+  const text = total === 0 ? "No sets yet" : index < total ? `Round ${index + 1} of ${total}` : `${formatCount(total, "round")} done`;
+  const round = h("span", { class: "superset-round", "data-region": "superset-round" }, text);
+  const resting = unit.flatMap((block) => block.rows).find((row) => row.phase === "resting");
+  const rest = resting === undefined ? null : button([
+    h("span", { class: "rest-time", "data-region": "rest-time" }, `Rest ${formatRest(resting.seconds)}`),
+    h("progress", { class: "rest-bar", max: "1", value: resting.fraction, "aria-hidden": "true" }),
+  ], {
+    class: "superset-rest", "data-action": "edit-rest", "data-enter": `rest:${resting.id}`, "data-timer-for": resting.id, "data-set-id": resting.id,
+    "aria-label": "Rest after this round. Tap to change.",
+    onClick: (event) => openRunningRest(ctx, rootOf(event.currentTarget), resting),
+  });
+  // The new count rolls in.
+  const rounds = (ctx.state.log.seenRounds ??= new Map());
+  const was = ctx.state.log.seen === null ? undefined : rounds.get(superset);
+  rounds.set(superset, text);
+  if (was !== undefined && was !== text) ctx.afterAttach(() => play(round, { opacity: [0, 1], transform: ["translateY(9px)", "none"] }, MS.flow, SHEET));
+  return h("div", { class: "superset-head", "data-enter": `superset:${superset}` },
+    svgIcon("link", { size: 22 }),
+    h("div", { class: "superset-title" }, h("h3", {}, "Superset"), round),
+    rest,
+    button(svgIcon("dots", { size: 24, class: "icon--bold" }), {
+      class: "menu-button", "data-action": "superset-menu", "data-superset": superset, "aria-label": "Superset options", "aria-haspopup": "dialog",
+      onClick: (event) => openSupersetMenu(ctx, rootOf(event.currentTarget), superset, blocks),
+    }));
+}
+
+// What a check does to the rest of its superset: the round's other checks answer one after another when it finishes the
+// round, and the next set comes into sight between the head and the tabs.
+function answerCheck(element, unit, row) {
+  const win = element.ownerDocument.defaultView;
+  const itemOf = (id) => element.querySelector(`li.set-row[data-set-id="${CSS.escape(id)}"]`);
+  if (!leavesRoundOpen(unit, row.id)) {
+    roundWith(unit, row.id).filter((other) => other.id !== row.id).forEach((other, i) => win.setTimeout(() => {
+      const toggle = itemOf(other.id)?.querySelector(".check-toggle");
+      if (!toggle?.isConnected) return;
+      pulse(toggle);
+      play(toggle, { transform: ["none", "scale(1.12)", "none"] }, 260, OUT);
+    }, 60 + i * 60));
+  }
+  const next = itemOf(nextInSuperset(unit)?.id ?? "");
+  if (next === null) return;
+  const root = rootOf(element);
+  const { top, bottom } = next.getBoundingClientRect();
+  const head = next.closest(".superset").querySelector(".superset-head").offsetHeight;
+  const high = root.querySelector(".workout-bar").getBoundingClientRect().bottom + head + 60; // and its exercise's name
+  const low = win.innerHeight - (root.querySelector(".tabs")?.offsetHeight ?? 0) - 24;
+  const by = top < high ? top - high : bottom > low ? bottom - low : 0;
+  if (by !== 0) win.scrollBy({ top: by, behavior: isStill(element) ? "auto" : "smooth" });
 }
 
 // ---- the cards ----
@@ -261,7 +340,7 @@ function cardHead(ctx, block, blocks) {
   );
 }
 
-// One card per exercise.
+// One card per exercise, or per superset.
 export function exerciseBlocks(ctx, drawn, lastExerciseId = null) {
   const active = activeSetId(ctx, drawn, lastExerciseId);
   const blocks = drawn.map((block) => ({ ...block, rows: block.rows.map((row) => described(ctx, row)) }));
@@ -271,29 +350,49 @@ export function exerciseBlocks(ctx, drawn, lastExerciseId = null) {
     toggleWarmup: (row) => perform(ctx, () => ctx.services.logger.setWarmup(row.id, !row.isWarmup)),
     remove: (row) => removeSet(ctx, itemOf(row.id), row),
   };
+  const card = (block) => h(
+    "div",
+    { class: "entry", "data-flow": `entry:${block.exerciseId}`, "data-exercise-id": block.exerciseId },
+    cardHead(ctx, block, blocks),
+    noteField(ctx, block.note ?? "", (text) => ctx.services.logger.setExerciseNote(block.exerciseId, text), {
+      hidden: block.note === undefined, "data-field": "exercise-note", "data-exercise-id": block.exerciseId,
+      "aria-label": `Note on ${block.exerciseName}`, placeholder: "Note",
+    }),
+    block.lastNote === undefined ? null
+      : h("p", { class: "muted last-note", "data-region": "last-note" }, `Last note, ${formatDateTime(block.lastNote.at)}: ${block.lastNote.text}`),
+    h("ol", { class: "sets" }, block.rows.map((row) => setRow(ctx, act, row, block, row.id === active))),
+    block.superset !== undefined ? null : button("Add set", {
+      class: "add-set",
+      "data-action": "add-set",
+      "data-flow": `add:${block.exerciseId}`,
+      "data-exercise-id": block.exerciseId,
+      onClick: () => perform(ctx, () => ctx.services.logger.addSet(block.exerciseId)),
+    }),
+  );
+  const supersetCard = (unit) => h(
+    "div",
+    { class: "superset", role: "group", "aria-label": `Superset of ${unit.map((block) => block.exerciseName).join(" and ")}`, "data-superset": unit[0].superset, "data-flow": `superset:${unit[0].superset}` },
+    supersetHead(ctx, unit, blocks),
+    unit.map(card),
+    button("Add round", {
+      class: "add-set",
+      "data-action": "add-round",
+      "data-flow": `add-round:${unit[0].superset}`,
+      "data-superset": unit[0].superset,
+      onClick: () => perform(ctx, () => ctx.services.logger.addRound(unit[0].superset)),
+    }),
+  );
+  const units = unitsOf(blocks);
   const element = h(
     "div",
     { class: "entries", "data-region": "exercise-blocks" },
-    blocks.map((block) => h(
-      "div",
-      { class: "entry", "data-flow": `entry:${block.exerciseId}`, "data-exercise-id": block.exerciseId },
-      cardHead(ctx, block, blocks),
-      noteField(ctx, block.note ?? "", (text) => ctx.services.logger.setExerciseNote(block.exerciseId, text), {
-        hidden: block.note === undefined, "data-field": "exercise-note", "data-exercise-id": block.exerciseId,
-        "aria-label": `Note on ${block.exerciseName}`, placeholder: "Note",
-      }),
-      block.lastNote === undefined ? null
-        : h("p", { class: "muted last-note", "data-region": "last-note" }, `Last note, ${formatDateTime(block.lastNote.at)}: ${block.lastNote.text}`),
-      h("ol", { class: "sets" }, block.rows.map((row) => setRow(ctx, act, row, block, row.id === active))),
-      button("Add set", {
-        class: "add-set",
-        "data-action": "add-set",
-        "data-flow": `add:${block.exerciseId}`,
-        "data-exercise-id": block.exerciseId,
-        onClick: () => perform(ctx, () => ctx.services.logger.addSet(block.exerciseId)),
-      }),
-    )),
+    units.map((unit) => (unit.length > 1 ? supersetCard(unit) : card(unit[0]))),
   );
+  const { seen } = ctx.state.log;
+  for (const unit of units) {
+    const checked = unit.length < 2 ? undefined : unit.flatMap((block) => block.rows).find((row) => row.kind === "logged" && seen?.has(row.id) && seen.get(row.id).kind !== "logged");
+    if (checked !== undefined) ctx.afterAttach(() => answerCheck(element, unit, checked));
+  }
   ctx.afterAttach(() => {
     syncPad(ctx, rows, act); // the pad stays over a drawing
     swipeRows(element, { onStart: () => closePad(), onDelete: (item) => removeSet(ctx, item, rows.get(item.dataset.setId)) });
@@ -309,12 +408,12 @@ export function stopTicker(ctx) {
   if (typeof ctx.state.log.stopTicker === "function") ctx.state.log.stopTicker();
 }
 
-// A timer that ran out: its line leaves the set, in place and without touching any other element, so a field being typed
+// A timer that ran out: its line leaves, in place and without touching any other element, so a field being typed
 // in keeps its text, cursor and focus. Returns false when there is no such row.
 function settleExpired(ctx, container, setId) {
   const row = [...container.querySelectorAll("li.set-row")].find((el) => el.dataset.setId === setId);
   if (row === undefined) return false;
-  const line = row.querySelector(".rest-line");
+  const line = [...container.querySelectorAll("[data-timer-for]")].find((el) => el.dataset.timerFor === setId) ?? null; // under the set, or in its superset's head
   if (line !== null) flowing(line, () => line.remove());
   row.dataset.phase = "done";
   const { seen } = ctx.state.log;

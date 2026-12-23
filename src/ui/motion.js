@@ -290,6 +290,7 @@ export function flow(host, before) {
     shift.set(part, carried);
     if (now.height === 0 || opened.some((fold) => fold.contains(part))) continue;
     if (was === undefined) {
+      if (part.matches(".superset")) continue; // exercises that were joined: they travel into it, it has no look of its own
       fresh.add(part);
       if (fresh.has(outer) || !seenIn(now, win) || part.closest(".sheet") !== null || part.matches(".set-row, .rest-line")) continue;
       if (!part.matches(".entry, .past-set")) {
@@ -360,7 +361,7 @@ export function flow(host, before) {
 // A set that was deleted, or a rest that is over, stays where it was in its card (app.css: .is-gone) while what is under it
 // comes up over it. False for anything else, and when its card is gone too.
 function coverIn(root, { part, rect }) {
-  if (!part.matches(".workout .set-row, .rest-line")) return false;
+  if (!part.matches(".workout .set-row, .rest-line")) return false; // a superset's rest is in its head: it only fades
   const id = part.dataset.exerciseId ?? part.closest(".entry")?.dataset.exerciseId;
   const card = id === undefined ? null : root.querySelector(`.entry[data-exercise-id="${CSS.escape(id)}"]`);
   if (card === null) return false;
