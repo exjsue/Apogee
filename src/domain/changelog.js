@@ -14,6 +14,13 @@ export const CHANGELOG = [
     ],
   },
   {
+    version: "0.108",
+    date: "2026-12-23",
+    lines: [
+      "Fixed: on some iPhones the very top of the Home Screen app, the name and the bell, looked blurred.",
+    ],
+  },
+  {
     version: "0.107",
     date: "2026-12-23",
     lines: [
