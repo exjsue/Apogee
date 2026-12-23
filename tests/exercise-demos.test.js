@@ -782,3 +782,57 @@ test("demos: in a cable row the trunk tips forward at the reach, comes upright b
     for (let i = 0; i <= 20; i++) for (const returns of [false, true]) assert.ok(lean(id, i / 20, returns) > -6, `${id}: leans back at ${i}/20`);
   }
 });
+
+// 0.104: in the demos the head lay back at the top of a hip thrust, and in a bridge the head and the arms sank into the floor.
+test("demos: in a hip thrust the back hinges on one spot and the chin stays tucked; in a glute bridge the head stays on the floor, and the feet are on their own sides", () => {
+  const thrusts = ["seed-hip-thrust", "apogee-smith-machine-hip-thrust", "apogee-machine-hip-thrust", "apogee-single-leg-hip-thrust", "apogee-b-stance-hip-thrust"];
+  const bridges = ["Barbell_Glute_Bridge", "Butt_Lift_Bridge", "Single_Leg_Glute_Bridge", "apogee-feet-elevated-glute-bridge", "apogee-kas-glute-bridge"];
+  for (const id of thrusts) {
+    const edge = DEMOS[id].equipment.filter(({ shape, on, at, size }) => shape === "box" && on === undefined && at[2] < -0.5 && at[1] + size[1] / 2 < 0.6).sort((a, b) => b.at[1] + b.size[1] / 2 - a.at[1] - a.size[1] / 2)[0];
+    const corner = [0, edge.at[1] + edge.size[1] / 2, edge.at[2] + edge.size[2] / 2], spots = [];
+    for (let i = 0; i <= 12; i++) {
+      const { bones } = solvePose(demoPose(DEMOS[id], i / 12)), { chest, head } = bones;
+      spots.push(rotate(conjugate(chest.turn), sub(corner, chest.to))[1]);
+      const face = rotate(head.turn, [0, 0, 1]); // where the face looks: the trunk alone, tipped back 90 degrees, would look at the ceiling
+      assert.ok(Math.atan2(face[1], face[2]) * 180 / Math.PI < 60, `${id}: the head lies back at ${i}/12`);
+    }
+    assert.ok(Math.max(...spots) - Math.min(...spots) < 0.07, `${id}: the back slides ${((Math.max(...spots) - Math.min(...spots)) * 90).toFixed(1)} cm along the bench`);
+  }
+  for (const id of bridges) for (let i = 0; i <= 24; i++) {
+    const { bones } = solvePose(demoPoseAt(DEMOS[id], demoSeconds(DEMOS[id]) * i / 24, 0));
+    const skull = add(bones.head.to, rotate(bones.head.turn, sub([0, 1.87, -0.111], bones.head.from)))[1];
+    assert.ok(Math.abs(skull) < 0.045, `${id}: the back of the head is ${(skull * 90).toFixed(1)} cm above the floor at ${i}/24`);
+  }
+  for (const id of [...thrusts, ...bridges]) {
+    const { bones } = solvePose(demoPose(DEMOS[id], 0));
+    assert.ok(bones["foot.l"].to[0] > 0.03 && bones["foot.r"].to[0] < -0.03, `${id}: a foot is on the wrong side`);
+  }
+});
+
+test("demos: in an overhead press the head is back before the bar passes it and through under it at the top; where the legs drive, they are straight before the arms are", () => {
+  const head = (id, seconds) => { const { bones } = solvePose(demoPoseAt(DEMOS[id], seconds, 0)); return bones.head.to[2] - bones.chest.to[2]; };
+  for (const id of ["seed-overhead-press", "Push_Press", "Power_Jerk"]) {
+    const demo = DEMOS[id], { out, back } = demo.time, way = Array.from({ length: 61 }, (_, i) => out * i / 60), total = out + 0.25 + back;
+    const bar = (t) => solvePose(demoPoseAt(demo, t, 0)).bones["hand.l"].to[1], brow = (t) => solvePose(demoPoseAt(demo, t, 0)).bones.head.to[1] + 0.1;
+    const passes = way.find((t) => bar(t) > brow(t)), returns = Array.from({ length: 61 }, (_, i) => out + 0.25 + back * i / 60).find((t) => bar(t) < brow(t));
+    assert.ok(head(id, passes) < head(id, out) - 0.015, `${id}: the head is not back when the bar passes it on the way up`);
+    assert.ok(head(id, returns) < head(id, out) - 0.015 && returns < total, `${id}: the head is not back when the bar passes it on the way down`);
+  }
+  const straight = (id, name, seconds) => { const { lines } = solvePose(demoPoseAt(DEMOS[id], seconds, 0)), arm = name === "arm"; return length(sub(...lines.l[arm ? 0 : 1])) / (arm ? LIMBS.arm + LIMBS.fore : LIMBS.thigh + LIMBS.shin); };
+  for (const id of ["Push_Press", "apogee-dumbbell-push-press", "Double_Kettlebell_Push_Press", "apogee-barbell-thruster"]) {
+    const { out } = DEMOS[id].time, times = Array.from({ length: 61 }, (_, i) => out * i / 60), low = times.reduce((a, b) => (straight(id, "leg", b) < straight(id, "leg", a) ? b : a));
+    const up = (name) => { const most = Math.max(...times.map((t) => straight(id, name, t))); return times.find((t) => t > low && straight(id, name, t) > 0.98 * most); };
+    assert.ok(up("leg") + 0.2 < up("arm"), `${id}: the legs are straight at ${up("leg")} s, the arms at ${up("arm")} s`);
+  }
+});
+
+test("demos: in a hanging leg raise the legs stay straight, and the body swings back so that its weight stays under the hands", () => {
+  const share = [["head", 0.07], ["chest", 0.22], ["spine", 0.12], ["pelvis", 0.11], ["thighSwing", 0.08], ["shin", 0.09], ["foot", 0.03], ["foreSwing", 0.04]]; // as for the pull-ups
+  for (const id of ["Hanging_Leg_Raise", "apogee-hanging-knee-raise", "Wind_Sprints"]) for (let i = 0; i <= 24; i++) {
+    const { bones, lines } = solvePose(demoPoseAt(DEMOS[id], demoSeconds(DEMOS[id]) * i / 24));
+    if (id === "Hanging_Leg_Raise") for (const side of ["l", "r"]) assert.ok(length(sub(...lines[side][1])) > 0.978 * (LIMBS.thigh + LIMBS.shin), `${id}: a knee bends at ${i}/24`);
+    let sum = 0, all = 0;
+    for (const [name, part] of share) for (const bone of bones[name] ? [name] : [`${name}.l`, `${name}.r`]) { sum += part * bones[bone].to[2]; all += part; }
+    assert.ok(Math.abs(sum / all - bones["hand.l"].to[2]) * 90 < 9, `${id}: the weight hangs ${((sum / all - bones["hand.l"].to[2]) * 90).toFixed(1)} cm off the hands at ${i}/24`);
+  }
+});

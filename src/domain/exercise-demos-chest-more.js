@@ -444,7 +444,7 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
     "Lower the dumbbells slowly until they are level with your chest and you feel a stretch across it. Keep your elbows at about 45 to 60 degrees from your body.",
     pressDb,
     "A low incline loads the upper chest more than a flat bench, with less strain on your shoulders than a steep one.") });
-  demos["apogee-high-incline-dumbbell-press"] = dbPress({ angle: 45, restY: 1.56, steps: dbSteps(
+  demos["apogee-high-incline-dumbbell-press"] = dbPress({ angle: 45, restY: 1.53, steps: dbSteps(
     "Set the bench to about 45 degrees. Lie back with your feet flat on the floor and hold the dumbbells over your shoulders.",
     "Lower the dumbbells slowly until they are level with the top of your chest, close to your collarbones. Keep your elbows at about 45 to 60 degrees from your body.",
     pressDb,

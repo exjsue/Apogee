@@ -71,6 +71,9 @@ import { raiseDemos } from "./exercise-demos-raises.js";
 import { flyDemos } from "./exercise-demos-flies.js";
 import { pullUpDemos } from "./exercise-demos-pullups.js";
 import { rowDemos } from "./exercise-demos-rows.js";
+import { hangDemos } from "./exercise-demos-hangs.js";
+import { pressDemos } from "./exercise-demos-presses.js";
+import { thrustDemos, bridgeDemos } from "./exercise-demos-thrusts.js";
 import { layered } from "./when-opened.js";
 import { pullDemos } from "./exercise-demos-pulls.js";
 import { shoulderMoreDemos } from "./exercise-demos-shoulders-more.js";
@@ -1238,9 +1241,10 @@ const DRIVE = [0.2, 0.6], LOWER = [0.35, 0.4];
 export function demoPhase(demo, seconds) {
   const { out, back } = demo.time;
   const t = ((seconds % demoSeconds(demo)) + demoSeconds(demo)) % demoSeconds(demo);
+  const stay = holdOf(demo);
+  if (demo.time.even) return t < out ? t / out : t < out + stay ? 1 : Math.max(0, 1 - (t - out - stay) / back); // the poses on the way do the speeding up and slowing down
   const [going, coming] = demo.alternates ? [LOWER, LOWER] : demo.lowers ? [LOWER, DRIVE] : [DRIVE, LOWER];
   if (t < out) return run(t / out, ...going);
-  const stay = holdOf(demo);
   if (t < out + stay) return 1;
   if (t < out + stay + back) return 1 - run((t - out - stay) / back, ...coming);
   return 0;
@@ -1327,4 +1331,5 @@ export function demoPose(demo, k, returns = false) {
 
 // All demos. Down here because the raises and flies are laid over what demoPose makes of them, which needs everything above.
 const REDRAWN = { ...BUILT, ...redrawnMachines(BUILT) };
-export const DEMOS = Object.freeze(layered(REDRAWN, pullDemos(BUILT), squatDemos(BUILT), lungeDemos(BUILT), raiseDemos(REDRAWN, demoPose), flyDemos(REDRAWN, demoPose), pullUpDemos(BUILT, demoPose), rowDemos(BUILT, demoPose)));
+export const DEMOS = Object.freeze(layered(REDRAWN, pullDemos(BUILT), squatDemos(BUILT), lungeDemos(BUILT), raiseDemos(REDRAWN, demoPose), flyDemos(REDRAWN, demoPose), pullUpDemos(BUILT, demoPose), rowDemos(BUILT, demoPose), thrustDemos(BUILT), bridgeDemos(BUILT),
+  pressDemos(BUILT, demoPose, squatDemos(BUILT)), hangDemos(BUILT)));

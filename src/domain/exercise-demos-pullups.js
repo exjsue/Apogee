@@ -51,7 +51,7 @@ const PULL_UPS = {
 
 // Where the weight of the body is, forwards and back: each part's share of it, and how far down that part its own middle is.
 const PARTS = [["armSwing", "foreSwing", 0.027, 0.5], ["foreSwing", "hand", 0.022, 0.55], ["thighSwing", "shin", 0.142, 0.41], ["shin", "foot", 0.057, 0.55]];
-function weightAt(bones, belt, load) {
+export function weightAt(bones, belt, load) {
   const on = (name, by) => add(bones[name].to, rotate(bones[name].turn, by))[2];
   let sum = 0.069 * on("head", [0, 0.12, 0.01]) + 0.435 * on("chest", [0, 0, 0.02]) + load * belt;
   for (const side of ["l", "r"]) for (const [from, to, share, down] of PARTS) {
