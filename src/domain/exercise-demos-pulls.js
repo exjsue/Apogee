@@ -53,28 +53,28 @@ function frontOf(hip, ankle, knees, y) {
 // `far` is the bottom itself, which both ways share, without the first two. `z`: the line over the feet that `ahead` counts from.
 const WAYS = {
   conventional: {
-    z: 0.045, time: { out: 2.2, back: 1.7 },
+    lifted: true, z: 0.045, time: { out: 2.2, back: 1.7 },
     down: [[0.2, 0.16, 11, -0.05, 1, 1, 1], [0.48, 0.47, 22, 0.07, 2, -3, -1], [0.7, 0.8, 46, 0.075, 3, -6, -3], [0.86, 1, 64, 0.07, 3, -8, -4]],
     far: [76, 0.035, 1, -16, -10],
     up: [[0.22, 0.2, 9, -0.05, 0, -5, -4], [0.48, 0.47, 27, 0.07, 2, -12, -8], [0.76, 0.76, 55, 0.06, 2, -15, -10]],
   },
   // The hips land high with the trunk tipped well forward, and are pulled down to the bar before the next one; the way up is much more upright.
   sumo: {
-    z: 0.045, time: { out: 2.3, back: 1.7 },
+    lifted: true, z: 0.045, time: { out: 2.3, back: 1.7 },
     down: [[0.2, 0.18, 10, -0.05, 1, 3, 2], [0.44, 0.47, 22, 0.07, 2, 1, 1], [0.62, 0.8, 38, 0.09, 3, -2, 0], [0.76, 1, 56, 0.09, 3, -4, 0]],
     far: [90, 0.03, 1, -14, -10],
     up: [[0.24, 0.2, 14, -0.05, 0, -5, -5], [0.5, 0.47, 38, 0.02, 1, -11, -9], [0.78, 0.77, 68, 0.03, 1, -14, -10]],
   },
   // The weight at the sides, in line with the feet: the knees can come forward and bend more, the trunk stays more upright.
   sides: {
-    time: { out: 2.1, back: 1.6 },
+    lifted: true, time: { out: 2.1, back: 1.6 },
     down: [[0.2, 0.17, 13, -0.01, 1, 1, 1], [0.48, 0.47, 30, 0.05, 2, -3, -1], [0.72, 0.8, 54, 0.06, 2, -6, -3], [0.88, 1, 70, 0.055, 2, -8, -4]],
     far: [80, 0.03, 1, -13, -8],
     up: [[0.22, 0.2, 12, -0.01, 0, -4, -3], [0.48, 0.47, 34, 0.05, 1, -10, -6], [0.76, 0.76, 61, 0.05, 1, -13, -8]],
   },
   // From pins just below the knees: only the second half of a deadlift.
   rack: {
-    z: 0.05, time: { out: 1.9, back: 1.5 },
+    lifted: true, z: 0.05, time: { out: 1.9, back: 1.5 },
     down: [[0.24, 0.2, 11, -0.06, 1, 1, 1], [0.6, 0.62, 18, 0.04, 2, -3, -1], [0.87, 1, 22, 0.08, 2, -7, -4]],
     far: [28, 0.07, 1, -13, -8],
     up: [[0.28, 0.24, 7, -0.07, 0, -4, -3], [0.62, 0.62, 18, 0.03, 1, -10, -6]],
@@ -118,10 +118,13 @@ const onArc = ([, y, z], a, b, k) => {
   return [a[0], y + long * Math.sin(angle), z - long * Math.cos(angle)];
 };
 
-// One deadlift on its new ways. `demo.lowers`: a repetition starts standing; without it (a landmine) it starts at the bottom.
-function deadlift(demo, { z, time, down, far, up }) {
+// One deadlift on its new ways. What lies on the floor, on blocks or on pins is picked up from there, so a repetition starts at the bottom
+// (`lifted`; John, 2026-12-23), as it always does on a landmine. What starts standing (Romanian, stiff-legged) starts at the top.
+function deadlift(demo, { lifted = false, z, time, down, far, up }) {
   const { via, sway, ...others } = demo, centre = demo.arc?.hand;
-  const [top, bottom] = demo.lowers ? [demo.rest, { ...demo.rest, ...demo.far }] : [{ ...demo.rest, ...demo.far }, demo.rest];
+  const other = { ...demo.rest, ...demo.far, hand: { ...demo.rest.hand, ...demo.far.hand } };
+  const [top, bottom] = demo.lowers ? [demo.rest, other] : [other, demo.rest];
+  const lowers = demo.lowers && !lifted; // whether the way out goes down
   const railed = Math.abs(top.hand.at[2] - bottom.hand.at[2]) < 1e-6; // straight up and down: rails, or the weight at the sides
   const hugs = centre === undefined && !railed && demo.equipment.some(({ on }) => on === "hands");
   const over = (z ?? bottom.hand.at[2]) + (demo.equipment.some(({ on }) => on === undefined) && railed && z !== undefined ? 0.035 : 0); // what the shoulders are ahead of: the line over the feet, a little forward on rails, which stand in front of them
@@ -168,12 +171,13 @@ function deadlift(demo, { z, time, down, far, up }) {
   const list = (way) => {
     // Hands on an arc are where the moment says (demoPose), so there the bar sets the pace and doesn't wait on the floor.
     const rows = (centre === undefined ? way : way.filter(([, bar]) => bar < 1).map(([, bar, knees, ahead, ...bend]) => [bar, bar, knees, ahead - 0.1 + 0.05 * bar, ...bend]));
-    return sampled([[0, 0, STANDING, shoulder[2] - (centre === undefined ? over : start[2]), 0, 0, 0], ...rows, [1, 1, ...bottomRow]]).map(([at, [bar, ...body]]) => [demo.lowers ? at : 1 - at, pose(bar, body)]).sort(([a], [b]) => a - b);
+    return sampled([[0, 0, STANDING, shoulder[2] - (centre === undefined ? over : start[2]), 0, 0, 0], ...rows, [1, 1, ...bottomRow]]).map(([at, [bar, ...body]]) => [lowers ? at : 1 - at, pose(bar, body)]).sort(([a], [b]) => a - b);
   };
   const low = pose(1, bottomRow);
-  const [rest, there] = demo.lowers ? [standing, low] : [low, standing];
-  return { ...others, rest: { ...demo.rest, ...rest }, far: { ...demo.far, ...there }, through: list(demo.lowers ? down : up), back: list(demo.lowers ? up : down),
-    time: demo.lowers ? time : { out: time.back, back: time.out } };
+  const named = (end) => Object.fromEntries(Object.keys(demo.far).map((name) => [name, end[name]])); // what changes on the way
+  const [rest, there] = lowers ? [{ ...top, ...standing }, { ...named(bottom), ...low }] : [{ ...bottom, ...low }, { ...named(top), ...standing }];
+  return { ...others, lowers, rest, far: there, through: list(lowers ? down : up), back: list(lowers ? up : down),
+    time: lowers ? time : { out: time.back, back: time.out } };
 }
 
 // The ways of a row, from hanging to pulled: [at, arms, trunk, blades], each 0 to 1 of its own way.

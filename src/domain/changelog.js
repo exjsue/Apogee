@@ -4,6 +4,15 @@
 
 export const CHANGELOG = [
   {
+    version: "0.99",
+    date: "2026-12-23",
+    lines: [
+      "Deadlifts now start with the weight on the floor: up first, then down. Conventional, Sumo, Trap Bar and their variations. Rack and block pulls start on the pins or blocks.",
+      "Romanian and stiff-leg deadlifts still start standing.",
+      "Cable Deadlift: the weight stack now moves with the lift.",
+    ],
+  },
+  {
     version: "0.98",
     date: "2026-12-23",
     lines: [

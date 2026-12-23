@@ -161,8 +161,8 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     ...seeBands,
     equipment: (equipment) => [...equipment, ...bandsToBar(0.3)],
     steps: [
-      "Anchor two resistance bands to the base of the rack and loop each over an end of the bar, outside the plates. Set the pins so that the bar sits just below your knees.",
-      ...RP.steps.slice(0, 4),
+      "Anchor two resistance bands to the base of the rack and loop each over an end of the bar, outside the plates. Set the pins so that the bar sits just below your knees. Stand with the bar over the middle of your feet, your feet about hip width apart.",
+      ...RP.steps.slice(1, 5),
       "The bands pull harder the higher you lift, so the top of the lift is the hardest part.",
       RP.steps[5],
     ],
@@ -204,7 +204,6 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     steps: [
       "Set the Smith machine bar at about hip height. Stand with your feet about hip width apart, holding the bar in front of your thighs, with your legs almost straight.",
       ...SLD.steps.slice(1, 4),
-      SLD.steps[4],
       STRAPS_RECOMMENDED,
     ],
   });
