@@ -542,6 +542,23 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
 
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
+/* iOS 26 and later frost the top of a Home Screen app, far enough down to soften the header, unless a fixed element with
+   a background colour is at the top centre (WebKit's rule, not an Apple document). This strip is that element. iOS reads
+   its colour for the status bar; background-clip: text means it paints nothing, so it covers no content. It must stay over
+   10px tall and opaque to that check: no opacity, visibility or display tricks. */
+.top-edge {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 10;
+  height: calc(env(safe-area-inset-top, 0px) + 11px);
+  background-color: var(--bg);
+  -webkit-background-clip: text;
+  background-clip: text;
+  pointer-events: none;
+}
+
 /* header, units, tabs */
 
 .top {
