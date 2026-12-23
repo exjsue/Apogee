@@ -14,6 +14,7 @@
 // The way down and the head are from John's recordings, by eye. The share of the weight in each part of the body is the usual table (Winter).
 
 import { smooth } from "./smooth.js";
+import { whenOpened } from "./when-opened.js";
 import { add, sub, rotate, quatAxis, solveLimb, trunkOf, JOINTS, LIMBS } from "./body-rig.js";
 
 const RAD = Math.PI / 180;
@@ -129,4 +130,4 @@ function squat(demo, { mass, held, at: load, arms, shank, box, posts, lead = 1, 
 const OVER_ARM = 0.695 ** 2; // from the shoulder to what a straight arm holds overhead, squared
 
 // The demos of `built` that move by the rules above.
-export const squatDemos = (built) => Object.fromEntries(Object.entries(SQUATS).map(([id, how]) => [id, squat(built[id], how)]));
+export const squatDemos = (built) => whenOpened(SQUATS, (id, how) => squat(built[id], how));

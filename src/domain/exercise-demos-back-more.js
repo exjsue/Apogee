@@ -753,7 +753,7 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
       "Keep your back flat, with your shoulders only a little higher than your hips.",
       "Let the kettlebell hang straight down from its handle, with your palm facing in, until you feel a stretch along your side.",
       "Pull your elbow up and back towards your hip, close to your body, until the kettlebell is beside your lower ribs.",
-      "Don't twist your body to get the weight up. Your hips and shoulders stay level.",
+      "Your ribs may turn a few degrees with the arm, but don't twist your body to get the weight up. Your hips stay level.",
       "Lower the kettlebell under control until your arm is straight. Finish one side before you swap.",
       STRAPS_RECOMMENDED,
     ],
@@ -934,7 +934,7 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
     `Sit with your feet on the plate and your knees slightly bent, holding ${grip} with your arms straight in front of you.`,
     "Start with your shoulder blades spread and your chest tall. A slight lean forward at the stretch is fine.",
     pull,
-    "Keep your torso still, without rocking back. Your back should do the work, not your swing.",
+    "Your torso comes upright with the pull and stops there. Don't lean back or swing: your back should do the work.",
     "Let your arms straighten slowly until you feel the stretch in your back, then repeat.",
     ...extra,
     STRAPS_RECOMMENDED,
@@ -1003,9 +1003,9 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
   });
   const oneArmSteps = (grip, pull, extra = []) => [
     `Sit with your feet on the plate and your knees slightly bent, holding ${grip} in one hand with your arm straight in front of you. Rest your other hand on your thigh.`,
-    "Start with your shoulder blade spread and your chest tall. Keep your shoulders level, without twisting.",
+    "Start with your shoulder blade spread and your chest tall. A slight lean forward at the stretch is fine.",
     pull,
-    "Keep your torso still, without rocking back or turning.",
+    "Your torso comes upright with the pull and stops there. Your ribs may turn a few degrees with the arm, but don't twist or lean back to move the weight.",
     "Let your arm straighten slowly until you feel the stretch in your back. Finish one side before you swap.",
     ...extra,
     STRAPS_RECOMMENDED,
@@ -1059,7 +1059,7 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
       `Stand facing a cable set at about chest height, a few steps back, with your feet about hip width apart and ${one ? "the handle in one hand" : "the handles in both hands"}, arms straight in front of you.`,
       "Brace your middle and keep your back flat. Lean forward a little, so that the cable doesn't pull you over.",
       "Pull the handle to your lower ribs, moving your elbow past your body and squeezing your shoulder blade towards your spine.",
-      "Keep your torso still. Don't lean back or rock to move the weight.",
+      "Your torso comes up a little with the pull and stops before it is upright. Don't lean back or rock to move the weight.",
       one ? "Let your arm straighten slowly. Finish one side before you swap." : "Let your arms straighten slowly until you feel the stretch in your back.",
       STRAPS_RECOMMENDED,
     ],
@@ -1292,7 +1292,7 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
       time: { out: 1.6, back: 1.6 },
       equipment: () => KB_EQUIP,
       steps: bentSteps("a kettlebell in each hand by its handle, palms facing each other", "Pull one kettlebell to your lower ribs, with your elbow going up and back, close to your body, while the other one hangs.", [
-        "Lower it, and pull the other one straight away. Don't twist your body to get the weight up: your shoulders stay level.",
+        "Lower it, and pull the other one straight away. Your ribs turn a few degrees with each pull, but don't twist your body to get the weight up.",
       ], "Stand with your feet about hip width apart and hold"),
     });
   }

@@ -753,3 +753,32 @@ test("demos: in flies and face pulls the shoulder goes with the arm, forwards an
     }
   }
 });
+
+// Nobody can hang with their weight in front of or behind their hands (0.103; before, the body ended up 10 to 28 cm behind the bar).
+test("demos: in a pull-up or chin-up the body's weight stays under the hands, both ways, and the shoulders come down from the ears first", () => {
+  const ids = ["seed-pull-up", "Chin-Up", "apogee-wide-grip-pull-up", "V-Bar_Pullup", "Mixed_Grip_Chin", "Gironda_Sternum_Chins", "apogee-chest-to-bar-pull-up", "apogee-ring-pull-up", "apogee-l-sit-pull-up"];
+  const share = [["head", 0.07], ["chest", 0.22], ["spine", 0.12], ["pelvis", 0.11], ["thighSwing", 0.08], ["shin", 0.09], ["foot", 0.03], ["foreSwing", 0.04]]; // of the body, roughly; the last four on each side
+  for (const id of ids) {
+    for (const returns of [false, true]) for (let i = 0; i <= 12; i++) {
+      const { bones } = solvePose(demoPose(DEMOS[id], i / 12, returns));
+      let sum = 0, all = 0;
+      for (const [name, part] of share) for (const bone of bones[name] ? [name] : [`${name}.l`, `${name}.r`]) { sum += part * bones[bone].to[2]; all += part; }
+      const off = (sum / all - bones["hand.l"].to[2]) * 90; // cm
+      assert.ok(Math.abs(off) < 8, // this rough sum is up to 6 cm off where the demos' own finer one is within 2
+`${id}: the weight hangs ${off.toFixed(1)} cm off the hands at ${i}/12${returns ? " of the way back" : ""}`);
+    }
+    const [hang, start, top] = [0, 0.13, 1].map((k) => demoPose(DEMOS[id], k).shrug);
+    assert.ok(hang > start + 1 && hang > top + 10, `${id}: the shoulders do not come down (${[hang, start, top].map(Math.round)})`);
+  }
+});
+
+test("demos: in a cable row the trunk tips forward at the reach, comes upright before the arms are done and never leans back", () => {
+  const lean = (id, k, returns) => { const [, y, z] = rotate(solvePose(demoPose(DEMOS[id], k, returns)).bones.chest.turn, [0, 1, 0]); return Math.atan2(z, y) * 180 / Math.PI; };
+  for (const id of ["Seated_Cable_Rows", "apogee-seated-cable-row-wide-grip", "Seated_One-arm_Cable_Pulley_Rows", "Cable_Rope_Rear-Delt_Rows", "apogee-standing-cable-row"]) {
+    const [reach, half, end] = [0, 0.5, 1].map((k) => lean(id, k));
+    assert.ok(reach - end > 10 && reach - end < 25, `${id}: the trunk moves ${(reach - end).toFixed(1)} degrees`);
+    assert.ok((reach - half) / (reach - end) > 0.7, `${id}: half way through the pull the trunk is still far forward`);
+    assert.ok(lean(id, 0.5, true) > half + 1, `${id}: on the way back the trunk should follow the arms, not rewind the pull`);
+    for (let i = 0; i <= 20; i++) for (const returns of [false, true]) assert.ok(lean(id, i / 20, returns) > -6, `${id}: leans back at ${i}/20`);
+  }
+});

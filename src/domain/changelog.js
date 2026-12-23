@@ -4,6 +4,16 @@
 
 export const CHANGELOG = [
   {
+    version: "0.103",
+    date: "2026-12-23",
+    lines: [
+      "Pull-ups and chin-ups move like a real person: the shoulders start up by the ears and come down first, the body leans back past the bar and stays under the hands, and the way down is no longer the way up in reverse. 19 demos.",
+      "Cable rows and one-arm dumbbell rows: the torso reaches forward a little and comes upright with the pull, the shoulder blades reach and squeeze, and with one arm the ribs turn a few degrees. 21 demos. Their steps now say so.",
+      "Standing cable rows: the feet are flat on the floor, and the handle stops at the belly instead of inside it.",
+      "The app starts a little faster: demos are worked out when you open them.",
+    ],
+  },
+  {
     version: "0.102",
     date: "2026-12-23",
     lines: [

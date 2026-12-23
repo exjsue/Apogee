@@ -15,6 +15,7 @@
 // lifts. That is judgement, kept small: the steps say not to lean or swing.
 
 import { smooth } from "./smooth.js";
+import { whenOpened } from "./when-opened.js";
 import { add, sub, scale, unit, rotate, conjugate, quatAxis, solvePose } from "./body-rig.js";
 
 // The angle of the upper arm from hanging along the trunk, and with it the girdle's turn up and back, degrees: out to the side, and to the front.
@@ -105,4 +106,4 @@ function raise(demo, demoPose, { fixed = false, holds = false, start = [0, 0, 0]
 }
 
 // The demos of `built` that move by the rules above. `demoPose`: what works out a demo's pose (exercise-demos.js).
-export const raiseDemos = (built, demoPose) => Object.fromEntries(Object.entries(RAISES).map(([id, how]) => [id, raise(built[id], demoPose, how)]));
+export const raiseDemos = (built, demoPose) => whenOpened(RAISES, (id, how) => raise(built[id], demoPose, how));

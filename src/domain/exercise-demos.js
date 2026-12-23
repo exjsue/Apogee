@@ -69,6 +69,9 @@ import { squatDemos } from "./exercise-demos-squats.js";
 import { lungeDemos } from "./exercise-demos-lunges.js";
 import { raiseDemos } from "./exercise-demos-raises.js";
 import { flyDemos } from "./exercise-demos-flies.js";
+import { pullUpDemos } from "./exercise-demos-pullups.js";
+import { rowDemos } from "./exercise-demos-rows.js";
+import { layered } from "./when-opened.js";
 import { pullDemos } from "./exercise-demos-pulls.js";
 import { shoulderMoreDemos } from "./exercise-demos-shoulders-more.js";
 import { squatsMoreDemos } from "./exercise-demos-squats-more.js";
@@ -872,7 +875,7 @@ const CORE_DEMOS = {
       "Sit with your feet on the plate and your knees slightly bent, holding the handle with your arms straight in front of you.",
       "Start with your shoulder blades spread and your chest tall. A slight lean forward at the stretch is fine.",
       "Pull the handle to your lower ribs, moving your elbows past your body and squeezing your shoulder blades together.",
-      "Keep your torso still, without rocking back. Your back should do the work, not your swing.",
+      "Your torso comes upright with the pull and stops there. Don't lean back or swing: your back should do the work.",
       "Let your arms straighten slowly until you feel the stretch in your back, then repeat.",
       "Lifting straps, as shown, are recommended here, so that your grip doesn't give out before your back does. You can do it without them.",
     ],
@@ -992,7 +995,7 @@ const CORE_DEMOS = {
       "Keep your back flat, with your shoulders only a little higher than your hips.",
       "Let the dumbbell hang straight down with your palm facing in, until you feel a stretch along your side.",
       "Pull your elbow up and back towards your hip, close to your body, until the dumbbell is beside your lower ribs.",
-      "Don't twist your body to get the weight up. Your hips and shoulders stay level.",
+      "Your ribs may turn a few degrees with the arm, but don't twist your body to get the weight up. Your hips stay level.",
       "Lower the dumbbell under control until your arm is straight. Finish one side before you swap.",
       "Lifting straps, as shown, are recommended here, so that your grip doesn't give out before your back does. You can do it without them.",
     ],
@@ -1323,5 +1326,5 @@ export function demoPose(demo, k, returns = false) {
 }
 
 // All demos. Down here because the raises and flies are laid over what demoPose makes of them, which needs everything above.
-const REDRAWN = redrawnMachines(BUILT);
-export const DEMOS = Object.freeze({ ...BUILT, ...REDRAWN, ...pullDemos(BUILT), ...squatDemos(BUILT), ...lungeDemos(BUILT), ...raiseDemos({ ...BUILT, ...REDRAWN }, demoPose), ...flyDemos({ ...BUILT, ...REDRAWN }, demoPose) });
+const REDRAWN = { ...BUILT, ...redrawnMachines(BUILT) };
+export const DEMOS = Object.freeze(layered(REDRAWN, pullDemos(BUILT), squatDemos(BUILT), lungeDemos(BUILT), raiseDemos(REDRAWN, demoPose), flyDemos(REDRAWN, demoPose), pullUpDemos(BUILT, demoPose), rowDemos(BUILT, demoPose)));
