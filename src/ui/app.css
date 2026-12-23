@@ -930,6 +930,19 @@ input.title-input {
 }
 input.title-input::placeholder { color: inherit; }
 input.title-input:focus::placeholder { color: var(--muted); }
+/* A note: a quiet field that grows with its text. The hidden copy under it gives it the height, as for the title. */
+.note-grow { display: grid; margin: 0 0 4px; }
+.note-grow[hidden] { display: none; }
+.note-copy, .note-grow > textarea.note-input { grid-area: 1 / 1; font: inherit; font-size: 1rem; line-height: 1.4; }
+.note-copy { visibility: hidden; white-space: pre-wrap; overflow-wrap: anywhere; padding: 10px 0; min-width: 0; }
+.note-grow > textarea.note-input { min-height: 44px; height: 100%; resize: none; overflow: hidden; padding: 10px 0; border: 0; border-radius: 0; background: transparent; color: var(--text-secondary); font-family: inherit; }
+.note-grow > textarea.note-input:focus { color: var(--text); outline: none; }
+textarea.note-input.past-note { min-height: 0; margin: 8px 0; font-family: inherit; font-size: 1rem; resize: none; }
+.workout .entry-head button.note-button { flex: none; margin-left: auto; min-width: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-color: transparent; background: none; color: var(--muted); }
+.workout .entry-head button.note-button[hidden] { display: none; }
+.note-button + .menu-button { margin-left: 0; }
+.last-note, .entry-note { margin: 0 0 8px; font-size: 0.875rem; overflow-wrap: anywhere; }
+
 /* A workout name can be 80 characters with no spaces: it wraps anywhere rather than widen the page at 320px. */
 .workout-name { overflow-wrap: anywhere; min-width: 0; }
 /* Room for the name field's focus outline, so it does not cover the title above. */

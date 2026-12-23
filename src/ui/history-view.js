@@ -4,7 +4,7 @@ import { h, button, exerciseHeading, setMark } from "./dom.js";
 import { formatSetWeight, formatDateTime, formatDateParts, formatCount, formatSetLine, formatEffort, RIR_CHOICES } from "../domain/format.js";
 import { isWarmupSet, setNumbers } from "../domain/workout-plan.js";
 import { draftFromWorkout, localDate } from "../domain/workout-edit.js";
-import { WEIGHT_UNITS, NAME_MAX_LENGTH } from "../domain/model.js";
+import { WEIGHT_UNITS, NAME_MAX_LENGTH, NOTES_MAX_LENGTH } from "../domain/model.js";
 import { bestSet } from "../domain/best-set.js";
 import { flowing, flowKeys, isStill, showError, clearsError } from "./motion.js";
 import { svgIcon } from "./svg-icon.js";
@@ -106,6 +106,7 @@ function editView(ctx) {
       onInput: (event) => { draft.date = event.target.value; },
     })),
   );
+  view.append(noteArea("Workout note", "past-note", draft));
   draft.entries.forEach((entry, entryIndex) => {
     const numbers = setNumbers(entry.sets);
     view.append(h(
@@ -113,6 +114,7 @@ function editView(ctx) {
       { class: "card entry", "data-exercise-id": entry.exerciseId, "data-entry-index": entryIndex, "data-flow": `past:${entry.exerciseId}` },
       exerciseHeading(entry.exerciseName, entry.markCustom),
       entry.sets.length === 0 ? h("p", { class: "muted" }, "No sets: this exercise is removed on Save.") : null,
+      noteArea(`Note on ${entry.exerciseName}`, "past-entry-note", entry),
       h("ol", { class: "sets" }, entry.sets.map((set, setIndex) => h(
         "li",
         { class: "past-set", "data-flow": `past-set:${draftKey(set)}`, "data-warmup": set.isWarmup ? "true" : null },
@@ -187,6 +189,16 @@ function editView(ctx) {
 
   flowKeys(view, "edit");
   return view;
+}
+
+// A note in the edit form, kept on the draft as `note` like every other field there.
+function noteArea(label, field, target) {
+  const input = h("textarea", {
+    class: "note-input past-note", rows: "2", "data-field": field, "aria-label": label, placeholder: label, maxlength: NOTES_MAX_LENGTH,
+    onInput: () => { target.note = input.value; },
+  });
+  input.value = target.note ?? "";
+  return input;
 }
 
 // "Save as template" on a finished workout: a button, then a form asking for the name. The name rule and the
@@ -393,6 +405,7 @@ function entryCard(ctx, workout, entry, index, rec, prSets) {
         toggle,
       ),
       parts.length ? h("p", { class: "muted", "data-region": "records", "data-enter": `records:${workout.id}:${entry.exerciseId}` }, `Records: ${parts.join(" · ")}`) : null,
+      entry.notes ? h("p", { class: "muted entry-note", "data-region": "entry-note" }, entry.notes) : null,
       summary,
     ),
     sets,
@@ -456,6 +469,7 @@ async function detail(ctx, id) {
       ? h("h2", {}, formatDateTime(workout.startedAt))
       : [h("h2", { class: "workout-name" }, workout.name), h("p", { class: "muted", "data-region": "workout-date" }, formatDateTime(workout.startedAt))],
     workout.endedAt ? finishedLine(workout) : null,
+    workout.notes ? h("p", { class: "entry-note", "data-region": "workout-note" }, workout.notes) : null,
   );
   workout.entries.forEach((entry, index) => view.append(entryCard(ctx, workout, entry, index, rec, prSets)));
   if (rec?.ignored > 0) {

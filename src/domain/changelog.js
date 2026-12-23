@@ -4,6 +4,15 @@
 
 export const CHANGELOG = [
   {
+    version: "0.106",
+    date: "2026-12-23",
+    lines: [
+      "Notes: write one for the whole workout, and one for any exercise with the pencil beside its menu.",
+      "An exercise shows its last note from an earlier workout, so a seat height or a cue is there when you need it.",
+      "Notes are in History, where you can change them, and in your backups.",
+    ],
+  },
+  {
     version: "0.105",
     date: "2026-12-23",
     lines: [
