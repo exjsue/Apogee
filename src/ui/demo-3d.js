@@ -21,6 +21,7 @@ const DRAG_RADIANS_PER_PX = 0.012, DRAG_TILT_PER_PX = 0.008, TILT_DEAD = 0.4, DP
 const WORKING = "F0664F", HELPS = "F2AFA3"; // not one of the Body tab's three status colours: here a colour says "works", not "how much"
 // cushion: the upholstery of a machine (pads, seats, backs); shell: its covers and weight-stack housing; trim: dark plastic and rubber
 const COLOURS = { steel: "A9AFB8", iron: "2A2D33", frame: "5A606A", pad: "1D1F23", strap: "E4DFD2", cushion: "272B35", shell: "30343C", trim: "14161A", alloy: "949CA9", dark: "0C0D10" };
+const GROUND = 0x161618; // behind the figure: the stage's own colour in app.css
 const SETTLE = 0.35; // seconds the body takes to stop, or start, wandering
 const SHADOW_SIZE = 256, SHADOW_SPAN = 1.5; // the floor shadow: texels, and how far it reaches from the middle
 
@@ -405,7 +406,7 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 50);
   const tanHalf = Math.tan(FOV / 2 * DEG);
   const view = { yaw: 0, tilt: 0, zoom: 1, x: 0, y: 0 };
-  let demo = null, seconds = 0, playing = false, loose = 0, stageW = 1, stageH = 1, container = null, onLost = () => {}, onView = () => {}, onTime = () => {};
+  let demo = null, ground = GROUND, sway = 0, seconds = 0, playing = false, loose = 0, stageW = 1, stageH = 1, container = null, onLost = () => {}, onView = () => {}, onTime = () => {};
   const lift = new THREE.Matrix4();
   function applyView() {
     const { centre, width, height } = demo.view;
@@ -434,6 +435,7 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
       if (playing) seconds += passed;
       // Stopped, the body settles out of its wandering, so that the same moment always shows the same pose.
       loose = Math.max(0, Math.min(1, loose + (playing ? passed : -passed) / SETTLE));
+      if (sway !== 0 && playing) view.yaw = demo.view.yaw * DEG + sway * Math.sin(seconds / demoSeconds(demo) * Math.PI);
       const moving = playing || loose > 0;
       last = moving ? t : null;
       render();
@@ -457,7 +459,7 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
     renderer.setRenderTarget(null);
     shared.flat.value = 0;
     floor.visible = true;
-    renderer.setClearColor(0x161618, 1);
+    renderer.setClearColor(ground, 1);
     applyView();
     renderer.render(scene, camera);
   }
@@ -519,11 +521,13 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
   return {
     canvas,
     // Shows a demo in `stage`. primary and secondary are app muscle ids; onView is called when the person moves the view,
-    // onTime with how far the repetition is (0 to 1) while it plays.
-    show(stage, next, { label, primary, secondary, play, onLost: lostHandler, onView: viewHandler, onTime: timeHandler }) {
+    // onTime with how far the repetition is (0 to 1) while it plays. ground: another colour behind the figure; sway: the
+    // degrees it turns to each side by itself, once over two repetitions (the first screen, welcome-view.js).
+    show(stage, next, { label, primary, secondary, play, onLost: lostHandler, onView: viewHandler, onTime: timeHandler, ground: behind = GROUND, sway: turning = 0 }) {
       for (const mesh of [...things.children]) { things.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); }
       movers = [];
       [demo, seconds, last, playing, loose] = [next, 0, null, play, 0];
+      [ground, sway] = [behind, turning * DEG];
       [onLost, onView, onTime] = [lostHandler ?? (() => {}), () => {}, timeHandler ?? (() => {})];
       pointers.clear();
       demo.equipment.forEach(addThing);

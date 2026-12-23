@@ -3,7 +3,7 @@
 // Usage: node tools/build-sw-manifest.js     (run it after changing any app file)
 //
 // The list is not typed in by hand. It is found by following what the app loads:
-// index.html (its scripts, stylesheets, manifest and icons), every module those
+// index.html (its scripts, stylesheets, pictures, manifest and icons), every module those
 // scripts import, and the icons named in the manifest. The version is a SHA-256
 // over the content of every listed file and of sw.js, so any change to the app
 // gives a new version, and with it a new cache.
@@ -50,6 +50,7 @@ export function findPrecacheFiles(root = DEFAULT_ROOT) {
   const references = [];
   for (const m of html.matchAll(/<link\b[^>]*\bhref="([^"]*)"/gi)) references.push(m[1]);
   for (const m of html.matchAll(/<script\b[^>]*\bsrc="([^"]*)"/gi)) references.push(m[1]);
+  for (const m of html.matchAll(/<img\b[^>]*\bsrc="([^"]*)"/gi)) references.push(m[1]);
   const scripts = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]*)"/gi)].map((m) => m[1]);
 
   for (const reference of references) {
@@ -89,7 +90,7 @@ const sha256 = (buffer) => crypto.createHash("sha256").update(buffer).digest("he
 // Text files hash the same with LF and CRLF line endings; images hash as they are.
 function contentHash(root, file) {
   const buffer = fs.readFileSync(path.join(root, file));
-  return sha256(file.endsWith(".png") ? buffer : Buffer.from(buffer.toString("utf8").replace(/\r\n?/g, "\n")));
+  return sha256(/\.(png|jpg)$/.test(file) ? buffer : Buffer.from(buffer.toString("utf8").replace(/\r\n?/g, "\n")));
 }
 
 export function buildManifest(root = DEFAULT_ROOT) {

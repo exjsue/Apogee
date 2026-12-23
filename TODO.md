@@ -5,7 +5,7 @@
 ## Owner actions
 - [x] Make the repo public and turn on GitHub Pages (Settings, Pages, deploy from branch `main`, folder `/ (root)`). Only the owner does this; the site would be https://exjsue.github.io/Apogee/
 - [x] Give the app its own domain: https://apogeelift.com/ (2026-12-23, DECISIONS.md)
-- [ ] Turn on Enforce HTTPS (Settings, Pages) once GitHub allows it
+- [x] Turn on Enforce HTTPS (Settings, Pages) once GitHub allows it (John, 2026-12-23)
 - [ ] Do not host another site on the exjsue.github.io account while anyone's data is still on the old address (exjsue.github.io/Apogee): every Pages site there shares that origin and can read it
 - [ ] The whole repo root is published on GitHub Pages (design/, tools/, tests/ and the .md files are all reachable by URL), so nothing private ever goes in this repo: no exports or backups, no personal files, no unstripped images with metadata.
 
@@ -43,7 +43,8 @@
 
 ## Next
 - [x] Backup into Settings, and the Body tab in its place (live; 0.25 passed on John's iPhone, 2026-12-22).
-- [ ] First release: a first screen for people who open Apogee in a browser tab instead of from the Home Screen. It says what Apogee is, then shows an animated "tap Share, then Add to Home Screen" (John, 2026-12-23).
+- [x] First release: a first screen for people who open Apogee in a browser tab instead of from the Home Screen (0.111; John, 2026-12-23).
+- [ ] **Verify on iPhone (first screen, 0.111):** in a Private tab of Safari at apogeelift.com, that the drawn steps match the real Safari (also with the Bottom tab layout), that the figure moves and does not stutter, and the screen with VoiceOver and with Reduce Motion on. From a link in Instagram: that its steps match Instagram's own menu. On an Android phone: that Install Apogee opens the browser's own question.
 - [ ] Check History's Edit on a real phone (built 2026-10-30, see DECISIONS.md): the date picker, the reps and weight keyboards, and that the Delete buttons beside each set are hard to tap by mistake (Cancel undoes them, Save does not).
 - [ ] History edit, deferred 2026-10-30: the time of day and the duration (only the date moves), notes, reordering sets or exercises, and setting a new set's rest.
 - [ ] Check on a real phone that the Delete workout button in History detail is hard to tap by mistake (it sits at the bottom, away from Back, and asks first; there is no undo)

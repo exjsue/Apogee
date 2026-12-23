@@ -4,6 +4,7 @@
 import { h } from "./dom.js";
 import { mountApp } from "./app.js";
 import { showDatabaseNotice } from "./db-notices.js";
+import { showWelcome } from "./welcome-view.js";
 import { installPullToRefresh } from "./pull-refresh.js";
 import { createIdbAdapter, requestPersistentStorage } from "../storage/idb-adapter.js";
 import { APP_DB_NAME } from "../storage/schema.js";
@@ -14,12 +15,41 @@ import { downloadBlob, readFileAsText } from "../backup/download.js";
 import { createLogger } from "../app/logger.js";
 import { createOffline } from "../app/offline.js";
 import { checkPersistence } from "../app/persistence.js";
+import { WELCOME_KEY, browserKind, isInstalled, needsWelcome } from "../app/welcome.js";
 import { createCatalogService, startAfterFirstPaint, resyncAfterImport } from "../app/catalog.js";
 import { SEED_EXERCISES, SEED_VERSION } from "../domain/seed.js";
 import { readImportContext, applyStrongPlan } from "../importers/strong-apply.js";
 import { prepareStrongUndo, checkStrongUndo, applyStrongUndo } from "../importers/strong-undo.js";
 
 const root = document.getElementById("app");
+
+// Android offers to install the app through this event, which can come before the database is open. It is kept for the
+// first screen's own button; the browser's menu can install at any time.
+const install = { event: null, onInstalled: () => {} };
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  install.event = event;
+});
+window.addEventListener("appinstalled", () => install.onInstalled());
+
+// Resolves when the app may open: at once for everyone but a newcomer in a browser tab (src/app/welcome.js).
+async function passWelcome(store) {
+  const displayMode = ["standalone", "fullscreen", "minimal-ui"].find((mode) => matchMedia(`(display-mode: ${mode})`).matches) ?? "browser";
+  const installed = isInstalled({ standalone: navigator.standalone, displayMode });
+  let passed = false;
+  try { passed = localStorage.getItem(WELCOME_KEY) !== null; } catch { /* storage blocked: asked again next time */ }
+  if (!await needsWelcome({ installed, passed, store })) return;
+  await new Promise((resolve) => {
+    showWelcome(root, {
+      ...browserKind({ userAgent: navigator.userAgent, touchPoints: navigator.maxTouchPoints }),
+      install, host: location.host, address: new URL("./", location.href).href,
+      onEnter: () => {
+        try { localStorage.setItem(WELCOME_KEY, "passed"); } catch { /* storage blocked */ }
+        resolve();
+      },
+    });
+  });
+}
 
 async function start() {
   try {
@@ -33,6 +63,7 @@ async function start() {
     const store = createStore(adapter);
     await store.open();
     await store.seedExercises(SEED_EXERCISES, SEED_VERSION);
+    await passWelcome(store).catch(() => root.classList.remove("is-welcome")); // whatever goes wrong there, the app opens
     // The offline copy needs no database, so a problem with the service worker
     // can never keep the app itself from opening.
     const offline = createOffline();

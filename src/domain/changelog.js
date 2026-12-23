@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.111",
+    date: "2026-12-23",
+    lines: [
+      "New: people who open Apogee in a browser for the first time now see what it is and how to add it to their Home Screen. You won't see it in the app on your Home Screen.",
+    ],
+  },
+  {
     version: "0.110",
     date: "2026-12-23",
     lines: [
