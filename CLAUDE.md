@@ -77,7 +77,7 @@ The app is a PWA served from GitHub Pages and used as a Home Screen app. Current
 - Recovery from a broken worker, how updates work, and what clearing site data does (it also deletes your workouts): OFFLINE.md.
 - Test: node --test
 - Browser tests (IndexedDB adapter, storage, backup, logger and UI smoke tests): with the server running, open http://127.0.0.1:8080/tests/browser/index.html
-- Live site: https://exjsue.github.io/Apogee/ and, for the browser tests, https://exjsue.github.io/Apogee/tests/browser/index.html. It is served at a subpath, so every URL and import path must stay relative. Data on the live site is separate from data on 127.0.0.1:8080 (different origin); move it with Export and Import.
+- Live site: https://apogeelift.com/ and, for the browser tests, https://apogeelift.com/tests/browser/index.html. Keep every URL and import path relative (copies installed from the old subpath, exjsue.github.io/Apogee/, still run from there). Do not remove the `CNAME` file, and keep the Cloudflare DNS records "DNS only". Data on the live site is separate from data on 127.0.0.1:8080 (different origin); move it with Export and Import.
 
 ## Browser test method
 How the browser suite is run without touching the owner's Chrome or phone (used since Stage 2; the driver script is tools/drive.mjs):

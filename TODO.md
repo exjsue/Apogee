@@ -4,7 +4,9 @@
 
 ## Owner actions
 - [x] Make the repo public and turn on GitHub Pages (Settings, Pages, deploy from branch `main`, folder `/ (root)`). Only the owner does this; the site would be https://exjsue.github.io/Apogee/
-- [ ] Do not host any other site on the exjsue.github.io account until the app has a custom domain (see DECISIONS.md: every Pages site on the account shares one origin and can read the app's IndexedDB)
+- [x] Give the app its own domain: https://apogeelift.com/ (2026-12-23, DECISIONS.md)
+- [ ] Turn on Enforce HTTPS (Settings, Pages) once GitHub allows it
+- [ ] Do not host another site on the exjsue.github.io account while anyone's data is still on the old address (exjsue.github.io/Apogee): every Pages site there shares that origin and can read it
 - [ ] The whole repo root is published on GitHub Pages (design/, tools/, tests/ and the .md files are all reachable by URL), so nothing private ever goes in this repo: no exports or backups, no personal files, no unstripped images with metadata.
 
 ## After the first deploy
