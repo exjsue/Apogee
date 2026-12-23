@@ -937,7 +937,7 @@ input.title-input:focus::placeholder { color: var(--muted); }
 .note-copy { visibility: hidden; white-space: pre-wrap; overflow-wrap: anywhere; padding: 10px 0; min-width: 0; }
 .note-grow > textarea.note-input { min-height: 44px; height: 100%; resize: none; overflow: hidden; padding: 10px 0; border: 0; border-radius: 0; background: transparent; color: var(--text-secondary); font-family: inherit; }
 .note-grow > textarea.note-input:focus { color: var(--text); outline: none; }
-textarea.note-input.past-note { min-height: 0; margin-bottom: 8px; font-family: inherit; font-size: 1rem; resize: none; }
+textarea.note-input.past-note { min-height: 0; margin: 8px 0; font-family: inherit; font-size: 1rem; resize: none; }
 .workout .entry-head button.note-button { flex: none; margin-left: auto; min-width: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-color: transparent; background: none; color: var(--muted); }
 .workout .entry-head button.note-button[hidden] { display: none; }
 .note-button + .menu-button { margin-left: 0; }
