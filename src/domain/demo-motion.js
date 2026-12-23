@@ -10,7 +10,7 @@
 //
 // The movement itself stays exact: the feet, and hands on something fixed, do not leave their place.
 
-import { demoPhase, demoPose, demoSeconds, valueAt, holdOf } from "./exercise-demos.js";
+import { demoPhase, demoPose, demoReturns, demoSeconds, valueAt, holdOf } from "./exercise-demos.js";
 import { add, sub, scale, dot, length, quatAxis, rotate, LIMBS, trunkOf, solvePose } from "./body-rig.js";
 
 // How much each kind of stance lets the body wander: sideways shift of the hips, [turn, lean] of hips, chest and head
@@ -60,12 +60,16 @@ function beyond([from, to], whole) {
   return scale(line, (far - reached) / far);
 }
 
+// The movement itself at a moment: the whole pose, or one number of the trunk.
+const poseWhen = (demo, seconds) => demoPose(demo, demoPhase(demo, seconds), demoReturns(demo, seconds));
+const valueWhen = (demo, path, seconds) => valueAt(demo, path, demoPhase(demo, seconds), demoReturns(demo, seconds));
+
 // The pose `seconds` into the exercise. `loose` (0 to 1) is how much the body wanders: at 0 every repetition is the same, so
 // that a moment of it always shows the same pose (the scrubber).
 export function demoPoseAt(demo, seconds, loose = 1) {
   const drift = (period, start) => loose * wave(seconds, period, start);
   const { effort, stance } = demo, wander = STANCES[stance];
-  const base = demoPose(demo, demoPhase(demo, seconds)), pose = { ...base };
+  const base = poseWhen(demo, seconds), pose = { ...base };
   const past = (weights, later, value) => weights.reduce((sum, [ago, weight]) => sum + weight * value(seconds - later - ago), 0);
   const work = (later) => past(BODY, later, (when) => { const { drive, brace } = doing(demo, when); return drive - 0.35 * brace; });
   const works = Object.fromEntries(Object.entries(LATER).map(([name, later]) => [name, work(later)]));
@@ -73,7 +77,7 @@ export function demoPoseAt(demo, seconds, loose = 1) {
 
   // The trunk above the hips: where the exercise puts it, on a spring, and what the effort and the breath add.
   for (const name of ["spine", "chest", "neck", "head"]) {
-    pose[name] = past(BODY, LATER[name] / 2, (when) => valueAt(demo, [name], demoPhase(demo, when)))
+    pose[name] = past(BODY, LATER[name] / 2, (when) => valueWhen(demo, [name], when))
       + (effort[name] ?? 0) * works[name];
   }
   for (const name of ["shrug", "protract"]) pose[name] += (effort[name] ?? 0) * works[name];
@@ -84,7 +88,7 @@ export function demoPoseAt(demo, seconds, loose = 1) {
   const at = effort.pelvis?.at ?? [0, 0, 0];
   pose.pelvis = {
     at: add(add(base.pelvis.at, scale(at, works.pelvis)), [wander.shift * drift(6.1, 0.4), 0, 0.4 * wander.shift * drift(4.7, 2)]),
-    pitch: (demo.flow === undefined ? base.pelvis.pitch : past(BODY, demo.flow.pelvis, (when) => valueAt(demo, ["pelvis", "pitch"], demoPhase(demo, when)))) + (effort.pelvis?.pitch ?? 0) * works.pelvis,
+    pitch: (demo.flow === undefined ? base.pelvis.pitch : past(BODY, demo.flow.pelvis, (when) => valueWhen(demo, ["pelvis", "pitch"], when))) + (effort.pelvis?.pitch ?? 0) * works.pelvis,
   };
   const lopsided = works.chest; // the harder it is, the more one side does
   pose.twist = {
@@ -93,7 +97,7 @@ export function demoPoseAt(demo, seconds, loose = 1) {
     head: [wander.head[0] * drift(8.3, 2.2), wander.head[1] * drift(5.3, 4)],
   };
   for (const [name, start] of Object.entries(demo.rest.twist ?? {})) { // the exercise's own turn and sideways bend, on the same springs
-    const own = start.map((_, i) => (name === "pelvis" ? base.twist.pelvis[i] : past(BODY, LATER[name] / 2, (when) => valueAt(demo, ["twist", name, i], demoPhase(demo, when)))));
+    const own = start.map((_, i) => (name === "pelvis" ? base.twist.pelvis[i] : past(BODY, LATER[name] / 2, (when) => valueWhen(demo, ["twist", name, i], when))));
     pose.twist[name] = own.map((x, i) => x + (pose.twist[name]?.[i] ?? 0));
   }
 
@@ -103,7 +107,7 @@ export function demoPoseAt(demo, seconds, loose = 1) {
     pose.other = { ...pose.other, knee: add(base.knee, stir(2.4)) };
   }
   if (stance === "hanging") { // the legs hang from the hips: they trail behind and swing on
-    const behind = (weights) => past(weights, 0, (when) => demoPose(demo, demoPhase(demo, when)).foot.at[1]);
+    const behind = (weights) => past(weights, 0, (when) => poseWhen(demo, when).foot.at[1]);
     const trail = base.foot.at[1] - behind(LEGS);
     const foot = (start) => ({ ...base.foot, at: add(base.foot.at, [0.012 * drift(5.7, start), 0, -0.3 * trail + 0.02 * drift(4.3, start / 2)]), pitch: (demo.flow === undefined ? 18 : base.foot.pitch) + 40 * trail });
     pose.foot = foot(0);
@@ -122,7 +126,7 @@ export function demoPoseAt(demo, seconds, loose = 1) {
     const free = demo.equipment.some(({ on }) => on === "hand"); // else a bar: it stays in the middle and level
     pose.hand = { ...base.hand, at: add(base.hand.at, [free ? x : 0, y, z]) };
     if (free) {
-      const late = demoPose(demo, demoPhase(demo, seconds - 0.06)).hand;
+      const late = poseWhen(demo, seconds - 0.06).hand;
       const stray = [0.006 * drift(3.7, 1), 0, 0.008 * drift(4.9, 2)];
       // A hand that does something else (it leans on a bench) stays where it is.
       if (demo.rest.other?.hand === undefined) pose.other = { ...pose.other, hand: { ...late, at: add(add(late.at, [-x, y, z]), stray) } };

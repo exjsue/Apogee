@@ -726,7 +726,7 @@ export const LEG_DEMOS = {
     steps: [
       "Stand with the bar over the middle of your feet, feet about hip width apart. Bend down and take the bar just outside your legs.",
       "Bend your knees until your shins touch the bar, then lift your chest and pull your shoulders down and back, so that your back is flat and your arms are straight.",
-      "Push the floor away with your legs, keeping the bar against your legs, and bring your hips forward at the same pace as your shoulders rise.",
+      "Push the floor away with your legs, keeping the bar against them. Your hips and shoulders rise together until the bar is at your knees, then your hips drive forward.",
       "Stand tall at the top, squeezing your buttocks. Don't lean back.",
       "Lower the same way: push your hips back first, then bend your knees once the bar is past them, and put the bar down under control.",
       "Lifting straps, as shown, are optional: they help if your grip gives out before your legs and back do.",
@@ -753,7 +753,7 @@ export const LEG_DEMOS = {
       "Stand with your feet wide, toes turned out about 30 to 45 degrees, and the bar over the middle of your feet. Bend down and take the bar with your hands inside your knees.",
       "Push your knees out in line with your toes, lift your chest and pull your shoulders down so that your back is flat and your arms are straight.",
       "Push the floor apart with your feet and stand up, keeping the bar against your legs. Your torso stays more upright than in a conventional deadlift.",
-      "Stand tall at the top, squeezing your buttocks. Lower the same way, under control.",
+      "Stand tall at the top, squeezing your buttocks. Lower with your hips going back first. Before the next repetition, pull your hips down towards the bar and lift your chest again.",
       "Lifting straps, as shown, are optional: they help if your grip gives out first.",
     ],
     warning: "Stop before your back rounds. Start light, and keep your knees in line with your toes.",
@@ -783,7 +783,7 @@ export const LEG_DEMOS = {
     steps: [
       "Stand inside the trap bar, with your feet about hip width apart and the handles level with your hips. Bend down and take the handles.",
       "Lift your chest and pull your shoulders down so that your back is flat and your arms are straight.",
-      "Push the floor away with your legs and stand up, bringing your hips forward at the same pace as your shoulders rise.",
+      "Push the floor away with your legs. Your hips and shoulders rise together until the weight is at your knees, then your hips drive forward.",
       "Stand tall at the top, squeezing your buttocks. Lower under control, hips back and knees bending.",
       "Because the weight is beside you and not in front of you, this is easier on your back than a conventional deadlift. The neutral handles don't need straps.",
     ],

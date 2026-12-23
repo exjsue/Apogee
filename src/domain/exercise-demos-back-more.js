@@ -658,7 +658,7 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
     `${hold} ${grip}.`,
     "Bend your knees slightly and push your hips back until your upper body is leaning well forward. Let the weight hang under your shoulders, with your back flat.",
     pull,
-    "Squeeze your shoulder blades together at the top. Keep your upper body where it is, without jerking the weight up.",
+    "Squeeze your shoulder blades together at the top. Your upper body may come up a few degrees with the pull, but don't swing the weight up with it.",
     ROW_END,
     ...extra,
     STRAPS_RECOMMENDED,
@@ -673,7 +673,7 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
     },
     far: { hand: { at: [x, farY, farZ], palm }, ...(farElbow === undefined ? {} : { elbow: farElbow }) },
   });
-  demos["Reverse_Grip_Bent-Over_Rows"] = vary(withHands(RB, { x: 0.3, y: 0.43, z: 0.14, palm: [0, 0, 1], restElbow: [0.6, 0.6, -0.5], pitch: 62, pelvisY: 0.88, farZ: 0.05 }), {
+  demos["Reverse_Grip_Bent-Over_Rows"] = vary(withHands(RB, { x: 0.3, y: 0.43, z: 0.14, palm: [0, 0, 1], restElbow: [0.3, 0.5, -1], pitch: 62, pelvisY: 0.88, farY: 0.86, farZ: -0.01 }), {
     steps: bentSteps("the bar just inside your shoulders, palms facing forward", "Pull the bar to your lower stomach, with your elbows going back past your body and staying close to your sides.", [
       "Underhand puts a little more work on your biceps and keeps your elbows close, and studies find about the same lat work as overhand: use whichever you can hold with a flat back.",
     ]),
@@ -705,7 +705,7 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
       "Stand with your feet about hip width apart and the bar over the middle of your feet. Hold it just inside your shoulders, palms facing forward.",
       "Bend your knees slightly and push your hips back until your upper body is leaning well forward, with your back flat. Turn the bar to unhook it.",
       "Pull the bar straight up to your lower stomach, with your elbows going back past your body.",
-      "Squeeze your shoulder blades together at the top, without lifting your upper body to help.",
+      "Squeeze your shoulder blades together at the top. Your upper body may come up a few degrees with the pull, but don't swing the weight up with it.",
       ROW_END,
       STRAPS_RECOMMENDED,
     ],
@@ -763,7 +763,7 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
   const PENDLAY_STEPS = [
     "Stand with the bar over the middle of your feet, feet about hip width apart. Bend your knees and hips until your upper body is almost level with the floor, with your back flat, and hold the bar just outside your shoulders, palms facing back.",
     "Start with the bar resting on the floor and your arms straight. Take a breath and brace your middle.",
-    "Pull the bar from the floor to your lower chest in one quick, controlled motion, with your elbows going up and back. Your upper body stays level.",
+    "Pull the bar from the floor to your lower chest in one quick, controlled motion, with your elbows going up and back. Your upper body stays almost level.",
     "Lower the bar all the way back to the floor and let it stop there. Reset your back and breathe before every repetition.",
     "The dead stop removes the bounce, so each repetition starts from your back, not from the stretch. Use less weight than for a normal row.",
     STRAPS_RECOMMENDED,
@@ -898,7 +898,7 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
       "Bend your knees slightly and push your hips back until your upper body leans forward about 45 degrees or a little more. Keep your back flat.",
       "Let your arms hang straight, so that your shoulder blades spread apart.",
       "Pull the handle to your upper stomach, with your elbows close to your body and going back behind you.",
-      "Squeeze your shoulder blades together, then lower the bar under control until your arms are straight. Keep your upper body where it is.",
+      "Squeeze your shoulder blades together, then lower the bar under control until your arms are straight. Your upper body may come up a few degrees with the pull, but don't swing the weight up with it.",
       STRAPS_RECOMMENDED,
     ],
   });

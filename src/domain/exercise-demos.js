@@ -15,6 +15,8 @@
 // must name it for `far` to change it.
 // `through: [[at, pose], ...]`: poses that the movement passes on the way, `at` 0 to 1 of it, for what is not one sweep from
 // rest to far (a muscle-up, a spine that rolls down from the neck). What such a pose does not name is where it would be without it.
+// `back: [[at, pose], ...]`: the same for the way back, for what does not return the way it came (a deadlift goes down hips first and comes up
+// legs first). `at` is still counted from rest, so the list runs from rest to far as well. Without it the way back is the way out reversed.
 // `flow: { pelvis }`: the hips tip on a spring, like the trunk above them, `pelvis` seconds after the movement, instead of exactly with it.
 // Only for a body that hangs free (the dips); its feet then point as `foot.pitch` says.
 // `twist` (body-rig.js) in rest and far turns or bends the trunk to the side; both must name the same parts.
@@ -49,6 +51,7 @@
 import { smithFrame, redrawnMachines } from "./machines-upper.js";
 import { isoRowFrame, selectRowFrame, lowRowFrame, highRowFrame } from "./machines-rows.js";
 import { add, sub, scale, dot, length } from "./body-rig.js";
+import { smooth } from "./smooth.js";
 import { armDemos } from "./exercise-demos-arms.js";
 import { armsMoreDemos } from "./exercise-demos-arms-more.js";
 import { backMoreDemos } from "./exercise-demos-back-more.js";
@@ -62,6 +65,7 @@ import { coreFinalDemos } from "./exercise-demos-core-final.js";
 import { coreRestDemos } from "./exercise-demos-core-rest.js";
 import { holdsDemos } from "./exercise-demos-holds.js";
 import { LEG_DEMOS } from "./exercise-demos-legs.js";
+import { pullDemos } from "./exercise-demos-pulls.js";
 import { shoulderMoreDemos } from "./exercise-demos-shoulders-more.js";
 import { squatsMoreDemos } from "./exercise-demos-squats-more.js";
 import { switchDemos } from "./exercise-demos-switch.js";
@@ -890,7 +894,7 @@ const CORE_DEMOS = {
       "Stand with your feet about hip width apart and hold the bar a little wider than your shoulders, palms facing you.",
       "Bend your knees slightly and push your hips back until your upper body is only a little above level with the floor. Let the bar hang under your shoulders, with your back flat.",
       "Pull the bar to the lower part of your chest, with your elbows going up and back, at about 60 to 70 degrees from your body.",
-      "Squeeze your shoulder blades together at the top. Keep your upper body where it is, without jerking the weight up.",
+      "Squeeze your shoulder blades together at the top. Your upper body may come up a few degrees with the pull, but don't swing the weight up with it.",
       "Lower the bar under control until your arms are straight, and let your shoulder blades spread apart.",
       "Lifting straps, as shown, are recommended here, so that your grip doesn't give out before your back does. You can do it without them.",
     ],
@@ -917,7 +921,7 @@ const CORE_DEMOS = {
       "Bend your knees slightly and push your hips back until your upper body is only a little above level with the floor. Keep your back flat.",
       "Turn the bar to unhook it and let it hang with your arms straight.",
       "Pull the bar straight up to the lower part of your chest, with your elbows going up and back. Stand so that the rails bring it there.",
-      "Squeeze your shoulder blades together at the top, without lifting your upper body to help.",
+      "Squeeze your shoulder blades together at the top. Your upper body may come up a few degrees with the pull, but don't swing the weight up with it.",
       "Lower the bar under control until your arms are straight, and let your shoulder blades spread apart.",
       "Lifting straps, as shown, are recommended here, so that your grip doesn't give out before your back does. You can do it without them.",
     ],
@@ -945,7 +949,7 @@ const CORE_DEMOS = {
       "Bend your knees slightly and push your hips back until your upper body leans forward about 45 degrees or a little more. Keep your back flat.",
       "Let your arms hang straight, so that your shoulder blades spread apart.",
       "Pull the handle to the top of your stomach, with your elbows close to your body and going back behind you.",
-      "Squeeze your shoulder blades together, then lower the bar under control until your arms are straight. Keep your upper body where it is.",
+      "Squeeze your shoulder blades together, then lower the bar under control until your arms are straight. Your upper body may come up a few degrees with the pull, but don't swing the weight up with it.",
       "Lifting straps, as shown, are recommended here, so that your grip doesn't give out before your back does. You can do it without them.",
     ],
     warning: "Stop before your back rounds. Use smaller plates, so that they don't hit your chest before the handle gets there.",
@@ -1207,7 +1211,7 @@ const BUILT = {
   ...kneelingMoreDemos(),
   ...holdsDemos(CORE_DEMOS, { both }, { ...CORE_MORE, ...CORE_REST, ...CORE_LAST, ...SQUATS_MORE }),
 };
-export const DEMOS = Object.freeze({ ...BUILT, ...redrawnMachines(BUILT) });
+export const DEMOS = Object.freeze({ ...BUILT, ...redrawnMachines(BUILT), ...pullDemos(BUILT) });
 
 export const hasDemo = (exerciseId) => Object.hasOwn(DEMOS, exerciseId);
 
@@ -1237,6 +1241,14 @@ export function demoPhase(demo, seconds) {
   return 0;
 }
 
+// Whether `seconds` is on the way back from far to rest. At both ends the two ways meet, so nothing jumps where one takes over from the other.
+export function demoReturns(demo, seconds) {
+  const total = demoSeconds(demo), t = ((seconds % total) + total) % total;
+  return t >= demo.time.out + holdOf(demo);
+}
+// The poses passed on the way out, or on the way back.
+const wayOf = ({ through, back }, returns) => (returns && back !== undefined ? back : through);
+
 const between = (a, b, k) => {
   if (b === undefined) return a;
   if (typeof a === "number") return a + (b - a) * k;
@@ -1260,21 +1272,6 @@ function around(centre, a, b, k) {
   return add(centre, scale(way, (near + (far - near) * k) / Math.sin(angle)));
 }
 
-// A smooth way through values at given moments: no corner at any of them, and never beyond the values on either side.
-function smooth(moments, values, k) {
-  const last = moments.length - 1;
-  let i = 0;
-  while (i < last - 1 && k > moments[i + 1]) i++;
-  const slope = (n) => (values[n + 1] - values[n]) / (moments[n + 1] - moments[n]);
-  const speed = (n) => {
-    if (n === 0) return slope(0);
-    if (n === last) return slope(last - 1);
-    const [a, b] = [slope(n - 1), slope(n)];
-    return a * b <= 0 ? 0 : 2 * a * b / (a + b);
-  };
-  const long = moments[i + 1] - moments[i], t = (k - moments[i]) / long, u = 1 - t;
-  return values[i] * u * u * (1 + 2 * t) + values[i + 1] * t * t * (3 - 2 * t) + long * t * u * (speed(i) * u - speed(i + 1) * t);
-}
 const smoothly = (moments, poses, k) => {
   const [first] = poses;
   if (typeof first === "number") return smooth(moments, poses, k);
@@ -1282,23 +1279,24 @@ const smoothly = (moments, poses, k) => {
   if (typeof first === "object") return Object.fromEntries(Object.keys(first).map((key) => [key, smoothly(moments, poses.map((pose) => pose[key]), k)]));
   return first;
 };
-const passed = ({ rest, far, through }) => [
+const passed = ({ rest, far }, through) => [
   [0, ...through.map(([at]) => at), 1],
   [rest, ...through.map(([at, pose]) => between(between(rest, far, at), pose, 1)), between(rest, far, 1)],
 ];
 
 // One number of the trunk, `path` its names from the pose down, `k` of the way (what demoPose gives, without the rest of it).
-export function valueAt({ rest, far, sway, through }, path, k) {
+export function valueAt(demo, path, k, returns = false) {
+  const { rest, far, sway } = demo, through = wayOf(demo, returns);
   const read = (pose) => path.reduce((value, name) => value?.[name], pose);
   const start = read(rest), end = read(far) ?? start;
   if (through !== undefined) return smooth([0, ...through.map(([at]) => at), 1], [start, ...through.map(([at, pose]) => read(pose) ?? start + (end - start) * at), end], k);
   return start + (end - start) * k + 4 * k * (1 - k) * (read(sway) ?? 0);
 }
 
-// The pose `k` of the way from rest to far, for solvePose.
-export function demoPose(demo, k) {
-  const { rest, far, via, arc, sway, step } = demo;
-  const pose = demo.through === undefined ? between(rest, far, k) : smoothly(...passed(demo), k);
+// The pose `k` of the way from rest to far, for solvePose. `returns`: on the way back (it differs only for a demo with `back`).
+export function demoPose(demo, k, returns = false) {
+  const { rest, far, via, arc, sway, step } = demo, through = wayOf(demo, returns);
+  const pose = through === undefined ? between(rest, far, k) : smoothly(...passed(demo, through), k);
   if (arc?.pelvis !== undefined) pose.pelvis.at = around(arc.pelvis, rest.pelvis.at, far.pelvis.at, k);
   if (arc?.hand !== undefined) {
     pose.hand.at = around(arc.hand, rest.hand.at, far.hand.at, k);
