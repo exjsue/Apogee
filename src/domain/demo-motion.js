@@ -84,6 +84,8 @@ export function demoPoseAt(demo, seconds, loose = 1) {
   pose.chest -= (stance === "lying" || stance === "supported" ? 1.5 : 2.5) * breath;
   pose.neck += 2 * breath;
   pose.shrug += 2 * breath;
+  // An arm that lifts on its own has its own girdle (`shoulders: "both"`): it works and breathes along with the other one.
+  if (demo.shoulders === "both") pose.other = { ...pose.other, shrug: base.other.shrug + (pose.shrug - base.shrug), protract: base.other.protract + (pose.protract - base.protract) };
 
   const at = effort.pelvis?.at ?? [0, 0, 0];
   pose.pelvis = {
