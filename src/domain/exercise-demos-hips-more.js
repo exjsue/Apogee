@@ -613,7 +613,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     ],
   });
   // one foot back, on its toes, to balance
-  const bFeet = { foot: { at: [0.17, 0.19, 0.28], turn: 12, pitch: -45 }, knee: [0.1, 1, 0.3], other: { foot: { at: [-0.14, 0.105, 0.5], turn: 12 }, knee: [-0.1, 1, 0.3] } };
+  const bFeet = { foot: { at: [0.17, 0.19, 0.28], turn: 12, pitch: -45 }, knee: [0.1, 1, 0.3], other: { foot: { at: [0.14, 0.105, 0.5], turn: 12 }, knee: [0.1, 1, 0.3] } };
   const B_HT = (parent, steps, changes = {}) => vary(parent, { rest: bFeet, ...changes, steps });
   demos["apogee-b-stance-hip-thrust"] = B_HT(HT, [
     "Sit on the floor with your shoulder blades against the edge of a bench and the bar across your hips. Put one foot flat on the floor, about hip width from the bench, and the other a little behind it, with only the toes on the floor.",
@@ -622,7 +622,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
   ]);
   // one leg held in the air, with its knee bent over the hips
   const free = (parent, hold, changes = {}) => vary(parent, {
-    rest: { foot: { at: hold.rest, turn: 12 }, knee: [0.1, 1, 0.2], other: { foot: { at: [-0.14, 0.105, 0.5], turn: 12 }, knee: [-0.1, 1, 0.3] } },
+    rest: { foot: { at: hold.rest, turn: 12 }, knee: [0.1, 1, 0.2], other: { foot: { at: [0.14, 0.105, 0.5], turn: 12 }, knee: [0.1, 1, 0.3] } },
     far: { foot: { at: hold.far, turn: 12 } },
     ...changes,
   });

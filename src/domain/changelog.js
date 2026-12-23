@@ -4,6 +4,16 @@
 
 export const CHANGELOG = [
   {
+    version: "0.104",
+    date: "2026-12-23",
+    lines: [
+      "Hip thrusts and glute bridges move like a real person: the back hinges on the edge of the bench, the head stays up with the chin tucked, and in bridges the head and arms rest on the floor instead of sinking into it. 21 demos.",
+      "Overhead presses: the head is back before the bar passes the face, on the way up and on the way down. In push presses, jerks and thrusters the legs drive first and the arms finish. 19 demos.",
+      "Hanging leg raises keep the legs straight, as their steps say, and the body swings back a little as the legs come up. 5 demos.",
+      "Landmine presses lean into the bar, except the kneeling one, and finish with the arm almost straight. 3 demos.",
+    ],
+  },
+  {
     version: "0.103",
     date: "2026-12-23",
     lines: [

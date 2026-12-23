@@ -108,7 +108,11 @@ export function demoPoseAt(demo, seconds, loose = 1) {
     pose.knee = add(base.knee, stir(0));
     pose.other = { ...pose.other, knee: add(base.knee, stir(2.4)) };
   }
-  if (stance === "hanging") { // the legs hang from the hips: they trail behind and swing on
+  if (demo.legs === "held") { // legs that are held straight or bent on purpose go along with the hips
+    const by = sub(pose.pelvis.at, base.pelvis.at), along = (foot) => ({ ...foot, at: add(foot.at, by) });
+    pose.foot = along(base.foot);
+    if (base.other?.foot !== undefined) pose.other = { ...pose.other, foot: along(base.other.foot) };
+  } else if (stance === "hanging") { // the legs hang from the hips: they trail behind and swing on
     const behind = (weights) => past(weights, 0, (when) => poseWhen(demo, when).foot.at[1]);
     const trail = base.foot.at[1] - behind(LEGS);
     const foot = (start) => ({ ...base.foot, at: add(base.foot.at, [0.012 * drift(5.7, start), 0, -0.3 * trail + 0.02 * drift(4.3, start / 2)]), pitch: (demo.flow === undefined ? 18 : base.foot.pitch) + 40 * trail });

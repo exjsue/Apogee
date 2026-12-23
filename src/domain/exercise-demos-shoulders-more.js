@@ -642,7 +642,7 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
           : "Put one end of a bar in a landmine holder, or wedge it in a corner, and load the other end. Stand facing the holder with your feet about shoulder width apart, close enough that the loaded end of the bar reaches your shoulders.",
         (one ? "Hold the end of the bar against your shoulder with one hand, your elbow in front of your side" + (kneel ? " and your other hand resting on your front thigh." : " and your other arm still.")
           : "Hold the end of the bar at your chest with both hands cupped under the sleeve, your elbows a little in front of your sides.") + (kneel ? " Your trunk is upright, with your hips straight over your back knee." : ""),
-        "Brace your middle" + (kneel ? ", squeeze your buttock on the kneeling side" : "") + " and press the bar up and forward in its arc until your arm" + (one ? " is" : "s are") + " almost straight.",
+        "Brace your middle" + (kneel ? ", squeeze your buttock on the kneeling side" : "") + " and press the bar up and forward in its arc" + (kneel ? "" : ", leaning into it a little from your ankles,") + " until your arm" + (one ? " is" : "s are") + " almost straight.",
         "Lower it under control to your shoulder" + (one ? "" : "s") + ". Don't lean back" + (kneel ? " or to the side: keeping upright is the point of kneeling." : "."),
         kneel ? "Do all your reps, then change sides. Kneeling takes your legs out of the lift, so use a lighter weight than standing."
           : "The arc follows your shoulder blade, which makes this easier on your shoulders than a straight overhead press.",
