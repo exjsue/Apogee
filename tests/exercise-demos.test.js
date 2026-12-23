@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import zlib from "node:zlib";
 import { DEMOS, demoPhase, demoPose, demoSeconds } from "../src/domain/exercise-demos.js";
 import { demoPoseAt } from "../src/domain/demo-motion.js";
-import { BONES, JOINTS, LIMBS, solvePose, writeBones, overheadOf, add, sub, dot, rotate, length } from "../src/domain/body-rig.js";
+import { BONES, JOINTS, LIMBS, solvePose, writeBones, overheadOf, add, sub, dot, rotate, conjugate, length } from "../src/domain/body-rig.js";
 import { SEED_EXERCISES } from "../src/domain/seed.js";
 import { CATALOG } from "../src/catalog/catalog.js";
 import { RIG_POINTS, RIG_DEFLATED_BASE64, SHAPES_DEFLATED_BASE64 } from "../assets/body/body-rig.js";
@@ -727,4 +727,29 @@ test("demos: in a raise the shoulder comes up with the arm, highest at the top, 
   const back = (id) => at(id, 0)[1] - at(id, 1)[1];
   assert.ok(back("seed-dumbbell-lateral-raise") > back("Front_Dumbbell_Raise") + 0.01, "to the side the shoulder goes further back than to the front");
   assert.ok(Math.abs(at("One-Arm_Side_Laterals", 1, "r")[0] - at("One-Arm_Side_Laterals", 0, "r")[0]) < 0.005, "the shoulder of the arm that stays down stays down");
+});
+
+// The shoulder against the ribcage, forwards and up, in the chest's own directions (0.102).
+test("demos: in flies and face pulls the shoulder goes with the arm, forwards and back; in upright rows it comes up, and the elbow never jumps", () => {
+  const shoulder = (id, k) => {
+    const { bones } = solvePose(demoPose(DEMOS[id], k)), at = rotate(conjugate(bones.chest.turn), sub(bones["armSwing.l"].to, bones.chest.to));
+    return { up: at[1], forward: at[2] };
+  };
+  const travel = (id) => shoulder(id, 1).forward - shoulder(id, 0).forward; // 1 is about 90 cm
+  for (const id of ["apogee-bent-over-dumbbell-reverse-fly", "Reverse_Flyes", "Reverse_Machine_Flyes", "Cable_Rear_Delt_Fly", "Band_Pull_Apart", "Face_Pull"]) {
+    assert.ok(travel(id) < -0.045 && travel(id) > -0.11, `${id}: the shoulder goes ${(travel(id) * 90).toFixed(1)} cm forwards on the pull; it should go 4 to 10 back`);
+  }
+  for (const id of ["Cable_Crossover", "Low_Cable_Crossover", "apogee-standing-cable-fly-mid-height"]) {
+    assert.ok(travel(id) > 0.02 && travel(id) < 0.08, `${id}: the shoulder goes ${(travel(id) * 90).toFixed(1)} cm forwards; it should go 2 to 7`);
+  }
+  for (const id of ["Upright_Barbell_Row", "Standing_Dumbbell_Upright_Row", "Smith_Machine_Upright_Row"]) {
+    const risen = shoulder(id, 1).up - shoulder(id, 0).up;
+    assert.ok(risen > 0.02 && risen < 0.06, `${id}: the shoulder rises ${(risen * 90).toFixed(1)} cm`);
+    let last;
+    for (let i = 0; i <= 50; i++) { // the elbow used to whip round behind the back in the first moments
+      const elbow = solvePose(demoPose(DEMOS[id], i / 50)).bones["foreSwing.l"].to;
+      if (last !== undefined) assert.ok(length(sub(elbow, last)) < 0.03, `${id}: the elbow jumps at ${i}/50`);
+      last = elbow;
+    }
+  }
 });

@@ -440,7 +440,7 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
   const faceHands = { from: [-0.12, 0.02, 1], to: { rel: [0.03, 0.18, 0.04] }, grip: { bar: [0, 1, 0], palm: [-1, 0, 0] }, elbow: [0.5, -1, 0], farElbow: [1, 0.2, -0.5] };
   demos.Face_Pull = raise({ ...faceHands, arc: false, equipment: [...faceRope, ...faceTower], via: undefined, tilt: 20, time: { out: 1.4, back: 1.8 }, view: { yaw: -40, tilt: 14, centre: [0, 1.4, 0.3], width: 2.4, height: 2.3 },
     steps: faceSteps("Set a rope on a cable at about the height of your face. Stand facing it with your feet about hip width apart and step back until the cable is tight.") });
-  demos["apogee-seated-face-pull"] = raise({ ...faceHands, arc: false, seated: true, equipment: [...faceRope, ...faceTower.map((p) => p.on === "hands" ? { ...p, from: [0, 1.25, 1.1] } : p)], tilt: 20,
+  demos["apogee-seated-face-pull"] = raise({ ...faceHands, arc: false, seated: true, equipment: [...faceRope, ...faceTower.map((p) => p.on === "hands" ? { ...p, from: [0, 1.25, 1.1] } : p.at?.[1] > 1.6 && p.at[1] < 1.8 ? { ...p, at: [p.at[0], p.at[1] - 0.45, p.at[2]] } : p)], tilt: 20,
     time: { out: 1.4, back: 1.8 }, view: { yaw: -40, tilt: 14, centre: [0, 0.95, 0.3], width: 2.4, height: 2.3 },
     steps: faceSteps("Set a rope on a cable at about the height of your face when you are sitting. Sit upright with your feet flat on the floor.") });
 
@@ -451,7 +451,7 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
     time: { out: 1.4, back: 1.9 }, view: { yaw: -35, tilt: 10, centre: [0, 1.05, 0.05], width: 2.1, height: 2.3 }, ...o });
   const uprSteps = ({ what, one, cable }) => [
     "Stand tall with " + what + " in front of your thighs, using an overhand grip with your hands about shoulder width apart.",
-    "Brace your middle and keep your shoulders down.",
+    "Brace your middle. Your shoulders rise a little by themselves as your elbows come up: just don't shrug them higher.",
     one ? "Pull it up close to your body, leading with your elbow, while your other arm stays still." : "Pull it up close to your body, leading with your elbows.",
     "Stop when your elbows are about level with your shoulders and your hands are at your lower chest. Don't go higher: above that it pinches the shoulder, and it adds nothing for your side delts.",
     "Lower " + (one ? "it" : "it") + " slowly until your arms are straight." + (cable ? " The cable keeps the tension on all the way." : ""),
@@ -460,7 +460,7 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
   const UPR_WARNING = "Don't pull your elbows above your shoulders, and stop if you feel a pinch at the top of your shoulder.";
   demos.Upright_Barbell_Row = upright({ equipment: [...longBar], steps: uprSteps({ what: "a barbell" }), warning: UPR_WARNING });
   demos.Standing_Dumbbell_Upright_Row = upright({ equipment: [...dumbbell], steps: uprSteps({ what: "a dumbbell in each hand" }), warning: UPR_WARNING });
-  demos["Dumbbell_One-Arm_Upright_Row"] = upright({ equipment: [...dumbbell], other: oneArm(false), steps: uprSteps({ what: "a dumbbell in one hand", one: true }), warning: UPR_WARNING });
+  demos["Dumbbell_One-Arm_Upright_Row"] = upright({ equipment: dumbbell.map((part) => ({ ...part, only: "l" })), other: oneArm(false), steps: uprSteps({ what: "a dumbbell in one hand", one: true }), warning: UPR_WARNING });
   demos["apogee-wide-grip-upright-row"] = upright({ equipment: [...longBar], from: [0.3, -1, 0.15], to: { rel: [0.14, -0.2, 0.185] }, steps: uprSteps({ what: "a barbell" }).map((x, i) => i === 0 ? x.replace("about shoulder width", "wider than your shoulders") : x), warning: UPR_WARNING });
   const lowTowerFront = [
     ...both({ shape: "box", size: [0.06, 1.2, 0.08], at: [0.27, 0.6, 1.0], colour: "frame" }),
@@ -803,7 +803,8 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
   demos["Back_Flyes_-_With_Bands"] = bentRear({ equipment: [...bandFromFeet(0.27, -0.06), handleOn], steps: rearSteps({ how: "Stand on the middle of a resistance band with your feet about hip width apart, holding an end in each hand. Bend your knees a little and push your hips back until your torso is leaning forward about 45 degrees.", what: "your hands" }) });
   demos.Bent_Over_Dumbbell_Rear_Delt_Raise_With_Head_On_Bench = (() => {
     const head = headOf(BENT);
-    const d = bentRear({ equipment: [...dumbbell, { shape: "box", size: [0.34, 0.1, 0.5], at: [0, head[1] - 0.2, head[2] + 0.15], colour: "pad" }, { shape: "box", size: [0.07, head[1] - 0.25, 0.07], at: [0, (head[1] - 0.25) / 2, head[2] + 0.15], colour: "frame" }, { shape: "box", size: [0.5, 0.05, 0.07], at: [0, 0.025, head[2] + 0.15], colour: "frame" }],
+    const top = head[1] - 0.075, middle = head[2] + 0.27; // the near end stops short of the chest
+    const d = bentRear({ equipment: [...dumbbell, { shape: "box", size: [0.34, 0.08, 0.36], at: [0, top - 0.04, middle], colour: "pad" }, { shape: "box", size: [0.07, top - 0.08, 0.07], at: [0, (top - 0.08) / 2, middle], colour: "frame" }, { shape: "box", size: [0.5, 0.05, 0.07], at: [0, 0.025, middle], colour: "frame" }],
       steps: rearSteps({ how: "Stand with your feet about hip width apart, a dumbbell in each hand, and bend forward from your hips until your forehead rests on a bench set in front of you. Your torso leans forward about 45 degrees.", what: "them" }) });
     return d;
   })();

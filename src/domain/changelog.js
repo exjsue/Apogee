@@ -4,6 +4,16 @@
 
 export const CHANGELOG = [
   {
+    version: "0.102",
+    date: "2026-12-23",
+    lines: [
+      "Rear delt flies, face pulls, standing cable flies and upright rows move like a real person: the shoulder blades reach forward, pull back or rise with the arms instead of standing still. 37 demos.",
+      "Upright rows: the elbows lead up and out to the side all the way, and the bar no longer sinks into the thighs at the bottom.",
+      "Bent-over and seated rear delt raises: the dumbbells pass in front of or beside your legs instead of through them, and with the head supported, the head now rests on the bench.",
+      "Seated Face Pull: the cable now comes from the pulley. One-Arm Dumbbell Upright Row: only one dumbbell.",
+    ],
+  },
+  {
     version: "0.101",
     date: "2026-12-23",
     lines: [

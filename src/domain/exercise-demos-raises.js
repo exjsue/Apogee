@@ -23,6 +23,10 @@ const UP = { side: [0, 0.6, 3.3, 7, 10, 12.3, 14.5, 16], front: [0, 0.3, 2.1, 4.
 const BACK = { side: [0, 0.4, 2.8, 5.8, 8.3, 10.8, 13, 13.5], front: [0, -0.8, -1.5, -1, 1, 5, 11, 13] }; // to the front the shoulder first reaches a little
 const between = ({ side, front }, plane, angle) => smooth(ARM, side, angle) * (1 - plane) + smooth(ARM, front, angle) * plane;
 
+// The girdle's turn up and back for an arm at `angle`; `plane`: 0 to the side, 1 to the front.
+export const riseWith = (plane, angle) => between(UP, plane, angle);
+export const backWith = (plane, angle) => between(BACK, plane, angle);
+
 const HANG = 1; // the girdle's rise with the arm hanging: a relaxed shoulder
 const ANKLE = 0.105;
 const SAMPLES = 20; // poses worked out on the way, evenly spread
@@ -45,7 +49,7 @@ const RAISES = {
 
 const acos = (x) => Math.acos(Math.max(-1, Math.min(1, x))) * 180 / Math.PI;
 // Each arm of a pose, as if it were the one with x > 0: where its shoulder is, how high the upper arm is and where it points, seen from the ribcage.
-function armsOf(pose) {
+export function armsOf(pose) {
   const { bones } = solvePose(pose), back = conjugate(bones.chest.turn);
   return ["l", "r"].map((side) => {
     const flip = ([x, y, z]) => (side === "r" ? [-x, y, z] : [x, y, z]), shoulder = bones[`armSwing.${side}`].to;
