@@ -7630,3 +7630,71 @@ rule("new tab: Discard is a trash icon beside Finish in the bar at the top, in s
     ctx.assert.equal(frame.contentDocument.elementFromPoint(icon.x + icon.width / 2, icon.y + icon.height / 2).closest(".sheet"), yes.closest(".sheet"), "the icon behind it cannot");
   }, { width: 320, height: 700 });
 });
+
+rule("superset: joined from the menu, its rest is in the head and moves nothing, one light leads through the round, an exercise from the picker joins it, and Undo takes it back", async (ctx) => {
+  const { assert } = ctx;
+  await withApp(ctx, async ({ root, services, app, frame }) => {
+    await twoExercises(root, app);
+    for (const id of [BENCH, SQUAT_BLOCK]) await services.logger.addSet(id);
+    for (const { rows } of (await services.logger.getSession()).blocks) for (const { id } of rows) await services.logger.updatePlannedSet(id, { reps: "8", weight: "100", unit: "kg" });
+    await app.render();
+    const ids = (from) => [...from.querySelectorAll(".entry[data-exercise-id]")].map((entry) => entry.dataset.exerciseId);
+    const card = () => $(root, ".superset");
+    const items = (id) => [...root.querySelectorAll(`.entry[data-exercise-id="${id}"] li.set-row`)];
+    const lit = () => root.querySelector(".superset-light")?.closest("li.set-row").dataset.setId;
+    const check = (id, i) => click(items(id)[i].querySelector(".check-toggle"));
+    const still = () => waitFor(() => $(root, ".view").getAnimations({ subtree: true }).filter((a) => a.id !== "hold").length === 0, "the page at rest");
+
+    await exerciseMenu(root, BENCH, "make-superset");
+    assert.ok(action(root, "save-superset").disabled, "one is not enough");
+    const box = $(root, `[data-action="choose-member"][data-exercise-id="${SQUAT_BLOCK}"]`);
+    click(box);
+    assert.equal(box.getAttribute("aria-checked"), "true");
+    const mark = box.querySelector(".sheet-check").getBoundingClientRect();
+    assert.ok(Math.abs(mark.width - mark.height) < 0.5, "a round mark");
+    click(action(root, "save-superset"));
+    await waitFor(() => card(), "the superset");
+    assert.deepEqual(ids(card()), [BENCH, SQUAT_BLOCK]);
+    assert.equal(lit(), items(BENCH)[0].dataset.setId);
+
+    check(BENCH, 0);
+    await waitFor(() => lit() === items(SQUAT_BLOCK)[0].dataset.setId, "the light on the squat");
+    assert.equal(action(root, "edit-rest"), null, "no rest inside a round");
+    await still();
+    const height = card().offsetHeight;
+    check(SQUAT_BLOCK, 0);
+    const rest = await waitFor(() => action(root, "edit-rest"), "the rest");
+    assert.ok(rest.closest(".superset-head") !== null);
+    assert.equal(card().offsetHeight, height, "the rest takes no room");
+    assert.equal(region(root, "superset-round").textContent, "Round 2 of 2");
+    assert.equal(lit(), items(BENCH)[1].dataset.setId);
+    assert.ok($(root, ".view").scrollWidth <= frame.contentWindow.innerWidth, "it fits a 320 px screen");
+    await still();
+    const group = card().dataset.superset;
+    await services.logger.setRoundRest(group, 1);
+    check(BENCH, 1);
+    await waitFor(() => action(root, "edit-rest") === null, "the old rest gone");
+    check(SQUAT_BLOCK, 1);
+    await waitFor(() => action(root, "edit-rest"), "a rest of one second");
+    await waitFor(() => action(root, "edit-rest") === null, "the head without it when it is over");
+    assert.equal(region(root, "superset-round").textContent, "2 rounds done");
+    assert.equal(lit(), undefined);
+    click(action(root, "add-round"));
+    await waitFor(() => items(BENCH).length === 3 && items(SQUAT_BLOCK).length === 3, "a set more of each");
+
+    click(action(root, "superset-menu"));
+    click(await waitFor(() => action(root, "edit-superset"), "the superset's menu"));
+    click(action(root, "add-member"));
+    await sheetReady(root);
+    setValue(field(root, "search"), "deadlift");
+    await sheetReady(root);
+    click(await waitFor(() => $(root, '[data-action="pick-exercise"][data-exercise-id="seed-conventional-deadlift"]'), "the deadlift"));
+    await waitFor(() => card() !== null && ids(card()).length === 3, "three exercises in it");
+    click(await waitFor(() => action(root, "undo"), "Undo"));
+    await waitFor(() => ids(card()).length === 2 && ids(root).length === 3, "the deadlift by itself");
+    click(action(root, "superset-menu"));
+    click(await waitFor(() => action(root, "split-superset"), "the superset's menu"));
+    await waitFor(() => card() === null, "no superset");
+    assert.equal(root.querySelectorAll('[data-action="add-set"]').length, 3);
+  }, { width: 320 });
+});

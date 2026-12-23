@@ -1109,6 +1109,13 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
   /* a set's rest line changing state (it starts) */
   .rest-line[data-anim="phase"] { animation: fade-in 160ms ease-out; }
 
+  /* a superset: its head comes in when it is made; its rest slides in while the bar fills from the left */
+  .superset-head[data-anim="in"] { animation: rise-in var(--motion-soft) var(--ease-motion); }
+  .superset-rest[data-anim="in"] .rest-time { display: inline-block; animation: rest-in 380ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .superset-rest[data-anim="in"] .rest-bar { transform-origin: 0 50%; animation: bar-in 600ms cubic-bezier(0.22, 1, 0.36, 1); }
+  @keyframes rest-in { from { opacity: 0; transform: translateX(18px); } }
+  .sheet-check { transition: background-color 180ms ease-out, border-color 180ms ease-out; }
+
   /* a set row being added */
   li.set-row[data-anim="add"] { animation: row-in var(--motion) ease-out 80ms backwards; }
 
@@ -1813,6 +1820,27 @@ button.value-cell:not(:disabled):active, .workout .entry-head button.menu-button
 .workout > :is(.notice, .error) { position: relative; z-index: 2; margin: 8px 0 0; }
 .workout > .error { position: sticky; top: 60px; } /* in sight wherever the page is scrolled */
 
+/* A superset: its exercises in one card, under a head with the round and the rest. The head keeps its height and sticks under
+   the workout's bar, so a rest that starts or ends moves nothing. */
+.superset { position: relative; isolation: isolate; margin-top: 14px; }
+.superset-head { position: sticky; top: 52px; z-index: 2; display: flex; align-items: center; gap: 12px; height: 58px; padding: 0 4px 0 16px; border-radius: var(--card-radius) var(--card-radius) 0 0; background: var(--surface-active); }
+.superset-head > svg { flex: none; color: var(--accent); }
+.superset-title { flex: 1; min-width: 0; white-space: nowrap; }
+.superset-title h3 { margin: 0; font-size: 1.0625rem; font-weight: 600; line-height: 1.25; }
+.superset-round { display: inline-block; color: var(--text-secondary); font-size: 0.875rem; font-variant-numeric: tabular-nums; line-height: 1.25; }
+.superset-head button.menu-button { display: grid; place-items: center; width: 44px; border: 0; border-radius: 50%; background: none; color: var(--text-secondary); }
+button.superset-rest { flex: none; min-height: 44px; padding: 0 6px; border: 0; background: none; color: var(--timer); font-weight: 600; }
+.superset-rest > .rest-bar { position: absolute; right: 0; bottom: 0; left: 0; width: 100%; height: 3px; border-radius: 0; }
+.superset-rest > .rest-bar::-webkit-progress-value { border-radius: 0; }
+.superset-head button:active { background-color: var(--wash); }
+.superset > .entry { margin-top: 0; }
+.superset > .entry::before { inset: 0; border-radius: 0; }
+.superset > .entry + .entry > .entry-head { box-shadow: inset 0 1px var(--divider); }
+.superset > .entry:has(.set-row[data-active]) { z-index: 1; } /* the light comes from another exercise, over it */
+.superset-light { position: absolute; inset: 4px 6px; z-index: 1; border-radius: 14px; background: color-mix(in srgb, var(--accent) 13%, transparent); pointer-events: none; }
+.workout .entry .superset-light.is-flowing { background: color-mix(in srgb, var(--accent) 13%, transparent); }
+.set-row.is-open > .superset-light { visibility: hidden; }
+
 /* the menus of the picker's own exercises and of a template */
 .menu {
   position: absolute;
@@ -1845,8 +1873,12 @@ button.menu-item { width: 100%; text-align: left; background: transparent; borde
 .sheet-row { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 4px 16px; border: 0; border-radius: 0; background: var(--surface-active); color: var(--text); font-size: 1rem; text-align: left; }
 .sheet-row + .sheet-row::before { content: ""; position: absolute; top: 0; left: 52px; right: 0; height: 1px; background: var(--divider); }
 .sheet-row svg { flex: none; color: var(--text-secondary); }
-.sheet-row > span:not(.sheet-value) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sheet-row > span:not(.sheet-value, .sheet-check) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .sheet-value { color: var(--muted); font-variant-numeric: tabular-nums; }
+.sheet-row > .sheet-check { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border: 2px solid var(--muted); border-radius: 50%; }
+.sheet-check svg { visibility: hidden; }
+.sheet-row[aria-checked="true"] > .sheet-check { border-color: var(--accent); background: var(--accent); }
+.sheet-row[aria-checked="true"] .sheet-check svg { color: var(--accent-text); visibility: visible; }
 .sheet-row--danger, .sheet-row--danger svg { color: var(--danger); }
 .sheet-row:focus-visible { outline-offset: -3px; }
 .sheet-button { display: block; width: 100%; min-height: 50px; margin-bottom: 10px; border: 0; border-radius: 14px; background: var(--surface-active); font-weight: 600; }
@@ -1949,7 +1981,7 @@ button.discard-button { flex: none; display: grid; place-items: center; width: 4
 #app:has(> #view > :is(.is-turning, [data-from])) { overflow-x: clip; }
 .is-turning.is-over { min-height: 100vh; background: var(--bg); box-shadow: calc(var(--gutter) * -1) 0 var(--bg), var(--gutter) 0 var(--bg); }
 #view > .is-turning.is-over { position: relative; z-index: 1; }
-.is-flowing:not(button, .notice, .error, .confirm, .workout .entry, .workout .entry *) { background: var(--bg) !important; transition: none; } /* whatever it is at rest: what it slides over must not show */
+.is-flowing:not(button, .notice, .error, .confirm, .superset, .workout .entry, .workout .entry *, .past-superset, .past-superset *) { background: var(--bg) !important; transition: none; } /* whatever it is at rest: what it slides over must not show */
 :is([data-page], [aria-label="Settings"]) > .is-flowing, [aria-label="Settings"] .fold-body > .is-flowing { box-shadow: 0 16px var(--bg); } /* the gap under it too */
 .pick-list--rows > .is-flowing { position: relative; z-index: 1; background: var(--sheet) !important; } /* the sheet has its own ground */
 .ghost-fold { z-index: -1; } /* under the parts that close over it */
@@ -2065,6 +2097,10 @@ section.card:is([data-region="templates"], .was-templates) { margin-top: 28px; p
 .entry-card h3 { font-size: 1.0625rem; }
 .entry-card .sets li { min-height: 40px; border-color: var(--divider); }
 .card.entry-card + .card.entry-card { margin-top: 4px; }
+.past-superset { margin: 14px -10px 8px; padding: 10px 10px 4px; border-radius: 14px; background: var(--surface-raised); }
+.past-superset-name { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--accent); font-size: 0.875rem; font-weight: 600; }
+.past-superset > .past-superset-name + .card.entry-card { border-top: 0; }
+.past-superset > .card.is-flowing { background: var(--surface-raised); }
 .view > .muted { margin-top: 4px; margin-bottom: 0; }
 .detail-bar ~ .card.entry-card:not(.card.entry-card ~ .card.entry-card) { margin-top: 16px; }
 .pr-label { padding: 1px 8px; border-color: var(--text-secondary); color: var(--text); }

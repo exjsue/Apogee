@@ -7,6 +7,7 @@
 import { createWorkout, createWorkoutEntry, createWorkSet, workoutNameFromText, noteFromText } from "./model.js";
 import { parseDecimal, parseWholeNumber, parseRir } from "./format.js";
 import { setNumbers } from "./workout-plan.js";
+import { cleanEntryGroups } from "./superset.js";
 
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const pad = (number) => String(number).padStart(2, "0");
@@ -115,5 +116,5 @@ export function applyWorkoutEdit(original, draft, { now }) {
   const { name: _old, ...unnamed } = before;
   const notes = draft.note === undefined ? before.notes : noteFromText(draft.note);
   const workout = createWorkout({ ...unnamed, name, notes, startedAt: shift(before.startedAt, offset), endedAt });
-  return { workout, entries, sets };
+  return { workout, entries: cleanEntryGroups(entries), sets }; // a superset left with one exercise is none
 }

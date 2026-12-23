@@ -59,7 +59,9 @@ export const RECORD_FIELDS = {
   sets: [
     "id", "entryId", "order", "reps", "weightValue", "weightUnit", "isWarmup", "restSeconds", "completedAt",
   ],
-  // exercises is a list of { exerciseId, setCount }, each with exactly those two fields (see sameValue).
+  // exercises is a list of { exerciseId, setCount, supersetGroup? }, each with exactly those fields (see sameValue).
+  // supersetGroup is there only for a superset, with no schema or format change: a file without one still opens in 0.107
+  // and older, and a file with one is refused there before anything is written (as with settings.streakGoal).
   templates: ["id", "name", "exercises"],
 };
 

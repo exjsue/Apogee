@@ -6,6 +6,7 @@ import { isWarmupSet, setNumbers } from "../domain/workout-plan.js";
 import { draftFromWorkout, localDate } from "../domain/workout-edit.js";
 import { WEIGHT_UNITS, NAME_MAX_LENGTH, NOTES_MAX_LENGTH } from "../domain/model.js";
 import { bestSet } from "../domain/best-set.js";
+import { supersetUnits, supersetGroups } from "../domain/superset.js";
 import { flowing, flowKeys, isStill, showError, clearsError } from "./motion.js";
 import { svgIcon } from "./svg-icon.js";
 
@@ -243,7 +244,7 @@ function templateSection(ctx, workout) {
       },
     },
     h("h3", {}, "Save as template"),
-    h("p", { class: "muted" }, "A template keeps only the exercises, in order, and how many working sets each had."),
+    h("p", { class: "muted" }, "A template keeps only the exercises, in order, with their supersets, and how many working sets each had."),
     h("label", { class: "field" }, h("span", {}, "Template name"), name),
     error,
     h(
@@ -471,7 +472,18 @@ async function detail(ctx, id) {
     workout.endedAt ? finishedLine(workout) : null,
     workout.notes ? h("p", { class: "entry-note", "data-region": "workout-note" }, workout.notes) : null,
   );
-  workout.entries.forEach((entry, index) => view.append(entryCard(ctx, workout, entry, index, rec, prSets)));
+  const numbered = workout.entries.map((entry, index) => ({ entry, index }));
+  const groups = supersetGroups(numbered, ({ entry }) => entry.supersetGroup);
+  for (const unit of supersetUnits(numbered, (item) => groups.get(item))) {
+    const cards = unit.map(({ entry, index }) => entryCard(ctx, workout, entry, index, rec, prSets));
+    if (unit.length < 2) view.append(...cards);
+    else {
+      const group = h("div", { class: "past-superset", role: "group", "aria-label": "Superset", "data-region": "past-superset" },
+        h("p", { class: "past-superset-name" }, svgIcon("link", { size: 18 }), "Superset"), cards);
+      flowKeys(group, `superset:${groups.get(unit[0])}`);
+      view.append(group);
+    }
+  }
   if (rec?.ignored > 0) {
     view.append(h("p", { class: "muted", "data-region": "records-ignored" }, `${formatCount(rec.ignored, "set")} ${rec.ignored === 1 ? "was" : "were"} left out of records: missing exercise or unit`));
   }

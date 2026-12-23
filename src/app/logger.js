@@ -15,8 +15,9 @@ import {
 import {
   normalizePlan, addRow, updateRow, removeRow, bumpPlan, pruneOrphans, nextOrder as nextRowOrder, buildExerciseBlocks,
   heaviestSet, sameGhost, displayedExerciseIds, orderEntriesLike, swapped, reorderedRowOrders, rowOrdersFor, applyRowOrders,
-  isWarmupSet, workingSetCount, withoutName, setPlanNote, setPlanExerciseNote, removeExerciseFromPlan,
+  isWarmupSet, workingSetCount, withoutName, setPlanNote, setPlanExerciseNote, removeExerciseFromPlan, setPlanSuperset, supersetsShown,
 } from "../domain/workout-plan.js";
+import { gathered, supersetGroups, cleanEntryGroups, leavesRoundOpen } from "../domain/superset.js";
 import { templateFromWorkout, planFromTemplate } from "../domain/template.js";
 import { applyWorkoutEdit } from "../domain/workout-edit.js";
 import { computeMuscleLoad } from "../domain/muscle-load.js";
@@ -261,21 +262,110 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
         throw new Error(`exerciseId: no exercise with id "${exerciseId}"`);
       }
       requireNotStale(session.status);
-      const entry = session.entries.find((candidate) => candidate.exerciseId === exerciseId);
-      const logged = entry === undefined ? [] : session.sets.filter((set) => set.entryId === entry.id);
-      const row = {
-        id: crypto.randomUUID(),
-        exerciseId,
-        order: nextRowOrder(session.plan, exerciseId, logged),
-        reps: "",
-        weight: "",
-        unit: await store.getPreferredUnit(), // a blank weight takes the app's kg/lb when typed
-        restSeconds: null, // null = the default rest; a value is this set's own
-        isWarmup: false,
-      };
+      const row = blankRow(session, exerciseId, await store.getPreferredUnit());
       const { meta, expectRev } = commit(session, addRow(session.plan, row));
       await store.setWorkoutMeta(meta, { expectRev });
       return row;
+    });
+  }
+  function blankRow(session, exerciseId, unit) {
+    const entry = session.entries.find((candidate) => candidate.exerciseId === exerciseId);
+    const logged = entry === undefined ? [] : session.sets.filter((set) => set.entryId === entry.id);
+    return {
+      id: crypto.randomUUID(),
+      exerciseId,
+      order: nextRowOrder(session.plan, exerciseId, logged),
+      reps: "",
+      weight: "",
+      unit, // a blank weight takes the app's kg/lb when typed
+      restSeconds: null, // null = the default rest; a value is this set's own
+      isWarmup: false,
+    };
+  }
+
+  // Add round: one blank row, as addSet's, for every exercise of a superset, in one write.
+  async function addRound(group) {
+    return retryOnConflict(async () => {
+      const session = await readSession();
+      requireNotStale(session.status);
+      const members = [...supersetsNow(session)].filter(([, own]) => own === group).map(([id]) => id);
+      if (members.length === 0) throw new Error(NO_SUPERSET);
+      const unit = await store.getPreferredUnit();
+      const rows = members.map((id) => blankRow(session, id, unit));
+      const { meta, expectRev } = commit(session, rows.reduce(addRow, session.plan));
+      await store.setWorkoutMeta(meta, { expectRev });
+      return rows;
+    });
+  }
+
+  // ---- supersets (src/domain/superset.js): which exercises of the session belong together. Sets are never touched. ----
+
+  const NO_SUPERSET = "That superset is no longer in the workout";
+  // Map exerciseId -> group id, for the exercises that are in one now, in the order shown.
+  const supersetsNow = (session) => supersetsShown(displayedExerciseIds(session.entries, session.plan), session.entries, session.plan);
+
+  // Writes the order `ids` and the group of every exercise: on its entry when it has one, else on the plan. One write.
+  async function saveSupersets(session, ids, groups, rests) {
+    const placed = orderEntriesLike(session.entries, ids);
+    const entries = placed.map((entry) => ({ ...entry, supersetGroup: groups.get(entry.exerciseId) ?? null }));
+    const { supersets: _, supersetRests: __, ...bare } = session.plan;
+    let plan = { ...bare, exercises: ids, ...(rests === undefined ? {} : { supersetRests: rests }) };
+    for (const id of ids) if (groups.has(id) && !entries.some((entry) => entry.exerciseId === id)) plan = setPlanSuperset(plan, id, groups.get(id));
+    const options = commit(session, plan);
+    const changed = session.entries.some((entry, i) => entry.order !== entries[i].order || entry.supersetGroup !== entries[i].supersetGroup);
+    if (changed) await store.saveWorkoutWithDetails(session.workout, entries, session.sets, options);
+    else await store.setWorkoutMeta(options.meta, { expectRev: options.expectRev });
+  }
+
+  // Makes `members` one superset: a new one, or, with `group`, that one with exactly these exercises. They are brought
+  // together where the first of them stands. One that was in another superset leaves it; a superset with fewer than two
+  // exercises is none, so an empty or one-item list splits `group` up. Resolves what undoSuperset takes; its `now` is the
+  // superset's group, or null when it was split up.
+  async function setSuperset(members, { group = null } = {}) {
+    return retryOnConflict(async () => {
+      const session = await readSession();
+      requireNotStale(session.status);
+      const ids = displayedExerciseIds(session.entries, session.plan);
+      const before = supersetsNow(session);
+      if (group !== null && ![...before.values()].includes(group)) throw new Error(NO_SUPERSET);
+      if (new Set(members).size !== members.length || !members.every((id) => ids.includes(id))) throw new Error("That exercise is not in the current workout");
+      if (group === null && members.length < 2) throw new Error("A superset needs at least two exercises");
+      const own = group ?? crypto.randomUUID();
+      const wanted = new Map([...before].filter(([, other]) => other !== own));
+      for (const id of members) wanted.set(id, own);
+      let next = ids;
+      for (const one of new Set(wanted.values())) next = gathered(next, next.filter((id) => wanted.get(id) === one));
+      const after = supersetGroups(next, (id) => wanted.get(id));
+      await saveSupersets(session, next, after, session.plan.supersetRests);
+      return { workoutId: session.workout?.id ?? null, ids, groups: before, rests: session.plan.supersetRests, now: [...after.values()].includes(own) ? own : null };
+    });
+  }
+
+  // Undo of setSuperset: the order, the supersets and their rests from before it. An exercise added since stays, last; one
+  // that has gone since stays gone. Refused when that workout is no longer the open one.
+  async function undoSuperset(undo) {
+    return retryOnConflict(async () => {
+      const session = await readSession();
+      requireNotStale(session.status);
+      if (undo.workoutId !== null && undo.workoutId !== (session.workout?.id ?? null)) throw new Error("That workout is no longer open, so this can't be undone");
+      const now = displayedExerciseIds(session.entries, session.plan);
+      const ids = [...undo.ids.filter((id) => now.includes(id)), ...now.filter((id) => !undo.ids.includes(id))];
+      await saveSupersets(session, ids, supersetGroups(ids, (id) => undo.groups.get(id)), undo.rests);
+      return true;
+    });
+  }
+
+  // The rest after each round of a superset, from the next round that is finished on. The exercises' own usual rests stay
+  // as they are.
+  async function setRoundRest(group, seconds) {
+    const rest = requireRest(seconds);
+    return retryOnConflict(async () => {
+      const session = await readSession();
+      requireNotStale(session.status);
+      if (![...supersetsNow(session).values()].includes(group)) throw new Error(NO_SUPERSET);
+      const { meta, expectRev } = commit(session, { ...session.plan, supersetRests: { ...session.plan.supersetRests, [group]: rest } });
+      await store.setWorkoutMeta(meta, { expectRev });
+      return rest;
     });
   }
 
@@ -325,6 +415,8 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
   // ghost is stored in the number and unit it was entered in, never converted.
   // Anything else leaves the row unchecked. The set, the removal of the row and the
   // timer are written in ONE transaction.
+  // In a superset the timer starts once every exercise has done its set of the round, in whichever order; until then a
+  // check ends a rest that was still running. That rest is the superset's (roundRest), and is written into the set.
   // `shownGhost` is the ghost the screen showed (omit it when nothing was shown, as in
   // tests): if the ghost worked out now differs in a field it would fill in (another
   // tab changed the row above, say), the check is refused and nothing is stored.
@@ -339,8 +431,11 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
       if (row === undefined) throw new Error("That set is not planned (it may already be checked)");
 
       const at = nowMs();
-      const ghost = (await blocksOf(session, at, row.exerciseId))
-        .flatMap((block) => block.rows).find((candidate) => candidate.id === rowId).ghost;
+      const blocks = await blocksOf(session, at, row.exerciseId);
+      const own = blocks.find((block) => block.exerciseId === row.exerciseId);
+      const { ghost } = own.rows.find((candidate) => candidate.id === rowId);
+      const superset = own.superset === undefined ? null : blocks.filter((block) => block.superset === own.superset);
+      const roundOpen = superset !== null && leavesRoundOpen(superset, rowId);
       const repsFromGhost = row.reps.trim() === "" && ghost !== null && ghost.reps !== "";
       const weightFromGhost = row.weight.trim() === "" && ghost !== null && ghost.weight !== "";
       if (shownGhost !== undefined) {
@@ -362,7 +457,7 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
       if (workout === null) workout = createWorkout({ now: timestamp, name: session.plan.name, notes: session.plan.note }); // undefined = none
       let entry = entries.find((candidate) => candidate.exerciseId === row.exerciseId);
       if (entry === undefined) {
-        entry = createWorkoutEntry({ workoutId: workout.id, exerciseId: row.exerciseId, order: nextOrder(entries), notes: session.plan.notes?.[row.exerciseId] });
+        entry = createWorkoutEntry({ workoutId: workout.id, exerciseId: row.exerciseId, order: nextOrder(entries), notes: session.plan.notes?.[row.exerciseId], supersetGroup: session.plan.supersets?.[row.exerciseId] });
         // The entries of this workout take the order the exercises are SHOWN in (displayedExerciseIds), so the
         // order survives Finish, when the plan is gone: an exercise with an entry that is not in
         // plan.exercises is shown first, in its entry order, then plan.exercises in its order. Only `order`
@@ -373,7 +468,8 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
       // The rest: this set's own, else the exercise's default, else 3:00. It is written
       // into the set, which keeps the rest it was logged with whatever happens to the default.
       const exercise = session.exercises.find((candidate) => candidate.id === row.exerciseId);
-      const restSeconds = row.restSeconds ?? exercise.defaultRestSeconds ?? DEFAULT_REST_SECONDS;
+      const restSeconds = superset !== null && !row.isWarmup && !roundOpen ? own.roundRest
+        : row.restSeconds ?? exercise.defaultRestSeconds ?? DEFAULT_REST_SECONDS;
       const set = createWorkSet({
         id: row.id,
         entryId: entry.id,
@@ -387,13 +483,19 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
         rir: row.rir, // only a row that was unchecked from a set with a RIR has one
       });
       const logged = entries.map((candidate) => candidate.exerciseId);
-      const timer = row.isWarmup ? undefined : startTimer({ setId: set.id, nowMs: at, restSeconds });
-      // the pending name and notes have moved onto the workout and the entry: they leave the plan in the same transaction
-      const left = setPlanExerciseNote(setPlanNote(withoutName(removeRow(session.plan, row.id, logged)), ""), row.exerciseId, "");
+      const timer = row.isWarmup ? undefined : roundOpen ? null : startTimer({ setId: set.id, nowMs: at, restSeconds });
+      // the pending name, notes and superset have moved onto the workout and the entry: they leave the plan in the same transaction
+      const noted = setPlanExerciseNote(setPlanNote(withoutName(removeRow(session.plan, row.id, logged)), ""), row.exerciseId, "");
+      const left = setPlanSuperset(noted, row.exerciseId, null);
       await store.saveWorkoutWithDetails(workout, entries, [...session.sets, set], commit(session, left, timer));
       return set;
     });
   }
+
+  // The plan once it has to hold what `entry`, which is going, held for its exercise.
+  const fromEntry = (plan, entry) => setPlanSuperset(
+    entry.notes ? setPlanExerciseNote(plan, entry.exerciseId, entry.notes) : plan, entry.exerciseId, entry.supersetGroup ?? null,
+  );
 
   // Unchecks a logged set of the current workout: the set is deleted and the row
   // is planned again with the same values, rest and RIR (reps and weight come back as
@@ -411,7 +513,7 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
         throw new Error("This set has a time, RPE or set type that unchecking would lose. Delete it, or change it in History instead.");
       }
       const entry = session.entries.find((candidate) => candidate.id === set.entryId);
-      // Unchecking the entry's last set removes the entry: its note goes back to the plan in the same transaction.
+      // Unchecking the entry's last set removes the entry: its note and superset go back to the plan in the same transaction.
       const lastOfEntry = session.sets.filter((candidate) => candidate.entryId === set.entryId).length === 1;
       const added = addRow(session.plan, {
         id: set.id,
@@ -424,7 +526,7 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
         isWarmup: set.isWarmup,
         ...(set.rir === undefined ? {} : { rir: set.rir }),
       });
-      const plan = lastOfEntry && entry.notes ? setPlanExerciseNote(added, entry.exerciseId, entry.notes) : added;
+      const plan = lastOfEntry ? fromEntry(added, entry) : added;
       await store.deleteSet(setId, commit(session, plan, session.timer !== null && session.timer.setId === setId ? null : undefined));
       return plan.rows.find((row) => row.id === setId);
     });
@@ -733,7 +835,8 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
       );
       const current = nowIso();
       const endedAt = status.kind === "stale" ? lastActivity : (current > workout.startedAt ? current : workout.startedAt);
-      return store.saveWorkoutWithDetails({ ...workout, endedAt }, entries, sets, {
+      // An exercise with nothing checked has no entry: a superset it leaves with one exercise is none.
+      return store.saveWorkoutWithDetails({ ...workout, endedAt }, cleanEntryGroups(entries), sets, {
         meta: { plan: null, timer: null },
         expectRev: plan.rev,
       });
@@ -784,6 +887,7 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
       rows: session.plan.rows.filter(gone),
       timer: session.timer !== null && session.sets.some((set) => set.id === session.timer.setId && gone(set)) ? session.timer : null,
       exerciseNote: session.plan.notes?.[exerciseId], // of an exercise with no checked set
+      superset: session.plan.supersets?.[exerciseId], // the same
       name: session.plan.name, // the pending name and note leave the plan with its last exercise
       note: session.plan.note,
     };
@@ -813,9 +917,8 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
         .map((entry) => entry.exerciseId);
       const entry = session.entries.find((candidate) => candidate.id === set.entryId);
       const removed = removeRow(session.plan, setId, loggedAfter); // drops an exercise that has nothing left
-      // Planned rows keep the exercise on screen after its entry goes: the note moves back to the plan.
-      const plan = ownCount === 1 && entry.notes && removed.exercises.includes(entry.exerciseId)
-        ? setPlanExerciseNote(removed, entry.exerciseId, entry.notes) : removed;
+      // Planned rows keep the exercise on screen after its entry goes: the note and superset move back to the plan.
+      const plan = ownCount === 1 && removed.exercises.includes(entry.exerciseId) ? fromEntry(removed, entry) : removed;
       const done = await store.deleteSet(setId, commit(
         session,
         plan,
@@ -891,13 +994,16 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
       const pending = plan.notes?.[exerciseId];
       if (entry === undefined && pending === undefined && undo.exerciseNote !== undefined) plan = setPlanExerciseNote(plan, exerciseId, undo.exerciseNote);
       if (entry !== undefined && entryNow === undefined && pending !== undefined) plan = setPlanExerciseNote(plan, exerciseId, "");
+      // An exercise that had left the list comes back to its superset; one still shown keeps the superset it is in now.
+      const group = (shown.includes(exerciseId) ? plan.supersets?.[exerciseId] : undo.entry?.supersetGroup ?? undo.superset) ?? null;
+      if (entryNow === undefined) plan = setPlanSuperset(plan, exerciseId, entry === undefined ? group : null);
       const timer = undo.timer !== null && session.timer === null && isRunning(undo.timer, nowMs()) ? undo.timer : undefined;
       const options = commit(session, plan, timer);
       if (entry === undefined) {
         await store.setWorkoutMeta(options.meta, { expectRev: options.expectRev });
         return true;
       }
-      const restored = entryNow === undefined ? { ...entry, notes: pending ?? entry.notes } : entryNow;
+      const restored = entryNow === undefined ? { ...entry, notes: pending ?? entry.notes, supersetGroup: group } : entryNow;
       const entries = orderEntriesLike(entryNow === undefined ? [...session.entries, restored] : session.entries, ids);
       await store.saveWorkoutWithDetails(session.workout, entries, [...session.sets, ...sets], options);
       return true;
@@ -1148,6 +1254,10 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     moveExercise,
     reorderSets,
     reorderExercises,
+    addRound,
+    setSuperset,
+    undoSuperset,
+    setRoundRest,
     setRest,
     updateRestTimers,
     clearPlan,

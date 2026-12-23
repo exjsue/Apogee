@@ -58,6 +58,8 @@
 - [x] Notes in the UI, workout and entry notes (0.106). Exercise-record notes (`exercise.notes`) still have no screen. Verified on John's iPhone, 2026-12-23: the keyboard rises on the tap, and a typed note is saved when you tap a set's check without pressing Done.
 - [ ] Verify on iPhone (0.107), the rebuilt workout screen: typing fast on the number pad, swiping a set away and Undo, dragging in Reorder sets, pulling a bottom sheet down, and the keyboard rising on Add note, which is now in the three-dot menu.
 - [ ] Verify on iPhone (0.109): picking an exercise, its name glides into the new card with no jump or blink at the end.
+- [ ] Verify on iPhone (0.110), supersets: the head staying under the top bar while scrolling, the light gliding from set to set, the next set coming into sight after a check, a rest that ends while the phone is locked, and dragging "A + B" in Reorder exercises.
+- [ ] History's Edit does not show or change supersets; it keeps the ones that are there.
 - [ ] The rest time parser and pie of the old screen (parseRestEntry, previewRestEntry, restToDigits, pieGeometry in src/domain/rest-timer.js) are used only by their tests since 0.107. Remove them with their tests if typing a rest does not come back.
 - [ ] Profile model (age bracket, height, body weight)
 - [ ] Consider optional passphrase encryption for exports (requires owner approval)

@@ -5,12 +5,14 @@
 import { h, button, exerciseHeading, setMark } from "./dom.js";
 import { svgIcon, equipmentIcon } from "./svg-icon.js";
 import { setNumbers } from "../domain/workout-plan.js";
+import { supersetGroups } from "../domain/superset.js";
 import { ALL_MUSCLES, ALL_EQUIPMENT, NAME_MAX_LENGTH } from "../domain/model.js";
 import { formatLabel, formatSetWeight, formatDateTime, formatDateParts, formatCount, formatSetLine } from "../domain/format.js";
 import { NAME_TAKEN } from "../domain/exercise-names.js";
 import { isRunning } from "../domain/rest-timer.js";
 import { trapTab, pullToClose } from "./sheet.js";
 import { exerciseBlocks, startTicker, stopTicker, perform } from "./exercise-cards.js";
+import { showJoined } from "./workout-sheets.js";
 import { sheetFrame, sheetButton, closeSheetNow } from "./action-sheet.js";
 import { dropPad } from "./number-pad.js";
 import { hideToast } from "./toast.js";
@@ -26,6 +28,8 @@ const TYPING_PAUSE_MS = 400;
 
 export const freshLogState = () => ({
   pickerOpen: false,
+  joining: null, // { group, ids }: the superset that the picker's next exercise joins (group null: a new one), see addPicked
+  joined: null, // { exerciseId, text, undo }: what addPicked did, for the message after the next drawing
   addingCustom: false,
   query: "",
   muscle: "", // the picker's filters: a muscle id or an equipment id, "" for any
@@ -56,6 +60,7 @@ export const freshLogState = () => ({
   activeSetId: null, // the unchecked set last typed in (activeSetId in exercise-cards.js)
   templateMenuId: null, // the template whose Rename and Delete are shown
   seen: null, // the rows of the last drawing, so only what changed animates
+  seenRounds: null, // the same for the round in each superset's head
   timer: null, // the rest timer of the last drawing, for the sheet that changes it
   stopTicker: null,
   stopElapsed: null, // stops the elapsed-time clock of the open workout
@@ -63,7 +68,7 @@ export const freshLogState = () => ({
 
 // What closing the picker resets: its menu, edit form and remove question. Its pending focus is cancelled with
 // ctx.askPickerFocus(null) next to each use.
-const closedPicker = () => ({ pickerOpen: false, pickerGroup: null, pickerMenuId: null, editingCustom: null, confirmRemove: null, pickerCache: null, pickerReuse: false, pickerScroll: null, pickerRemember: null });
+const closedPicker = () => ({ pickerOpen: false, joining: null,pickerGroup: null, pickerMenuId: null, editingCustom: null, confirmRemove: null, pickerCache: null, pickerReuse: false, pickerScroll: null, pickerRemember: null });
 
 // A tap inside the picker that changes no exercise: the next picker may draw the cached rows, at the scroll position
 // the list has now. Returns true, for the pickerReuse field.
@@ -544,11 +549,12 @@ function templateItem(ctx, template, isLast) {
   const log = ctx.state.log;
   const count = formatCount(template.exercises.length, "exercise");
   const label = `"${template.name}" (${count})`; // the name plus the count tells two templates with one name apart
+  const supersets = new Set(supersetGroups(template.exercises, (item) => item.supersetGroup).values()).size;
   const item = h(
     "li",
     { class: "template-row", "data-flow": `template:${template.id}` },
     h("span", { class: "pick-name" }, template.name),
-    h("span", { class: "pick-meta" }, h("span", { class: "visually-hidden" }, " · "), count),
+    h("span", { class: "pick-meta" }, h("span", { class: "visually-hidden" }, " · "), count, supersets === 0 ? null : ` · ${formatCount(supersets, "superset")}`),
   );
   if (log.renamingTemplateId === template.id) {
     item.append(renameForm(ctx, template, label));
@@ -781,6 +787,20 @@ const offered = (base, has) => [...base, ...has.filter((id) => !base.includes(id
 // offered from one place. `group` is the data-group of its boxes.
 export const primaryMusclePicker = (group, checked = []) => checkboxGroup("Primary muscles (at least one)", offered(ALL_MUSCLES, checked), group, checked);
 
+// An exercise chosen in the picker joins the session with one unchecked row, and the superset the picker was opened for.
+async function addPicked(ctx, exerciseId) {
+  const { log } = ctx.state;
+  const { logger } = ctx.services;
+  const { joining } = log;
+  log.joining = null;
+  await logger.addSet(exerciseId);
+  const ids = joining === null ? [] : [...new Set([...joining.ids, exerciseId])];
+  if (ids.length < 2) return;
+  log.activeSetId = null; // as when it is made in the sheet
+  const undo = await logger.setSuperset(ids, { group: joining.group });
+  log.joined = { exerciseId, text: joining.group === null ? "Superset made" : "Superset changed", undo };
+}
+
 // The selector of a picker row's three-dot button.
 const menuButtonFor = (id) => `[data-action="pick-menu"][data-exercise-id="${id}"]`;
 
@@ -817,8 +837,8 @@ function customForm(ctx, existing = null) {
         log.notice = `"${hidden.name}" is back in the exercise list.`;
         ctx.state.focus = '[data-field="search"]';
       } else {
-        await logger.addSet(hidden.id);
-        Object.assign(log, { pickerOpen: false, notice: `"${hidden.name}" is back in the exercise list and added.` });
+        await addPicked(ctx, hidden.id);
+        Object.assign(log, { pickerOpen: false,notice: `"${hidden.name}" is back in the exercise list and added.` });
       }
     }),
   });
@@ -867,7 +887,7 @@ function customForm(ctx, existing = null) {
           } else {
             const saved = await logger.addCustomExercise(fields());
             dropPickerCache(log);
-            await logger.addSet(saved.id);
+            await addPicked(ctx, saved.id);
             save.classList.add("is-done");
             leaveNext(log, form, { ticked: true }); // its name does not travel: from up here it would cross the workout's title
             Object.assign(log, { pickerOpen: false, addingCustom: false, customName: "", notice: `Added "${saved.name}".`, error: null });
@@ -1256,7 +1276,7 @@ function picker(ctx, lines) {
         picked.classList.add("is-picked");
         pulse(picked.querySelector(".pick-icon"));
         leaveNext(log, picked, { travels: { id: exercise.id, name: exercise.name, from: placeOf(picked.querySelector(".pick-name")), was: ".is-picked .pick-name" } });
-        await logger.addSet(exercise.id); // the exercise joins the session with one unchecked row
+        await addPicked(ctx, exercise.id);
         Object.assign(log, { ...closedPicker(), query: "", muscle: "", equipment: "", limit: PICKER_PAGE });
         ctx.askPickerFocus(null);
       }),
@@ -1581,6 +1601,11 @@ export async function renderLogView(ctx) {
   // goes to the same control in the new one (or the search field), never to the page behind.
   ctx.afterAttach(() => {
     holdPage(sheet);
+    if (log.joined !== null) {
+      const { joined } = log;
+      log.joined = null;
+      showJoined(ctx, view.closest("#view").parentElement, joined);
+    }
     showLeaving(log, view);
     if (kept === null || sheet === null || !sheet.isConnected || sheet.contains(sheet.ownerDocument.activeElement)) return;
     const search = '[data-field="search"]';

@@ -6,10 +6,11 @@ import { loggerRules } from "./logger-rules.js";
 import { sessionRules } from "./session-rules.js";
 import { reorderRules } from "./reorder-rules.js";
 import { undoRules } from "./undo-rules.js";
+import { supersetRules } from "./superset-rules.js";
 import { createMemoryAdapter } from "../src/storage/memory-adapter.js";
 
 // The shared rules, against the memory adapter.
-for (const { name, run } of [...domainRules, ...storeExtraRules, ...loggerRules, ...sessionRules, ...reorderRules, ...undoRules]) {
+for (const { name, run } of [...domainRules, ...storeExtraRules, ...loggerRules, ...sessionRules, ...reorderRules, ...undoRules, ...supersetRules]) {
   test(`app rules: ${name}`, async () => {
     const adapters = [];
     const createAdapter = () => {

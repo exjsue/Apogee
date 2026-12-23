@@ -4,8 +4,10 @@
 import { h, button } from "./dom.js";
 import { svgIcon } from "./svg-icon.js";
 import { openSheet, sheetGroup, sheetRow, sheetButton } from "./action-sheet.js";
-import { play, hold, letGo, MS, SHEET } from "./motion.js";
+import { play, hold, letGo, isStill, MS, OUT, SHEET } from "./motion.js";
+import { showToast } from "./toast.js";
 import { formatCount, RIR_CHOICES } from "../domain/format.js";
+import { supersetUnits } from "../domain/superset.js";
 import { formatRest, isRunning, remainingSeconds, MAX_REST_SECONDS } from "../domain/rest-timer.js";
 import { hasDemo } from "../domain/exercise-demos.js";
 import { openDemo } from "./demo-view.js";
@@ -33,6 +35,7 @@ async function act(ctx, action) {
 export function openExerciseMenu(ctx, root, block, blocks, { removeExercise }) {
   const { exerciseId: id, exerciseName: name } = block;
   const about = { "data-exercise-id": id };
+  const joined = block.superset !== undefined;
   const sheet = openSheet({
     root, region: "exercise-menu", title: name,
     content: [
@@ -51,12 +54,21 @@ export function openExerciseMenu(ctx, root, block, blocks, { removeExercise }) {
           input.focus();
           input.setSelectionRange(input.value.length, input.value.length);
         } }),
-        sheetRow("timer", "Rest timer", { "data-action": "update-rest-timers", ...about, value: restText(block.defaultRestSeconds), onClick: () => openDefaultRest(ctx, root, block) }),
+        // In a superset the rest is the round's, and the card's button adds a set to every exercise of it.
+        joined ? sheetRow("plus", "Add set", { "data-action": "add-one-set", ...about, onClick: () => {
+          sheet.close();
+          act(ctx, () => ctx.services.logger.addSet(id));
+        } }) : sheetRow("timer", "Rest timer", { "data-action": "update-rest-timers", ...about, value: restText(block.defaultRestSeconds), onClick: () => openDefaultRest(ctx, root, block) }),
       ),
-      block.rows.length > 1 || blocks.length > 1 ? sheetGroup(
+      sheetGroup(
+        joined ? sheetRow("split", "Take out of superset", { "data-action": "leave-superset", ...about, onClick: () => {
+          sheet.close();
+          const others = membersOf(blocks, block.superset).filter((other) => other !== id);
+          changeSuperset(ctx, root, `${name} taken out`, () => ctx.services.logger.setSuperset(others, { group: block.superset }));
+        } }) : sheetRow("link", "Make superset", { "data-action": "make-superset", ...about, onClick: () => openJoin(ctx, root, blocks, { picked: [id] }) }),
         block.rows.length > 1 ? sheetRow("sort", "Reorder sets", { "data-action": "reorder-sets", ...about, onClick: () => openSetOrder(ctx, root, block) }) : null,
-        blocks.length > 1 ? sheetRow("sort", "Reorder exercises", { "data-action": "reorder-exercises", ...about, onClick: () => openExerciseOrder(ctx, root, blocks, id) }) : null,
-      ) : null,
+        unitsOf(blocks).length > 1 ? sheetRow("sort", "Reorder exercises", { "data-action": "reorder-exercises", ...about, onClick: () => openExerciseOrder(ctx, root, blocks) }) : null,
+      ),
       sheetGroup(sheetRow("trash", "Delete exercise", { class: "sheet-row--danger", "data-action": "delete-exercise", ...about, onClick: () => {
         // With nothing checked and no note, nothing that was logged goes: at once (Undo is offered either way).
         if (block.note === undefined && !block.rows.some((row) => row.kind === "logged")) {
@@ -85,6 +97,111 @@ function askDelete(ctx, root, block, removeExercise) {
   });
 }
 
+// ---- supersets ----
+
+const unitsOf = (blocks) => supersetUnits(blocks, (block) => block.superset);
+const membersOf = (blocks, group) => blocks.filter((block) => block.superset === group).map((block) => block.exerciseId);
+
+// Runs `change` (a logger.setSuperset), draws, brings a superset that is out of sight into it, and offers Undo.
+async function changeSuperset(ctx, root, text, change) {
+  let undo = null;
+  ctx.state.log.activeSetId = null; // its next set is the round's, not one typed in earlier
+  await act(ctx, async () => { undo = await change(); });
+  const now = undo === null || undo.now === null ? null : root.querySelector(`.superset[data-superset="${CSS.escape(undo.now)}"]`);
+  if (now !== null && ctx.state.tab === "log") {
+    const win = root.ownerDocument.defaultView;
+    const { top } = now.getBoundingClientRect();
+    const high = root.querySelector(".workout-bar").getBoundingClientRect().bottom + 14;
+    if (top < high || top > win.innerHeight / 2) win.scrollBy({ top: top - high, behavior: isStill(root) ? "auto" : "smooth" });
+  }
+  offerSupersetUndo(ctx, root, text, undo);
+}
+// The picker adds an exercise and joins it in one tap. The page goes to it at once, behind the sheet that is leaving: the
+// name that flies into its card needs a place that stays where it is.
+export function showJoined(ctx, root, { exerciseId, text, undo }) {
+  const entry = root.querySelector(`.superset > .entry[data-exercise-id="${CSS.escape(exerciseId)}"]`);
+  if (entry !== null) {
+    const win = root.ownerDocument.defaultView;
+    const { top, bottom } = entry.getBoundingClientRect();
+    const high = root.querySelector(".workout-bar").getBoundingClientRect().bottom + entry.parentElement.querySelector(".superset-head").offsetHeight + 14;
+    if (top < high || bottom > win.innerHeight - 140) win.scrollBy(0, top - high); // the tabs and the message are under it
+  }
+  offerSupersetUndo(ctx, root, text, undo);
+}
+function offerSupersetUndo(ctx, root, text, undo) {
+  if (undo === null || !root.isConnected || ctx.state.tab !== "log") return;
+  showToast(root, text, { undo: () => act(ctx, () => ctx.services.logger.undoSuperset(undo)) });
+}
+
+export function openSupersetMenu(ctx, root, group, blocks) {
+  const members = blocks.filter((block) => block.superset === group);
+  const about = { "data-superset": group };
+  const sheet = openSheet({
+    root, region: "superset-menu", title: "Superset",
+    content: [
+      sheetGroup(
+        sheetRow("link", "Choose exercises", { "data-action": "edit-superset", ...about, value: String(members.length), onClick: () => openJoin(ctx, root, blocks, { group, picked: membersOf(blocks, group) }) }),
+        sheetRow("timer", "Rest after each round", { "data-action": "superset-rest", ...about, value: restText(members[0].roundRest), onClick: () => openRestChoice(ctx, root, {
+          region: "round-rest", title: "Rest after each round", note: "From the next round you finish.", seconds: members[0].roundRest,
+          save: (seconds) => ctx.services.logger.setRoundRest(group, seconds),
+        }) }),
+      ),
+      sheetGroup(
+        sheetRow("sort", "Change their order", { "data-action": "reorder-superset", ...about, onClick: () => openSupersetOrder(ctx, root, blocks, group) }),
+        unitsOf(blocks).length > 1 ? sheetRow("sort", "Reorder exercises", { "data-action": "reorder-exercises", ...about, onClick: () => openExerciseOrder(ctx, root, blocks) }) : null,
+      ),
+      sheetGroup(sheetRow("split", "Split up superset", { "data-action": "split-superset", ...about, onClick: () => {
+        sheet.close();
+        changeSuperset(ctx, root, "Superset split up", () => ctx.services.logger.setSuperset([], { group }));
+      } })),
+    ],
+  });
+}
+
+// Which exercises are in it: a new superset (group null), or one that is there.
+function openJoin(ctx, root, blocks, { group = null, picked }) {
+  const chosen = new Set(picked);
+  const row = ({ exerciseId: id, exerciseName: name, superset }) => button([
+    h("span", { class: "sheet-check" }, svgIcon("check", { size: 16, class: "icon--bold" })),
+    h("span", {}, name),
+    superset !== undefined && superset !== group ? h("span", { class: "sheet-value" }, "In another") : null,
+  ], {
+    class: "sheet-row", role: "checkbox", "aria-checked": String(chosen.has(id)), "data-action": "choose-member", "data-exercise-id": id,
+    onClick: ({ currentTarget }) => {
+      if (!chosen.delete(id)) chosen.add(id);
+      currentTarget.setAttribute("aria-checked", String(chosen.has(id)));
+      play(currentTarget.querySelector(".sheet-check"), { transform: ["scale(0.8)", "scale(1.12)", "none"] }, 260, OUT);
+      show();
+    },
+  });
+  const save = sheetButton("", { class: "sheet-button--main", "data-action": "save-superset", onClick: () => {
+    const ids = blocks.map((block) => block.exerciseId).filter((id) => chosen.has(id));
+    sheet.close();
+    const text = group === null ? "Superset made" : ids.length < 2 ? "Superset split up" : "Superset changed";
+    changeSuperset(ctx, root, text, () => ctx.services.logger.setSuperset(ids, { group }));
+  } });
+  const show = () => {
+    const few = chosen.size < 2;
+    save.disabled = group === null && few;
+    save.textContent = group !== null ? (few ? "Split up superset" : "Save") : few ? "Choose at least two" : `Join ${chosen.size} exercises`;
+  };
+  show();
+  const sheet = openSheet({
+    root, region: "superset-members", title: group === null ? "Make superset" : "Exercises in this superset",
+    content: [
+      h("p", {}, "One set of each back to back, then rest."),
+      sheetGroup(...blocks.map(row)),
+      sheetGroup(sheetRow("plus", "Add another exercise", { "data-action": "add-member", onClick: () => {
+        sheet.close({ focus: false });
+        Object.assign(ctx.state.log, { pickerOpen: true, pickerEntering: true, joining: { group, ids: [...chosen] } }); // the picker's next exercise joins them
+        ctx.askPickerFocus('[data-field="search"]');
+        ctx.rerender();
+      } })),
+      save,
+    ],
+  });
+}
+
 // ---- the rest ----
 
 const dial = (value, onStep) => {
@@ -94,8 +211,12 @@ const dial = (value, onStep) => {
 };
 
 // The rest after each set of an exercise, saved as it is changed. It is also given to its unchecked sets.
-function openDefaultRest(ctx, root, block) {
-  let seconds = block.defaultRestSeconds;
+const openDefaultRest = (ctx, root, block) => openRestChoice(ctx, root, {
+  region: "default-rest", title: "Rest after each set", note: `For ${block.exerciseName}, from the next set you check.`, seconds: block.defaultRestSeconds,
+  save: (seconds) => ctx.services.logger.updateRestTimers(block.exerciseId, seconds),
+});
+
+function openRestChoice(ctx, root, { region, title, note, seconds, save }) {
   let saving = Promise.resolve();
   let changed = false;
   const show = () => {
@@ -108,17 +229,17 @@ function openDefaultRest(ctx, root, block) {
     seconds = wanted;
     changed = true;
     show();
-    saving = saving.then(() => (wanted === seconds ? ctx.services.logger.updateRestTimers(block.exerciseId, wanted) : null))
+    saving = saving.then(() => (wanted === seconds ? save(wanted) : null))
       .catch((error) => { ctx.state.log.error = error.message; });
   };
   const { time, element } = dial("", (by) => choose(seconds + by));
   const choices = REST_CHOICES.map((value) => button(formatRest(value), { class: "sheet-choice", "data-action": "rest-choice", "data-seconds": String(value), onClick: () => choose(value) }));
   const sheet = openSheet({
-    root, region: "default-rest", title: "Rest after each set", onClose: () => { if (changed) act(ctx, () => saving); },
+    root, region, title, onClose: () => { if (changed) act(ctx, () => saving); },
     content: [
       element,
       h("div", { class: "sheet-choices sheet-choices--rest" }, choices),
-      h("p", { class: "sheet-note" }, `For ${block.exerciseName}, from the next set you check.`),
+      h("p", { class: "sheet-note" }, note),
       sheetButton("No rest timer", { "data-action": "rest-off", onClick: () => { choose(0); sheet.close(); } }),
     ],
   });
@@ -200,11 +321,27 @@ function openSetOrder(ctx, root, block) {
   });
 }
 
+// A superset moves as one row, known by its first exercise.
 function openExerciseOrder(ctx, root, blocks) {
+  const units = new Map(unitsOf(blocks).map((unit) => [unit[0].exerciseId, unit]));
   openOrder(ctx, root, {
     region: "exercise-order", title: "Reorder exercises", what: "exercise", attribute: "data-exercise-id",
-    items: blocks.map((block) => ({ id: block.exerciseId, label: block.exerciseName, name: block.exerciseName })),
-    save: (ids) => ctx.services.logger.reorderExercises(ids),
+    items: [...units].map(([id, unit]) => {
+      const name = unit.map((block) => block.exerciseName).join(" + ");
+      return { id, label: name, name };
+    }),
+    save: (ids) => ctx.services.logger.reorderExercises(ids.flatMap((id) => units.get(id).map((block) => block.exerciseId))),
+  });
+}
+
+function openSupersetOrder(ctx, root, blocks, group) {
+  const all = blocks.map((block) => block.exerciseId);
+  const members = blocks.filter((block) => block.superset === group);
+  const first = blocks.indexOf(members[0]);
+  openOrder(ctx, root, {
+    region: "superset-order", title: "Order in this superset", what: "exercise", attribute: "data-exercise-id",
+    items: members.map((block) => ({ id: block.exerciseId, label: block.exerciseName, name: block.exerciseName })),
+    save: (ids) => ctx.services.logger.reorderExercises([...all.slice(0, first), ...ids, ...all.slice(first + members.length)]),
   });
 }
 
@@ -234,7 +371,7 @@ function openOrder(ctx, root, { region, title, what, attribute, items, save }) {
     const rows = rowsNow();
     const other = rows[rows.indexOf(row) + by];
     if (!moveTo(row, rows.indexOf(row) + by)) return;
-    play(row, { transform: [`translateY(${-by * row.offsetHeight}px)`, "none"] }, MS.move, SHEET);
+    play(row, { transform: [`translateY(${-by * other.offsetHeight}px)`, "none"] }, MS.move, SHEET);
     play(other, { transform: [`translateY(${by * row.offsetHeight}px)`, "none"] }, MS.move, SHEET);
   };
   for (const { id, label, name } of items) {
@@ -271,16 +408,22 @@ function dragRow(row, list, moveTo) {
     if (!event.isPrimary || event.button > 0 || held !== null) return;
     event.preventDefault();
     const rows = [...list.children];
-    held = { id: event.pointerId, y0: event.clientY, y: 0, rows, from: rows.indexOf(row), to: rows.indexOf(row), aside: new Map() };
+    const from = rows.indexOf(row);
+    // How far the row has gone when it stands at each place: past the rows between, which can have different heights.
+    const heights = rows.map((other) => other.offsetHeight);
+    const between = (a, b) => heights.slice(a, b).reduce((sum, height) => sum + height, 0);
+    const stops = rows.map((_, to) => (to > from ? between(from + 1, to + 1) : -between(to, from)));
+    held = { id: event.pointerId, y0: event.clientY, y: 0, rows, from, to: from, stops, aside: new Map() };
     try { row.setPointerCapture(event.pointerId); } catch { /* a synthetic test pointer cannot be captured */ }
     row.classList.add("is-held");
   });
   row.addEventListener("pointermove", (event) => {
     if (held === null || event.pointerId !== held.id) return;
-    const { rows, from } = held;
+    const { rows, from, stops } = held;
     const size = row.offsetHeight;
-    held.y = Math.max(-from * size, Math.min((rows.length - 1 - from) * size, event.clientY - held.y0));
-    held.to = from + Math.round(held.y / size);
+    held.y = Math.max(stops[0], Math.min(stops.at(-1), event.clientY - held.y0));
+    const away = stops.map((stop) => Math.abs(held.y - stop));
+    held.to = away.indexOf(Math.min(...away));
     hold(row, { transform: `translateY(${held.y}px)` });
     rows.forEach((other, i) => {
       if (other !== row) moveAside(other, i > from && i <= held.to ? -size : i < from && i >= held.to ? size : 0);
@@ -288,12 +431,12 @@ function dragRow(row, list, moveTo) {
   });
   const release = (event) => {
     if (held === null || event.pointerId !== held.id) return;
-    const { rows, from, y } = held;
+    const { rows, from, y, stops } = held;
     const to = event.type === "pointerup" ? held.to : from;
     held = null;
     for (const one of rows) letGo(one);
     moveTo(row, to);
-    const landing = play(row, { transform: [`translateY(${y - (to - from) * row.offsetHeight}px)`, "none"] }, MS.move, SHEET);
+    const landing = play(row, { transform: [`translateY(${y - stops[to]}px)`, "none"] }, MS.move, SHEET);
     if (landing === null) row.classList.remove("is-held");
     else landing.onfinish = landing.oncancel = () => row.classList.remove("is-held");
   };

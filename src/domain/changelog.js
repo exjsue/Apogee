@@ -4,6 +4,16 @@
 
 export const CHANGELOG = [
   {
+    version: "0.110",
+    date: "2026-12-23",
+    lines: [
+      "Supersets: open an exercise's three-dot menu, tap Make superset, and choose what to do with it back to back.",
+      "A light shows which set comes next. The rest starts once you have done a set of each, and Add round adds a set to all of them.",
+      "Change the exercises, their order or the rest in the superset's own menu, or split it up again. Undo is there each time.",
+      "Supersets are kept in History, in templates and in your backups.",
+    ],
+  },
+  {
     version: "0.109",
     date: "2026-12-23",
     lines: [

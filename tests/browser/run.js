@@ -10,6 +10,7 @@ import { loggerRules } from "../logger-rules.js";
 import { sessionRules } from "../session-rules.js";
 import { reorderRules } from "../reorder-rules.js";
 import { undoRules } from "../undo-rules.js";
+import { supersetRules } from "../superset-rules.js";
 import { templateRules } from "../template-rules.js";
 import { editRules } from "../edit-rules.js";
 import { customExerciseRules } from "../custom-exercise-rules.js";
@@ -354,9 +355,21 @@ function markFailed(item, error) {
   item.append(detail);
 }
 
+// A connection that the test before closed stays open until its last read is done, and until then a delete counts as
+// blocked. That passes by itself within moments; a connection that nobody closed does not, and still fails here.
+async function emptied(name, tries = 20) {
+  try {
+    await deleteDatabase(name);
+  } catch (error) {
+    if (tries === 0 || !/is blocked/.test(error.message)) throw error;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await emptied(name, tries - 1);
+  }
+}
+
 async function runOne(rule) {
   const name = rule.ownDatabase ? throwawayName() : DB_NAME;
-  await deleteDatabase(name); // each test starts from an empty database
+  await emptied(name); // each test starts from an empty database
   const adapters = [];
   const ctx = {
     assert,
@@ -390,7 +403,7 @@ async function runAll() {
   }
 
   const rules = [
-    ...storeRules, ...backupRules, ...templateRules, ...editRules, ...customExerciseRules, ...domainRules, ...storeExtraRules, ...loggerRules, ...sessionRules, ...reorderRules, ...undoRules, ...browserOnlyRules, ...upgradeRules, ...uiRules,
+    ...storeRules, ...backupRules, ...templateRules, ...editRules, ...customExerciseRules, ...domainRules, ...storeExtraRules, ...loggerRules, ...sessionRules, ...reorderRules, ...undoRules, ...supersetRules, ...browserOnlyRules, ...upgradeRules, ...uiRules,
     ...[...catalogRules, ...catalogWiringRules, ...catalogBrowserRules].map((rule) => ({ ...rule, ownDatabase: true })),
   ];
   notes.length = 0;
