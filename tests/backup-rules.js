@@ -503,6 +503,26 @@ rule("settings: inspectBackup reports them, and an export of damaged or never-se
   assert.deepEqual(parse(await backup.exportToText()).settings, { muscleTargets: { abs: { max: 8, min: 4 } }, preferredUnit: "lb" });
 });
 
+rule("settings: a chosen streak goal round-trips; the default is not written, and a file without one leaves the goal alone", async (ctx) => {
+  const { assert } = ctx;
+  const source = await openBackup(ctx);
+  assert.equal(parse(await source.backup.exportToText()).settings.streakGoal, undefined);
+  await source.store.setStreakGoal(5, new Date(2026, 11, 23, 12));
+  const first = await source.backup.exportToText();
+  assert.equal(JSON.stringify(parse(first).settings.streakGoal), '[{"days":3,"from":null},{"days":5,"from":"2026-12-20"}]');
+  const target = await openBackup(ctx);
+  await target.backup.importFromText(first, { confirmReplace: true });
+  assert.deepEqual(await target.store.getStreakGoal(), [{ from: null, days: 3 }, { from: "2026-12-20", days: 5 }]);
+  assert.deepEqual(parse(await target.backup.exportToText()).settings, parse(first).settings);
+  await target.backup.importFromText(withSettings(incomingFile(), { preferredUnit: "lb", muscleTargets: {} }), { confirmReplace: true });
+  assert.equal((await target.store.getStreakGoal()).at(-1).days, 5);
+  for (const bad of [[], [{ from: null, days: 3 }], [{ from: null, days: 7 }], [{ from: null, days: 4 }, { from: "2026-12-20", days: 2 }], [{ from: null, days: 2 }, { from: "2026-12-21", days: 4 }], 4]) {
+    const file = withSettings(incomingFile(), { preferredUnit: "kg", muscleTargets: {}, streakGoal: bad });
+    await assert.rejects(target.backup.importFromText(file, { confirmReplace: true }), /streakGoal/, JSON.stringify(bad));
+  }
+  assert.equal((await target.store.getStreakGoal()).at(-1).days, 5, "nothing was written");
+});
+
 rule("settings: a bad settings section is refused and nothing is written, settings included", async (ctx) => {
   const { assert } = ctx;
   const env = { assert, ...(await openBackup(ctx)) };

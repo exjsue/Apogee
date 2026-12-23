@@ -35,10 +35,12 @@ export const WORKOUT_META_KEYS = { plan: "workoutPlan", timer: "runningTimer" };
 // plan and the timer, so a restored unfinished workout is judged stale or not afresh.
 export const CONTINUED_WORKOUT_KEY = "continuedWorkoutId";
 
-// The two settings in meta that travel in a backup (its settings section, src/backup/backup.js): the kg/lb display
-// unit and the weekly set targets (src/domain/body-status.js). An import of a file with that section replaces both;
-// a file without it (made before 0.24) leaves both as they are. Defined here so the store and the backup agree.
-export const SETTINGS_META_KEYS = { unit: "preferredUnit", targets: "muscleTargets" };
+// The settings in meta that travel in a backup (its settings section, src/backup/backup.js): the kg/lb display unit,
+// the weekly set targets (src/domain/body-status.js) and the streak goal (src/domain/streak.js). An import of a file
+// with that section replaces the unit and the targets, and the streak goal when the file has one (it is written only
+// when it is not the default); a file without the section (made before 0.24) leaves them all. Defined here so the
+// store and the backup agree.
+export const SETTINGS_META_KEYS = { unit: "preferredUnit", targets: "muscleTargets", streak: "streakGoal" };
 export const DEFAULT_PREFERRED_UNIT = "lb";
 
 // The key in meta where a later catalog sync records which catalog version it applied. Meta only, never

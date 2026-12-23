@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.105",
+    date: "2026-12-23",
+    lines: [
+      "Weekly streak: a week counts once you train on 3 different days, and rest days never break it. It is above the calendar on the New tab, with your best run.",
+      "Change the number of days, from 2 to 6, in Settings, Weekly streak. A higher goal starts this week; a lower one also counts for past weeks.",
+    ],
+  },
+  {
     version: "0.104",
     date: "2026-12-23",
     lines: [

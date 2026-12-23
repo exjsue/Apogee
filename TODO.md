@@ -240,7 +240,9 @@
 - [ ] Custom cardio exercises still count in muscle loads (added 2026-12-04). Only an exercise with baseMovementId "cardio" (the 13 default catalog cardio exercises) is left out (DECISIONS.md 2026-12-04); a custom exercise made in the form or by the Strong import has no baseMovementId, so a custom run or bike still adds sets to its muscles on the Body tab. Needs a way to mark a custom exercise as cardio (a stored-data step: owner approval, plan with diffs first).
 - [x] (done 2026-12-15, naming commit 1) Workout name rule for the naming UI (2026-10-31): clearing a workout's name means removing the `name` field from the record, never writing null or "" (createWorkout refuses both; absent is the only "no name").
 - [ ] Importers beyond Strong (Liftoff and others); each needs a mapping onto the fixed muscle and equipment lists and a real sample export
-- [ ] Strength ranking, streaks (the muscle diagram is built)
+- [ ] Strength ranking (the muscle diagram is built; weekly streaks are built, 0.105)
+- [ ] Streak: a way to excuse a week off (illness, holiday, deload) without ending the streak. Not decided (2026-12-23).
+- [ ] Verify on iPhone (0.105): the streak above the calendar, the Weekly streak setting, its knob sliding.
 - [ ] iPhone native app / Android
 - [ ] Opt-in AI feature (do not build until owner approves)
 - [x] Search ranking: name matches should rank above equipment/notes matches (e.g. 'bench' returns Barbell hip thrust). Deferred by John 2026-10-24.

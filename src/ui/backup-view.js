@@ -62,7 +62,8 @@ function settingsLine(settings) {
   return h(
     "p",
     { class: "muted", "data-region": "import-settings" },
-    `Your settings are replaced too: weights in ${settings.preferredUnit}, and ${targets}.`,
+    `Your settings are replaced too: weights in ${settings.preferredUnit}, and ${targets}.`
+    + (settings.streakGoal ? ` The streak goal becomes ${settings.streakGoal.at(-1).days} days a week.` : ""),
   );
 }
 

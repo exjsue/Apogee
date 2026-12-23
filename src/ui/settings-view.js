@@ -10,9 +10,10 @@ import { WEIGHT_UNITS } from "../domain/model.js";
 import { renderBackupView } from "./backup-view.js";
 import { renderStrongImport } from "./strong-view.js";
 import { THEMES, currentTheme, setTheme, trueBlack, setTrueBlack } from "./themes.js";
+import { STREAK_GOAL } from "../domain/streak.js";
 
 // Shown at the bottom of Settings. Change it with each release, to match the tag.
-export const APP_VERSION = "0.104";
+export const APP_VERSION = "0.105";
 
 const HEADING = '[data-region="hidden-exercises-heading"]';
 
@@ -159,6 +160,30 @@ function themeSection(ctx) {
   ), h("p", {}, black ? `${name}, true black` : name));
 }
 
+// How many days a week the streak needs. A tap saves at once.
+async function streakSection(ctx) {
+  const chosen = await ctx.services.logger.getStreakGoal();
+  const choices = Array.from({ length: STREAK_GOAL.max - STREAK_GOAL.min + 1 }, (_, i) => STREAK_GOAL.min + i);
+  const buttons = choices.map((days) => button(String(days), {
+    "aria-pressed": String(days === chosen),
+    "aria-label": `${days} days a week`,
+    "data-action": "set-streak-goal",
+    "data-days": String(days),
+    onClick: async () => {
+      await ctx.services.logger.setStreakGoal(days);
+      ctx.state.focus = `[data-action="set-streak-goal"][data-days="${days}"]`; // the view is rebuilt below
+      await ctx.rerender();
+    },
+  }));
+  return h(
+    "div",
+    { class: "card", "aria-label": "Weekly streak", "data-region": "streak-goal" },
+    h("h2", {}, "Weekly streak"),
+    h("p", { class: "muted" }, "Days a week with a workout that keep the streak going. A higher goal starts this week; a lower one also counts for past weeks."),
+    segments("streak", "Days a week", buttons, choices.indexOf(chosen)),
+  );
+}
+
 export async function renderSettingsView(ctx) {
   const { state, services } = ctx;
   const unitButtons = WEIGHT_UNITS.map((unit) => button(unit, {
@@ -172,6 +197,12 @@ export async function renderSettingsView(ctx) {
       await ctx.rerender();
     },
   }));
+  let streakCard;
+  try {
+    streakCard = await streakSection(ctx);
+  } catch (error) {
+    streakCard = h("p", { class: "error", role: "alert" }, `The weekly streak setting could not be shown: ${error.message}`);
+  }
   // A failure in the Backup section must not take the unit toggle down with it.
   let backupSection;
   try {
@@ -204,6 +235,7 @@ export async function renderSettingsView(ctx) {
       h("p", { class: "muted" }, "Sets how weights are shown. Weights are stored as you entered them and never change."),
       segments("unit", "Display unit", unitButtons, WEIGHT_UNITS.indexOf(ctx.unit)),
     ),
+    streakCard,
     themeSection(ctx),
     hiddenSection,
     strongSection,

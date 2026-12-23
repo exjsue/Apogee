@@ -16,6 +16,7 @@ import {
   WEIGHT_UNITS,
 } from "../domain/model.js";
 import { normalizeTargets, TARGET_MUSCLES } from "../domain/body-status.js";
+import { STREAK_GOAL, isGoalSteps, isDefaultGoal, normalizeGoalSteps } from "../domain/streak.js";
 import { withSeedGrouping } from "../domain/seed.js";
 import { snoozeUntil } from "../domain/backup-reminder.js";
 import {
@@ -111,13 +112,16 @@ const RECORD_TYPES = {
 
 const DOCUMENT_FIELDS = ["app", "exportFormat", "schemaVersion", "exportedAt", "data"];
 // A file may also have a settings section: required in format 2 (every export since 0.25), optional in format 1
-// (0.24 wrote it, earlier versions did not). Present, it must hold exactly these two, in canonical form:
+// (0.24 wrote it, earlier versions did not). Present, it must hold these, in canonical form:
 //   preferredUnit  "kg" or "lb"
 //   muscleTargets  { muscleId: { min, max } }, only the muscles that differ from the default range, exactly as
 //                  normalizeTargets (src/domain/body-status.js) keeps them; {} when none.
+//   streakGoal     optional: the steps of src/domain/streak.js. Written only when not the default, so that a file
+//                  with the default goal still opens in 0.104 and older; absent, the device's goal is left alone.
 // No schema version change: nothing in IndexedDB changes shape, and the two settings were already in meta.
 const OPTIONAL_DOCUMENT_FIELDS = ["settings"];
 const SETTINGS_FIELDS = ["preferredUnit", "muscleTargets"];
+const OPTIONAL_SETTINGS_FIELDS = ["streakGoal"];
 
 // What Date#toISOString produces; the only timestamp form an export contains.
 const CANONICAL_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
@@ -201,11 +205,11 @@ function validateSection(section, items, fieldsOf, optionalOf) {
   });
 }
 
-// Validates the settings section. Returns { preferredUnit, muscleTargets } exactly as they will be stored. Like the
+// Validates the settings section. Returns { preferredUnit, muscleTargets, streakGoal? } exactly as they will be stored. Like the
 // records, anything that would have to be changed to be stored is refused rather than silently rewritten.
 function parseSettings(settings) {
   if (!isPlainObject(settings)) fail("settings: not an object");
-  rejectUnknownFields(settings, SETTINGS_FIELDS, "settings");
+  rejectUnknownFields(settings, [...SETTINGS_FIELDS, ...OPTIONAL_SETTINGS_FIELDS], "settings");
   for (const field of SETTINGS_FIELDS) {
     if (!hasOwn(settings, field)) fail(`settings: required field "${field}" is missing`);
   }
@@ -220,7 +224,13 @@ function parseSettings(settings) {
         + "and not the default range");
     }
   }
-  return { preferredUnit, muscleTargets: targets };
+  if (!hasOwn(settings, "streakGoal")) return { preferredUnit, muscleTargets: targets };
+  const { streakGoal } = settings;
+  if (!isGoalSteps(streakGoal) || isDefaultGoal(streakGoal)) {
+    fail(`settings.streakGoal: must be steps { from, days } of ${STREAK_GOAL.min} to ${STREAK_GOAL.max} days, `
+      + "oldest first and never going down, and not the default goal");
+  }
+  return { preferredUnit, muscleTargets: targets, streakGoal: normalizeGoalSteps(streakGoal) };
 }
 
 // Validates a whole file without touching any database. Throws on the first problem.
@@ -338,13 +348,14 @@ export function createBackup(adapter) {
   async function exportSnapshot({ now = new Date() } = {}) {
     const exportedAt = toIsoString(now);
     // The settings are read in the same transaction as the records, so the file is one moment's state.
-    const { data, unit, targets } = await adapter.transaction([...DATA_STORES, "meta"], "readonly", async (tx) => {
+    const { data, unit, targets, streak } = await adapter.transaction([...DATA_STORES, "meta"], "readonly", async (tx) => {
       const snapshot = {};
       for (const section of DATA_STORES) snapshot[section] = await tx.getAll(section);
       return {
         data: snapshot,
         unit: (await tx.get("meta", SETTINGS_META_KEYS.unit))?.value,
         targets: (await tx.get("meta", SETTINGS_META_KEYS.targets))?.value,
+        streak: (await tx.get("meta", SETTINGS_META_KEYS.streak))?.value,
       };
     });
     const sorted = {};
@@ -362,6 +373,8 @@ export function createBackup(adapter) {
       muscleTargets: Object.fromEntries(Object.keys(muscleTargets).sort().map((id) => [id, { max: muscleTargets[id].max, min: muscleTargets[id].min }])),
       preferredUnit: WEIGHT_UNITS.includes(unit) ? unit : DEFAULT_PREFERRED_UNIT,
     };
+    const steps = normalizeGoalSteps(streak);
+    if (!isDefaultGoal(steps)) settings.streakGoal = steps.map(({ days, from }) => ({ days, from }));
     const text = JSON.stringify({
       app: APP_MARKER,
       exportFormat: EXPORT_FORMAT,
@@ -515,6 +528,7 @@ export function createBackup(adapter) {
       if (settings !== null) {
         await tx.put("meta", { key: SETTINGS_META_KEYS.unit, value: settings.preferredUnit });
         await tx.put("meta", { key: SETTINGS_META_KEYS.targets, value: settings.muscleTargets });
+        if (settings.streakGoal) await tx.put("meta", { key: SETTINGS_META_KEYS.streak, value: settings.streakGoal });
       }
     });
     return counts;
