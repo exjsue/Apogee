@@ -4,6 +4,16 @@
 
 export const CHANGELOG = [
   {
+    version: "0.101",
+    date: "2026-12-23",
+    lines: [
+      "Lateral, front and overhead raises move like a real person: the shoulders come up and back with the arms instead of standing still, and with one arm the body makes a little room for the weight. 42 demos.",
+      "The steps now say that your shoulders rise a little by themselves, so you only avoid shrugging them higher.",
+      "Front raises: the weights rest against your thighs at the bottom instead of sinking into them.",
+      "Seated Dumbbell Front Raise: the dumbbells pass beside your thighs instead of through them, palms facing in.",
+    ],
+  },
+  {
     version: "0.100",
     date: "2026-12-23",
     lines: [

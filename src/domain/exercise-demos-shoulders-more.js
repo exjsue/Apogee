@@ -293,7 +293,7 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
     alt ? "Raise one arm out to the side, a little in front of your body, leading with your elbow, while the other stays at your side."
       : one ? "Raise your arm out to the side, a little in front of your body, leading with your elbow. Keep your other arm still."
         : "Raise your arms out to the sides, a little in front of your body, leading with your elbows.",
-    "Stop when your hands are about level with your shoulders. Don't shrug.",
+    "Stop when your hands are about level with your shoulders. Your shoulders come up a little by themselves; don't shrug them any higher.",
     "Lower " + (alt ? "it" : one ? "it" : "them") + " under control, keeping the slight bend in your elbows." + (cable ? " The cable keeps the tension on even at the bottom." : ""),
     extra ?? NO_SWING,
   ];
@@ -315,7 +315,7 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
     steps: [
       "Stand tall with a dumbbell in each hand at your sides, palms facing in, and a slight bend in your elbows.",
       "Raise your arms diagonally forward, in a V about 30 degrees in front of your sides: this is the plane your shoulder blades sit in, and it is kinder to your shoulders than raising straight out.",
-      "Stop when your hands are about level with your shoulders. Don't shrug.",
+      "Stop when your hands are about level with your shoulders. Your shoulders come up a little by themselves; don't shrug them any higher.",
       "Lower them under control.",
       NO_SWING,
     ] });
@@ -343,16 +343,17 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
   const FRONT_GRIP = { bar: [1, 0, 0], palm: [0, 0, -1] }, FRONT_FAR = { bar: [1, 0, 0], palm: [0, -1, 0] };
   const front = { from: [0.0, -1, 0.3], to: [0, 0.12, 1], grip: FRONT_GRIP, farGrip: FRONT_FAR, elbow: [0.3, 0, -1], farElbow: [0.3, -1, 0] };
   const frontSteps = ({ what, one, alt, seated, cable }) => [
-    seated ? "Sit upright on a bench with your feet flat on the floor and " + what + " in front of your thighs, palms facing your thighs." : "Stand tall with " + what + " in front of your thighs, palms facing your thighs.",
+    seated ? "Sit upright on a bench with your feet flat on the floor and " + what + " at your sides, just outside your thighs, palms facing in." : "Stand tall with " + what + " in front of your thighs, palms facing your thighs.",
     "Keep a slight bend in your elbows and brace your middle.",
     alt ? "Raise one arm straight in front of you, while the other stays down." : one ? "Raise your arm straight in front of you, keeping your other arm still." : "Raise your arms straight in front of you.",
-    "Stop when your hands are about level with your eyes. Don't shrug and don't lean back.",
+    "Stop when your hands are about level with your eyes. Your shoulders come up a little by themselves; don't shrug them any higher, and don't lean back.",
     "Lower " + (alt || one ? "it" : "them") + " under control." + (cable ? " The cable keeps the tension on at the bottom." : ""),
     NO_SWING + " Your front delts already work hard in presses and chest work, so a few sets are enough.",
   ];
   demos.Front_Dumbbell_Raise = raise({ ...front, equipment: [...dumbbell], steps: frontSteps({ what: "a dumbbell in each hand" }) });
   demos["Front_Two-Dumbbell_Raise"] = raise({ ...front, equipment: [...dumbbell], steps: frontSteps({ what: "a dumbbell in each hand" }) });
-  demos["apogee-seated-dumbbell-front-raise"] = raise({ ...front, seated: true, equipment: [...dumbbell], steps: frontSteps({ what: "a dumbbell in each hand", seated: true }) });
+  // Seated, the dumbbells hang beside the thighs and pass outside them (they used to come up through them), so the palms face in.
+  demos["apogee-seated-dumbbell-front-raise"] = raise({ ...front, from: [0.18, -1, 0.05], to: [0.13, 0.12, 1], grip: SIDE_GRIP, farGrip: { bar: [0, 1, 0], palm: [-1, 0, 0] }, seated: true, equipment: [...dumbbell], steps: frontSteps({ what: "a dumbbell in each hand", seated: true }) });
   demos["apogee-alternating-dumbbell-front-raise"] = (() => {
     const low = reachFrom(STAND, front.from, 0.7), high = reachFrom(STAND, front.to, 0.7);
     const d = raise({ ...front, equipment: [...dumbbell], steps: frontSteps({ what: "a dumbbell in each hand", alt: true }),
@@ -950,7 +951,7 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
       effort: { chest: -1, neck: 2, head: 2, shrug: 3 }, equipment: [...dumbbell, ...inclineBench(60)], view: { yaw: -60, tilt: 10, centre: [0, 0.85, 0.0], width: 2.6, height: 2.1 },
       steps: ["Set a bench to about 60 degrees, so that its back is nearly upright, and sit back on it with your feet flat on the floor and a dumbbell in each hand.",
         "Let your arms hang at your sides, palms facing in, with a slight bend in your elbows. Keep your head and back against the pad.",
-        "Raise your arms out to the sides, a little in front of your body, leading with your elbows, until your hands are about level with your shoulders. Don't shrug.",
+        "Raise your arms out to the sides, a little in front of your body, leading with your elbows, until your hands are about level with your shoulders. Your shoulders come up a little by themselves; don't shrug them any higher.",
         "Lower them under control, so that your arms hang again at the bottom.",
         "The pad holds your trunk still, which takes the body swing away: use a lighter weight than standing. " + NO_SWING] });
     return d;
@@ -966,7 +967,7 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
     time: { out: 1.4, back: 2.0 },
     steps: ["Stand tall with a dumbbell in each hand, your elbows bent to about 90 degrees and held at your sides, your forearms pointing forward and your palms facing each other.",
       "Keep the 90 degrees in your elbows the whole time. Raise your elbows out to the sides, leading with them, so that your hands travel out in an arc.",
-      "Stop when your elbows are about level with your shoulders. Don't shrug.",
+      "Stop when your elbows are about level with your shoulders. Your shoulders come up a little by themselves; don't shrug them any higher.",
       "Lower them under control, until your elbows are at your sides again.",
       "The short lever of a bent arm makes this lighter on the shoulder joint, so you can use a heavier weight than for a straight-arm raise, but the exercise is still easy to cheat. " + NO_SWING] });
 

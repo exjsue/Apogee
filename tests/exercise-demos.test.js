@@ -706,3 +706,25 @@ test("demos: weights in both hands of a lunge or step-up hang from straight arms
     }
   }
 });
+
+test("demos: in a raise the shoulder comes up with the arm, highest at the top, and further back to the side than to the front", () => {
+  const at = (id, k, side = "l") => { // the shoulder from the ribcage: up and forwards
+    const { bones } = solvePose(demoPose(DEMOS[id], k)), { turn, to } = bones.chest, [x, y, z, w] = turn;
+    return rotate([-x, -y, -z, w], sub(bones[`armSwing.${side}`].to, to)).slice(1);
+  };
+  const ids = ["seed-dumbbell-lateral-raise", "Seated_Side_Lateral_Raise", "One-Arm_Side_Laterals", "Cable_Seated_Lateral_Raise", "apogee-machine-lateral-raise",
+    "Front_Dumbbell_Raise", "apogee-barbell-front-raise", "Standing_Front_Barbell_Raise_Over_Head"];
+  for (const id of ids) {
+    let before = at(id, 0)[0];
+    for (let i = 1; i <= STEPS; i++) {
+      const [high] = at(id, i / STEPS);
+      assert.ok(high > before - 0.0005, `${id}: the shoulder drops at ${i}/${STEPS} while the arm goes up`);
+      before = high;
+    }
+    const risen = before - at(id, 0)[0]; // 1 is about 90 cm: 1.5 to 6 cm, more is a shrug
+    assert.ok(risen > 0.016 && risen < 0.065, `${id}: the shoulder comes up ${(risen * 90).toFixed(1)} cm`);
+  }
+  const back = (id) => at(id, 0)[1] - at(id, 1)[1];
+  assert.ok(back("seed-dumbbell-lateral-raise") > back("Front_Dumbbell_Raise") + 0.01, "to the side the shoulder goes further back than to the front");
+  assert.ok(Math.abs(at("One-Arm_Side_Laterals", 1, "r")[0] - at("One-Arm_Side_Laterals", 0, "r")[0]) < 0.005, "the shoulder of the arm that stays down stays down");
+});

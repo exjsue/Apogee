@@ -67,6 +67,7 @@ import { holdsDemos } from "./exercise-demos-holds.js";
 import { LEG_DEMOS } from "./exercise-demos-legs.js";
 import { squatDemos } from "./exercise-demos-squats.js";
 import { lungeDemos } from "./exercise-demos-lunges.js";
+import { raiseDemos } from "./exercise-demos-raises.js";
 import { pullDemos } from "./exercise-demos-pulls.js";
 import { shoulderMoreDemos } from "./exercise-demos-shoulders-more.js";
 import { squatsMoreDemos } from "./exercise-demos-squats-more.js";
@@ -446,7 +447,7 @@ const CORE_DEMOS = {
     steps: [
       "Stand tall with a dumbbell in each hand at your sides, palms facing in, and a slight bend in your elbows.",
       "Raise your arms out to the sides, a little in front of your body, leading with your elbows.",
-      "Stop when your hands are about level with your shoulders. Don't shrug.",
+      "Stop when your hands are about level with your shoulders. Your shoulders come up a little by themselves; don't shrug them any higher.",
       "Lower them under control, keeping the slight bend in your elbows.",
       "Use a weight you can control without swinging your body.",
     ],
@@ -1213,8 +1214,6 @@ const BUILT = {
   ...kneelingMoreDemos(),
   ...holdsDemos(CORE_DEMOS, { both }, { ...CORE_MORE, ...CORE_REST, ...CORE_LAST, ...SQUATS_MORE }),
 };
-export const DEMOS = Object.freeze({ ...BUILT, ...redrawnMachines(BUILT), ...pullDemos(BUILT), ...squatDemos(BUILT), ...lungeDemos(BUILT) });
-
 export const hasDemo = (exerciseId) => Object.hasOwn(DEMOS, exerciseId);
 
 export const HOLD = { far: 0.25, rest: 0.5 }; // seconds stopped at each end
@@ -1321,3 +1320,7 @@ export function demoPose(demo, k, returns = false) {
   }
   return pose;
 }
+
+// All demos. Down here because the raises are laid over what demoPose makes of them, which needs everything above.
+const REDRAWN = redrawnMachines(BUILT);
+export const DEMOS = Object.freeze({ ...BUILT, ...REDRAWN, ...pullDemos(BUILT), ...squatDemos(BUILT), ...lungeDemos(BUILT), ...raiseDemos({ ...BUILT, ...REDRAWN }, demoPose) });
