@@ -355,9 +355,21 @@ function markFailed(item, error) {
   item.append(detail);
 }
 
+// A connection that the test before closed stays open until its last read is done, and until then a delete counts as
+// blocked. That passes by itself within moments; a connection that nobody closed does not, and still fails here.
+async function emptied(name, tries = 20) {
+  try {
+    await deleteDatabase(name);
+  } catch (error) {
+    if (tries === 0 || !/is blocked/.test(error.message)) throw error;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await emptied(name, tries - 1);
+  }
+}
+
 async function runOne(rule) {
   const name = rule.ownDatabase ? throwawayName() : DB_NAME;
-  await deleteDatabase(name); // each test starts from an empty database
+  await emptied(name); // each test starts from an empty database
   const adapters = [];
   const ctx = {
     assert,
