@@ -75,7 +75,7 @@ export function installPullToRefresh({
   function blockedNow() {
     return isBlocked({
       inputFocused: isTextEntryElement(document.activeElement),
-      menuOpen: document.querySelector('[role="menu"]') !== null,
+      menuOpen: document.querySelector('[role="menu"], .number-pad') !== null, // a pull would lose the number that is typed
       dialogOpen: document.querySelector('[role="alertdialog"], [role="dialog"]') !== null,
     });
   }

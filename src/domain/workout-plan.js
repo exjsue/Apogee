@@ -314,6 +314,14 @@ export function reorderedRowOrders(rows, from, to) {
   return new Map(swapped(rows.map((row) => row.id), from, to).map((id, index) => [id, values[index]]));
 }
 
+// The new `order` of each row of ONE exercise when its rows are put in the sequence `ids` (every row once): the same
+// values in the new sequence, or 0.. when two rows share an order, as in reorderedRowOrders.
+export function rowOrdersFor(rows, ids) {
+  const values = rows.map((row) => row.order).sort((a, b) => a - b);
+  const distinct = new Set(values).size === values.length;
+  return new Map(ids.map((id, index) => [id, distinct ? values[index] : index]));
+}
+
 // The plan with the given planned rows' `order` replaced (id -> order). Nothing else changes.
 export function applyRowOrders(plan, orders) {
   return { ...plan, rows: plan.rows.map((row) => (orders.has(row.id) ? { ...row, order: orders.get(row.id) } : row)) };

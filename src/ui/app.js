@@ -12,6 +12,7 @@
 import { flow, leaveTab, making, measureFlow, measureTab } from "./motion.js";
 import { h, button } from "./dom.js";
 import { renderLogView, freshLogState, releasePage } from "./workout-view.js";
+import { rowIsOpen } from "./swipe-row.js";
 import { renderHistoryView, freshHistoryState } from "./history-view.js";
 import { freshBackupState } from "./backup-view.js";
 import { renderBodyView, freshBodyState } from "./body-view.js";
@@ -65,7 +66,7 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
       state.body.selected = null; // an open muscle panel is not kept when the Body tab is left
       state.enter = true; // the new tab fades in, once
       askPickerFocus(null); // a picker focus request not used yet would otherwise fire on the way back (the picker stays open)
-      releasePage(); // the picker sheet's lock on the page; the New tab sets it again when it draws the sheet
+      releasePage(); // the picker sheet's lock on the page (the New tab sets it again when it draws the sheet), and what lies over the page
     }
     state.tab = id;
     tabBar.dataset.active = id; // the icon lights up now, not when the render finishes
@@ -240,6 +241,7 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
     const active = document.activeElement;
     if (active !== null && view.contains(active) && active.matches("input, textarea, select")) return true;
     if (view.querySelector(".custom-form, .filter-menu:not([hidden])") !== null) return true; // the form's ticks are not saved anywhere; an open menu would close
+    if (rowIsOpen(view)) return true; // a set that is being swiped
     return [...view.querySelectorAll("input[data-saved], textarea[data-saved]")].some((el) => el.value !== el.dataset.saved);
   }
   let waiting = null;

@@ -8,7 +8,7 @@ export const OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
 export const MOVE = "cubic-bezier(0.65, 0, 0.35, 1)";
 export const SHEET = "cubic-bezier(0.32, 0.72, 0, 1)";
 export const STAGGER_MS = 30;
-export const MS = Object.freeze({ sheet: 400, pane: 340, menu: 180, move: 220, fold: 280, flight: 360, flow: 380, menuOut: 260 });
+export const MS = Object.freeze({ sheet: 400, pane: 340, menu: 180, move: 220, fold: 280, flight: 360, flow: 380 });
 export const exitMs = (ms) => Math.round(ms * 0.8);
 
 const windowOf = (element) => element.ownerDocument.defaultView;
@@ -159,7 +159,7 @@ function strip(part) {
   for (const element of [part, ...part.querySelectorAll("*")]) {
     if (element.localName === "canvas") continue; // the 3D body has one canvas, used again
     const look = element.dataset.action ?? element.dataset.region;
-    if (look !== undefined && /^(add-set|start-template|target-reset|templates|graph-max|graph-min)$/.test(look)) element.classList.add(`was-${look}`); // app.css
+    if (look !== undefined && /^(start-template|target-reset|templates|graph-max|graph-min)$/.test(look)) element.classList.add(`was-${look}`); // app.css
     for (const name of element.getAttributeNames()) {
       if (name === "data-row") element.setAttribute(name, ""); // still styled as a row, but no row
       else if (name === "id" || name === "role" || name === "name" || name === "aria-modal" || (name.startsWith("data-") && !KEPT.has(name))) element.removeAttribute(name);
@@ -214,7 +214,7 @@ export function placeOf(element) {
 
 // ---- a redraw that flows ----
 // Every tap draws the whole view again. A view marked data-flows carries its parts over: a part with the same data-flow key
-// before and after slides from where it was to where it is, and what is gone (a set, a question, a menu) fades where it was.
+// before and after slides from where it was to where it is, and what is gone (a set, a question) fades where it was.
 // The page is already in its new state, so a tap during it works, and lands where the part will be.
 
 const seenIn = (rect, win) => rect.height > 0 && rect.bottom > 0 && rect.top < win.innerHeight;
@@ -227,20 +227,14 @@ export function measureFlow(host) {
   const places = new Map([...root.querySelectorAll("[data-flow]")].map((part) => [part.dataset.flow, placeIn(part)]));
   const texts = new Map([...root.querySelectorAll("[data-flow]")].filter(isText).map((part) => [part.dataset.flow, part.textContent]));
   const folds = new Map([...root.querySelectorAll("[data-fold]")].map((part) => [part.dataset.fold, { part, rect: placeIn(part), path: pathOf(part, root) }]));
-  const clock = clockAt(root);
   const knobs = new Map([...root.querySelectorAll("[data-knob]")].map((part) => [part.dataset.knob, part.dataset.at]));
   const passing = [...root.querySelectorAll("[data-flow], [data-enter]")]
     // In the picker only what opens under a row: its rows and the sheet have their own motion.
-    .filter((part) => (part.closest(".sheet") === null || part.matches(".pick-list--rows [data-enter]")) && !part.matches(".rest-line"))
+    .filter((part) => part.closest(".sheet") === null || part.matches(".pick-list--rows [data-enter]"))
     .map((part) => ({ part, key: part.dataset.flow ?? part.dataset.enter, rect: placeIn(part), path: pathOf(part, root) }))
     .filter(({ rect }) => seenIn(rect, win));
-  return { root, places, texts, clock, folds, knobs, passing, page: root.dataset.page === undefined ? null : { rect: root.getBoundingClientRect(), parts: pageParts(root) } };
+  return { root, places, texts, folds, knobs, passing, page: root.dataset.page === undefined ? null : { rect: root.getBoundingClientRect(), parts: pageParts(root) } };
 }
-// The right edge of the workout's clock, from the page's own edge: the page itself may be on its way in.
-const clockAt = (root) => {
-  const clock = root.querySelector(".elapsed");
-  return clock === null ? null : clock.getBoundingClientRect().right - root.getBoundingClientRect().right;
-};
 // A picture lies over the screen as it is now, but in the page, not fixed to the screen: Safari takes the colour of the bar
 // behind the phone's clock from whatever is fixed at the top, so a fixed picture of a message made that bar flash grey.
 function layOver(ghost) {
@@ -315,10 +309,6 @@ export function flow(host, before) {
     }
     if (before.texts.has(part.dataset.flow) && isText(part) && before.texts.get(part.dataset.flow) !== part.textContent) play(part, { opacity: [0, 1], filter: ["blur(3px)", "blur(0)"] }, MS.menu);
     const by = was.top - now.top;
-    if (part.matches(".rest-line")) { // it lies partly over the boxes above it, so it never slides: it fades in where it goes
-      if (Math.abs(by - carried) >= 1 && part.dataset.anim === undefined && seenIn(now, win)) play(part, { opacity: [0, 1] }, 200, OUT, { delay: 80, fill: "backwards" });
-      continue;
-    }
     if (Math.abs(by - carried) < 1 || !(seenIn(was, win) || seenIn(now, win))) continue;
     if (Math.abs(by) > win.innerHeight) {
       // What opened or closed above it is taller than the screen: it goes to, or comes from, just under the screen.
@@ -338,20 +328,15 @@ export function flow(host, before) {
   }
   for (const { part, was, now, by, to = 0 } of moves) {
     // Opaque, so what opens between two parts is uncovered by the lower one and nothing is seen through another. Of two that
-    // change places, the one with its menu open is on top, or else the one going up. An open menu hangs over what comes after
-    // its exercise, and each moving part is a layer of its own: without is-passing the next one would cover the menu.
+    // change places, the one going up is on top.
     const crosses = (other) => other.part.parentElement === part.parentElement && (other.was.top < was.top) !== (other.now.top < now.top);
-    const open = (one) => one.querySelector(".menu") !== null;
-    const passes = moves.some((other) => other.part !== part && crosses(other) && (open(part) || (by > 0 && !open(other.part))));
+    const passes = by > 0 && moves.some((other) => other.part !== part && crosses(other));
     // Not MOVE: over a short way it covers nearly all of it in five frames, which looks like a low frame rate.
     const moving = play(part, { transform: [`translateY(${by}px)`, to === 0 ? "none" : `translateY(${to}px)`] }, MS.flow, SHEET);
     part.classList.add("is-flowing");
-    if (passes || open(part)) part.classList.add("is-passing");
+    if (passes) part.classList.add("is-passing");
     moving.onfinish = moving.oncancel = () => part.classList.remove("is-flowing", "is-passing");
   }
-  const clock = clockAt(root); // it takes Finish's place while a question is open, and gives it back
-  const across = clock === null || before.clock === null ? 0 : before.clock - clock;
-  if (Math.abs(across) >= 1) play(root.querySelector(".elapsed"), { transform: [`translateX(${across}px)`, "none"] }, MS.flow, SHEET);
   // What opened comes in while the parts under it slide off it; what closed fades under them.
   for (const part of opened) play(part, { opacity: [0, 1], transform: ["translateY(-8px)", "none"] }, MS.fold, OUT);
   for (const [key, { part, rect, path }] of before.folds) {
@@ -367,8 +352,26 @@ export function flow(host, before) {
     else if (was === "" && part.dataset.at !== "") play(knob, { opacity: [0, 1] }, MS.menu);
   }
   const here = new Set([...root.querySelectorAll("[data-flow], [data-enter]")].map((part) => part.dataset.flow ?? part.dataset.enter));
-  const gone = before.passing.filter(({ key }) => !here.has(key) || far.has(key));
-  gone.filter(({ part }) => !gone.some((other) => other.part !== part && other.part.contains(part))).slice(0, 12).forEach((item) => fadeAway(host.ownerDocument.body, item));
+  const left = before.passing.filter(({ key }) => !here.has(key) || far.has(key));
+  const gone = left.filter(({ part }) => !left.some((other) => other.part !== part && other.part.contains(part)));
+  gone.filter((item) => !coverIn(root, item)).slice(0, 12).forEach((item) => fadeAway(host.ownerDocument.body, item));
+}
+
+// A set that was deleted, or a rest that is over, stays where it was in its card (app.css: .is-gone) while what is under it
+// comes up over it. False for anything else, and when its card is gone too.
+function coverIn(root, { part, rect }) {
+  if (!part.matches(".workout .set-row, .rest-line")) return false;
+  const id = part.dataset.exerciseId ?? part.closest(".entry")?.dataset.exerciseId;
+  const card = id === undefined ? null : root.querySelector(`.entry[data-exercise-id="${CSS.escape(id)}"]`);
+  if (card === null) return false;
+  const box = card.getBoundingClientRect(); // the card may be on its way: it takes the part along
+  strip(part);
+  part.classList.add("is-gone");
+  card.append(part);
+  hold(part, { top: `${rect.top - box.top}px`, left: `${rect.left - box.left}px`, width: `${rect.width}px`, height: `${rect.height}px` });
+  if (part.matches(".rest-line")) for (const inner of part.children) play(inner, { opacity: [1, 0] }, 180, OUT, { fill: "forwards" });
+  windowOf(card).setTimeout(() => part.remove(), MS.flow);
+  return true;
 }
 
 // The classes around a part, so that its picture outside the page is styled the same.
@@ -431,7 +434,6 @@ export function pictureOf(part) {
   return { part: picture, rect: part.getBoundingClientRect(), path: pathOf(part, part.ownerDocument.body.firstElementChild) };
 }
 export function fadeAway(body, { part, rect, path }, css = "ghost") {
-  const menu = part.dataset.enter?.startsWith("menu:"); // the one of an exercise in the workout
   strip(part);
   let picture = part;
   for (const [name, css] of path.reverse()) picture = h(name, { class: `${css} ghost-path` }, picture);
@@ -441,13 +443,7 @@ export function fadeAway(body, { part, rect, path }, css = "ghost") {
   body.append(ghost);
   layOver(ghost);
   hold(part, { top: `${rect.top}px`, left: `${rect.left}px`, width: `${rect.width}px`, height: `${rect.height}px` });
-  // The menu goes back into its dots. It stays solid until it is well on its way: fading from the first frame on the sheet's
-  // curve, it was all but gone after four frames, and looked as if it closed at once.
-  if (menu) play(part, { transform: ["none", "scale(0.55)"] }, MS.menuOut, "cubic-bezier(0.4, 0, 0.3, 1)", { fill: "forwards" });
-  const going = menu
-    ? play(part, { opacity: [1, 1, 0], offset: [0, 0.4, 1] }, MS.menuOut, "linear", { fill: "forwards" })
-    : play(part, { opacity: [1, 0] }, 160, OUT, { fill: "forwards" });
-  going.onfinish = () => ghost.remove();
+  play(part, { opacity: [1, 0] }, 160, OUT, { fill: "forwards" }).onfinish = () => ghost.remove();
 }
 
 // `change` shows, hides or fills `part` in place, without a redraw: what comes after it, up to `within`, slides from where

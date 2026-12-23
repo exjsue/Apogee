@@ -4,6 +4,16 @@
 
 export const CHANGELOG = [
   {
+    version: "0.107",
+    date: "2026-12-23",
+    lines: [
+      "The workout screen is rebuilt to feel like an app. Each exercise is a card, and you tap a number to change it right there, on a number pad made for it.",
+      "Swipe a set to the left to delete it, and tap Undo if you didn't mean to. Undo also brings back a deleted exercise.",
+      "RIR, the rest timer and the three-dot menu open from the bottom. Drag to put sets or exercises in order.",
+      "Tap a running rest to add or take 15 seconds, or skip it. An exercise's usual rest and its note are in the three-dot menu.",
+    ],
+  },
+  {
     version: "0.106",
     date: "2026-12-23",
     lines: [

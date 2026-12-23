@@ -938,9 +938,6 @@ input.title-input:focus::placeholder { color: var(--muted); }
 .note-grow > textarea.note-input { min-height: 44px; height: 100%; resize: none; overflow: hidden; padding: 10px 0; border: 0; border-radius: 0; background: transparent; color: var(--text-secondary); font-family: inherit; }
 .note-grow > textarea.note-input:focus { color: var(--text); outline: none; }
 textarea.note-input.past-note { min-height: 0; margin: 8px 0; font-family: inherit; font-size: 1rem; resize: none; }
-.workout .entry-head button.note-button { flex: none; margin-left: auto; min-width: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-color: transparent; background: none; color: var(--muted); }
-.workout .entry-head button.note-button[hidden] { display: none; }
-.note-button + .menu-button { margin-left: 0; }
 .last-note, .entry-note { margin: 0 0 8px; font-size: 0.875rem; overflow-wrap: anywhere; }
 
 /* A workout name can be 80 characters with no spaces: it wraps anywhere rather than widen the page at 320px. */
@@ -989,6 +986,49 @@ button.choose-empty::after {
 .started-line > span:first-child { min-width: 0; }
 .started-count { white-space: nowrap; min-width: 9ch; }
 
+/* A workout's bar, at the top of the screen while the exercises scroll under it. The app's own title row gives its place to
+   it: only the bell stays, beside the workout's title. */
+#app:has(.workout-bar) { position: relative; }
+#app:has(.workout-bar) > .top { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 60px); right: calc(var(--gutter) + env(safe-area-inset-right, 0px)); z-index: 1; padding: 0; }
+#app:has(.workout-bar) > .top h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#app:has(.workout-bar) > .top .bell { margin: 0 -10px 0 0; }
+.workout-bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  margin: 0 calc(var(--gutter) * -1);
+  padding: 0 var(--gutter);
+}
+.workout-bar::before {
+  content: "";
+  position: absolute;
+  inset: calc(env(safe-area-inset-top, 0px) * -1) 0 0;
+  z-index: -1;
+  border-bottom: 1px solid var(--divider);
+  background: var(--bg);
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  opacity: 0;
+}
+.workout-bar.is-covering::before { opacity: 1; }
+.workout-bar .elapsed { min-width: 7ch; text-align: left; color: var(--text-secondary); }
+.bar-title { min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; opacity: 0; transform: translateY(6px); }
+.workout-bar.is-past .bar-title { opacity: 1; transform: none; }
+.bar-actions { display: flex; align-items: center; justify-content: flex-end; gap: 2px; min-height: 44px; }
+@media (prefers-reduced-motion: no-preference) {
+  .workout-bar::before { transition: opacity 200ms ease-out; }
+  .bar-title { transition: opacity 200ms ease-out, transform 250ms cubic-bezier(0.32, 0.72, 0, 1); }
+}
+.sheet--action > .sheet-backdrop { opacity: 0.6; }
+.sheet--action > .sheet-backdrop.sheet-backdrop { background: var(--backdrop); }
+
+
 /* update banner (shown only when a new version is waiting) */
 
 [hidden] { display: none !important; }
@@ -1010,7 +1050,7 @@ button.choose-empty::after {
 /* motion: short fades and pops, opacity and transform only, and none of it when the person asks
    for reduced motion (except an instant colour cue on a pressed button). Nothing here changes a
    size or a position (the tab bar's indicator slides by transform only). The tab fade uses --motion-tab; the panels, forms, notices, banners and the
-   button press (the set delete button included, with a deeper dip) use --motion; so do the check pop and its disc (and the check's press dip) and the weight and reps boxes fading back in on uncheck; so does the new row slide; the rest line (160 ms) keeps its own shorter time.
+   button press use --motion; so do the check pop and its disc (and the check's press dip); so does the new row slide; the rest line (160 ms) keeps its own shorter time.
    The page is rebuilt on every change, so the code marks only the thing that changed
    (data-anim) and its animation plays once, as that thing is created. A panel or form carries
    data-enter with a key; renderNow marks it data-anim="in" only when no element with that key
@@ -1041,8 +1081,6 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
   @keyframes disc-in { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
   @keyframes disc-out { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(0.6); } }
   @keyframes bar-in { from { transform: scaleX(0); } }
-  @keyframes menu-in { 0% { opacity: 0; transform: scale(0.55); } 45% { opacity: 1; } }
-  @keyframes box-in { from { background-color: transparent; } }
   @keyframes check-pop { 0% { transform: scale(0.94); } 100% { transform: scale(1); } }
 
   /* checking and unchecking: the disc fills in or out, and the circle gives a slight pop */
@@ -1051,18 +1089,11 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
   button.check-toggle[data-anim="check"]::after { animation: disc-in var(--motion) ease-out; }
   button.check-toggle[data-anim="uncheck"]::after { animation: disc-out var(--motion) ease-out; }
 
-  /* unchecking: the boxes come back behind the numbers, which stay as they are (the row is marked, so the inputs animate once);
-     only the boxes in the cells match, not the rest time editor's field. Checking has no such fade. */
-  li.set-row[data-anim="uncheck"] .cell input { animation: box-in var(--motion) ease-out; }
-
-  /* a set's rest line changing state (template, resting, done) */
+  /* a set's rest line changing state (it starts) */
   .rest-line[data-anim="phase"] { animation: fade-in 160ms ease-out; }
 
   /* a set row being added */
   li.set-row[data-anim="add"] { animation: row-in var(--motion) ease-out 80ms backwards; }
-
-  /* what opens between the rows of a workout comes in once they have made room (flow in motion.js) */
-  .workout :is(.delete-confirm, .rest-editor, .reorder-bar, .move-line)[data-anim="in"], .workout > .confirm[data-anim="in"] { animation-delay: 80ms; animation-fill-mode: backwards; }
 
   /* a rest that starts: its bar fills from the left */
   .rest-line[data-anim="phase"] .rest-bar { transform-origin: 0 50%; animation: bar-in 280ms cubic-bezier(0.22, 1, 0.36, 1); }
@@ -1078,17 +1109,15 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
   .tabs.is-typing { transition-delay: 0s, 220ms; } /* it stays to be seen going down */
 
   /* the three-dot menu, notices, and the questions and forms that open in place (marked by renderNow);
-     banners appear when they stop being hidden, and the pull-to-refresh question is created once */
-  .finish-button[data-anim="in"] { animation-delay: 140ms !important; animation-fill-mode: backwards !important; } /* the clock moves out of its place first */
-  [data-anim="in"], .banner, .pull-confirm { animation: fade-in var(--motion) ease-out; }
+     banners appear when they stop being hidden, and the pull-to-refresh question is created once. Not a sheet: its parts
+     move, and a fade over them would show the page through it on its way up. */
+  [data-anim="in"]:where(:not(.sheet)), .banner, .pull-confirm { animation: fade-in var(--motion) ease-out; }
 
-  /* a pressed button dips. The set delete button has no visible background, so its dip is deeper
-     (the same specificity as the 0.97 rule, so it must stay after it). The set check is left out of
+  /* a pressed button dips. The set check is left out of
      the general rules above and dips by its own two rules below (deeper, as its circle is only 28 px);
      its pop plays on the new element made by the redraw, so the two never act on one element. */
   button:not(.check-toggle) { transition: transform var(--motion) ease-out; }
   button:not(:disabled):not(.check-toggle):active { transform: scale(0.97); }
-  button.delete-button:not(:disabled):active { transform: scale(0.9); }
   button.check-toggle { transition: transform var(--motion) ease-out; }
   button.entry-toggle::after { transition: transform var(--motion-soft) var(--ease-motion); }
   .card.entry-card { transition: background-color var(--motion-quick) var(--ease-motion); }
@@ -1110,10 +1139,8 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
   /* a PR label appearing in the History detail */
   .pr-label[data-anim="in"] { animation: pop-in var(--motion) var(--ease-motion); }
 
-  /* the three-dot menus rise as they open; the workout's goes back into its dots (fadeAway in motion.js) */
+  /* the three-dot menus rise as they open */
   .menu[data-anim="in"] { animation: rise-in var(--motion-form) var(--ease-motion); }
-
-  .entry-head > .menu[data-anim="in"] { animation: menu-in 320ms cubic-bezier(0.32, 0.72, 0, 1); }
 
   /* the History detail's exercises (the Records line is inside) and the Records line itself */
   .entry[data-anim="in"], [data-region="records"][data-anim="in"] { animation: fade-in var(--motion-soft) var(--ease-motion); }
@@ -1640,76 +1667,78 @@ fieldset.chips { min-width: 0; margin: 0; padding: 0; border: 0; }
   white-space: normal;
 }
 
-/* set rows: a header row, then one grid row per set (set number, weight, reps, the check, a small delete) */
+/* set rows: a card for each exercise, a line for each set (number, weight, reps, RIR, the check). A card's parts move by
+   themselves when a set comes, goes or rests, so each paints its own piece of the card: the card itself only fills what
+   is over Add set, its last part. */
 
-.set-grid {
+.workout { --card: var(--surface-raised); --card-radius: 18px; --row: 54px; }
+.workout .entry { position: relative; isolation: isolate; margin-top: 14px; }
+.workout .entry::before { content: ""; position: absolute; inset: 0 0 var(--row); z-index: -1; border-radius: var(--card-radius) var(--card-radius) 0 0; background: var(--card); }
+.ghost .ghost-path::before { content: none; }
+.workout .entry > * { position: relative; z-index: 1; }
+.workout .entry .is-gone { position: absolute; z-index: 0; margin: 0; overflow: hidden; background: var(--card); } /* what left, under what comes up over it */
+.workout .entry .is-flowing { background: var(--card); }
+
+.entry-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 4px; }
+.workout .entry-head { padding: 5px 4px 0 16px; }
+.workout .entry-head h3 { flex: 1; min-width: 0; margin: 0; padding: 11px 0 7px; font-size: 1.1875rem; font-weight: 600; overflow-wrap: anywhere; }
+button.menu-button { flex: none; min-width: 44px; padding: 0; font-size: 1.25rem; line-height: 1; border-radius: var(--radius-control); }
+.workout .entry-head button.menu-button { display: grid; place-items: center; width: 44px; border: 0; border-radius: 50%; background: none; color: var(--text-secondary); }
+.icon--bold { stroke-width: 2.8; }
+.workout .entry > .note-grow { margin: 0; padding: 0 16px 4px; }
+.workout .entry > .last-note { margin: 0; padding: 0 16px 8px; }
+
+.workout .sets li.set-row { position: relative; display: block; padding: 0; border: 0; background: var(--card); }
+.set-row.is-passing { z-index: 1; }
+.set-swipe { position: relative; overflow: hidden; }
+.set-main {
+  position: relative;
   display: grid;
-  grid-template-columns: 44px minmax(0, 1.4fr) minmax(0, 1fr) 44px 44px;
-  column-gap: 6px;
+  grid-template-columns: 44px minmax(0, 1.25fr) minmax(0, 1.15fr) minmax(3.75rem, auto) 44px;
+  column-gap: 2px;
   align-items: center;
+  min-height: var(--row);
+  padding: 0 10px 0 7px;
+  background: var(--card);
+  touch-action: pan-y;
 }
-.set-head { margin-top: 2px; padding-bottom: 2px; font-size: 0.75rem; color: var(--muted); }
-.set-head > span { text-align: center; white-space: nowrap; }
-.sets li.set-row { display: block; padding: 6px 0; }
-/* The set number is a button: a 44 px target around a 28 px chip (the transparent border is the margin). Marked as a
-   warm-up it shows a light-blue W instead of the number. No transition or press animation. */
-button.set-num {
-  width: 44px;
-  min-height: 44px;
-  padding: 0;
-  border: 8px solid transparent;
-  border-radius: 16px;
-  background: none;
-  background-clip: padding-box;
-  color: var(--text);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  transition: none;
-}
-button.set-num[aria-pressed="true"] { background-color: var(--warmup-bg); color: var(--warmup-text); }
-button.set-num:not(:disabled):active { transform: none; }
+.set-row + .set-row .set-main::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; height: 1px; background: var(--divider); }
+
+/* Delete, under the row until it is swiped to the left; only then is it red, or its colour would show at the row's edges. */
+button.set-delete { position: absolute; inset: 0 0 0 auto; width: 88px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; color: transparent; font-weight: 600; overflow: hidden; white-space: nowrap; touch-action: pan-y; transition: none; }
+button.set-delete > span { display: block; }
+.set-row:is(.is-open, .is-gone[data-kind]) > .set-swipe, .set-swipe:has(> .set-delete:focus-visible) { background: var(--danger); }
+.set-row.is-open button.set-delete, button.set-delete:focus-visible { color: var(--bg); outline-offset: -4px; }
+button.set-delete:not(:disabled):active { transform: none; }
+button.set-delete:focus-visible + .set-main { transform: translateX(-88px); }
+.set-row.is-open .set-main > * { pointer-events: none; }
+
+/* The set number is a button: a 44 px target around a 28 px chip. Marked as a warm-up it shows a light-blue W. */
+button.set-num { display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; transition: none; }
+button.set-num > span { min-width: 28px; line-height: 28px; border-radius: 9px; text-align: center; }
+button.set-num[aria-pressed="true"] > span { background: var(--warmup-bg); color: var(--warmup-text); }
+.set-row:is([data-active], [data-kind="logged"]) button.set-num:not([aria-pressed="true"]) { color: var(--text); }
 .warmup-mark { padding: 0 4px; border-radius: 4px; background: var(--warmup-bg); color: var(--warmup-text); font-weight: 600; }
 
-/* The weight and reps cells: a field at least 44 px high with text of at least 16 px
-   (a smaller size makes iOS zoom the page when the field is focused). */
-.cell { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.cell input {
-  width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  padding: 0 4px;
-  font-size: 1rem;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-.unit-suffix { flex: none; font-size: 0.875rem; color: var(--muted); }
-.cell-text {
-  flex-direction: column;
-  justify-content: center;
-  gap: 0;
-  min-height: 44px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
+/* Weight and reps, typed where they stand. A suggested number is quieter than a typed or a logged one. */
+.value-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 44px; padding: 0 2px; border: 0; border-radius: 12px; background: none; color: var(--text); font: inherit; font-size: min(1.1875rem, 5.4vw); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; text-align: center; }
 .cell-value { white-space: nowrap; }
-/* A ghost is in italics as well as muted, so it does not read as a typed or logged value. */
-.cell input::placeholder { font-style: italic; }
-/* A checked set's values are buttons that open its edit form; they look like the text they hold. */
-button.cell-edit {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-}
-.cell-note { font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+.value-cell b { padding: 1px 3px; border-radius: 5px; font-weight: inherit; }
+.value-cell.is-word .cell-value { font-size: 0.8em; } /* "Bodyweight" */
+.value-cell.is-long .cell-value { font-size: 0.66em; } /* "5511.55 lb" beside the reps on a small phone */
+.cell-unit { color: var(--muted); font-size: 0.8em; font-weight: 400; }
+.cell-note { color: var(--muted); font-size: min(0.75rem, 3.4vw); font-weight: 400; white-space: nowrap; }
+.value-cell.is-ghost b { color: var(--muted); font-weight: 500; }
+.set-row[data-active] .value-cell.is-ghost b { color: var(--suggested); }
+button.value-cell.is-empty:not(.is-typed) { justify-self: center; min-width: 4.75rem; border: 4px solid transparent; background: var(--surface-active) padding-box; }
+button.value-cell.is-typed { background: var(--surface-active); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.set-row .value-cell.is-typed b { color: var(--text); font-weight: 600; }
+.set-row .value-cell.is-typed.is-fresh b { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+.set-row .value-cell.is-typed.is-ghost b { color: var(--suggested); }
+
+button.rir-chip { display: grid; place-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--muted); font-size: min(0.8125rem, 4vw); font-variant-numeric: tabular-nums; }
+.rir-chip > span { padding: 4px 8px; border-radius: 9px; background: var(--surface-active); white-space: nowrap; }
+.rir-chip.is-set { color: var(--text); }
 
 /* The check: a 44 px target holding a 28 px circle. Unchecked, a thin ring and no tick; checked, a
    filled circle with a tick in the page colour (shape differs, not only colour). The button itself
@@ -1731,94 +1760,43 @@ button.check-toggle {
 }
 button.check-toggle:focus-visible { outline-offset: -3px; }
 button.check-toggle[aria-pressed="true"] { color: var(--bg); }
+.set-row[data-active] button.check-toggle { --check-ring: var(--text); }
 
-/* Delete: a small x, still a 44 px target; the question appears on a line of its own. */
-button.delete-button {
-  width: 44px;
-  height: 44px;
-  min-height: 44px;
-  padding: 0;
-  border-color: transparent;
-  background: transparent;
-  color: var(--muted);
-  font-size: 1.5rem;
-  line-height: 1;
-}
-.delete-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
-.delete-confirm button { min-height: 44px; }
-.entry > .delete-confirm { margin: 4px 0 12px; }
+/* Done: the line is in the muted colour (checked for contrast in tests/rest-timer.test.js); its numbers stay in the text's. */
+.set-row[data-phase="done"] { color: var(--muted); }
 
+/* The rest that is running, under its set: the time and a bar that empties, in the timer's colour. */
 .rest-line {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding-left: calc(1.5rem + 6px);
-  font-size: 0.875rem;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 18px 6px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--timer);
+  font-weight: 600;
+  text-align: left;
   font-variant-numeric: tabular-nums;
 }
 .rest-time { font-variant-numeric: tabular-nums; }
-button.rest-time {
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 8px;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.rest-icon { flex: none; width: 22px; height: 22px; color: var(--text); }
-.rest-ring { fill: none; stroke: currentColor; stroke-width: 1.5; }
-.rest-pie { fill: currentColor; }
-.rest-icon[data-phase="done"] .rest-ring { display: none; }
+.rest-line > .rest-time { flex: none; min-width: 5.2em; }
+.rest-bar { flex: 1; min-width: 0; height: 6px; border: 0; border-radius: 3px; overflow: hidden; -webkit-appearance: none; appearance: none; background: var(--divider); color: var(--timer); }
+.rest-bar::-webkit-progress-bar { background: var(--divider); }
+.rest-bar::-webkit-progress-value { border-radius: 3px; background: var(--timer); }
+.rest-bar::-moz-progress-bar { border-radius: 3px; background: var(--timer); }
 
-/* The forms for typing a rest time: a digits field, what it reads as, Save and Cancel. */
-.rest-line.editing { padding-left: 0; }
-.rest-editor { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.rest-editor input { width: 5rem; min-height: 44px; padding: 0 4px; font-size: 1rem; text-align: center; font-variant-numeric: tabular-nums; }
-.rest-editor button { min-height: 44px; padding: 0 12px; }
-.rest-editor p { flex-basis: 100%; margin: 0; }
+.workout button.add-set { width: 100%; min-height: var(--row); margin: 0; padding: 0; border: 0; border-radius: 0 0 var(--card-radius) var(--card-radius); background: var(--card); box-shadow: inset 0 1px var(--divider); color: var(--accent); font-weight: 600; }
+button.add-exercise { width: 100%; min-height: 56px; margin-top: 6px; border: 0; border-radius: 18px; background: var(--surface-raised); color: var(--accent); font-weight: 600; }
+:is(.add-set, .add-exercise)::before { content: "+" / ""; margin-right: 8px; font-size: 1.25em; font-weight: 500; line-height: 0; vertical-align: -0.06em; }
+button:is(.add-set, .add-exercise, .rest-line, .sheet-row):not(:disabled):active { transform: none; background-image: linear-gradient(var(--wash), var(--wash)); }
+button.value-cell:not(:disabled):active, .workout .entry-head button.menu-button:active, .discard-button:active { background-color: var(--wash); }
+.workout > :is(.notice, .error) { position: relative; z-index: 2; margin: 8px 0 0; }
+.workout > .error { position: sticky; top: 60px; } /* in sight wherever the page is scrolled */
 
-/* The form for a checked set: directly under its row, in the rows' own grid so its fields sit in the
-   Weight and Reps columns, with the same field styling as the rows. No box: a thin rule at its left edge
-   (in the card's padding, so it shifts nothing) ties it to its set. Line 1 the fields, line 2 Save and Cancel. */
-.set-editor { position: relative; display: block; margin: 8px 0 4px; }
-.set-editor::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: calc(var(--gutter) / -2);
-  width: 2px;
-  background: var(--muted);
-}
-.set-editor .edit-reps-label { grid-column: 4 / 6; text-align: left; white-space: nowrap; }
-.set-editor .cell input { width: 100%; min-width: 0; }
-.set-editor .cell-note { display: block; margin: 4px 0 0 calc(1.5rem + 6px); }
-.set-editor .edit-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-.set-editor .edit-actions button { width: 100%; min-height: 44px; }
-.set-editor .error { margin: 8px 0 0; }
-/* RIR in a checked set's form: a label, then six equal 44 px choices (0 to 5+); the chosen one is filled
-   with the accent, like other selected states. Optional: none chosen is fine. */
-.rir-picker { display: grid; grid-template-columns: auto repeat(6, 1fr); align-items: center; gap: 6px; margin-top: 10px; }
-.rir-label { padding-right: 4px; font-size: 0.875rem; color: var(--muted); }
-button.rir-choice { min-height: 44px; padding: 0; font-variant-numeric: tabular-nums; }
-button.rir-choice[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
-.rest-preview { min-width: 3.25rem; font-variant-numeric: tabular-nums; color: var(--muted); }
-.entry > button:is([data-action="add-set"], .was-add-set) { width: 100%; min-height: 44px; margin-top: 8px; border-color: transparent; background: var(--surface-active); }
-.entry > button:is([data-action="add-set"], .was-add-set)::before { content: "+" / ""; margin-right: 8px; }
-
-/* Done: the whole row is greyed with the muted colour (checked for contrast in
-   tests/rest-timer.test.js), the time reads 0:00 and the outline is gone. */
-.set-row[data-phase="done"] { color: var(--muted); }
-.set-row[data-phase="done"] button.check-toggle { --check-ring: var(--muted); --check-fill: var(--muted); }
-.set-row[data-phase="done"] .rest-icon { color: var(--muted); }
-
-/* the exercise heading with its three-dot menu */
-
-.entry-head { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.entry-head h3 { margin: 12px 0 4px; }
-button.menu-button { flex: none; min-width: 44px; padding: 0; font-size: 1.25rem; line-height: 1; border-radius: var(--radius-control); }
+/* the menus of the picker's own exercises and of a template */
 .menu {
   position: absolute;
   top: 100%;
@@ -1835,13 +1813,76 @@ button.menu-button { flex: none; min-width: 44px; padding: 0; font-size: 1.25rem
 }
 button.menu-item { width: 100%; text-align: left; background: transparent; border-color: transparent; } /* 44 px high like every button; not .small */
 
-/* reordering sets: a bar above the rows, and a line of two equal 44 px buttons under each row */
-/* the workout's menu: the same look as the filter menus, growing out of its three dots; a tap beside it closes it */
-.entry-head > .menu { z-index: 3; gap: 0; width: 214px; padding: 6px; border: 0; border-radius: 16px; background: var(--menu); box-shadow: 0 12px 40px var(--shadow-deep), inset 0 0 0 1px var(--wash-faint); transform-origin: calc(100% - 22px) -22px; }
-.entry-head > .menu button { width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none; text-align: left; font-size: 1rem; }
-.entry-head > .menu button:not(:disabled):active { background: var(--wash-press); transform: none; }
-.entry-head > .menu button.menu-danger { color: var(--danger); }
-.menu-guard { position: fixed; inset: 0; z-index: 3; }
+/* A small sheet from the bottom, as tall as what it holds (src/ui/action-sheet.js). Clipped, not hidden: there is some of
+   it under the screen, and the browser would scroll that into sight to show a button that takes focus. */
+.sheet.sheet--action { overflow: clip; }
+.sheet.sheet--action > .sheet-panel { inset: auto 0 0; display: flex; flex-direction: column; max-height: calc(100% - 28px - env(safe-area-inset-top, 0px)); overflow: visible; border-radius: 22px 22px 0 0; background: var(--surface-raised); box-shadow: none; }
+.sheet--action > .sheet-panel::after { content: ""; position: absolute; inset: calc(100% - 1px) 0 auto; height: 60vh; background: inherit; } /* under it, while it is pulled up */
+.sheet--action .sheet-bar { padding: 18px 8px 6px 20px; }
+.sheet--action .sheet-bar h3 { overflow-wrap: anywhere; }
+.sheet--action .round-button::before { background: var(--surface-active); }
+.sheet-body { overflow-y: auto; overscroll-behavior: contain; padding: 0 16px calc(12px + env(safe-area-inset-bottom, 0px)); }
+.sheet-body > p { margin: 0 4px 16px; color: var(--text-secondary); }
+.sheet-body > .sheet-note { font-size: 0.875rem; color: var(--muted); text-align: center; }
+.sheet-group { margin-bottom: 12px; border-radius: 14px; overflow: hidden; background: var(--surface-active); }
+.sheet-row { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 4px 16px; border: 0; border-radius: 0; background: var(--surface-active); color: var(--text); font-size: 1rem; text-align: left; }
+.sheet-row + .sheet-row::before { content: ""; position: absolute; top: 0; left: 52px; right: 0; height: 1px; background: var(--divider); }
+.sheet-row svg { flex: none; color: var(--text-secondary); }
+.sheet-row > span:not(.sheet-value) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sheet-value { color: var(--muted); font-variant-numeric: tabular-nums; }
+.sheet-row--danger, .sheet-row--danger svg { color: var(--danger); }
+.sheet-row:focus-visible { outline-offset: -3px; }
+.sheet-button { display: block; width: 100%; min-height: 50px; margin-bottom: 10px; border: 0; border-radius: 14px; background: var(--surface-active); font-weight: 600; }
+.sheet-button--main { background: var(--accent); color: var(--accent-text); }
+.sheet-button--danger { background: var(--danger); color: var(--bg); }
+.sheet-choices { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.sheet-choices--rest { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 14px; }
+.sheet-choice { min-height: 56px; padding: 0; border: 0; border-radius: 14px; background: var(--surface-active); font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sheet-choices--rest .sheet-choice { min-height: 46px; font-size: 1rem; }
+.sheet-choice[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+.sheet-ends { display: flex; justify-content: space-between; margin: 0 4px 10px; color: var(--muted); font-size: 0.875rem; }
+.rest-dial { display: grid; grid-template-columns: 72px minmax(0, 1fr) 72px; align-items: center; margin: 4px 0 18px; }
+.rest-dial-time { font-size: 3.25rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; text-align: center; font-variant-numeric: tabular-nums; }
+.rest-dial button { min-height: 56px; padding: 0; border: 0; border-radius: 28px; background: var(--surface-active); font-weight: 600; }
+.sheet-order { overflow: visible; }
+.sheet-drag { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.sheet-drag:first-child { border-radius: 14px 14px 0 0; }
+.sheet-drag:last-child { border-radius: 0 0 14px 14px; }
+.sheet-drag.is-held { z-index: 2; border-radius: 12px; background: var(--menu); box-shadow: 0 8px 24px var(--shadow); }
+.sheet-drag.is-held::before { content: none; }
+
+/* The number pad (src/ui/number-pad.js), over the tab bar. The page gets room under it. */
+.number-pad { position: fixed; right: 0; bottom: 0; left: 0; z-index: 4; max-width: 40rem; margin: 0 auto; padding: 4px 8px calc(8px + env(safe-area-inset-bottom, 0px)); border-radius: 20px 20px 0 0; background: var(--surface-raised); box-shadow: 0 -1px var(--divider), 0 -16px 40px var(--shadow-deep); touch-action: none; user-select: none; -webkit-user-select: none; }
+#app.pad-open { padding-bottom: calc(24rem + env(safe-area-inset-bottom, 0px)); }
+.pad-head { display: flex; align-items: center; min-height: 48px; padding: 0 2px 0 10px; }
+.pad-head strong { flex: 1; font-weight: 600; }
+button.pad-chip { position: relative; min-height: 44px; padding: 0 12px; border: 5px solid transparent; border-radius: 22px; background: var(--surface-active) padding-box; color: var(--text-secondary); font-size: 0.9375rem; }
+button.pad-chip[aria-pressed="true"] { background-color: var(--warmup-bg); color: var(--warmup-text); }
+button.pad-icon { display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-secondary); }
+.pad-keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(50px, auto); gap: 6px; }
+button.pad-key { display: grid; place-items: center; min-height: 50px; padding: 0; border: 0; border-radius: 12px; background: var(--surface-active); font-size: 1.4375rem; font-variant-numeric: tabular-nums; touch-action: manipulation; }
+button.pad-key--plain { background: none; }
+button.pad-key--step { color: var(--text-secondary); font-size: 1.0625rem; font-weight: 600; }
+button.pad-key--go { grid-row: span 2; background: var(--accent); color: var(--accent-text); font-size: 1.125rem; font-weight: 600; }
+button.pad-key.is-hit { filter: brightness(1.45); }
+
+/* A message with Undo, over the tab bar (src/ui/toast.js). */
+.toast { position: fixed; right: 16px; bottom: calc(var(--tab-bar) + 12px + env(safe-area-inset-bottom, 0px)); left: 16px; z-index: 3; display: flex; align-items: center; gap: 8px; max-width: 38rem; min-height: 52px; margin: 0 auto; padding: 4px 6px 4px 18px; border-radius: 16px; background: var(--menu); box-shadow: 0 8px 30px var(--shadow-deep); }
+.toast > span { flex: 1; min-width: 0; padding: 8px 0; overflow-wrap: anywhere; }
+.toast button { min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--accent); font-weight: 600; }
+
+/* a workout's own parts */
+.workout .card-head { align-items: center; margin: 4px 0 0; padding-right: 44px; }
+.workout .card-head h2 { font-size: 1.875rem; font-weight: 700; letter-spacing: -0.02em; }
+.workout .started-line { margin: 0; font-size: 0.875rem; }
+.workout > .note-grow { margin: 4px 0 0; }
+button.finish-button { position: relative; flex: none; min-height: 44px; padding: 0 16px; border: 5px solid transparent; border-radius: 22px; background: var(--accent) padding-box; color: var(--accent-text); font-weight: 600; }
+button.discard-button { flex: none; display: grid; place-items: center; width: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-secondary); }
+.template-row > button.menu-button { border-color: transparent; background: none; }
+@media (max-width: 359px) {
+  .set-main { grid-template-columns: 34px minmax(0, 1.25fr) minmax(0, 1.05fr) minmax(3.25rem, auto) 44px; column-gap: 0; padding: 0 6px; }
+  button.set-num { width: 34px; }
+}
 
 /* "How to do it": the sheet with an exercise's 3D demo (src/ui/demo-view.js) */
 .demo-scroll { padding: 0 16px calc(24px + env(safe-area-inset-bottom, 0px)); }
@@ -1891,16 +1932,12 @@ button.menu-item { width: 100%; text-align: left; background: transparent; borde
 #app:has(> #view > :is(.is-turning, [data-from])) { overflow-x: clip; }
 .is-turning.is-over { min-height: 100vh; background: var(--bg); box-shadow: calc(var(--gutter) * -1) 0 var(--bg), var(--gutter) 0 var(--bg); }
 #view > .is-turning.is-over { position: relative; z-index: 1; }
-.is-flowing:not(button, .notice, .error, .confirm) { background: var(--bg) !important; transition: none; } /* whatever it is at rest: what it slides over must not show */
+.is-flowing:not(button, .notice, .error, .confirm, .workout .entry, .workout .entry *) { background: var(--bg) !important; transition: none; } /* whatever it is at rest: what it slides over must not show */
 :is([data-page], [aria-label="Settings"]) > .is-flowing, [aria-label="Settings"] .fold-body > .is-flowing { box-shadow: 0 16px var(--bg); } /* the gap under it too */
 .pick-list--rows > .is-flowing { position: relative; z-index: 1; background: var(--sheet) !important; } /* the sheet has its own ground */
 .ghost-fold { z-index: -1; } /* under the parts that close over it */
 .is-passing { position: relative; z-index: 1; }
 .check-toggle .pulse-ring { inset: 8px; }
-
-.reorder-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: 0.875rem; color: var(--muted); }
-.move-line { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
-.move-line button { min-height: 44px; padding: 8px 4px; }
 
 /* pull-to-refresh: a small label that slides in as the pull grows (steps, not inline styles) */
 
@@ -1955,70 +1992,7 @@ html { overscroll-behavior-y: contain; } /* the Body tab: none, above */
 
 /* A workout in progress: no box. The title row stays at the top of the screen while the exercises scroll. */
 .card.workout, .card.empty-state { margin-bottom: 8px; padding-inline: 0; border: 0; border-radius: 0; background: none; }
-.card.workout { padding-top: 0; }
-.workout .card-head {
-  position: sticky;
-  top: env(safe-area-inset-top, 0px);
-  z-index: 2;
-  align-items: center;
-  gap: 10px;
-  margin: 0 calc(var(--gutter) / -2);
-  padding: 4px calc(var(--gutter) / 2);
-  background: var(--bg);
-}
-.workout .card-head h2 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
-.workout .elapsed { min-width: 6ch; color: var(--text-secondary); }
-.finish-button { flex: none; padding: 8px 14px; border-color: var(--text); background: none; font-weight: 600; }
-.discard-button { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; padding: 0; border-color: transparent; background: none; color: var(--text-secondary); }
-.workout .started-line { margin: 0; font-size: 0.8125rem; }
-.workout > .confirm { position: sticky; top: calc(60px + env(safe-area-inset-top, 0px)); z-index: 2; margin: 8px 0; background: var(--bg); } /* in sight wherever the page is scrolled */
-
-.workout .entry { margin-top: 12px; }
-.workout .entry + .entry { margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--divider); }
-.workout .entry-head h3 { margin: 4px 0; font-size: 1.1875rem; font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
-.workout .entry-head button.menu-button, .template-row > button.menu-button { border-color: transparent; background: none; }
-
-/* Every set is the same plain line, and nothing moves or grows as sets are checked. The next set is told apart by
-   light alone: its ring and number are white, the ones after it are grey. Its rest time is the small line under it. */
-.workout .set-grid { column-gap: 4px; }
-.workout .sets li.set-row { padding: 3px 0; border-bottom: 1px solid var(--divider); color: var(--text); font-size: 1.1875rem; }
-.workout .sets li.set-row:last-child { border-bottom: 0; }
-.workout .sets .cell-text { font-weight: 600; }
-.set-row .rest-icon { display: none; }
-.set-row:is([data-phase="done"], [data-phase="template"]):not([data-active]) .rest-line:not(.editing) { display: none; }
-.set-row[data-phase="done"] button.check-toggle { --check-ring: var(--mark); --check-fill: var(--mark); }
-.workout .cell input { padding: 0 6px; border-color: transparent; background: transparent; font-size: 1.1875rem; font-weight: 600; }
-.workout .cell input::placeholder { color: var(--muted); font-weight: 500; }
-.workout .cell input:focus-visible { outline: 0; background: var(--surface-active); box-shadow: inset 0 -2px var(--focus, var(--timer)); } /* typed in: a quiet fill with a blue line under it */
-.workout .cell .unit-suffix { margin-left: -4px; font-size: 1.1875rem; color: var(--muted); }
-.set-row[data-kind="planned"]:not([data-active]) button.set-num { color: var(--muted); }
-.set-row[data-active] .cell input::placeholder, .set-row[data-active] .unit-suffix { color: var(--suggested); }
-.set-row[data-active] button.check-toggle { --check-ring: var(--text); }
-/* The field is as wide as its text where the browser can do it, so the unit sits beside the number; elsewhere it fills
-   the cell and the unit is at its end. */
-@supports (field-sizing: content) {
-  .workout .cell-weight:not(.cell-text) { justify-content: center; }
-  .workout .cell-weight > input { field-sizing: content; width: auto; max-width: calc(100% - 1.25rem); min-width: 1.5ch; }
-}
-/* Nothing typed and nothing suggested (a first time with this exercise): a filled field, so it reads as one to fill in. */
-.workout .set-row[data-kind="planned"] .cell input:is(:not([placeholder]), [placeholder=""]) { width: 3.25rem; min-width: 0; border-width: 5px 0; background: var(--surface-active) padding-box; }
-.workout .set-row[data-kind="planned"] .cell:has(> input:is(:not([placeholder]), [placeholder=""])) { justify-content: center; }
-.workout .set-row[data-kind="planned"] .cell input:is(:not([placeholder]), [placeholder=""]) + .unit-suffix { margin-left: 4px; }
-@media (max-width: 359px) {
-  .workout .sets li.set-row, .workout .cell input, .workout .cell .unit-suffix { font-size: 1.0625rem; }
-}
-.set-row[data-phase="template"][data-active] .rest-line:not(.editing) { margin: -10px 0 -6px; padding-left: 48px; color: var(--muted); font-size: 0.8125rem; }
-.set-row button.rest-time::before { content: "Rest " / ""; white-space: pre; }
-.set-row[data-phase="template"] button.rest-time { padding: 0; text-align: left; text-decoration: none; }
-
-/* The running rest, under the set it belongs to: the time and a bar that empties, in blue. */
-.set-row[data-phase="resting"] .rest-line { padding: 0 8px 0 12px; color: var(--timer); font-size: 1rem; font-weight: 600; }
-.set-row[data-phase="resting"] button.rest-time { flex: none; padding: 0; text-align: left; text-decoration: none; }
-.rest-bar { flex: 1; min-width: 0; height: 6px; border: 0; border-radius: 3px; overflow: hidden; -webkit-appearance: none; appearance: none; background: var(--divider); color: var(--timer); }
-.rest-bar::-webkit-progress-bar { background: var(--divider); }
-.rest-bar::-webkit-progress-value { border-radius: 3px; background: var(--timer); }
-.rest-bar::-moz-progress-bar { border-radius: 3px; background: var(--timer); }
-
+.card.workout { padding-block: 0; }
 /* Templates: the name and Start on one line, the rest behind the three-dot button. */
 section.card:is([data-region="templates"], .was-templates) { margin-top: 28px; padding: 0; border: 0; background: none; }
 /* This month on the New tab: seven columns from Sunday; a day with a workout is a disc with a dumbbell under its number. */
