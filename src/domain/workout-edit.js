@@ -4,7 +4,7 @@
 // strictly as live logging reads them; a new set is completed after every existing set; ids never change; an
 // exercise left with no sets loses its entry, and a workout left with no sets is refused.
 
-import { createWorkout, createWorkoutEntry, createWorkSet, workoutNameFromText } from "./model.js";
+import { createWorkout, createWorkoutEntry, createWorkSet, workoutNameFromText, noteFromText } from "./model.js";
 import { parseDecimal, parseWholeNumber, parseRir } from "./format.js";
 import { setNumbers } from "./workout-plan.js";
 
@@ -23,12 +23,14 @@ export function localDate(iso) {
 export function draftFromWorkout(detail) {
   return {
     name: detail.name ?? "",
+    ...(detail.notes ? { note: detail.notes } : {}),
     date: localDate(detail.startedAt),
     entries: detail.entries.map((entry) => ({
       id: entry.id,
       exerciseId: entry.exerciseId,
       exerciseName: entry.exerciseName,
       markCustom: entry.markCustom,
+      ...(entry.notes ? { note: entry.notes } : {}),
       sets: entry.sets.map((set) => ({
         id: set.id, reps: set.reps === undefined ? "" : String(set.reps), weight: String(set.weightValue), unit: set.weightUnit, isWarmup: set.isWarmup === true,
         rir: set.rir === undefined ? "" : String(set.rir),
@@ -104,12 +106,14 @@ export function applyWorkoutEdit(original, draft, { now }) {
       }
     });
     if (own.length === 0) continue; // an exercise with no sets left loses its entry
-    entries.push(entry);
+    // A draft without `note` keeps the stored one; blank removes it.
+    entries.push(draftEntry.note === undefined ? entry : { ...entry, notes: noteFromText(draftEntry.note) });
     sets.push(...own);
   }
   if (sets.length === 0) throw new Error("A workout needs at least one set. To remove it, use Delete workout instead.");
   if (Date.parse(endedAt) > now.getTime()) throw new Error("That date is in the future. Choose today or an earlier day.");
   const { name: _old, ...unnamed } = before;
-  const workout = createWorkout({ ...unnamed, name, startedAt: shift(before.startedAt, offset), endedAt });
+  const notes = draft.note === undefined ? before.notes : noteFromText(draft.note);
+  const workout = createWorkout({ ...unnamed, name, notes, startedAt: shift(before.startedAt, offset), endedAt });
   return { workout, entries, sets };
 }

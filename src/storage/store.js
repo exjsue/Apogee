@@ -308,6 +308,25 @@ export function createStore(adapter) {
     return { workout, entries, sets };
   }
 
+  // exerciseId -> { text, at }: the newest note written for each of these exercises in another workout (`at` is
+  // that workout's start). Exercises with none are left out. One read-only transaction.
+  async function latestEntryNotes(exerciseIds, exceptWorkoutId = null) {
+    const found = new Map();
+    if (exerciseIds.length === 0) return found;
+    const wanted = new Set(exerciseIds);
+    const { workouts, entries } = await adapter.transaction(["workouts", "entries"], "readonly", async (tx) => ({
+      workouts: await tx.getAll("workouts"),
+      entries: await tx.getAll("entries"),
+    }));
+    const startOf = new Map(workouts.map((workout) => [workout.id, workout.startedAt]));
+    for (const entry of entries) {
+      if (!entry.notes || !wanted.has(entry.exerciseId) || entry.workoutId === exceptWorkoutId) continue;
+      const at = startOf.get(entry.workoutId);
+      if (at !== undefined && !(found.get(entry.exerciseId)?.at >= at)) found.set(entry.exerciseId, { text: entry.notes, at });
+    }
+    return found;
+  }
+
   // Newest first by startedAt.
   async function listWorkouts() {
     const workouts = await adapter.transaction(["workouts"], "readonly", (tx) => tx.getAll("workouts"));
@@ -679,6 +698,7 @@ export function createStore(adapter) {
     listWorkouts,
     listWorkoutSummaries,
     listFinishedSetRecords,
+    latestEntryNotes,
     listLastUsed,
     getWorkoutWithDetails,
     deleteWorkout,

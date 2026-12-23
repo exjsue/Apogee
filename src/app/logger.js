@@ -4,7 +4,7 @@
 
 import { monthDays } from "../domain/month-days.js";
 import { weeklyStreak, currentGoal } from "../domain/streak.js";
-import { createWorkout, createWorkoutEntry, createWorkSet, createExercise, workoutNameFromText } from "../domain/model.js";
+import { createWorkout, createWorkoutEntry, createWorkSet, createExercise, workoutNameFromText, noteFromText } from "../domain/model.js";
 import { parseDecimal, parseWholeNumber, parseRir } from "../domain/format.js";
 import { searchExercises, groupExercises } from "../domain/search.js";
 import { ambiguousCustomIds, requireFreeName } from "../domain/exercise-names.js";
@@ -15,7 +15,7 @@ import {
 import {
   normalizePlan, addRow, updateRow, removeRow, bumpPlan, pruneOrphans, nextOrder as nextRowOrder, buildExerciseBlocks,
   heaviestSet, sameGhost, displayedExerciseIds, orderEntriesLike, swapped, reorderedRowOrders, applyRowOrders,
-  isWarmupSet, workingSetCount, withoutName, removeExerciseFromPlan,
+  isWarmupSet, workingSetCount, withoutName, setPlanNote, setPlanExerciseNote, removeExerciseFromPlan,
 } from "../domain/workout-plan.js";
 import { templateFromWorkout, planFromTemplate } from "../domain/template.js";
 import { applyWorkoutEdit } from "../domain/workout-edit.js";
@@ -227,10 +227,18 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     const marked = ambiguousCustomIds(session.exercises);
     const at = nowMs();
     const name = session.workout === null ? session.plan.name : session.workout.name; // the open workout's, else the pending one
+    const note = (session.workout === null ? session.plan.note : session.workout.notes) || undefined;
+    const blocks = await blocksOf(session, at);
+    const earlier = await store.latestEntryNotes(blocks.map((block) => block.exerciseId), session.workout?.id ?? null);
     return {
+      ...(note === undefined ? {} : { note }),
       status: session.status,
       workout: session.status.kind === "none" ? null : await detailWithNames(session.status.workout.id),
-      blocks: (await blocksOf(session, at)).map((block) => ({ ...block, markCustom: marked.has(block.exerciseId) })),
+      blocks: blocks.map((block) => ({
+        ...block,
+        markCustom: marked.has(block.exerciseId),
+        ...(earlier.has(block.exerciseId) ? { lastNote: earlier.get(block.exerciseId) } : {}),
+      })),
       timer: session.timer,
       nowMs: at,
       plannedCount: session.plan.rows.length,
@@ -351,10 +359,10 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
       const timestamp = new Date(at).toISOString();
 
       let { workout, entries } = session;
-      if (workout === null) workout = createWorkout({ now: timestamp, name: session.plan.name }); // undefined = no name
+      if (workout === null) workout = createWorkout({ now: timestamp, name: session.plan.name, notes: session.plan.note }); // undefined = none
       let entry = entries.find((candidate) => candidate.exerciseId === row.exerciseId);
       if (entry === undefined) {
-        entry = createWorkoutEntry({ workoutId: workout.id, exerciseId: row.exerciseId, order: nextOrder(entries) });
+        entry = createWorkoutEntry({ workoutId: workout.id, exerciseId: row.exerciseId, order: nextOrder(entries), notes: session.plan.notes?.[row.exerciseId] });
         // The entries of this workout take the order the exercises are SHOWN in (displayedExerciseIds), so the
         // order survives Finish, when the plan is gone: an exercise with an entry that is not in
         // plan.exercises is shown first, in its entry order, then plan.exercises in its order. Only `order`
@@ -380,8 +388,9 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
       });
       const logged = entries.map((candidate) => candidate.exerciseId);
       const timer = row.isWarmup ? undefined : startTimer({ setId: set.id, nowMs: at, restSeconds });
-      // the pending name has moved onto the workout: it leaves the plan in the same transaction
-      await store.saveWorkoutWithDetails(workout, entries, [...session.sets, set], commit(session, withoutName(removeRow(session.plan, row.id, logged)), timer));
+      // the pending name and notes have moved onto the workout and the entry: they leave the plan in the same transaction
+      const left = setPlanExerciseNote(setPlanNote(withoutName(removeRow(session.plan, row.id, logged)), ""), row.exerciseId, "");
+      await store.saveWorkoutWithDetails(workout, entries, [...session.sets, set], commit(session, left, timer));
       return set;
     });
   }
@@ -402,7 +411,9 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
         throw new Error("This set has a time, RPE or set type that unchecking would lose. Delete it, or change it in History instead.");
       }
       const entry = session.entries.find((candidate) => candidate.id === set.entryId);
-      const plan = addRow(session.plan, {
+      // Unchecking the entry's last set removes the entry: its note goes back to the plan in the same transaction.
+      const lastOfEntry = session.sets.filter((candidate) => candidate.entryId === set.entryId).length === 1;
+      const added = addRow(session.plan, {
         id: set.id,
         exerciseId: entry.exerciseId,
         order: set.order,
@@ -413,6 +424,7 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
         isWarmup: set.isWarmup,
         ...(set.rir === undefined ? {} : { rir: set.rir }),
       });
+      const plan = lastOfEntry && entry.notes ? setPlanExerciseNote(added, entry.exerciseId, entry.notes) : added;
       await store.deleteSet(setId, commit(session, plan, session.timer !== null && session.timer.setId === setId ? null : undefined));
       return plan.rows.find((row) => row.id === setId);
     });
@@ -447,6 +459,43 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
       const sets = session.sets.map((candidate) => (candidate.id === setId ? edited : candidate));
       await store.saveWorkoutWithDetails(session.workout, session.entries, sets, commit(session, session.plan)); // timer undefined: untouched
       return edited;
+    });
+  }
+
+  // The session's note: on the open workout's record, or, before the first set is checked, on the plan. Blank
+  // removes it. Entries, sets, planned rows and the timer are not changed.
+  async function setWorkoutNote(text) {
+    const note = noteFromText(text); // too long throws before anything is read or written
+    return retryOnConflict(async () => {
+      const session = await readSession();
+      requireNotStale(session.status);
+      if (session.workout !== null) {
+        await store.saveWorkoutWithDetails({ ...session.workout, notes: note }, session.entries, session.sets, commit(session, session.plan));
+        return note;
+      }
+      if (session.plan.exercises.length === 0) throw new Error("Add an exercise before writing a note");
+      const { meta, expectRev } = commit(session, setPlanNote(session.plan, note));
+      await store.setWorkoutMeta(meta, { expectRev });
+      return note;
+    });
+  }
+
+  // One exercise's note in this session: on its entry, or, while it has no checked set, on the plan.
+  async function setExerciseNote(exerciseId, text) {
+    const note = noteFromText(text);
+    return retryOnConflict(async () => {
+      const session = await readSession();
+      requireNotStale(session.status);
+      const entry = session.entries.find((candidate) => candidate.exerciseId === exerciseId);
+      if (entry !== undefined) {
+        const entries = session.entries.map((candidate) => (candidate.id === entry.id ? { ...entry, notes: note } : candidate));
+        await store.saveWorkoutWithDetails(session.workout, entries, session.sets, commit(session, session.plan));
+        return note;
+      }
+      if (!session.plan.exercises.includes(exerciseId)) throw new Error("That exercise is not in the current workout");
+      const { meta, expectRev } = commit(session, setPlanExerciseNote(session.plan, exerciseId, note));
+      await store.setWorkoutMeta(meta, { expectRev });
+      return note;
     });
   }
 
@@ -704,9 +753,14 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
       const loggedAfter = session.entries
         .filter((entry) => entry.id !== set.entryId || ownCount > 1)
         .map((entry) => entry.exerciseId);
+      const entry = session.entries.find((candidate) => candidate.id === set.entryId);
+      const removed = removeRow(session.plan, setId, loggedAfter); // drops an exercise that has nothing left
+      // Planned rows keep the exercise on screen after its entry goes: the note moves back to the plan.
+      const plan = ownCount === 1 && entry.notes && removed.exercises.includes(entry.exerciseId)
+        ? setPlanExerciseNote(removed, entry.exerciseId, entry.notes) : removed;
       return store.deleteSet(setId, commit(
         session,
-        removeRow(session.plan, setId, loggedAfter), // drops an exercise that has nothing left
+        plan,
         session.timer !== null && session.timer.setId === setId ? null : undefined,
       ));
     });
@@ -974,6 +1028,8 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     uncheckSet,
     editSet,
     renameWorkout,
+    setWorkoutNote,
+    setExerciseNote,
     moveSet,
     moveExercise,
     setRest,

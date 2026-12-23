@@ -140,6 +140,11 @@ function optionalNotes(value, field) {
   return normalizeText(value, field, NOTES_MAX_LENGTH);
 }
 
+// A workout or exercise note as typed: blank, null or undefined means no note (""). One line, like every note.
+export function noteFromText(text) {
+  return optionalNotes(text === null ? undefined : text, "note");
+}
+
 // A list of ids from a fixed vocabulary, without duplicates. Messages never
 // repeat the offending value.
 function requireVocabulary(value, field, allowed, what) {

@@ -11,6 +11,7 @@ import { NAME_TAKEN } from "../domain/exercise-names.js";
 import { isRunning } from "../domain/rest-timer.js";
 import { trapTab, pullToClose } from "./sheet.js";
 import { exerciseBlocks, startTicker, stopTicker, perform } from "./set-rows.js";
+import { noteField } from "./note-field.js";
 import { swap, slideKnob, pulse, trackTouch, syncChildren, measureRows, arriveRows, foldRows, leaveBehind, scrollsIn, travel, placeOf, play, flowing, flowKeys, showError, clearsError, hold, stopMotion, isStill, exitMs, MS, OUT, SHEET } from "./motion.js";
 import { elapsedElement, startElapsed, stopElapsed } from "./elapsed.js";
 
@@ -183,13 +184,15 @@ function discardConfirm(ctx, setCount) {
   return question;
 }
 
-function finishConfirm(ctx, plannedCount) {
+function finishConfirm(ctx, session) {
+  const plannedCount = session.plannedCount;
   const log = ctx.state.log;
   const keep = () => {
     log.confirmFinish = false;
     ctx.state.focus = '[data-action="finish"]';
     return ctx.rerender();
   };
+  const notesGo = session.blocks.some((block) => block.note !== undefined && !block.rows.some((row) => row.kind === "logged"));
   return h(
     "div",
     {
@@ -204,7 +207,7 @@ function finishConfirm(ctx, plannedCount) {
         keep();
       },
     },
-    h("p", {}, `Finish this workout? ${formatCount(plannedCount, "unchecked set")} will be removed. Only checked sets are kept.`),
+    h("p", {}, `Finish this workout? ${formatCount(plannedCount, "unchecked set")} will be removed. Only checked sets are kept.${notesGo ? " Notes on exercises with no checked sets go too." : ""}`),
     button("Finish and remove them", {
       class: "primary",
       "data-action": "confirm-finish",
@@ -355,6 +358,11 @@ function currentCard(ctx, session) {
     card.elapsed = elapsed;
     if (session.loggedCount === 0 && session.plannedCount === 0) card.append(h("p", { class: "muted" }, "No sets yet."));
   }
+  if (!empty) {
+    card.append(noteField(ctx, session.note ?? "", (text) => ctx.services.logger.setWorkoutNote(text), {
+      "data-field": "workout-note", "aria-label": "Workout note", placeholder: "Workout note",
+    }));
+  }
   const blocks = exerciseBlocks(ctx, session.blocks, lastLoggedExercise(session));
   if (!started) {
     card.append(blocks);
@@ -366,7 +374,7 @@ function currentCard(ctx, session) {
     return card;
   }
   if (log.confirmFinish && session.plannedCount > 0) {
-    card.append(finishConfirm(ctx, session.plannedCount), blocks);
+    card.append(finishConfirm(ctx, session), blocks);
     return card;
   }
   if (log.confirmFinishLogged) {

@@ -5,12 +5,14 @@
 // behaves) lives in src/app and src/domain.
 
 import { h, button, exerciseHeading } from "./dom.js";
+import { noteField } from "./note-field.js";
 import {
-  formatSetWeightParts, formatWeight, parseDecimal, formatSetDuration, isTimedSet, formatCount, formatEffort, RIR_CHOICES,
+  formatSetWeightParts, formatWeight, parseDecimal, formatSetDuration, isTimedSet, formatCount, formatEffort, RIR_CHOICES, formatDateTime,
 } from "../domain/format.js";
 import {
   formatRest, parseRestEntry, previewRestEntry, restToDigits, pieGeometry, isRunning, remainingSeconds, fractionRemaining,
 } from "../domain/rest-timer.js";
+import { svgIcon } from "./svg-icon.js";
 import { pulse, showError } from "./motion.js";
 import { hasDemo } from "../domain/exercise-demos.js";
 import { openDemo } from "./demo-view.js";
@@ -566,6 +568,20 @@ function blockHeader(ctx, block, blocks, position) {
       },
     },
     exerciseHeading(block.exerciseName, block.markCustom),
+    // Only while there is no note: once there is one, the note itself is tapped.
+    block.note === undefined ? button(svgIcon("pencil", { size: 16 }), {
+      class: "note-button",
+      "data-action": "write-note",
+      "data-exercise-id": block.exerciseId,
+      "aria-label": `Add a note to ${block.exerciseName}`,
+      // In the tap itself, with no redraw: iOS raises the keyboard only for a focus asked for during the tap.
+      onClick: (event) => {
+        const field = event.currentTarget.closest(".entry").querySelector(".note-grow");
+        event.currentTarget.hidden = true;
+        field.hidden = false;
+        field.querySelector("textarea").focus();
+      },
+    }) : null,
     toggle,
   );
   if (open) {
@@ -628,7 +644,7 @@ function blockHeader(ctx, block, blocks, position) {
         onClick: () => {
           log.menuExerciseId = null;
           // Nothing checked means nothing logged is lost (an exercise added by mistake): it goes at once. Otherwise ask.
-          if (!block.rows.some((row) => row.kind === "logged")) return perform(ctx, () => ctx.services.logger.removeExercise(block.exerciseId));
+          if (block.note === undefined && !block.rows.some((row) => row.kind === "logged")) return perform(ctx, () => ctx.services.logger.removeExercise(block.exerciseId));
           log.confirmDeleteExerciseId = block.exerciseId;
           ctx.state.focus = forId("keep-exercise", "data-exercise-id", block.exerciseId); // which also scrolls the question into sight
           return ctx.rerender();
@@ -657,7 +673,7 @@ function exerciseDeleteConfirm(ctx, block) {
   return h(
     "div",
     { class: "delete-confirm", role: "alertdialog", "aria-label": "Confirm delete exercise", "data-enter": `delete-exercise:${block.exerciseId}` },
-    h("span", {}, `Delete ${block.exerciseName}${sets}?`),
+    h("span", {}, `Delete ${block.exerciseName}${sets}${block.note === undefined ? "" : " and its note"}?`),
     button("Delete exercise", {
       class: "danger small",
       "data-action": "confirm-delete-exercise",
@@ -707,6 +723,12 @@ export function exerciseBlocks(ctx, blocks, lastExerciseId = null) {
       "div",
       { class: "entry", "data-flow": `entry:${block.exerciseId}`, "data-exercise-id": block.exerciseId },
       blockHeader(ctx, block, blocks, position),
+      noteField(ctx, block.note ?? "", (text) => ctx.services.logger.setExerciseNote(block.exerciseId, text), {
+        hidden: block.note === undefined, "data-field": "exercise-note", "data-exercise-id": block.exerciseId,
+        "aria-label": `Note on ${block.exerciseName}`, placeholder: "Note",
+      }),
+      block.lastNote === undefined ? null
+        : h("p", { class: "muted last-note", "data-region": "last-note" }, `Last note, ${formatDateTime(block.lastNote.at)}: ${block.lastNote.text}`),
       ctx.state.log.confirmDeleteExerciseId === block.exerciseId ? exerciseDeleteConfirm(ctx, block) : null,
       ctx.state.log.editingDefaultFor === block.exerciseId ? defaultRestEditor(ctx, block) : null,
       ctx.state.log.reorderExerciseId === block.exerciseId ? reorderBar(ctx, block) : null,

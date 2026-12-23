@@ -6,7 +6,10 @@
 // a real set with the same id; unchecking deletes that set and makes the row
 // again.
 //
-// plan = { exercises: [exerciseId, ...], rows: [row, ...], rev, name? }
+// plan = { exercises: [exerciseId, ...], rows: [row, ...], rev, name?, note?, notes? }
+//   note       optional: the note of a workout not yet started; moved and kept exactly as name is.
+//   notes      optional: { exerciseId: text }, the notes of exercises in the plan that have no checked set (no
+//              entry to hold them). checkSet moves one onto the entry; unchecking the last set brings it back.
 //   name       optional: the name of a workout not yet started (checkSet moves it onto the workout). Kept
 //              only while the plan has exercises; absent when unset, never null or "".
 //   exercises  the exercises of the session, in the order shown
@@ -21,7 +24,7 @@
 // A ghost is what an unchecked row would be checked with when a field is left
 // blank: shown in the field, never stored (see ghostFor). Checking takes it.
 
-import { WEIGHT_UNITS, RIR_MAX, convertWeight, workoutNameFromText } from "./model.js";
+import { WEIGHT_UNITS, RIR_MAX, convertWeight, workoutNameFromText, noteFromText } from "./model.js";
 import { DEFAULT_REST_SECONDS, setPhase, remainingSeconds, fractionRemaining } from "./rest-timer.js";
 
 const UNKNOWN_EXERCISE = "Unknown exercise";
@@ -34,9 +37,38 @@ export const bumpPlan = (plan) => ({ ...plan, rev: plan.rev + 1 });
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const isText = (value) => typeof value === "string" && value !== "";
 
-// `next` with `plan`'s pending name, only while `next` has exercises, so a name can never outlive its plan.
-const keepName = (plan, next) => (plan.name === undefined || next.exercises.length === 0 ? next : { ...next, name: plan.name });
+// `next` with `plan`'s pending name and notes, only while `next` has exercises, so none can outlive its plan.
+// An exercise's note goes with the exercise.
+function keepName(plan, next) {
+  if (next.exercises.length === 0) return next;
+  const notes = Object.fromEntries(Object.entries(plan.notes ?? {}).filter(([id]) => next.exercises.includes(id)));
+  return {
+    ...next,
+    ...(plan.name === undefined ? {} : { name: plan.name }),
+    ...(plan.note === undefined ? {} : { note: plan.note }),
+    ...(Object.keys(notes).length === 0 ? {} : { notes }),
+  };
+}
 export const withoutName = ({ name, ...plan }) => plan;
+
+// A damaged stored note is dropped, like a damaged name.
+function cleanNote(value) {
+  try { return noteFromText(value) || undefined; } catch { return undefined; }
+}
+
+// The pending workout note; "" removes it.
+export function setPlanNote(plan, text) {
+  const { note, ...rest } = plan;
+  return text === "" ? rest : { ...rest, note: text };
+}
+
+// The pending note of one exercise; "" removes it.
+export function setPlanExerciseNote(plan, exerciseId, text) {
+  const { notes: old, ...rest } = plan;
+  const { [exerciseId]: _, ...notes } = old ?? {};
+  if (text !== "") notes[exerciseId] = text;
+  return Object.keys(notes).length === 0 ? rest : { ...rest, notes };
+}
 
 // A damaged stored name is dropped by the requireName rule, never thrown on.
 function cleanName(value) {
@@ -78,7 +110,10 @@ export function normalizePlan(value) {
     if (isText(id) && !exercises.includes(id)) exercises.push(id);
   }
   const rev = Number.isInteger(value.rev) && value.rev >= 0 ? value.rev : 0;
-  return keepName({ name: cleanName(value.name) }, { exercises, rows, rev });
+  const notes = isObject(value.notes)
+    ? Object.fromEntries(Object.entries(value.notes).map(([id, text]) => [id, cleanNote(text)]).filter(([, text]) => text !== undefined))
+    : {};
+  return keepName({ name: cleanName(value.name), note: cleanNote(value.note), notes }, { exercises, rows, rev });
 }
 
 export function addRow(plan, row) {
@@ -319,7 +354,9 @@ export function buildExerciseBlocks({ entries, sets, plan, names, timer, nowMs, 
         const ghost = ghostFor(ordered, index, lastBest.get(exerciseId) ?? null);
         return { ...row, number: numbers[index], phase, hasTimer, seconds, fraction, ghost };
       });
+    const note = (entry === null ? plan.notes?.[exerciseId] : entry.notes) || undefined;
     return {
+      ...(note === undefined ? {} : { note }),
       exerciseId,
       exerciseName: names.get(exerciseId) ?? UNKNOWN_EXERCISE,
       entryId: entry === null ? null : entry.id,

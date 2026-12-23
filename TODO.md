@@ -53,7 +53,7 @@
 - [ ] Custom domain for the app: removes the shared-origin risk and allows real response headers (frame-ancestors, nosniff) if the host supports them
 - [ ] Decide whether seedVersion and the unfinished-workout choice should be part of exports (they live in meta and are not exported). preferredUnit travels in a backup since 0.24.
 - [ ] Decide how a seeded exercise removed by an import comes back (it does not: seeding runs once per SEED_VERSION)
-- [ ] Notes in the UI (exercise, workout and entry notes exist in the model; they are single-line and limited to 500 characters)
+- [x] Notes in the UI, workout and entry notes (0.106). Exercise-record notes (`exercise.notes`) still have no screen. Verify on iPhone: the keyboard rises on the pencil tap, and a typed note is saved when you tap a set's check without pressing Done.
 - [ ] Profile model (age bracket, height, body weight)
 - [ ] Consider optional passphrase encryption for exports (requires owner approval)
 - [ ] Rest timer extras, feature-detected: Wake Lock while a timer runs, a sound at the end only after a tap unlocked audio (see the notes in DECISIONS.md); vibration is documented as unsupported on iOS Safari
