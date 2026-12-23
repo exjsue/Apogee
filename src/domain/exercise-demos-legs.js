@@ -502,7 +502,7 @@ export const LEG_DEMOS = {
     ],
     steps: [
       "Stand in front of a box or bench that is about knee height, with a dumbbell in each hand. Put one foot flat on the box, fully on it.",
-      "Press through the whole foot of the leg on the box, not by pushing off the other foot, and stand up tall on the box.",
+      "Lean forward until your weight is over the foot on the box. Press through that whole foot, not by pushing off the other one, and stand up tall on the box.",
       "Bring the other foot up only to tap the box or hang beside it, then control the way down.",
       "Lower slowly with the leg on the box until your other foot touches the floor, then repeat. Finish one side before you swap.",
     ],

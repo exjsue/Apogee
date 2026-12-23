@@ -130,6 +130,7 @@ export function demoPoseAt(demo, seconds, loose = 1) {
       const stray = [0.006 * drift(3.7, 1), 0, 0.008 * drift(4.9, 2)];
       // A hand that does something else (it leans on a bench) stays where it is.
       if (demo.rest.other?.hand === undefined) pose.other = { ...pose.other, hand: { ...late, at: add(add(late.at, [-x, y, z]), stray) } };
+      else if (demo.rides === "both") { const own = poseWhen(demo, seconds - 0.06).other.hand; pose.other = { ...pose.other, hand: { ...own, at: add(add(own.at, [-x, y, z]), stray) } }; }
     }
   }
 
@@ -145,7 +146,7 @@ export function demoPoseAt(demo, seconds, loose = 1) {
     let give = scale(add(...legs), 0.5);
     if (free) {
       const [x, y, z] = arms[1], hand = pose.other?.hand ?? pose.hand;
-      if (demo.rest.other?.hand === undefined) pose.other = { ...pose.other, hand: { ...hand, at: sub(hand.at, [-x, y, z]) } };
+      if (demo.rest.other?.hand === undefined || demo.rides === "both") pose.other = { ...pose.other, hand: { ...hand, at: sub(hand.at, [-x, y, z]) } };
       else give = add(give, scale(arms[1], 0.5)); // a hand on a bench never leaves it: the body comes down to it
       pose.hand = { ...pose.hand, at: sub(pose.hand.at, arms[0]) };
     } else if (demo.equipment.every(({ on }) => on !== "chest")) give = add(give, scale(add(...arms), 0.5));

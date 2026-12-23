@@ -1069,7 +1069,7 @@ export function squatsMoreDemos(base, { both, smithRails, landmine, tower }) {
   ];
   demos["apogee-trap-bar-split-squat"] = splitSquat({
     rest: { hand: { at: [0.3, 0.684, 0.0], bar: [0, 0, 1], palm: [-1, 0, 0] }, elbow: [0.5, -1, -0.3] }, follow: true, rides: true,
-    equipment: trapBar, text: "Stand inside a trap bar and hold its two handles at your sides, with your arms straight.",
+    equipment: trapBar, text: "Stand inside an open trap bar, with its open side behind you so that your back leg has room, and hold its two handles at your sides, with your arms straight.",
   }, { rear: "floor" });
   demos.Barbell_Side_Split_Squat = compose(LATERAL, LOADS.bar, { steps: [BAR_ONLY("Stand tall with your feet about hip width apart."), ...LATERAL.steps] });
 
@@ -1078,7 +1078,7 @@ export function squatsMoreDemos(base, { both, smithRails, landmine, tower }) {
   const boxAt = (height, z = 0.43) => ({ shape: "box", size: [0.6, height, 0.6], at: [0, height / 2, z], colour: "pad" });
   const STEPUP = { from: { ...SU, rest: SU.rest, far: SU.far, step: undefined }, down: [0, 0.44, 0.25], steps: [
     "Put one foot flat on the box, fully on it.",
-    "Press through the whole foot of the leg on the box, not by pushing off the other foot, and stand up tall on the box.",
+    "Lean forward until your weight is over the foot on the box. Press through that whole foot, not by pushing off the other one, and stand up tall on the box.",
     "Bring the other foot up only to tap the box or hang beside it, then control the way down.",
     "Lower slowly with the leg on the box until your other foot touches the floor, then repeat. Finish one side before you swap.",
   ] };
@@ -1097,7 +1097,7 @@ export function squatsMoreDemos(base, { both, smithRails, landmine, tower }) {
     demo.far = merge(demo.far, { other: { foot: { at: [0.12, 1.12, 0.42], turn: 6, pitch: 0 }, knee: [0.1, 0, 1] } });
     demo.steps = [
       `${BOX_TEXT} Put your hands on your hips and one foot flat on the box, fully on it.`,
-      "Press through the whole foot of the leg on the box and stand up tall on it.",
+      "Lean forward until your weight is over the foot on the box, then press through that whole foot and stand up tall on it.",
       "Drive the other knee up in front of you until your thigh is about level with the floor, and stay balanced on the leg on the box.",
       "Lower the knee, then lower slowly with the leg on the box until your other foot touches the floor. Finish one side before you swap.",
     ];
@@ -1149,7 +1149,7 @@ export function squatsMoreDemos(base, { both, smithRails, landmine, tower }) {
     demo.view = { yaw: -15, tilt: 8, centre: [0.25, 1.05, 0.0], width: 2.6, height: 2.5 };
     demo.steps = [
       "Stand sideways beside a box or bench that is about knee height, with a dumbbell in each hand at your sides. Put your inner foot flat on the box, fully on it.",
-      "Press through the whole foot of the leg on the box, not by pushing off the other foot, and stand up tall on the box.",
+      "Lean forward until your weight is over the foot on the box. Press through that whole foot, not by pushing off the other one, and stand up tall on the box.",
       "Bring the other foot up only to tap the box or hang beside it, then control the way down.",
       "Lower slowly with the leg on the box until your other foot touches the floor, then repeat. Finish one side before you swap.",
     ];

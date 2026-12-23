@@ -10,7 +10,7 @@
 // the bar pass the face. `lowers: true` when the way out lets the weight down (for the timing and the breathing).
 // `step: { side, at, lift }` makes one foot ("l": x > 0, "r": its `other`) lift by `lift` and land after `at` of the way, as in a lunge.
 // `stance` and `effort` are for src/domain/demo-motion.js, which makes the figure move like a person: how it is held up, and
-// what the body does at the hardest part of the drive. `rides: true`: what the hands hold moves along with the body.
+// what the body does at the hardest part of the drive. `rides: true`: what the hands hold moves along with the body; `rides: "both"`: also where the `other` hand has a place of its own.
 // Everything not named in `far` stays as in `rest`. What one side does differently is in `other` (body-rig.js); `rest`
 // must name it for `far` to change it.
 // `through: [[at, pose], ...]`: poses that the movement passes on the way, `at` 0 to 1 of it, for what is not one sweep from
@@ -66,6 +66,7 @@ import { coreRestDemos } from "./exercise-demos-core-rest.js";
 import { holdsDemos } from "./exercise-demos-holds.js";
 import { LEG_DEMOS } from "./exercise-demos-legs.js";
 import { squatDemos } from "./exercise-demos-squats.js";
+import { lungeDemos } from "./exercise-demos-lunges.js";
 import { pullDemos } from "./exercise-demos-pulls.js";
 import { shoulderMoreDemos } from "./exercise-demos-shoulders-more.js";
 import { squatsMoreDemos } from "./exercise-demos-squats-more.js";
@@ -1212,7 +1213,7 @@ const BUILT = {
   ...kneelingMoreDemos(),
   ...holdsDemos(CORE_DEMOS, { both }, { ...CORE_MORE, ...CORE_REST, ...CORE_LAST, ...SQUATS_MORE }),
 };
-export const DEMOS = Object.freeze({ ...BUILT, ...redrawnMachines(BUILT), ...pullDemos(BUILT), ...squatDemos(BUILT) });
+export const DEMOS = Object.freeze({ ...BUILT, ...redrawnMachines(BUILT), ...pullDemos(BUILT), ...squatDemos(BUILT), ...lungeDemos(BUILT) });
 
 export const hasDemo = (exerciseId) => Object.hasOwn(DEMOS, exerciseId);
 

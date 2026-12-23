@@ -4,6 +4,17 @@
 
 export const CHANGELOG = [
   {
+    version: "0.100",
+    date: "2026-12-23",
+    lines: [
+      "Lunges, split squats and step-ups move like a real person: the body leans as the weight goes onto the working leg, the feet roll over their toes, and the way back is no longer the way out in reverse. 51 demos.",
+      "Step-ups: the body tips over the foot on the box first, then that leg lifts it. The steps now say so.",
+      "Forward lunges: the standing foot no longer slides back over the floor.",
+      "Landmine reverse lunge and landmine Bulgarian split squat: the bar is now in front of you instead of running through the body.",
+      "Trap Bar Split Squat: shown with an open trap bar, so the back leg has room.",
+    ],
+  },
+  {
     version: "0.99",
     date: "2026-12-23",
     lines: [

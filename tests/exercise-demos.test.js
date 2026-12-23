@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import zlib from "node:zlib";
 import { DEMOS, demoPhase, demoPose, demoSeconds } from "../src/domain/exercise-demos.js";
 import { demoPoseAt } from "../src/domain/demo-motion.js";
-import { BONES, LIMBS, solvePose, writeBones, overheadOf, add, sub, dot, rotate, length } from "../src/domain/body-rig.js";
+import { BONES, JOINTS, LIMBS, solvePose, writeBones, overheadOf, add, sub, dot, rotate, length } from "../src/domain/body-rig.js";
 import { SEED_EXERCISES } from "../src/domain/seed.js";
 import { CATALOG } from "../src/catalog/catalog.js";
 import { RIG_POINTS, RIG_DEFLATED_BASE64, SHAPES_DEFLATED_BASE64 } from "../assets/body/body-rig.js";
@@ -650,4 +650,59 @@ test("demos: a deadlift from the floor, blocks or pins starts at the bottom, and
   assert.ok(lifted.length >= 27, `${lifted.length} demos`);
   for (const id of lifted) assert.ok(goesUp(id) > 0.25 && !DEMOS[id].lowers, `${id}: the weight goes ${goesUp(id).toFixed(2)} up first`);
   for (const id of ["seed-romanian-deadlift", "apogee-single-leg-romanian-deadlift", "Stiff-Legged_Barbell_Deadlift"]) assert.ok(goesUp(id) < -0.25 && DEMOS[id].lowers, `${id}: the weight goes ${goesUp(id).toFixed(2)} up first`);
+});
+
+// The standing foot of a forward lunge used to slide back over the floor, and the trunk hardly leaned.
+const footAt = (bones, side) => bones[`foot.${side}`].to;
+test("demos: in a lunge, split squat or step-up the working foot never slides, the back knee stays off the floor and the body goes up another way than down", () => {
+  const working = { // the foot that carries the weight at the bottom, or the one that stays while the other steps
+    Split_Squat_with_Dumbbells: "l", "apogee-dumbbell-split-squat": "l", "apogee-smith-machine-split-squat": "l", Dumbbell_Rear_Lunge: "l", "apogee-curtsy-lunge": "l", Dumbbell_Step_Ups: "l", "apogee-step-down": "l",
+  };
+  for (const [id, side] of Object.entries(working)) for (const returns of [false, true]) {
+    const [x, y, z] = footAt(solvePose(demoPose(DEMOS[id], 0)).bones, side);
+    for (let i = 0; i <= STEPS; i++) {
+      const { bones } = solvePose(demoPose(DEMOS[id], i / STEPS, returns)), gone = length(sub(footAt(bones, side), [x, y, z]));
+      assert.ok(gone < 0.005, `${id}: the working foot moves ${gone.toFixed(3)} by ${i}/${STEPS}${returns ? " of the way back" : ""}`);
+    }
+  }
+  // In a forward lunge the back foot stays on its ball, which is where the foot turns.
+  for (const id of ["Dumbbell_Lunges", "Barbell_Lunge", "Bodyweight_Walking_Lunge"]) for (const returns of [false, true]) {
+    const ball = (k) => { const { turn, to } = solvePose(demoPose(DEMOS[id], k, returns)).bones["foot.r"]; return add(to, rotate(turn, sub(JOINTS.toes, JOINTS.ankle))); };
+    const [, , first] = ball(0);
+    for (let i = 0; i <= STEPS; i++) assert.ok(Math.abs(ball(i / STEPS)[2] - first) < 0.03, `${id}: the back foot slides ${(ball(i / STEPS)[2] - first).toFixed(3)} at ${i}/${STEPS}`);
+  }
+  for (const id of ["Dumbbell_Lunges", "Dumbbell_Rear_Lunge", "apogee-dumbbell-split-squat", "apogee-curtsy-lunge"]) {
+    const knee = solvePose(demoPose(DEMOS[id], 1)).bones["shin.r"].to[1];
+    assert.ok(knee > 0.05 && knee < 0.3, `${id}: the back knee is ${knee.toFixed(3)} high at the bottom`);
+  }
+  const lean = (id, k, returns) => { const { pelvis, spine } = demoPose(DEMOS[id], k, returns); return pelvis.pitch + spine; };
+  for (const id of ["Dumbbell_Lunges", "Dumbbell_Rear_Lunge", "Split_Squat_with_Dumbbells"]) assert.ok(lean(id, 0.4, true) > lean(id, 0.4, false) + 2, `${id}: coming up the trunk leans ${lean(id, 0.4, true).toFixed(0)} degrees, going down ${lean(id, 0.4, false).toFixed(0)}`);
+});
+
+test("demos: in a step-up the body tips over the foot on the box before the other foot leaves the floor", () => {
+  for (const id of ["Dumbbell_Step_Ups", "Barbell_Step_Ups", "apogee-bodyweight-step-up", "Step-up_with_Knee_Raise"]) for (const returns of [false, true]) {
+    const demo = DEMOS[id], ground = solvePose(demoPose(demo, 0)).bones["foot.r"].to[1];
+    let checked = 0;
+    for (let i = 0; i <= STEPS; i++) {
+      const { bones } = solvePose(demoPose(demo, i / STEPS, returns)), high = footAt(bones, "r")[1] - ground;
+      if (high < 0.12 || high > 0.3) continue; // just off the floor: nothing but the foot on the box holds the body
+      const ahead = bones["armSwing.l"].to[2] - footAt(bones, "l")[2];
+      checked += 1;
+      assert.ok(ahead > 0 && ahead < 0.3, `${id}: the shoulders are ${ahead.toFixed(2)} in front of the ankle on the box at ${i}/${STEPS}${returns ? " of the way down" : ""}`);
+    }
+    assert.ok(checked > 0, `${id}: never just off the floor`);
+  }
+});
+
+test("demos: weights in both hands of a lunge or step-up hang from straight arms and move with the body, never off the hands", () => {
+  const ids = Object.keys(DEMOS).filter((id) => DEMOS[id].rides === "both");
+  assert.ok(ids.length >= 10, `${ids.length} demos`);
+  for (const id of ids) for (let i = 0; i < 40; i++) {
+    const pose = demoPoseAt(DEMOS[id], (2 + i / 40) * demoSeconds(DEMOS[id]), 1), { missed, bones } = solvePose(pose);
+    assert.ok(missed < 0.002, `${id}: a hand or foot is ${missed.toFixed(3)} off at ${i}/40`);
+    for (const side of ["l", "r"]) {
+      const reach = length(sub(bones[`hand.${side}`].to, bones[`armSwing.${side}`].to)) / (LIMBS.arm + LIMBS.fore);
+      assert.ok(reach > 0.9, `${id}: the arm is only ${(reach * 100).toFixed(0)}% straight at ${i}/40`);
+    }
+  }
 });
