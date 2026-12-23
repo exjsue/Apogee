@@ -68,6 +68,7 @@ import { LEG_DEMOS } from "./exercise-demos-legs.js";
 import { squatDemos } from "./exercise-demos-squats.js";
 import { lungeDemos } from "./exercise-demos-lunges.js";
 import { raiseDemos } from "./exercise-demos-raises.js";
+import { flyDemos } from "./exercise-demos-flies.js";
 import { pullDemos } from "./exercise-demos-pulls.js";
 import { shoulderMoreDemos } from "./exercise-demos-shoulders-more.js";
 import { squatsMoreDemos } from "./exercise-demos-squats-more.js";
@@ -1321,6 +1322,6 @@ export function demoPose(demo, k, returns = false) {
   return pose;
 }
 
-// All demos. Down here because the raises are laid over what demoPose makes of them, which needs everything above.
+// All demos. Down here because the raises and flies are laid over what demoPose makes of them, which needs everything above.
 const REDRAWN = redrawnMachines(BUILT);
-export const DEMOS = Object.freeze({ ...BUILT, ...REDRAWN, ...pullDemos(BUILT), ...squatDemos(BUILT), ...lungeDemos(BUILT), ...raiseDemos({ ...BUILT, ...REDRAWN }, demoPose) });
+export const DEMOS = Object.freeze({ ...BUILT, ...REDRAWN, ...pullDemos(BUILT), ...squatDemos(BUILT), ...lungeDemos(BUILT), ...raiseDemos({ ...BUILT, ...REDRAWN }, demoPose), ...flyDemos({ ...BUILT, ...REDRAWN }, demoPose) });
