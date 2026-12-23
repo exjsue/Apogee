@@ -1373,9 +1373,9 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
   });
   const dbOnLever = { on: "lever", pivot: [0.5, -0.49] };
   const dbHeld = [
-    { shape: "tube", radius: 0.016, length: 0.17, at: [0, 1.09, -0.49], turn: 90, colour: "steel", ...dbOnLever },
+    { shape: "tube", radius: 0.016, length: 0.11, at: [0, 1.12, -0.49], turn: 90, colour: "steel", ...dbOnLever },
     { shape: "tube", radius: 0.07, length: 0.085, at: [0, 1.205, -0.49], turn: 90, colour: "iron", ...dbOnLever },
-    { shape: "tube", radius: 0.07, length: 0.085, at: [0, 0.975, -0.49], turn: 90, colour: "iron", ...dbOnLever },
+    { shape: "tube", radius: 0.07, length: 0.085, at: [0, 1.04, -0.49], turn: 90, colour: "iron", ...dbOnLever },
   ];
   const pDown = "Keep your ribs down and your lower back flat on the bench, and don't let your hips rise.";
   const pBlades = "Pull your shoulder blades back and down, and keep them there for the whole set.";

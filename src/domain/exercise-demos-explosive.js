@@ -179,7 +179,7 @@ export function explosiveDemos(base, { both, longBar }) {
   };
   const THRUSTER_WARNING = "Don't start without a weight you can front squat and press on its own, and keep your elbows up in the squat so the weight doesn't pull you forward. If a rep stalls, lower the weight to your shoulders.";
   demos["apogee-barbell-thruster"] = thruster({
-    rack: [0.39, 1.58, 0.1], top: [0.39, 2.285, -0.05], bar: [-1, 0, 0], palm: [0, 0.2, 1],
+    rack: [0.39, 1.58, 0.16], top: [0.39, 2.285, -0.05], bar: [-1, 0, 0], palm: [0, 0.2, 1],
     equipment: [...longBar],
     steps: [
       "Take the bar from a rack, resting it on the front of your shoulders with your hands just outside them and your elbows pointing forward. Stand with your feet about shoulder width apart, toes turned out a little.",

@@ -896,12 +896,13 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
       "Straighten your legs slowly, under control, without letting your hips drop.",
     ],
   });
-  // Nordic curls with help: a band held at the chest takes part of the weight, and a pad over the ankles holds them down
-  const assist = { shape: "cable", radius: 0.012, from: [0, 1.75, 0.6], on: "hands", colour: "frame" };
+  // Nordic curls with help: a band from a high anchor behind, round the chest, takes part of the weight, and a pad over the ankles holds them down
+  const assist = [1, -1].map((side) => ({ shape: "cable", radius: 0.012, from: [side * 0.2, 1.75, -0.8], offset: [side * 0.17, 1.42, -0.06], on: "chest", colour: "strap" }));
   demos["apogee-assisted-nordic-curl"] = vary(NF, {
-    equipment: (equipment) => [...equipment, assist, { shape: "box", size: [0.5, 0.03, 0.05], at: [0, 1.75, 0.6], colour: "frame" }],
+    equipment: (equipment) => [...equipment, ...assist, { shape: "box", size: [0.5, 0.03, 0.05], at: [0, 1.75, -0.8], colour: "frame" },
+      { shape: "box", size: [0.05, 1.75, 0.05], at: [0.27, 0.875, -0.8], colour: "frame" }, { shape: "box", size: [0.05, 1.75, 0.05], at: [-0.27, 0.875, -0.8], colour: "frame" }],
     steps: [
-      "Kneel on a soft pad with your ankles held down firmly, by a partner or under a bar or low rail. Hold a resistance band from a high anchor in front of you against your chest.",
+      "Kneel on a soft pad with your ankles held down firmly, by a partner or under a bar or low rail. Loop a resistance band around your chest, under your arms, from a high anchor behind you.",
       "Lower your body forward as slowly as you can, keeping your body in one line from knees to head. Your hamstrings hold you back, and the band takes part of your weight.",
       "When you can no longer hold on, catch yourself with your hands, as in a push-up, and let your chest touch the floor.",
       "Push off the floor with your hands only as much as you need to, and pull yourself back up with your hamstrings. Use a lighter band over time.",

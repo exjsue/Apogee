@@ -1328,7 +1328,7 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
     const banded = (parent, steps) => vary(parent, {
       equipment: (equipment) => [
         ...equipment,
-        ...[1, -1].map((side) => ({ shape: "cable", radius: 0.012, on: "hands", by: "foot", side, from: [0.03 * side, 2.43, parent.rest.pelvis.at[2]], colour: "strap" })),
+        ...[1, -1].map((side) => ({ shape: "cable", radius: 0.012, on: "hands", by: "foot", side, from: [0.15 * side, 2.43, parent.rest.pelvis.at[2]], colour: "strap" })),
       ],
       steps,
     });
