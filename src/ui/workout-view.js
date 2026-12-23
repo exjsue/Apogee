@@ -1,5 +1,5 @@
-// The Log tab: the session's exercises with their set rows, the exercise picker
-// and the workout actions. Only builds elements and passes input to the logger.
+// The New tab: the workout with its bar and title, the exercise picker, templates and the workout's own
+// actions; the exercises are in exercise-cards.js. Only builds elements and passes input to the logger.
 // Parsing, validation and every decision happen in src/app and src/domain.
 
 import { h, button, exerciseHeading, setMark } from "./dom.js";
@@ -10,7 +10,10 @@ import { formatLabel, formatSetWeight, formatDateTime, formatDateParts, formatCo
 import { NAME_TAKEN } from "../domain/exercise-names.js";
 import { isRunning } from "../domain/rest-timer.js";
 import { trapTab, pullToClose } from "./sheet.js";
-import { exerciseBlocks, startTicker, stopTicker, perform } from "./set-rows.js";
+import { exerciseBlocks, startTicker, stopTicker, perform } from "./exercise-cards.js";
+import { sheetFrame, sheetButton, closeSheetNow } from "./action-sheet.js";
+import { dropPad } from "./number-pad.js";
+import { hideToast } from "./toast.js";
 import { noteField } from "./note-field.js";
 import { swap, slideKnob, pulse, trackTouch, syncChildren, measureRows, arriveRows, foldRows, leaveBehind, scrollsIn, travel, placeOf, play, flowing, flowKeys, showError, clearsError, hold, stopMotion, isStill, exitMs, MS, OUT, SHEET } from "./motion.js";
 import { elapsedElement, startElapsed, stopElapsed } from "./elapsed.js";
@@ -47,20 +50,13 @@ export const freshLogState = () => ({
   confirmDiscard: false,
   confirmFinish: false,
   confirmFinishLogged: false, // the Finish question when nothing is planned; dropped by renderLogView once it no longer applies
-  confirmDeleteSetId: null,
-  confirmDeleteExerciseId: null, // the exercise whose Delete exercise question is open
   renamingTemplateId: null,
-  titleSave: null, // the save of a typed workout title still running; the next drawing waits for it
+  titleSave: null, // the save of a typed title, note or number still running; the next drawing waits for it
   confirmDeleteTemplateId: null,
-  editingRestId: null,
-  activeSetId: null, // the unchecked set last typed in (activeSetId in set-rows.js)
+  activeSetId: null, // the unchecked set last typed in (activeSetId in exercise-cards.js)
   templateMenuId: null, // the template whose Rename and Delete are shown
-  editingSetId: null, // the checked set whose edit form is open
-  menuExerciseId: null,
-  menuFocusId: null, // the exercise whose three-dot button takes focus in the next drawing
-  reorderExerciseId: null, // the exercise whose sets show move up / move down buttons
-  editingDefaultFor: null,
   seen: null, // the rows of the last drawing, so only what changed animates
+  timer: null, // the rest timer of the last drawing, for the sheet that changes it
   stopTicker: null,
   stopElapsed: null, // stops the elapsed-time clock of the open workout
 });
@@ -101,14 +97,20 @@ function holdPage(sheet) {
     if (heldRoot !== root) heldRoot.ownerDocument.body.classList.remove(SHEET_OPEN);
   }
   for (const element of outside) {
-    if (element.dataset.sheetInert !== undefined) continue;
+    if (element.dataset.sheetInert !== undefined || element.inert) continue; // one that is on its way out stays so
     element.inert = true;
     element.dataset.sheetInert = "";
   }
   if (root !== null && !root.ownerDocument.body.classList.contains(SHEET_OPEN)) root.ownerDocument.body.classList.add(SHEET_OPEN);
   heldRoot = root;
 }
-export const releasePage = () => holdPage(null);
+export function releasePage() {
+  holdPage(null);
+  // What lies over the page outside its drawing goes with it; a number that was typed is saved.
+  closeSheetNow();
+  dropPad();
+  hideToast({ now: true });
+}
 
 // The control that has focus inside the sheet now (before a redraw replaces it), as a selector for its copy in the next
 // drawing; "" if focus is in the sheet on something without one; null if focus is not in the sheet.
@@ -157,20 +159,20 @@ function loggedList(ctx, entries) {
   );
 }
 
+const discardQuestion = (setCount) => `Discard this workout and its ${formatCount(setCount, "set")}? This cannot be undone.`;
+const discard = (ctx) => perform(ctx, async () => {
+  await ctx.services.logger.discardWorkout();
+  Object.assign(ctx.state.log, { confirmDiscard: false, notice: "Workout discarded." });
+});
+
+// Of an unfinished workout from another day, in its card.
 function discardConfirm(ctx, setCount) {
   const log = ctx.state.log;
   const question = h(
     "div",
     { class: "confirm", role: "alertdialog", "aria-label": "Confirm discard", "data-enter": "confirm-discard" },
-    h("p", {}, `Discard this workout and its ${formatCount(setCount, "set")}? This cannot be undone.`),
-    button("Discard workout", {
-      class: "danger",
-      "data-action": "confirm-discard",
-      onClick: () => perform(ctx, async () => {
-        await ctx.services.logger.discardWorkout();
-        Object.assign(log, { confirmDiscard: false, notice: "Workout discarded." });
-      }),
-    }),
+    h("p", {}, discardQuestion(setCount)),
+    button("Discard workout", { class: "danger", "data-action": "confirm-discard", onClick: () => discard(ctx) }),
     button("Keep workout", {
       "data-action": "keep-workout",
       onClick: () => {
@@ -184,87 +186,74 @@ function discardConfirm(ctx, setCount) {
   return question;
 }
 
-function finishConfirm(ctx, session) {
-  const plannedCount = session.plannedCount;
+// The questions of the open workout, each a sheet from the bottom that is drawn from the state: discard, finish with sets
+// still unchecked, and finish. Closing one, in any way, keeps the workout and puts focus back on the button that asked.
+function workoutQuestion(ctx, session) {
   const log = ctx.state.log;
-  const keep = () => {
-    log.confirmFinish = false;
-    ctx.state.focus = '[data-action="finish"]';
-    return ctx.rerender();
+  const { logger } = ctx.services;
+  const ask = ({ region, title, text, open, back, content }) => {
+    const keep = (pulled = false) => {
+      if (!pulled) leaveNext(log, frame.element); // pulled down, it has already left
+      log[open] = false;
+      ctx.state.focus = `[data-action="${back}"]`;
+      return ctx.rerender();
+    };
+    const frame = sheetFrame({ region, title, role: "alertdialog", close: keep, "data-enter": region, content: [h("p", {}, text), content(() => keep())] });
+    return frame.element;
   };
-  const notesGo = session.blocks.some((block) => block.note !== undefined && !block.rows.some((row) => row.kind === "logged"));
-  return h(
-    "div",
-    {
-      class: "confirm",
-      role: "alertdialog",
-      "aria-label": "Confirm finish",
-      "data-region": "confirm-finish",
-      "data-enter": "confirm-finish",
-      onKeydown: (event) => {
-        if (event.key !== "Escape") return;
-        event.preventDefault();
-        keep();
-      },
-    },
-    h("p", {}, `Finish this workout? ${formatCount(plannedCount, "unchecked set")} will be removed. Only checked sets are kept.${notesGo ? " Notes on exercises with no checked sets go too." : ""}`),
-    button("Finish and remove them", {
-      class: "primary",
-      "data-action": "confirm-finish",
-      onClick: () => perform(ctx, async () => {
-        try {
-          await ctx.services.logger.finishWorkout({ removeUnchecked: true });
-        } catch (error) {
-          ctx.state.focus = '[data-action="cancel-finish"]'; // as in the nothing-planned question: focus stays inside, so Escape closes it
-          throw error;
-        }
-        Object.assign(log, { confirmFinish: false, notice: "Workout finished. It is in History." });
-      }),
-    }),
-    button("Keep going", { "data-action": "cancel-finish", onClick: keep }),
-  );
-}
-
-// Finish with nothing planned: a summary of what will be saved (the sets as the History row counts them, warm-ups
-// excluded). Not modal: Escape on it or Keep logging closes it, with focus back on Finish.
-function finishLoggedConfirm(ctx, session) {
-  const log = ctx.state.log;
-  const exercises = session.workout.entries.filter((entry) => entry.sets.length > 0).length;
-  const keep = () => {
-    log.confirmFinishLogged = false;
-    ctx.state.focus = '[data-action="finish"]';
-    return ctx.rerender();
+  // The sheet leaves with the drawing that no longer has the question. stay: what takes focus when it was refused and the
+  // question is drawn again, so that focus stays inside and Escape still closes it.
+  const leaving = (stay, action) => (event) => {
+    leaveNext(log, event.currentTarget);
+    return perform(ctx, async () => {
+      try {
+        await action();
+      } catch (error) {
+        ctx.state.focus = `[data-action="${stay}"]`;
+        throw error;
+      }
+    });
   };
-  return h(
-    "div",
-    {
-      class: "confirm",
-      role: "alertdialog",
-      "aria-label": "Confirm finish",
-      "data-region": "confirm-finish-logged",
-      "data-enter": "confirm-finish-logged",
-      onKeydown: (event) => {
-        if (event.key !== "Escape") return;
-        event.preventDefault();
-        keep();
-      },
-    },
-    h("p", {}, `Finish workout? ${formatCount(exercises, "exercise")}, ${formatCount(session.workingCount, "set")}`),
-    button("Finish workout", {
-      class: "primary",
-      "data-action": "confirm-finish-logged",
-      onClick: () => perform(ctx, async () => {
-        try {
-          await ctx.services.logger.finishWorkout();
-        } catch (error) {
-          ctx.state.focus = '[data-action="keep-logging"]'; // the question is drawn again with the error: focus stays in it, so Escape still closes it
-          throw error;
-        }
-        Object.assign(log, { confirmFinishLogged: false, notice: "Workout finished. It is in History." });
-      }),
-    }),
-    button("Keep logging", { "data-action": "keep-logging", onClick: keep }),
-  );
+  if (log.confirmDiscard) {
+    return ask({
+      region: "confirm-discard", title: "Discard workout?", text: discardQuestion(session.loggedCount), open: "confirmDiscard", back: "discard",
+      content: (keep) => [
+        sheetButton("Discard workout", { class: "sheet-button--danger", "data-action": "confirm-discard", onClick: (event) => { leaveNext(log, event.currentTarget); return discard(ctx); } }),
+        sheetButton("Keep workout", { "data-action": "keep-workout", onClick: keep }),
+      ],
+    });
+  }
+  const finished = { notice: "Workout finished. It is in History." };
+  if (log.confirmFinish && session.plannedCount > 0) {
+    const notesGo = session.blocks.some((block) => block.note !== undefined && !block.rows.some((row) => row.kind === "logged"));
+    return ask({
+      region: "confirm-finish", title: "Finish workout?", open: "confirmFinish", back: "finish",
+      text: `${formatCount(session.plannedCount, "unchecked set")} will be removed. Only checked sets are kept.${notesGo ? " Notes on exercises with no checked sets go too." : ""}`,
+      content: (keep) => [
+        sheetButton("Finish and remove them", { class: "sheet-button--main", "data-action": "confirm-finish", onClick: leaving("cancel-finish", async () => {
+          await logger.finishWorkout({ removeUnchecked: true });
+          Object.assign(log, { confirmFinish: false, ...finished });
+        }) }),
+        sheetButton("Keep going", { "data-action": "cancel-finish", onClick: keep }),
+      ],
+    });
+  }
+  if (log.confirmFinishLogged) {
+    // What will be saved, counted as the History row counts it (warm-ups excluded).
+    const exercises = session.workout.entries.filter((entry) => entry.sets.length > 0).length;
+    return ask({
+      region: "confirm-finish-logged", title: "Finish workout?", open: "confirmFinishLogged", back: "finish",
+      text: `${formatCount(exercises, "exercise")}, ${formatCount(session.workingCount, "set")}`,
+      content: (keep) => [
+        sheetButton("Finish workout", { class: "sheet-button--main", "data-action": "confirm-finish-logged", onClick: leaving("keep-logging", async () => {
+          await logger.finishWorkout();
+          Object.assign(log, { confirmFinishLogged: false, ...finished });
+        }) }),
+        sheetButton("Keep logging", { "data-action": "keep-logging", onClick: keep }),
+      ],
+    });
+  }
+  return null;
 }
 
 function staleCard(ctx, session) {
@@ -320,32 +309,47 @@ function staleCard(ctx, session) {
   return card;
 }
 
-function currentCard(ctx, session) {
-  const log = ctx.state.log;
+// The bar at the top of the screen, over the exercises that scroll under it: the time since the start, and Discard and
+// Finish. Once the large title has gone under it, it shows the title too.
+function workoutBar(ctx, session, title) {
   const started = session.status.kind !== "none";
-  const empty = !started && session.blocks.length === 0; // nothing open and nothing planned: the centred empty state
-  const card = h("section", { class: empty ? "card empty-state" : "card workout", "aria-label": "Current workout", "data-enter": empty ? "empty" : null });
-  if (empty) card.append(svgIcon("dumbbell", { size: 48, class: "empty-icon" })); // decoration only
-  // The title row: with a workout open, the live elapsed time is at its right, an element of its own
-  // with a reserved width, so a changing time cannot reflow the row.
-  const elapsed = started ? elapsedElement(session.workout.startedAt) : null;
-  // A workout can be named once one is open or exercises are planned: the title is then typed in where it stands.
-  const canName = !empty;
-  card.append(h(
-    "div",
-    { class: "card-head", "data-flow": empty ? null : "workout-head" },
-    h(
-      "h2",
-      { tabindex: "-1", "data-region": "current-heading" }, // focus lands here after Start
-      canName ? titleField(ctx, session.name ?? "") : "Current workout",
-    ),
-    elapsed,
-    started ? discardIcon(ctx, session) : null,
-    started ? finishButton(ctx, session) : null,
-  ));
-  if (!started) {
-    card.append(h("p", { class: "muted", "data-flow": empty ? null : "workout-line" }, "No workout in progress. Checking your first set starts one."));
-  } else {
+  const elapsed = started ? elapsedElement(session.workout.startedAt) : h("span", { class: "elapsed" }, "Not started");
+  const name = h("span", { class: "bar-title", "aria-hidden": "true" });
+  const bar = h("div", { class: "workout-bar", "data-enter": "workout-bar" }, elapsed, name,
+    h("div", { class: "bar-actions" }, started ? discardIcon(ctx) : null, started ? finishButton(ctx, session) : null));
+  ctx.afterAttach(() => {
+    const win = bar.ownerDocument.defaultView;
+    const under = () => {
+      if (!bar.isConnected) return win.removeEventListener("scroll", under);
+      const { bottom } = bar.getBoundingClientRect();
+      const field = title.querySelector("input");
+      name.textContent = field.value || field.placeholder;
+      bar.classList.toggle("is-covering", title.getBoundingClientRect().top < bottom - 2);
+      return bar.classList.toggle("is-past", title.getBoundingClientRect().bottom - 10 < bottom);
+    };
+    win.addEventListener("scroll", under, { passive: true });
+    under();
+  });
+  return { bar, elapsed: started ? elapsed : null };
+}
+
+// lines: the notice and the error, which stand under the title of a workout.
+function currentCard(ctx, session, lines) {
+  const started = session.status.kind !== "none";
+  if (!started && session.blocks.length === 0) { // nothing open and nothing planned: the centred empty state
+    return h("section", { class: "card empty-state", "aria-label": "Current workout", "data-enter": "empty" },
+      svgIcon("dumbbell", { size: 48, class: "empty-icon" }), // decoration only
+      h("div", { class: "card-head" }, h("h2", { tabindex: "-1", "data-region": "current-heading" }, "Current workout")), // focus lands here after Start
+      h("p", { class: "muted" }, NOT_STARTED),
+      exerciseBlocks(ctx, []));
+  }
+  // The title is typed in where it stands.
+  const title = h("div", { class: "card-head", "data-flow": "workout-head" },
+    h("h2", { tabindex: "-1", "data-region": "current-heading" }, titleField(ctx, session.name ?? "")));
+  const { bar, elapsed } = workoutBar(ctx, session, title);
+  const card = h("section", { class: "card workout", "aria-label": "Current workout" }, bar, title);
+  if (!started) card.append(h("p", { class: "muted", "data-flow": "workout-line" }, NOT_STARTED));
+  else {
     // Two nowrap pieces, the second with a reserved width, so the line wraps (or not) the same way
     // for "0 sets", "1 set" and "12 sets".
     card.append(h(
@@ -358,38 +362,19 @@ function currentCard(ctx, session) {
     card.elapsed = elapsed;
     if (session.loggedCount === 0 && session.plannedCount === 0) card.append(h("p", { class: "muted" }, "No sets yet."));
   }
-  if (!empty) {
-    card.append(noteField(ctx, session.note ?? "", (text) => ctx.services.logger.setWorkoutNote(text), {
+  card.append(
+    noteField(ctx, session.note ?? "", (text) => ctx.services.logger.setWorkoutNote(text), {
       "data-field": "workout-note", "aria-label": "Workout note", placeholder: "Workout note",
-    }));
-  }
-  const blocks = exerciseBlocks(ctx, session.blocks, lastLoggedExercise(session));
-  if (!started) {
-    card.append(blocks);
-    return card;
-  }
-  // Discard and Finish are in the title row, so their questions are drawn right under it, above the exercises.
-  if (log.confirmDiscard) {
-    card.append(discardConfirm(ctx, session.loggedCount), blocks);
-    return card;
-  }
-  if (log.confirmFinish && session.plannedCount > 0) {
-    card.append(finishConfirm(ctx, session), blocks);
-    return card;
-  }
-  if (log.confirmFinishLogged) {
-    card.append(finishLoggedConfirm(ctx, session), blocks);
-    return card;
-  }
-  card.append(blocks);
+    }),
+    ...lines,
+    exerciseBlocks(ctx, session.blocks, lastLoggedExercise(session)),
+  );
   return card;
 }
+const NOT_STARTED = "No workout in progress. Checking your first set starts one.";
 
-// Finish sits in the title row, which stays at the top of the screen while the exercises scroll. While a question is
-// open the button is gone, as before.
 function finishButton(ctx, session) {
   const log = ctx.state.log;
-  if (log.confirmDiscard || (log.confirmFinish && session.plannedCount > 0) || log.confirmFinishLogged) return null;
   return button("Finish", {
     class: "finish-button",
     "data-enter": "finish",
@@ -409,12 +394,11 @@ function finishButton(ctx, session) {
   });
 }
 
-// Discard, a trash icon beside Finish in the title row, so it is in sight wherever the page is scrolled. It acts on
-// the whole workout (Delete exercise, in each exercise's menu, on one exercise). Gone while a question is open.
-function discardIcon(ctx, session) {
+// Discard, a trash icon beside Finish, so it is in sight wherever the page is scrolled. It acts on
+// the whole workout (Delete exercise, in each exercise's menu, on one exercise).
+function discardIcon(ctx) {
   const log = ctx.state.log;
-  if (log.confirmDiscard || (log.confirmFinish && session.plannedCount > 0) || log.confirmFinishLogged) return null;
-  return button(svgIcon("trash", { size: 20 }), {
+  return button(svgIcon("trash", { size: 21 }), {
     class: "discard-button",
     "data-enter": "discard",
     "data-action": "discard",
@@ -1213,7 +1197,7 @@ function picker(ctx, lines) {
   // data-state is "loading" until refreshList has drawn the fresh rows ("ready"); a cached draw is still "loading".
   const list = h("ul", { class: "pick-list pick-list--rows", "data-region": "exercise-list", "data-state": "loading", "data-no-pull": "" });
 
-  // A custom row also gets the three-dot menu (the Log tab's pattern, see blockHeader in set-rows.js) and, when
+  // A custom row also gets a three-dot menu and, when
   // asked, the remove question under it. Built-in and catalog rows have no menu.
   // group: set on the last row a group shows when it has more variations; its button opens and closes them.
   // place: "r", "x" or "v" (recent, in the list, a variation), so a row is told apart from the same exercise elsewhere.
@@ -1554,7 +1538,7 @@ function addExerciseArea(ctx, session, lines) {
   // and its key handler are built again with every drawing, so the trap is always on the sheet that is on screen.
   // The button that opens it stays in the page under it, so the page is whole when the sheet is pulled away.
   const opener = button(session.blocks.length === 0 ? "Choose exercise" : "Add exercise", {
-    class: session.status.kind === "none" && session.blocks.length === 0 ? "primary wide choose-empty" : "primary wide",
+    class: session.status.kind !== "none" || session.blocks.length > 0 ? "add-exercise" : "primary wide choose-empty",
     "data-action": "choose-exercise",
     "data-flow": "choose-exercise",
     onClick: () => {
@@ -1607,8 +1591,6 @@ export async function renderLogView(ctx) {
   // stops applying it is dropped, so it never comes back by itself.
   const open = session.status.kind !== "none" && session.status.kind !== "stale";
   if (ctx.state.enter || !open || session.plannedCount > 0 || session.loggedCount === 0) log.confirmFinishLogged = false;
-  // The Delete exercise question never comes back by itself: dropped on a tab change or once its exercise is gone.
-  if (ctx.state.enter || !session.blocks.some((block) => block.exerciseId === log.confirmDeleteExerciseId)) log.confirmDeleteExerciseId = null;
   // The unchecked-sets question is dropped the same way once nothing is left unchecked.
   if (!open || session.plannedCount === 0) log.confirmFinish = false;
   const templates = await ctx.services.logger.listTemplates();
@@ -1621,6 +1603,14 @@ export async function renderLogView(ctx) {
   // focus for (the picker coming back after Continue on a stale workout). A newer render already has its own copy.
   if (!inSheet) ctx.takePickerFocus();
   const lines = [];
+  // What is drawn here is used up only once it is on the page: a drawing that a newer one replaces (a number saved in the
+  // same tap as the check after it) would take the message along unseen.
+  const said = { notice: log.notice, error: log.error, offer: log.restoreOffer };
+  ctx.afterAttach(() => {
+    if (log.notice === said.notice) log.notice = null;
+    if (log.error === said.error) log.error = null;
+    if (log.restoreOffer === said.offer) log.restoreOffer = null;
+  });
 
   if (log.notice) {
     const offer = log.restoreOffer; // after a hide: the exercise can come straight back
@@ -1639,14 +1629,10 @@ export async function renderLogView(ctx) {
         }),
       })],
     ));
-    log.notice = null;
   }
-  log.restoreOffer = null;
-  if (log.error) {
-    lines.push(h("p", { class: "error", role: "alert", "data-region": "view-error", "data-enter": `view-error:${log.error}` }, log.error));
-    log.error = null;
-  }
-  if (!inSheet) view.append(...lines);
+  if (log.error) lines.push(h("p", { class: "error", role: "alert", "data-region": "view-error", "data-enter": `view-error:${log.error}` }, log.error));
+  const drawing = session.status.kind !== "none" || session.blocks.length > 0; // a workout, or one that is planned
+  if (!inSheet && (!drawing || session.status.kind === "stale")) view.append(...lines);
 
   // Templates are for starting: they come last while nothing is in progress, and are not drawn during a workout.
   if (session.status.kind === "stale") {
@@ -1654,7 +1640,8 @@ export async function renderLogView(ctx) {
     if (templates.length > 0) view.append(templatesSection(ctx, templates));
     return view;
   }
-  const card = currentCard(ctx, session);
+  log.timer = session.timer;
+  const card = currentCard(ctx, session, inSheet ? [] : lines);
   view.append(card);
   const area = addExerciseArea(ctx, session, inSheet ? lines : []);
   view.append(area.opener);
@@ -1663,10 +1650,8 @@ export async function renderLogView(ctx) {
     // Last, under what starts a workout; gone as soon as an exercise is chosen.
     if (month !== null) view.append(monthSection(month));
   }
-  if (area.sheet !== null) {
-    sheet = area.sheet;
-    view.append(sheet);
-  }
+  sheet = area.sheet ?? (open ? workoutQuestion(ctx, session) : null);
+  if (sheet !== null) view.append(sheet);
   if (card.elapsed) startElapsed(ctx, card.elapsed, session.workout.startedAt);
   // Only a timer that is still running gets a ticker; an expired one is already done.
   if (session.timer !== null && isRunning(session.timer, session.nowMs)) startTicker(ctx, view, session.timer);

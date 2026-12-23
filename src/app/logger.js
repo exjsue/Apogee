@@ -14,7 +14,7 @@ import {
 } from "../domain/rest-timer.js";
 import {
   normalizePlan, addRow, updateRow, removeRow, bumpPlan, pruneOrphans, nextOrder as nextRowOrder, buildExerciseBlocks,
-  heaviestSet, sameGhost, displayedExerciseIds, orderEntriesLike, swapped, reorderedRowOrders, applyRowOrders,
+  heaviestSet, sameGhost, displayedExerciseIds, orderEntriesLike, swapped, reorderedRowOrders, rowOrdersFor, applyRowOrders,
   isWarmupSet, workingSetCount, withoutName, setPlanNote, setPlanExerciseNote, removeExerciseFromPlan,
 } from "../domain/workout-plan.js";
 import { templateFromWorkout, planFromTemplate } from "../domain/template.js";
@@ -584,6 +584,42 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     });
   }
 
+  // The same exercises or rows, once each, in another sequence? If not, another tab changed them.
+  const sameMembers = (ids, wanted) => Array.isArray(wanted) && wanted.length === ids.length
+    && new Set(wanted).size === ids.length && ids.every((id) => wanted.includes(id));
+
+  // Puts an exercise's sets (checked or not) in the sequence `ids`, which lists every one of them, as dragged into
+  // place. Like moveSet only `order` changes, in one write, and a list that no longer fits is refused.
+  async function reorderSets(exerciseId, ids) {
+    return retryOnConflict(async () => {
+      const session = await readSession();
+      requireNotStale(session.status);
+      const block = orderBlocks(session).find((candidate) => candidate.exerciseId === exerciseId);
+      if (block === undefined) throw new Error("That exercise is not in the current workout");
+      if (!sameMembers(block.rows.map((row) => row.id), ids)) throw new Error(ORDER_CHANGED);
+      const orders = rowOrdersFor(block.rows, ids);
+      const sets = session.sets.map((set) => (orders.has(set.id) ? { ...set, order: orders.get(set.id) } : set));
+      const options = commit(session, applyRowOrders(session.plan, orders));
+      if (session.sets.some((set, index) => set.order !== sets[index].order)) await store.saveWorkoutWithDetails(session.workout, session.entries, sets, options);
+      else await store.setWorkoutMeta(options.meta, { expectRev: options.expectRev });
+      return orders;
+    });
+  }
+
+  // Puts the exercises in the sequence `ids`, which lists every one of them. What is written is what moveExercise writes.
+  async function reorderExercises(ids) {
+    return retryOnConflict(async () => {
+      const session = await readSession();
+      requireNotStale(session.status);
+      if (!sameMembers(displayedExerciseIds(session.entries, session.plan), ids)) throw new Error(ORDER_CHANGED);
+      const entries = orderEntriesLike(session.entries, ids);
+      const options = commit(session, { ...session.plan, exercises: [...ids] });
+      if (session.entries.some((entry, index) => entry.order !== entries[index].order)) await store.saveWorkoutWithDetails(session.workout, entries, session.sets, options);
+      else await store.setWorkoutMeta(options.meta, { expectRev: options.expectRev });
+      return ids;
+    });
+  }
+
   // Sets the rest of ONE set. An unchecked row just takes it. A set that is
   // resting has its end recomputed from its start time, and ends at once if the
   // new rest is not longer than the time already elapsed. A done set keeps the
@@ -736,16 +772,38 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     return true;
   }
 
+  // What a delete is about to take away, as it is stored now: everything restoreDeleted needs to put it back. Kept in
+  // memory by the screen for as long as it offers Undo, never stored.
+  function deletedPart(session, exerciseId, gone) {
+    return {
+      workoutId: session.workout?.id ?? null,
+      exerciseId,
+      index: displayedExerciseIds(session.entries, session.plan).indexOf(exerciseId),
+      entry: session.entries.find((entry) => entry.exerciseId === exerciseId) ?? null,
+      sets: session.sets.filter(gone),
+      rows: session.plan.rows.filter(gone),
+      timer: session.timer !== null && session.sets.some((set) => set.id === session.timer.setId && gone(set)) ? session.timer : null,
+      exerciseNote: session.plan.notes?.[exerciseId], // of an exercise with no checked set
+      name: session.plan.name, // the pending name and note leave the plan with its last exercise
+      note: session.plan.note,
+    };
+  }
+
   // Deletes a planned set, or a set of the current workout (and with it the
   // running timer, if that set owns it). A set from any other workout is refused.
-  async function deleteSet(setId) {
+  const deleteSet = async (setId) => (await takeSet(setId)).done;
+  // The same, returning what restoreDeleted takes to put it back.
+  const deleteSetForUndo = async (setId) => (await takeSet(setId)).undo;
+  async function takeSet(setId) {
     return retryOnConflict(async () => {
       const session = await readSession();
-      if (session.plan.rows.some((row) => row.id === setId)) {
+      const gone = (candidate) => candidate.id === setId;
+      const row = session.plan.rows.find(gone);
+      if (row !== undefined) {
         const logged = session.entries.map((entry) => entry.exerciseId);
         const { meta, expectRev } = commit(session, removeRow(session.plan, setId, logged));
         await store.setWorkoutMeta(meta, { expectRev });
-        return true;
+        return { done: true, undo: deletedPart(session, row.exerciseId, gone) };
       }
       const set = session.sets.find((candidate) => candidate.id === setId);
       if (session.status.kind === "none" || set === undefined) throw new Error("That set is not in the current workout");
@@ -758,34 +816,90 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
       // Planned rows keep the exercise on screen after its entry goes: the note moves back to the plan.
       const plan = ownCount === 1 && entry.notes && removed.exercises.includes(entry.exerciseId)
         ? setPlanExerciseNote(removed, entry.exerciseId, entry.notes) : removed;
-      return store.deleteSet(setId, commit(
+      const done = await store.deleteSet(setId, commit(
         session,
         plan,
         session.timer !== null && session.timer.setId === setId ? null : undefined,
       ));
+      return { done, undo: deletedPart(session, entry.exerciseId, gone) };
     });
   }
 
   // Deletes a whole exercise from the New tab: its planned rows and, in the current workout, its logged sets and
   // its entry (and the running timer, if one of those sets owns it). One transaction, so either all of it goes or
   // nothing does. The workout stays open even if nothing is left in it, as after deleting its last set.
-  async function removeExercise(exerciseId) {
+  const removeExercise = async (exerciseId) => {
+    await removeExerciseForUndo(exerciseId);
+    return true;
+  };
+  // The same, returning what restoreDeleted takes to put it back.
+  async function removeExerciseForUndo(exerciseId) {
     return retryOnConflict(async () => {
       const session = await readSession();
       requireNotStale(session.status);
       const entry = session.entries.find((candidate) => candidate.exerciseId === exerciseId);
       const planned = session.plan.exercises.includes(exerciseId) || session.plan.rows.some((row) => row.exerciseId === exerciseId);
       if (entry === undefined && !planned) throw new Error("That exercise is not in the current workout");
+      const undo = deletedPart(session, exerciseId, (item) => item.exerciseId === exerciseId || (entry !== undefined && item.entryId === entry.id));
       const plan = removeExerciseFromPlan(session.plan, exerciseId);
       if (entry === undefined) {
         const { meta, expectRev } = commit(session, plan);
         await store.setWorkoutMeta(meta, { expectRev });
-        return true;
+        return undo;
       }
       const sets = session.sets.filter((set) => set.entryId !== entry.id);
       const entries = session.entries.filter((candidate) => candidate.id !== entry.id);
       const ownsTimer = session.timer !== null && !sets.some((set) => set.id === session.timer.setId);
       await store.saveWorkoutWithDetails(session.workout, entries, sets, commit(session, plan, ownsTimer ? null : undefined));
+      return undo;
+    });
+  }
+
+  // Undo: puts back what deleteSetForUndo or removeExerciseForUndo took away, exactly as it was stored (ids, times, RIR,
+  // rest, notes), in one transaction. The exercise goes back to its place if it had left the list. A set keeps its place
+  // among the others unless a new one has taken it, then it goes last. The rest timer goes on if it would still be running
+  // and no other has started. Refused, with nothing written, when that workout is no longer the open one, when the set
+  // is already back, or when the exercise has left the library.
+  async function restoreDeleted(undo) {
+    return retryOnConflict(async () => {
+      const session = await readSession();
+      requireNotStale(session.status);
+      const { exerciseId } = undo;
+      const openId = session.workout?.id ?? null;
+      if (undo.workoutId !== null && undo.workoutId !== openId) throw new Error("That workout is no longer open, so this can't be put back");
+      if (!session.exercises.some((exercise) => exercise.id === exerciseId)) throw new Error("That exercise is no longer in the library");
+      const present = new Set([...session.sets, ...session.plan.rows].map((item) => item.id));
+      if ([...undo.sets, ...undo.rows].some((item) => present.has(item.id))) throw new Error("That set is already back");
+
+      const shown = displayedExerciseIds(session.entries, session.plan);
+      const ids = shown.includes(exerciseId) ? shown : [...shown.slice(0, undo.index), exerciseId, ...shown.slice(undo.index)];
+      const entryNow = session.entries.find((entry) => entry.exerciseId === exerciseId);
+      const entry = entryNow ?? (undo.sets.length > 0 ? undo.entry : undefined);
+      const taken = new Set([
+        ...session.sets.filter((set) => set.entryId === entryNow?.id), ...session.plan.rows.filter((row) => row.exerciseId === exerciseId),
+      ].map((item) => item.order));
+      const placed = (item) => {
+        const order = taken.has(item.order) ? Math.max(...taken) + 1 : item.order;
+        taken.add(order);
+        return { ...item, order };
+      };
+      const sets = undo.sets.map((set) => ({ ...placed(set), entryId: entry.id }));
+      let plan = shown.length === 0 && openId === null ? { ...session.plan, name: undo.name, note: undo.note } : session.plan;
+      if (ids !== shown) plan = { ...plan, exercises: ids };
+      for (const row of undo.rows) plan = addRow(plan, placed(row));
+      // The exercise's note is on its entry when it has one, else in the plan: what is written there now wins.
+      const pending = plan.notes?.[exerciseId];
+      if (entry === undefined && pending === undefined && undo.exerciseNote !== undefined) plan = setPlanExerciseNote(plan, exerciseId, undo.exerciseNote);
+      if (entry !== undefined && entryNow === undefined && pending !== undefined) plan = setPlanExerciseNote(plan, exerciseId, "");
+      const timer = undo.timer !== null && session.timer === null && isRunning(undo.timer, nowMs()) ? undo.timer : undefined;
+      const options = commit(session, plan, timer);
+      if (entry === undefined) {
+        await store.setWorkoutMeta(options.meta, { expectRev: options.expectRev });
+        return true;
+      }
+      const restored = entryNow === undefined ? { ...entry, notes: pending ?? entry.notes } : entryNow;
+      const entries = orderEntriesLike(entryNow === undefined ? [...session.entries, restored] : session.entries, ids);
+      await store.saveWorkoutWithDetails(session.workout, entries, [...session.sets, ...sets], options);
       return true;
     });
   }
@@ -933,7 +1047,7 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
       }
       if (session.plan.rows.length > 0 || session.plan.exercises.length > 0) {
         throw new Error(
-          'Sets are already planned on the New tab. Remove them with the "Delete set" (×) buttons, or check one and then use '
+          'Sets are already planned on the New tab. Delete them there, or check one and then use '
           + '"Finish workout" or "Discard workout", before starting from a template.',
         );
       }
@@ -1032,6 +1146,8 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     setExerciseNote,
     moveSet,
     moveExercise,
+    reorderSets,
+    reorderExercises,
     setRest,
     updateRestTimers,
     clearPlan,
@@ -1040,7 +1156,10 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     continueWorkout,
     discardWorkout,
     deleteSet,
+    deleteSetForUndo,
     removeExercise,
+    removeExerciseForUndo,
+    restoreDeleted,
     suggestNextSet,
     addCustomExercise,
     // The user's own exercises (see store.js): remove deletes an unused one and hides a used one.

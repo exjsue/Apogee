@@ -112,6 +112,7 @@ test("pie: a custom size scales the path", () => {
 // ---- colours: contrast of the states, read from the real stylesheet ----
 
 const css = fs.readFileSync(path.join(ROOT, "src", "ui", "app.css"), "utf8");
+const cards = fs.readFileSync(path.join(ROOT, "src", "ui", "exercise-cards.js"), "utf8");
 
 function variables(block) {
   return Object.fromEntries([...block.matchAll(/--([a-z-]+):\s*(#[0-9a-fA-F]{6})/g)].map((match) => [match[1], match[2]]));
@@ -155,11 +156,11 @@ test("styles: a ghost (a field's placeholder) is in the muted colour at full opa
   for (const theme of [light, dark]) assert.ok(contrast(theme.muted, theme.bg) >= 4.5); // fields use the page colour
 });
 
-test("styles: the timer uses tabular numerals, done is greyed with the muted colour and its outline is hidden", () => {
+test("styles: the timer uses tabular numerals, done is greyed with the muted colour and its rest line is gone", () => {
   assert.match(css, /\.rest-line\s*\{[^}]*font-variant-numeric:\s*tabular-nums/);
   assert.match(css, /\.rest-time\s*\{\s*font-variant-numeric:\s*tabular-nums/);
   assert.match(css, /\.set-row\[data-phase="done"\]\s*\{\s*color:\s*var\(--muted\)/);
-  assert.match(css, /\.rest-icon\[data-phase="done"\] \.rest-ring\s*\{\s*display:\s*none/);
+  assert.match(cards, /function restLine\([^)]*[^{]*\{[^}]*\}\) \{\s*if \(row\.phase !== "resting"\) return null;/); // a set that is done has no rest line at all
   assert.ok(!/opacity/.test(/\/\* set rows[\s\S]*$/.exec(css)[0]), "the done state must not rely on opacity");
 });
 

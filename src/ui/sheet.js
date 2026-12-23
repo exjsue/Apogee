@@ -21,9 +21,10 @@ const PULL_CLOSES_PX = 140;
 export function pullToClose(bar, panel, close) {
   const backdrop = () => panel.previousElementSibling;
   let held = null;
+  let dim = 0.8; // the backdrop's own opacity (app.css), read when the bar is taken
   const place = (y) => {
     hold(panel, { transform: `translateY(${y}px)` });
-    hold(backdrop(), { opacity: String(0.8 * Math.min(1, Math.max(0, 1 - y / panel.offsetHeight))) });
+    hold(backdrop(), { opacity: String(dim * Math.min(1, Math.max(0, 1 - y / panel.offsetHeight))) });
   };
   // The sheet goes on from the finger at the finger's pace, the backdrop with it, and only then is the app drawn again:
   // drawing first made it stop for a moment and the backdrop jump.
@@ -32,12 +33,13 @@ export function pullToClose(bar, panel, close) {
     const ms = Math.min(280, Math.max(140, (size - y) / Math.max(speed, 1.5)));
     const going = play(panel, { transform: [`translateY(${y}px)`, `translateY(${size + 20}px)`] }, ms, "cubic-bezier(0.3, 0.6, 0.6, 1)", { fill: "forwards" });
     if (going === null) return close();
-    play(backdrop(), { opacity: [0.8 * Math.max(0, 1 - y / size), 0] }, ms, "linear", { fill: "forwards" });
+    play(backdrop(), { opacity: [dim * Math.max(0, 1 - y / size), 0] }, ms, "linear", { fill: "forwards" });
     going.onfinish = close;
   };
   bar.addEventListener("pointerdown", (event) => {
     if (event.button !== 0 || event.target.closest("button") !== null) return;
     stopMotion(panel);
+    dim = Number(panel.ownerDocument.defaultView.getComputedStyle(backdrop()).opacity);
     held = { id: event.pointerId, from: event.clientY, y: 0, last: event.clientY, at: event.timeStamp, speed: 0 };
     try { bar.setPointerCapture(event.pointerId); } catch { /* a synthetic test pointer cannot be captured */ }
   });

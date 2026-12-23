@@ -61,6 +61,15 @@ async function waitFor(check, what, timeoutMs = 4000) {
   }
 }
 
+// The same for something read from the database.
+async function waitForStored(check, what, timeoutMs = 4000) {
+  const deadline = Date.now() + timeoutMs;
+  while (!(await check())) {
+    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${what}`);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
 const waitForText = (root, text) => waitFor(() => root.textContent.includes(text), `the text "${text}"`);
 
 // Mounts the app against a fresh seeded database and cleans up afterwards. `catalog` is a library service,
@@ -165,13 +174,46 @@ async function useUnit(root, unit) {
   await goToTab(root, "log");
 }
 
+// A number of a set is a button that opens the number pad (at the end of the app, outside its drawing). What it shows is
+// the number, then its unit; a suggested number has the class is-ghost and is not stored.
+const numberCell = (row, name) => row.querySelector(`[data-action="edit-value"][data-field="${name}"]`);
+const shownNumber = (row, name) => numberCell(row, name).querySelector("b").textContent;
+const isSuggested = (row, name) => numberCell(row, name).classList.contains("is-ghost");
+const padKey = (root, key) => click($(root, `.number-pad:not([inert]) [data-key="${key}"]`)); // one that just closed may still be sliding away
+// Types a number with the pad, in place of the one that is there. It stays open and the number unsaved, until Done, another
+// number or a tap elsewhere. "" leaves the number empty.
+function typeNumber(root, row, name, text) {
+  click(numberCell(row, name));
+  if (text === "") padKey(root, "back");
+  for (const key of text) padKey(root, key);
+}
+const closeNumberPad = async (root) => {
+  const close = $(root, '.number-pad:not([inert]) [data-action="pad-close"]');
+  if (close !== null) click(close);
+  await waitFor(() => region(root, "number-pad") === null, "the number pad to close");
+};
+const closeSheet = async (root) => {
+  click(action(root, "close-sheet"));
+  await waitFor(() => $(root, ".sheet--action") === null, "the sheet to close");
+};
+// The three-dot menu of an exercise, and one of its rows.
+async function exerciseMenu(root, id, item = null) {
+  click(await waitFor(() => $(root, `[data-action="exercise-menu"][data-exercise-id="${id}"]`), "the three dots"));
+  await waitFor(() => region(root, "exercise-menu"), "the menu");
+  if (item !== null) click(action(root, item));
+}
+
+// A set by its id: a drawing replaces the element.
+const rowOf = (root, id) => $(root, `li.set-row[data-set-id="${CSS.escape(id)}"]`);
+
 // Types into the last unchecked row and taps its check.
 async function submitSet(root, reps, weight, unit = "kg") {
   await useUnit(root, unit);
   const row = lastPlanned(root);
-  setValue(row.querySelector('[data-field="reps"]'), reps);
-  setValue(row.querySelector('[data-field="weight"]'), weight);
-  click(row.querySelector('[data-action="toggle-set"]'));
+  typeNumber(root, row, "reps", reps);
+  typeNumber(root, row, "weight", weight);
+  const { setId } = row.dataset; // typing the weight saved the reps and drew the row again
+  click(rowOf(root, setId).querySelector('[data-action="toggle-set"]'));
 }
 
 // Logs one set: adds a row if none is waiting, fills it and checks it.
@@ -250,7 +292,7 @@ rule("ui: choosing an exercise adds an unchecked row; checking it logs the set i
     await logOneSet(root, "8", "100", "kg");
     await waitForText(root, "Started");
     const logged = () => $(root, 'li[data-kind="logged"]');
-    ctx.assert.equal(logged().querySelector('[data-cell="reps"]').textContent, "8");
+    ctx.assert.equal(logged().querySelector('[data-cell="reps"]').textContent, "8 reps");
     ctx.assert.equal(logged().querySelector('[data-cell="weight"] .cell-note'), null); // entered in kg, shown in kg
     // stored in kg; with the display switched to lb it shows the converted weight and what was entered
     await chooseUnit(root, "lb");
@@ -258,23 +300,26 @@ rule("ui: choosing an exercise adds an unchecked row; checking it logs the set i
     await waitFor(() => logged().querySelector('[data-cell="weight"] .cell-value').textContent === "220.5 lb", "the weight in lb");
     ctx.assert.equal(logged().querySelector('[data-cell="weight"] .cell-note').textContent, "entered 100 kg");
     ctx.assert.deepEqual(await rawCounts(adapter), { workouts: 1, entries: 1, sets: 1 });
-    // Add set gives a new blank unchecked row whose ghost (placeholder) is the last set, shown in the selected unit
+    // Add set gives a new blank unchecked row whose ghost (the quieter number) is the last set, shown in the selected unit
     click(action(root, "add-set"));
     const next = await waitFor(() => lastPlanned(root), "the new row");
-    ctx.assert.equal(next.querySelector('[data-field="reps"]').placeholder, "8");
-    ctx.assert.equal(next.querySelector('[data-field="weight"]').placeholder, "220.5"); // the 100 kg ghost, shown in the selected lb
-    ctx.assert.equal(next.querySelector(".unit-suffix").textContent, "lb");
+    ctx.assert.deepEqual([shownNumber(next, "reps"), isSuggested(next, "reps")], ["8", true]);
+    ctx.assert.deepEqual([shownNumber(next, "weight"), isSuggested(next, "weight")], ["220.5", true]); // the 100 kg ghost, shown in the selected lb
+    ctx.assert.equal(next.querySelector('[data-cell="weight"] .cell-unit').textContent.trim(), "lb");
   });
 });
 
 rule("ui: a blank weight or blank reps shows an error, keeps the row unchecked and logs nothing", async (ctx) => {
-  await withApp(ctx, async ({ root, adapter }) => {
+  await withApp(ctx, async ({ root, adapter, services, app }) => {
     await pickExercise(root, "bench", BENCH);
-    await submitSet(root, "8", "   ");
+    await submitSet(root, "8", "");
     await waitFor(() => /weight is required/.test(errorText(root)), "the weight error");
     await submitSet(root, "", "100");
     await waitFor(() => /reps is required/.test(errorText(root)), "the reps error");
-    await submitSet(root, "8", "1,500");
+    // the pad has no comma, but a row planned with the old text fields may hold one
+    await services.logger.updatePlannedSet(lastPlanned(root).dataset.setId, { reps: "8", weight: "1,500", unit: "kg" });
+    await app.render();
+    click(lastPlanned(root).querySelector('[data-action="toggle-set"]'));
     await waitFor(() => /weight must be a number/.test(errorText(root)), "the weight format error");
     ctx.assert.deepEqual(await rawCounts(adapter), { workouts: 0, entries: 0, sets: 0 });
     ctx.assert.equal(plannedRows(root).length, 1);
@@ -285,13 +330,19 @@ rule("ui: a blank weight or blank reps shows an error, keeps the row unchecked a
 });
 
 rule("ui: negative and too-large numbers say what is wrong", async (ctx) => {
-  await withApp(ctx, async ({ root, adapter }) => {
+  await withApp(ctx, async ({ root, adapter, services, app }) => {
     await pickExercise(root, "bench", BENCH);
-    await submitSet(root, "8", "-3");
+    // the pad cannot type a minus sign, but a row planned with the old text fields may hold one
+    const checkOld = async (values) => {
+      await services.logger.updatePlannedSet(lastPlanned(root).dataset.setId, { ...values, unit: "kg" });
+      await app.render();
+      click(lastPlanned(root).querySelector('[data-action="toggle-set"]'));
+    };
+    await checkOld({ reps: "8", weight: "-3" });
     await waitFor(() => errorText(root) === "weight can't be negative", "the negative weight message");
-    await submitSet(root, "-3", "100");
+    await checkOld({ reps: "-3", weight: "100" });
     await waitFor(() => errorText(root) === "reps can't be negative", "the negative reps message");
-    await submitSet(root, "920319039", "100");
+    await submitSet(root, "920319039", "100"); // the pad stops at four digits, which is still too many
     await waitFor(() => errorText(root) === "reps is above the maximum of 1000", "the reps maximum message");
     await submitSet(root, "8", "2500.5", "kg");
     await waitFor(() => errorText(root) === "weight is above the maximum of 2500 kg", "the kg maximum message");
@@ -327,7 +378,7 @@ rule("ui: changing the unit in Settings while a workout is open updates the weig
     await logOneSet(root, "5", "100", "kg");
     click(await waitFor(() => action(root, "add-set"), "the Add set button")); // an unchecked row stays open, entered in kg
     const open = await waitFor(() => lastPlanned(root), "the unchecked row");
-    ctx.assert.equal(open.querySelector(".unit-suffix").textContent, "kg");
+    ctx.assert.equal(open.querySelector('[data-cell="weight"] .cell-unit').textContent.trim(), "kg");
     const weightCell = () => root.querySelector('li[data-kind="logged"] [data-cell="weight"]');
     ctx.assert.equal(weightCell().querySelector(".cell-value").textContent, "100 kg");
     const before = await rawCounts(adapter);
@@ -338,8 +389,8 @@ rule("ui: changing the unit in Settings while a workout is open updates the weig
     await waitFor(() => weightCell().querySelector(".cell-value").textContent === "220.5 lb", "the logged weight in lb");
     ctx.assert.equal(weightCell().querySelector(".cell-note").textContent, "entered 100 kg");
     ctx.assert.equal(plannedRows(root).length, 1);
-    ctx.assert.equal(plannedRows(root)[0].querySelector('[data-field="weight"]').placeholder, "220.5"); // the 100 kg ghost, shown in the selected lb
-    ctx.assert.equal(plannedRows(root)[0].querySelector(".unit-suffix").textContent, "lb");
+    ctx.assert.deepEqual([shownNumber(plannedRows(root)[0], "weight"), isSuggested(plannedRows(root)[0], "weight")], ["220.5", true]); // the 100 kg ghost, shown in the selected lb
+    ctx.assert.equal(plannedRows(root)[0].querySelector('[data-cell="weight"] .cell-unit').textContent.trim(), "lb");
     ctx.assert.deepEqual(await rawCounts(adapter), before);
     const sets = await adapter.transaction(["sets"], "readonly", (tx) => tx.getAll("sets"));
     ctx.assert.deepEqual(sets.map((s) => [s.weightValue, s.weightUnit]), [[100, "kg"]]);
@@ -715,10 +766,10 @@ rule("ui: templates on the New tab: list with exercise counts, Start (refused wh
     await waitFor(() => document.activeElement === startButton(root, "t-b"), "focus on Start");
 
     // a running workout: refused too
-    const first = plannedRows(root)[0];
-    setValue(first.querySelector('[data-field="reps"]'), "5");
-    setValue(first.querySelector('[data-field="weight"]'), "100");
-    click(first.querySelector('[data-action="toggle-set"]'));
+    const first = plannedRows(root)[0].dataset.setId;
+    typeNumber(root, rowOf(root, first), "reps", "5");
+    typeNumber(root, rowOf(root, first), "weight", "100");
+    click(rowOf(root, first).querySelector('[data-action="toggle-set"]'));
     await waitFor(() => loggedRows(root).length === 1, "a logged set");
     await waitFor(() => region(root, "templates") === null, "the templates to go while a workout runs");
     ctx.assert.equal(startButton(root, "t-b"), null, "no Start during a workout (the logger refuses too: tests/template-rules.js)");
@@ -795,22 +846,24 @@ rule("ui: adding a custom exercise needs a primary muscle, then selects the new 
   });
 });
 
-rule("ui: deleting a set and discarding the workout both ask first", async (ctx) => {
+rule("ui: deleting a set offers Undo, which brings it back; discarding the workout asks first", async (ctx) => {
   await withApp(ctx, async ({ root, adapter }) => {
     await pickExercise(root, "bench", BENCH);
     await logOneSet(root, "8", "100", "kg");
     await logOneSet(root, "6", "100", "kg");
     ctx.assert.deepEqual(await rawCounts(adapter), { workouts: 1, entries: 1, sets: 2 });
 
+    const saved = async () => { const { workouts, entries, sets } = await storedWorkout(adapter); return { workouts, entries, sets }; };
+    const stored = await saved();
     click(await waitFor(() => action(root, "delete-set"), "a Delete button"));
-    await waitForText(root, "Delete this set?");
-    click(action(root, "keep-set"));
-    await waitFor(() => !root.textContent.includes("Delete this set?"), "the confirmation to close");
-    ctx.assert.deepEqual(await rawCounts(adapter), { workouts: 1, entries: 1, sets: 2 });
+    const toast = await waitFor(() => region(root, "toast"), "the message with Undo");
+    ctx.assert.ok(toast.textContent.includes("Set 1 deleted"), toast.textContent);
+    ctx.assert.deepEqual(await rawCounts(adapter), { workouts: 1, entries: 1, sets: 1 });
+    click(action(root, "undo"));
+    await waitFor(() => root.querySelectorAll("li[data-set-id]").length === 2, "both sets again");
+    ctx.assert.deepEqual(await saved(), stored, "stored exactly as before");
 
     click(action(root, "delete-set"));
-    await waitForText(root, "Delete this set?");
-    click(action(root, "confirm-delete-set"));
     await waitFor(() => root.querySelectorAll("li[data-set-id]").length === 1, "one set left");
     ctx.assert.deepEqual(await rawCounts(adapter), { workouts: 1, entries: 1, sets: 1 });
 
@@ -912,39 +965,58 @@ rule("ui: export warns that the file is unencrypted, downloads, and shows copyab
   });
 });
 
-rule("ui: a set goes template, resting, done; tapping its time edits only that rest; unchecking resets it", async (ctx) => {
-  await withApp(ctx, async ({ root }) => {
+rule("ui: a set goes template, resting, done; tapping its running time changes only that rest; unchecking resets it", async (ctx) => {
+  await withApp(ctx, async ({ root, services, store }) => {
     await pickExercise(root, "bench", BENCH);
     const row = () => root.querySelector("li.set-row");
-    const time = () => row().querySelector(".rest-time").textContent;
-    // template: the planned rest (3:00) and a full icon
-    ctx.assert.deepEqual([row().dataset.phase, time(), row().querySelector(".rest-icon").dataset.phase], ["template", "3:00", "template"]);
-    ctx.assert.ok(row().querySelector(".rest-pie").getAttribute("d").length > 0);
-
-    // tapping the time edits this set's rest; a bad value says what is expected
-    click(row().querySelector('[data-action="edit-rest"]'));
-    setValue(await waitFor(() => field(root, "rest"), "the rest editor"), "abc");
-    click(action(root, "save-rest"));
-    await waitFor(() => /Enter the rest time, e.g. 300 for 3:00/.test(region(root, "rest-error").textContent) && !region(root, "rest-error").hidden, "the format message");
-    ctx.assert.equal(field(root, "rest").value, "abc"); // what was typed stays
-    setValue(field(root, "rest"), "2"); // digits only: 2 is 0:02
-    click(action(root, "save-rest"));
-    await waitFor(() => row().querySelector("button.rest-time") && time() === "0:02", "the new rest");
+    const line = () => row().querySelector(".rest-line");
+    const planned = async () => (await services.logger.getSession()).blocks[0].rows[0].restSeconds;
+    // template: no rest line, only the exercise's rest (3:00) in its menu
+    ctx.assert.deepEqual([row().dataset.phase, line()], ["template", null]);
+    await exerciseMenu(root, BENCH);
+    ctx.assert.equal(action(root, "update-rest-timers").querySelector(".sheet-value").textContent, "3:00");
+    await closeSheet(root);
+    await services.logger.setRest(row().dataset.setId, 18);
+    ctx.assert.equal(await planned(), 18);
 
     await submitSet(root, "8", "100", "kg");
     await waitFor(() => row().dataset.phase === "resting", "the timer to start");
     ctx.assert.equal(row().querySelector('[data-action="toggle-set"]').getAttribute("aria-pressed"), "true");
-    ctx.assert.equal(row().querySelector(".rest-icon").dataset.phase, "resting");
+    ctx.assert.ok(/^Rest 0:1[78]$/.test(line().querySelector(".rest-time").textContent), line().textContent);
+    ctx.assert.ok(line().querySelector(".rest-bar").value > 0.8, "the bar is nearly full");
 
-    // done: the row is greyed, the time reads 0:00, and the pie is gone
+    // tapping the time changes this set's rest, and nothing else's
+    click(line());
+    const dial = await waitFor(() => region(root, "rest-dial"), "the running rest");
+    ctx.assert.ok(/^0:1[678]$/.test(dial.textContent), dial.textContent);
+    click(action(root, "rest-less"));
+    await waitFor(() => /^0:0[0-3]$/.test(dial.textContent), "15 seconds less");
+    const [workout] = await store.listWorkouts();
+    ctx.assert.equal((await store.getWorkoutWithDetails(workout.id)).entries[0].sets[0].restSeconds, 3);
+    ctx.assert.equal((await store.getExercise(BENCH)).defaultRestSeconds ?? 180, 180, "the exercise keeps its own rest");
+
+    // done: the row is greyed, its rest line is gone, and so is the sheet about it
     await waitFor(() => row().dataset.phase === "done", "the timer to run out", 6000);
-    ctx.assert.deepEqual([time(), row().querySelector(".rest-icon").dataset.phase, row().querySelector(".rest-pie").getAttribute("d")], ["0:00", "done", ""]);
+    await waitFor(() => line() === null && region(root, "running-rest") === null, "the line and the sheet to go");
     ctx.assert.equal(row().querySelector('[data-action="edit-rest"]'), null); // a done set keeps its rest
 
     // unchecking returns it to the template state with its own rest
     click(row().querySelector('[data-action="toggle-set"]'));
     await waitFor(() => row().dataset.phase === "template", "the template state");
-    ctx.assert.equal(time(), "0:02");
+    ctx.assert.equal(await planned(), 3);
+  });
+});
+
+rule("ui: Skip rest ends the running rest at once, and the set keeps the rest that was taken", async (ctx) => {
+  await withApp(ctx, async ({ root, store }) => {
+    await pickExercise(root, "bench", BENCH);
+    await logOneSet(root, "8", "100", "kg");
+    click(await waitFor(() => action(root, "edit-rest"), "the running rest"));
+    click(await waitFor(() => action(root, "rest-skip"), "Skip rest"));
+    await waitFor(() => loggedRows(root)[0].dataset.phase === "done" && region(root, "running-rest") === null, "the rest to be over");
+    const [workout] = await store.listWorkouts();
+    const { restSeconds } = (await store.getWorkoutWithDetails(workout.id)).entries[0].sets[0];
+    ctx.assert.ok(restSeconds >= 0 && restSeconds < 10, String(restSeconds));
   });
 });
 
@@ -954,53 +1026,75 @@ rule("ui: the running timer counts down, and checking another set puts the earli
     await logOneSet(root, "8", "100", "kg");
     const first = () => loggedRows(root)[0];
     await waitFor(() => first().dataset.phase === "resting", "the first timer");
-    await waitFor(() => first().querySelector(".rest-time").textContent === "2:59", "the countdown to tick", 4000);
+    await waitFor(() => first().querySelector(".rest-time").textContent === "Rest 2:59", "the countdown to tick", 4000);
     await logOneSet(root, "8", "100", "kg");
     await waitFor(() => first().dataset.phase === "done", "the first set to be done");
     ctx.assert.equal(loggedRows(root)[1].dataset.phase, "resting");
     click(loggedRows(root)[1].querySelector('[data-action="toggle-set"]')); // uncheck the new one
     await waitFor(() => plannedRows(root).length === 1, "the row to be planned again");
     ctx.assert.equal(first().dataset.phase, "done"); // not revived
-    ctx.assert.equal(first().querySelector(".rest-time").textContent, "0:00");
+    ctx.assert.equal(first().querySelector(".rest-time"), null);
   });
 });
 
-rule("ui: a timer running out while you type changes only its own rest line, never the field you are typing in", async (ctx) => {
-  await withApp(ctx, async ({ root }) => {
+rule("ui: a timer running out while you type changes only its own rest line, never the number or the note you are typing", async (ctx) => {
+  await withApp(ctx, async ({ root, services }) => {
     await pickExercise(root, "bench", BENCH);
-    click(root.querySelector("li.set-row").querySelector('[data-action="edit-rest"]'));
-    setValue(await waitFor(() => field(root, "rest"), "the rest editor"), "2"); // 0:02
-    click(action(root, "save-rest"));
-    await waitFor(() => root.querySelector("li.set-row button.rest-time")?.textContent === "0:02", "the new rest");
+    await services.logger.setRest(lastPlanned(root).dataset.setId, 3);
     await logOneSet(root, "8", "100", "kg");
     const first = () => loggedRows(root)[0];
     await waitFor(() => first().dataset.phase === "resting", "the timer to start");
     click(await waitFor(() => action(root, "add-set"), "the Add set button"));
-    const reps = (await waitFor(() => lastPlanned(root), "the new row")).querySelector('[data-field="reps"]');
-    reps.focus();
-    setValue(reps, "12");
-    reps.setSelectionRange(1, 1); // the cursor sits between the digits
+    const row = await waitFor(() => lastPlanned(root), "the new row");
+    typeNumber(root, row, "reps", "12");
     await waitFor(() => first().dataset.phase === "done", "the timer to run out", 6000);
-    ctx.assert.equal(first().querySelector(".rest-time").textContent, "0:00");
-    ctx.assert.equal(lastPlanned(root).querySelector('[data-field="reps"]'), reps); // the same element, not a copy
-    ctx.assert.deepEqual([reps.value, document.activeElement === reps, reps.selectionStart], ["12", true, 1]);
+    await waitFor(() => first().querySelector(".rest-line") === null, "its line to go");
+    ctx.assert.equal(lastPlanned(root), row); // the same element, not a copy
+    ctx.assert.deepEqual([shownNumber(row, "reps"), numberCell(row, "reps").classList.contains("is-typed"), region(root, "number-pad") !== null], ["12", true, true]);
+    padKey(root, "0"); // and typing goes on where it was
+    ctx.assert.equal(shownNumber(row, "reps"), "120");
+    await closeNumberPad(root);
+
+    // the same for a note, which has a cursor
+    await services.logger.setRest(row.dataset.setId, 3);
+    await waitFor(() => lastPlanned(root) !== row && shownNumber(lastPlanned(root), "reps") === "120", "the typed number saved");
+    click(lastPlanned(root).querySelector('[data-action="toggle-set"]'));
+    await waitFor(() => loggedRows(root)[1]?.dataset.phase === "resting", "the second timer");
+    await exerciseMenu(root, BENCH, "write-note");
+    const note = document.activeElement;
+    ctx.assert.equal(note.dataset.field, "exercise-note");
+    setValue(note, "slow");
+    note.setSelectionRange(1, 1); // the cursor sits between the letters
+    await waitFor(() => loggedRows(root)[1].dataset.phase === "done", "the timer to run out", 6000);
+    ctx.assert.deepEqual([note.isConnected, note.value, document.activeElement === note, note.selectionStart], [true, "slow", true, 1]);
   });
 });
 
-rule("ui: a redraw nobody asked for waits while text is unsaved, then draws and keeps the text", async (ctx) => {
+rule("ui: a redraw nobody asked for waits while text is unsaved, then draws and keeps the text; a number in the pad is kept through any redraw", async (ctx) => {
   await withApp(ctx, async ({ root, app }) => {
     await pickExercise(root, "bench", BENCH);
-    const reps = lastPlanned(root).querySelector('[data-field="reps"]');
-    setValue(reps, "12"); // typed, not yet saved (the field is not focused)
+    await exerciseMenu(root, BENCH, "write-note");
+    const note = document.activeElement;
+    setValue(note, "slow"); // typed, not yet saved
+    note.dispatchEvent(new Event("input", { bubbles: true }));
     await app.renderInBackground();
     await new Promise((resolve) => setTimeout(resolve, 400));
-    ctx.assert.equal(lastPlanned(root).querySelector('[data-field="reps"]'), reps); // not replaced
-    reps.dispatchEvent(new Event("change", { bubbles: true })); // leaving the field saves it
-    const drawn = await waitFor(() => {
-      const now = lastPlanned(root).querySelector('[data-field="reps"]');
-      return now !== reps ? now : null;
-    }, "the waiting redraw");
-    ctx.assert.equal(drawn.value, "12"); // saved, so the redraw shows it
+    ctx.assert.equal(field(root, "exercise-note"), note); // not replaced
+    note.blur(); // leaving the field saves it
+    note.dispatchEvent(new Event("change", { bubbles: true }));
+    const drawn = await waitFor(() => (field(root, "exercise-note") !== note ? field(root, "exercise-note") : null), "the waiting redraw");
+    ctx.assert.equal(drawn.value, "slow"); // saved, so the redraw shows it
+
+    // the pad is outside the drawing: a redraw goes ahead, and the number typed so far is in the new row
+    const row = lastPlanned(root);
+    typeNumber(root, row, "reps", "12");
+    await app.render();
+    ctx.assert.ok(lastPlanned(root) !== row, "drawn again");
+    ctx.assert.equal(shownNumber(lastPlanned(root), "reps"), "12");
+    padKey(root, "0");
+    await closeNumberPad(root);
+    await app.render();
+    ctx.assert.deepEqual([shownNumber(lastPlanned(root), "reps"), isSuggested(lastPlanned(root), "reps")], ["120", false], "saved by Done");
   });
 });
 
@@ -1029,6 +1123,7 @@ rule("ui: Add set shows no timer; finishing with unchecked sets asks first, then
 // ---- Finish with nothing planned: a summary question first ----
 
 const finishQuestion = (root) => region(root, "confirm-finish-logged");
+const asked = (question) => `${question.querySelector("h3").textContent} ${question.querySelector("p").textContent}`;
 const finishButton = (root) => waitFor(() => action(root, "finish") && !action(root, "finish").disabled && action(root, "finish"), "the Finish button");
 const openFinishQuestion = async (root) => {
   click(await finishButton(root));
@@ -1052,14 +1147,94 @@ const benchOneSet = async (root) => {
   await logOneSet(root, "8", "100", "kg");
 };
 
+rule("ui: a set is swiped away: a short swipe shows Delete, a tap elsewhere only closes it, a scroll or a taken-away finger does nothing, a long swipe deletes, and Undo brings it back", async (ctx) => {
+  await withApp(ctx, async ({ root, adapter, app, frame }) => {
+    await benchOneSet(root);
+    await logOneSet(root, "6", "100", "kg");
+    await closeNumberPad(root);
+    const sets = async () => (await storedWorkout(adapter)).sets;
+    const stored = await sets();
+    const [first, second] = loggedRows(root).map((row) => row.dataset.setId);
+    const left = () => rowOf(root, first).querySelector(".set-main").getBoundingClientRect().left - rowOf(root, first).getBoundingClientRect().left;
+    // A finger on the reps, moved in steps of a share of the row's width (or down, in px).
+    const swipe = async (steps, { down = 0, end = "pointerup" } = {}) => {
+      const target = numberCell(rowOf(root, first), "reps");
+      const { left: x, top: y, width, height } = target.getBoundingClientRect();
+      const touch = (type, share) => target.dispatchEvent(new frame.contentWindow.PointerEvent(type, { pointerId: 3, isPrimary: true, clientX: x + width / 2 + share * 390, clientY: y + height / 2 + (share === 0 ? 0 : down), bubbles: true, cancelable: true }));
+      touch("pointerdown", 0);
+      for (const share of steps) {
+        await nap(30);
+        touch("pointermove", share);
+      }
+      await nap(60); // held still: how far it is counts, not how fast it was
+      touch("pointermove", steps.at(-1));
+      touch(end, steps.at(-1));
+      click(target); // what a browser sends after the finger
+      await nap(100);
+    };
+    const shut = () => waitFor(() => Math.abs(left()) < 0.5 && !rowOf(root, first).classList.contains("is-open"), "the row closed");
+    await waitFor(() => $(root, ".view").getAnimations({ subtree: true }).length === 0, "at rest");
+
+    await swipe([-0.01, -0.02], { down: 80 }); // a scroll that starts on a set
+    ctx.assert.equal(left(), 0);
+    await closeNumberPad(root); // the click above is a plain tap there
+    await swipe([-0.1, -0.7], { end: "pointercancel" });
+    await shut();
+    await swipe([-0.1, -0.3]);
+    await waitFor(() => Math.abs(left() + 88) < 0.5, "Delete showing");
+    ctx.assert.equal(region(root, "number-pad"), null, "the swipe did not tap the number");
+    const row = rowOf(root, first);
+    await app.renderInBackground();
+    await nap(300);
+    ctx.assert.equal(rowOf(root, first), row, "a drawing nobody asked for waits");
+    const check = rowOf(root, second).querySelector('[data-action="toggle-set"]');
+    check.dispatchEvent(new frame.contentWindow.PointerEvent("pointerdown", { pointerId: 4, isPrimary: true, bubbles: true, cancelable: true }));
+    click(check);
+    await shut();
+    await nap(100);
+    ctx.assert.deepEqual(await sets(), stored, "the tap only closed it, and nothing was deleted so far");
+
+    await swipe([-0.1, -0.4, -0.75]);
+    await waitFor(() => rowOf(root, first) === null, "the set deleted");
+    ctx.assert.deepEqual((await sets()).map((set) => set.id), [second]);
+    click(await waitFor(() => action(root, "undo"), "Undo"));
+    await waitFor(() => rowOf(root, first) !== null, "the set again");
+    const byId = (list) => [...list].sort((one, other) => (one.id < other.id ? -1 : 1));
+    ctx.assert.deepEqual(byId(await sets()), byId(stored));
+  }, { width: 390, height: 800 });
+});
+
+rule("ui: a number and a note that are still being typed are stored when a set is checked without Done", async (ctx) => {
+  await withApp(ctx, async ({ root, adapter, app }) => {
+    await benchOneSet(root);
+    click(action(root, "add-set"));
+    await waitFor(() => lastPlanned(root), "the new row");
+    await exerciseMenu(root, BENCH, "write-note");
+    const note = document.activeElement;
+    ctx.assert.equal(note, field(root, "exercise-note"), "the keyboard is asked for in the tap itself");
+    setValue(note, "elbows in");
+    note.dispatchEvent(new Event("change", { bubbles: true })); // what a browser sends when the next tap takes the focus
+    note.blur();
+    const id = lastPlanned(root).dataset.setId;
+    typeNumber(root, rowOf(root, id), "reps", "7");
+    click(rowOf(root, id).querySelector('[data-action="toggle-set"]')); // the pad is still open
+    await waitFor(() => loggedRows(root).length === 2, "the second set");
+    await app.render();
+    const { sets, entries } = await storedWorkout(adapter);
+    ctx.assert.deepEqual(sets.map((set) => [set.reps, set.weightValue]).sort(), [[7, 100], [8, 100]]);
+    ctx.assert.equal(entries[0].notes, "elbows in");
+    ctx.assert.equal(field(root, "exercise-note").value, "elbows in");
+  });
+});
+
 rule("finish question: with nothing planned, Finish asks first: \"Finish workout? 1 exercise, 1 set\", an alertdialog, and nothing is stored before confirming", async (ctx) => {
   await withApp(ctx, async ({ root, adapter }) => {
     await benchOneSet(root);
     const before = await storedWorkout(adapter);
     const question = await openFinishQuestion(root);
-    ctx.assert.equal(question.getAttribute("role"), "alertdialog");
-    ctx.assert.equal(question.querySelector("p").textContent, "Finish workout? 1 exercise, 1 set");
-    ctx.assert.deepEqual([...question.querySelectorAll("button")].map((b) => [b.dataset.action, b.textContent]), [["confirm-finish-logged", "Finish workout"], ["keep-logging", "Keep logging"]]);
+    ctx.assert.ok(question.querySelector('[role="alertdialog"][aria-modal="true"]') !== null);
+    ctx.assert.equal(asked(question), "Finish workout? 1 exercise, 1 set");
+    ctx.assert.deepEqual([...question.querySelectorAll(".sheet-body button")].map((b) => [b.dataset.action, b.textContent]), [["confirm-finish-logged", "Finish workout"], ["keep-logging", "Keep logging"]]);
     ctx.assert.equal(region(root, "confirm-finish"), null, "not the unchecked-sets question");
     await nap(200);
     ctx.assert.deepEqual(await storedWorkout(adapter), before, "nothing stored while the question is open");
@@ -1074,7 +1249,7 @@ rule("finish question: two exercises with three working sets read \"2 exercises,
     await pickWhenReady(root, "squat", SQUAT_BLOCK);
     await logOneSet(root, "5", "120", "kg");
     const question = await openFinishQuestion(root);
-    ctx.assert.equal(question.querySelector("p").textContent, "Finish workout? 2 exercises, 3 sets");
+    ctx.assert.equal(asked(question), "Finish workout? 2 exercises, 3 sets");
   });
 });
 
@@ -1085,7 +1260,7 @@ rule("finish question: a warm-up is not counted as a set (the History row's coun
     click(numberButtons(root)[0]);
     await waitFor(() => numberButtons(root)[0].textContent === "W", "the first set marked as a warm-up");
     const question = await openFinishQuestion(root);
-    ctx.assert.equal(question.querySelector("p").textContent, "Finish workout? 1 exercise, 1 set");
+    ctx.assert.equal(asked(question), "Finish workout? 1 exercise, 1 set");
   });
 });
 
@@ -1153,7 +1328,6 @@ rule("finish question: the unchecked-sets question is dropped once nothing is un
     click(await finishButton(root));
     await waitFor(() => region(root, "confirm-finish"), "the unchecked-sets question");
     click(lastPlanned(root).querySelector('[data-action="delete-set"]'));
-    click(await waitFor(() => action(root, "confirm-delete-set"), "the delete question"));
     await waitFor(() => plannedRows(root).length === 0 && action(root, "finish"), "the planned row deleted");
     click(action(root, "add-set"));
     await waitFor(() => lastPlanned(root), "a new planned row");
@@ -1169,7 +1343,6 @@ rule("finish question: once something is planned it is dropped, and it does not 
     click(action(root, "add-set")); // the exercise's own Add set, still drawn above the question
     await waitFor(() => lastPlanned(root) && finishQuestion(root) === null, "a planned row, and the question gone");
     click(lastPlanned(root).querySelector('[data-action="delete-set"]'));
-    click(await waitFor(() => action(root, "confirm-delete-set"), "the delete question"));
     await waitFor(() => plannedRows(root).length === 0 && action(root, "finish"), "the planned row deleted");
     await nap(300);
     ctx.assert.equal(finishQuestion(root), null, "the summary question did not come back by itself");
@@ -1252,8 +1425,7 @@ rule("finish question: deleting the logged set drops it and disables Finish, and
   await withApp(ctx, async ({ root }) => {
     await benchOneSet(root);
     await openFinishQuestion(root);
-    click(loggedRows(root)[0].querySelector('[data-action="delete-set"]')); // the set's own delete, still drawn above the question
-    click(await waitFor(() => action(root, "confirm-delete-set"), "the delete question"));
+    click(loggedRows(root)[0].querySelector('[data-action="delete-set"]')); // the set's own delete, still drawn behind the question
     await waitFor(() => loggedRows(root).length === 0 && finishQuestion(root) === null, "the set deleted and the question gone");
     if (action(root, "finish")) ctx.assert.equal(action(root, "finish").disabled, true, "Finish is disabled with no logged set");
     if (!action(root, "add-set") && !lastPlanned(root)) await pickWhenReady(root, "bench", BENCH);
@@ -1320,22 +1492,24 @@ rule("ui: Add set then tap the check with nothing typed logs the prefilled value
   });
 });
 
-rule("ui: a ghost is a placeholder in the selected unit, never a value; an untouched check stores the original number and unit, a typed weight the selected unit", async (ctx) => {
-  await withApp(ctx, async ({ root, store }) => {
+rule("ui: a ghost is a suggestion in the selected unit, never a value; an untouched check stores the original number and unit, a typed weight the selected unit", async (ctx) => {
+  await withApp(ctx, async ({ root, store, services }) => {
     await pickExercise(root, "bench", BENCH);
     await logOneSet(root, "8", "100", "kg");
     await useUnit(root, "lb");
     click(await waitFor(() => action(root, "add-set"), "the Add set button"));
     const row = await waitFor(() => lastPlanned(root), "the new row");
-    const weight = row.querySelector('[data-field="weight"]');
-    const reps = row.querySelector('[data-field="reps"]');
-    ctx.assert.deepEqual(
-      [weight.value, weight.placeholder, weight.dataset.saved, reps.value, reps.placeholder, reps.dataset.saved],
-      ["", "220.5", "", "", "8", ""],
-    );
-    ctx.assert.ok(weight.getAttribute("aria-label").endsWith(", suggested 220.5 lb, not logged yet"), weight.getAttribute("aria-label"));
-    ctx.assert.ok(reps.getAttribute("aria-label").endsWith(", suggested 8 reps, not logged yet"), reps.getAttribute("aria-label"));
-    ctx.assert.equal(row.querySelector(".unit-suffix").textContent, "lb");
+    const [weight, reps] = ["weight", "reps"].map((name) => numberCell(row, name));
+    ctx.assert.deepEqual(["weight", "reps"].map((name) => [shownNumber(row, name), isSuggested(row, name)]), [["220.5", true], ["8", true]]);
+    const [planned] = (await services.logger.getSession()).blocks[0].rows.filter((one) => one.kind !== "logged");
+    ctx.assert.deepEqual([planned.weight, planned.reps], ["", ""], "nothing is typed for the person");
+    ctx.assert.ok(weight.getAttribute("aria-label").startsWith("Weight 220.5 lb, suggested, not logged yet"), weight.getAttribute("aria-label"));
+    ctx.assert.ok(reps.getAttribute("aria-label").startsWith("Reps 8 reps, suggested, not logged yet"), reps.getAttribute("aria-label"));
+    ctx.assert.equal(weight.querySelector(".cell-unit").textContent.trim(), "lb");
+    // opening the pad and leaving it with nothing typed is not typing either
+    click(weight);
+    await closeNumberPad(root);
+    ctx.assert.deepEqual([shownNumber(row, "weight"), isSuggested(row, "weight")], ["220.5", true]);
     click(row.querySelector('[data-action="toggle-set"]')); // nothing typed
     await waitFor(() => loggedRows(root).length === 2, "the second set to be logged");
     ctx.assert.equal(errorText(root), "");
@@ -1345,8 +1519,8 @@ rule("ui: a ghost is a placeholder in the selected unit, never a value; an untou
     // a weight typed over the ghost is stored in the selected unit
     click(action(root, "add-set"));
     const third = await waitFor(() => lastPlanned(root), "the third row");
-    setValue(third.querySelector('[data-field="weight"]'), "225");
-    click(third.querySelector('[data-action="toggle-set"]'));
+    typeNumber(root, third, "weight", "225");
+    click(third.querySelector('[data-action="toggle-set"]')); // with the pad still open
     await waitFor(() => loggedRows(root).length === 3, "the third set to be logged");
     const [workout] = await store.listWorkouts();
     const { entries } = await store.getWorkoutWithDetails(workout.id);
@@ -1363,82 +1537,110 @@ rule("ui: a check whose ghost changed in another tab is refused, nothing is logg
     await otherTab.updatePlannedSet(aboveId, { reps: "8", weight: "100", unit: "kg" });
     click(action(root, "add-set")); // the redraw shows the row above as typed and the new row's ghost
     const row = await waitFor(() => (plannedRows(root).length === 2 ? lastPlanned(root) : null), "the second row");
-    ctx.assert.equal(row.querySelector('[data-field="weight"]').placeholder, "100");
+    ctx.assert.deepEqual([shownNumber(row, "weight"), isSuggested(row, "weight")], ["100", true]);
     await otherTab.updatePlannedSet(aboveId, { weight: "110" }); // no redraw here
     click(row.querySelector('[data-action="toggle-set"]'));
     await waitFor(() => errorText(root) === "The suggestion changed. Check again.", "the refusal");
     ctx.assert.deepEqual(await rawCounts(adapter), { workouts: 0, entries: 0, sets: 0 });
-    await waitFor(() => lastPlanned(root).querySelector('[data-field="weight"]').placeholder === "110", "the new ghost");
+    await waitFor(() => shownNumber(lastPlanned(root), "weight") === "110" && isSuggested(lastPlanned(root), "weight"), "the new ghost");
   });
 });
 
-rule("ui: a checked set's edit form changes it in place; its rest keeps running, unsaved text is protected, and blank reps are refused", async (ctx) => {
+rule("ui: a checked set's numbers are changed in place; its rest keeps running, what is typed is saved when the app goes away, and blank or zero reps are refused", async (ctx) => {
   await withApp(ctx, async ({ root, store }) => {
     await pickExercise(root, "bench", BENCH);
     await logOneSet(root, "8", "100", "kg");
     const [workout] = await store.listWorkouts();
     const before = (await store.getWorkoutWithDetails(workout.id)).entries[0].sets[0];
     const timer = await store.getRunningTimer();
-    click(loggedRows(root)[0].querySelector('[data-cell="reps"] [data-action="edit-set"]'));
-    const form = await waitFor(() => region(root, "set-editor"), "the edit form");
-    const weight = form.querySelector('[data-field="edit-weight"]');
-    const reps = form.querySelector('[data-field="edit-reps"]');
-    ctx.assert.deepEqual([weight.value, reps.value, form.querySelector(".unit-suffix").textContent], ["100", "8", "kg"]);
-    setValue(reps, "");
-    ctx.assert.equal(reps.dataset.saved, "8"); // what is typed differs from what is saved: a reload would ask first
-    click(form.querySelector('[data-action="save-set-edit"]'));
-    await waitFor(() => /reps is required/.test(region(root, "edit-set-error").textContent), "the reps error");
-    ctx.assert.deepEqual(await store.getSet(before.id), before);
-    setValue(reps, "10");
-    setValue(weight, "102.5");
-    click(form.querySelector('[data-action="save-set-edit"]'));
-    await waitFor(() => !region(root, "set-editor") && loggedRows(root)[0].querySelector('[data-cell="reps"]').textContent === "10", "the edited reps");
+    const row = () => loggedRows(root)[0];
+    ctx.assert.deepEqual([shownNumber(row(), "weight"), row().querySelector('[data-cell="weight"] .cell-unit').textContent.trim(), shownNumber(row(), "reps")], ["100", "kg", "8"]);
+    // a checked set always has reps: with none, or 0, its stored number comes back
+    for (const refused of ["", "0"]) {
+      typeNumber(root, row(), "reps", refused);
+      await closeNumberPad(root);
+      await waitFor(() => shownNumber(row(), "reps") === "8", "the stored reps again");
+      ctx.assert.deepEqual(await store.getSet(before.id), before);
+    }
+    typeNumber(root, row(), "weight", "102.5");
+    ctx.assert.deepEqual(await store.getSet(before.id), before, "nothing is stored while it is typed");
+    padKey(root, "go"); // Next: the weight is saved, and the reps are typed
+    await waitFor(() => numberCell(row(), "reps").classList.contains("is-typed"), "the reps to be typed next");
+    for (const key of "10") padKey(root, key);
+    // the app is left without Done: what was typed is stored all the same
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+    try { document.dispatchEvent(new Event("visibilitychange")); } finally { delete document.visibilityState; }
+    await waitForStored(async () => (await store.getSet(before.id)).reps === 10, "the edited reps");
     ctx.assert.deepEqual(await store.getSet(before.id), { ...before, reps: 10, weightValue: 102.5 });
     ctx.assert.deepEqual(await store.getRunningTimer(), timer);
-    const row = loggedRows(root)[0];
-    ctx.assert.deepEqual([row.dataset.kind, row.dataset.phase], ["logged", "resting"]);
-    ctx.assert.ok(row.querySelector("[data-timer-for] button.rest-time"), "the rest time is still counting");
+    await closeNumberPad(root);
+    ctx.assert.deepEqual([shownNumber(row(), "weight"), shownNumber(row(), "reps")], ["102.5", "10"]);
+    ctx.assert.deepEqual([row().dataset.kind, row().dataset.phase], ["logged", "resting"]);
+    ctx.assert.ok(row().querySelector("button[data-timer-for] .rest-time"), "the rest time is still counting");
   });
 });
 
-rule("ui: a checked set's edit form sets RIR (tap again clears it); the row shows it under the reps, and Save stores it; an imported RPE shows only without a RIR", async (ctx) => {
+rule("ui: a set entered in the other unit is changed in the unit it was entered in, and one left as it was is not touched", async (ctx) => {
+  await withApp(ctx, async ({ root, store }) => {
+    await pickExercise(root, "bench", BENCH);
+    await logOneSet(root, "8", "100", "kg");
+    await useUnit(root, "lb");
+    const { id } = (await store.getWorkoutWithDetails((await store.listWorkouts())[0].id)).entries[0].sets[0];
+    const before = await store.getSet(id);
+    const said = () => rowOf(root, id).querySelector('[data-cell="weight"] .cell-value').textContent;
+    ctx.assert.equal(said(), "220.5 lb");
+    click(numberCell(rowOf(root, id), "weight"));
+    ctx.assert.equal(said(), "100 kg", "typed in kg, as it was entered");
+    await closeNumberPad(root);
+    ctx.assert.equal(said(), "220.5 lb");
+    ctx.assert.deepEqual(await store.getSet(id), before);
+    click(numberCell(rowOf(root, id), "weight"));
+    padKey(root, "plus");
+    await closeNumberPad(root);
+    await waitForStored(async () => (await store.getSet(id)).weightValue === 102.5, "2.5 kg more");
+    ctx.assert.deepEqual(await store.getSet(id), { ...before, weightValue: 102.5 });
+  });
+});
+
+rule("ui: a checked set's RIR is chosen from the bottom and stored at once (Clear takes it away); the row shows it; an imported RPE shows only without a RIR", async (ctx) => {
   await withApp(ctx, async ({ root, store, adapter }) => {
     await pickExercise(root, "bench", BENCH);
     await logOneSet(root, "8", "100", "kg");
     const [workout] = await store.listWorkouts();
     const before = (await store.getWorkoutWithDetails(workout.id)).entries[0].sets[0];
-    const openForm = async () => {
-      click(loggedRows(root)[0].querySelector('[data-cell="reps"] [data-action="edit-set"]'));
-      return waitFor(() => region(root, "set-editor"), "the edit form");
+    const openPicker = async () => {
+      click(loggedRows(root)[0].querySelector('[data-action="edit-rir"]'));
+      return waitFor(() => region(root, "rir-picker"), "the RIR sheet");
     };
-    const choice = (form, value) => form.querySelector(`[data-action="choose-rir"][data-rir="${value}"]`);
-    const effortText = () => loggedRows(root)[0].querySelector('[data-cell="reps"] [data-field="effort"]')?.textContent ?? null;
-    let form = await openForm();
-    ctx.assert.deepEqual([...form.querySelectorAll('[data-action="choose-rir"]')].map((b) => [b.textContent, b.getAttribute("aria-pressed")]),
+    const choice = (picker, value) => picker.querySelector(`[data-action="choose-rir"][data-rir="${value}"]`);
+    const effortText = () => loggedRows(root)[0].querySelector('[data-action="edit-rir"]').textContent;
+    const shows = (text) => waitFor(() => region(root, "rir-picker") === null && effortText() === text, `the row to say ${text}`);
+    ctx.assert.equal(effortText(), "RIR");
+    let picker = await openPicker();
+    ctx.assert.deepEqual([...picker.querySelectorAll('[data-action="choose-rir"]')].map((b) => [b.textContent, b.getAttribute("aria-pressed")]),
       [["0", "false"], ["1", "false"], ["2", "false"], ["3", "false"], ["4", "false"], ["5+", "false"]]);
-    click(choice(form, 1));
-    click(choice(form, 2)); // a second choice replaces the first
-    ctx.assert.deepEqual([choice(form, 1).getAttribute("aria-pressed"), choice(form, 2).getAttribute("aria-pressed")], ["false", "true"]);
-    ctx.assert.deepEqual(await store.getSet(before.id), before, "nothing is stored before Save");
-    click(form.querySelector('[data-action="save-set-edit"]'));
-    await waitFor(() => !region(root, "set-editor") && effortText() === "2 RIR", "the RIR under the reps");
+    ctx.assert.equal(action(root, "clear-rir"), null, "nothing to clear yet");
+    await closeSheet(root); // closed with nothing chosen
+    ctx.assert.deepEqual(await store.getSet(before.id), before, "nothing is stored before a choice");
+    picker = await openPicker();
+    click(choice(picker, 1));
+    click(choice(picker, 2)); // a second choice replaces the first
+    ctx.assert.deepEqual([choice(picker, 1).getAttribute("aria-pressed"), choice(picker, 2).getAttribute("aria-pressed")], ["false", "true"]);
+    await shows("RIR 2");
     ctx.assert.deepEqual(await store.getSet(before.id), { ...before, rir: 2 });
 
-    form = await openForm();
-    ctx.assert.equal(choice(form, 2).getAttribute("aria-pressed"), "true"); // the form opens with the stored RIR
-    click(choice(form, 2)); // tapping the chosen one clears it
-    click(form.querySelector('[data-action="save-set-edit"]'));
-    await waitFor(() => !region(root, "set-editor") && effortText() === null, "no RIR shown");
+    picker = await openPicker();
+    ctx.assert.equal(choice(picker, 2).getAttribute("aria-pressed"), "true"); // it opens with the stored RIR
+    click(action(root, "clear-rir"));
+    await shows("RIR");
     ctx.assert.deepEqual(await store.getSet(before.id), before);
 
     // an imported rpe is shown as it was given while there is no RIR, and kept when a RIR is added
     await adapter.transaction(["sets"], "readwrite", (tx) => tx.put("sets", { ...before, rpe: 8.5 }));
     click(action(root, "add-set")); // a redraw
     await waitFor(() => effortText() === "RPE 8.5", "the imported RPE");
-    form = await openForm();
-    click(choice(form, 5));
-    click(form.querySelector('[data-action="save-set-edit"]'));
-    await waitFor(() => !region(root, "set-editor") && effortText() === "5+ RIR", "the RIR in place of the RPE");
+    click(choice(await openPicker(), 5));
+    await shows("RIR 5+");
     ctx.assert.deepEqual(await store.getSet(before.id), { ...before, rpe: 8.5, rir: 5 });
   });
 });
@@ -1459,36 +1661,42 @@ rule("ui: if all data is cleared while the app is open there is no phantom worko
   });
 });
 
-rule("ui: the three-dot menu has Update Rest Timers: it sets the exercise default and its unchecked sets, never a checked one", async (ctx) => {
-  await withApp(ctx, async ({ root, store }) => {
+rule("ui: the three-dot menu has Rest timer: it sets the exercise default and its unchecked sets, never a checked one", async (ctx) => {
+  await withApp(ctx, async ({ root, store, services }) => {
     await pickExercise(root, "bench", BENCH);
     await logOneSet(root, "8", "100", "kg"); // checked, logged with 3:00
     click(await waitFor(() => action(root, "add-set"), "the Add set button"));
     await waitFor(() => lastPlanned(root), "an unchecked row");
 
-    click(action(root, "exercise-menu"));
-    await waitFor(() => action(root, "exercise-menu").getAttribute("aria-expanded") === "true", "the menu to open");
-    click(await waitFor(() => action(root, "update-rest-timers"), "the menu item"));
-    const input = await waitFor(() => field(root, "default-rest"), "the editor");
-    ctx.assert.equal(input.value, "300"); // digits, like a microwave timer: 300 is 3:00
-    setValue(input, "abc"); // not a time
-    click(action(root, "save-default-rest"));
-    await waitFor(() => !region(root, "default-rest-error").hidden && /Enter the rest time, e.g. 300 for 3:00/.test(region(root, "default-rest-error").textContent), "the format message");
-    setValue(field(root, "default-rest"), "1:30"); // a typed colon still works
-    click(action(root, "save-default-rest"));
-    await waitFor(() => !field(root, "default-rest"), "the editor to close");
+    const dial = () => region(root, "rest-dial").textContent;
+    const pressed = () => [...region(root, "default-rest").querySelectorAll('[data-action="rest-choice"][aria-pressed="true"]')].map((one) => one.textContent);
+    await exerciseMenu(root, BENCH, "update-rest-timers");
+    await waitFor(() => region(root, "default-rest"), "the rest sheet");
+    ctx.assert.deepEqual([dial(), pressed()], ["3:00", ["3:00"]]);
+    click($(root, '[data-action="rest-choice"][data-seconds="60"]'));
+    click(action(root, "rest-more"));
+    ctx.assert.deepEqual([dial(), pressed()], ["1:15", []]);
+    click(action(root, "rest-more"));
+    ctx.assert.deepEqual([dial(), pressed()], ["1:30", ["1:30"]]);
+    await closeSheet(root);
 
-    ctx.assert.equal(lastPlanned(root).querySelector(".rest-time").textContent, "1:30"); // the unchecked set
-    ctx.assert.equal((await store.getExercise(BENCH)).defaultRestSeconds, 90);
+    await waitForStored(async () => (await store.getExercise(BENCH)).defaultRestSeconds === 90, "the exercise's new rest");
+    const waiting = (await services.logger.getSession()).blocks[0].rows.find((row) => row.kind !== "logged");
+    ctx.assert.equal(waiting.restSeconds, 90); // the unchecked set
     const [workout] = await store.listWorkouts();
     const { entries } = await store.getWorkoutWithDetails(workout.id);
     ctx.assert.equal(entries[0].sets[0].restSeconds, 180); // the checked set keeps its logged rest
-    // the editor starts from the current default next time
-    click(action(root, "exercise-menu"));
-    click(await waitFor(() => action(root, "update-rest-timers"), "the menu item"));
-    ctx.assert.equal((await waitFor(() => field(root, "default-rest"), "the editor")).value, "130");
-    click(action(root, "cancel-default-rest"));
-    await waitFor(() => !field(root, "default-rest"), "the editor to close");
+    // the sheet starts from the current default next time, never goes below 0, and can turn the rest off
+    await waitFor(() => $(root, ".sheet--action") === null, "the sheet gone");
+    await exerciseMenu(root, BENCH, "update-rest-timers");
+    ctx.assert.equal(dial(), "1:30");
+    for (let i = 0; i < 8; i += 1) click(action(root, "rest-less"));
+    ctx.assert.equal(dial(), "Off");
+    click(action(root, "rest-more"));
+    ctx.assert.equal(dial(), "0:15");
+    click(action(root, "rest-off"));
+    await waitForStored(async () => (await store.getExercise(BENCH)).defaultRestSeconds === 0, "no rest timer");
+    await waitFor(() => region(root, "default-rest") === null, "the sheet to close");
   });
 });
 
@@ -1559,6 +1767,7 @@ rule("ui: pull-to-refresh never reloads without an update, asks first when a tim
       // a running timer: it asks, says the timer keeps running, and "Not now" changes nothing
       await pickExercise(root, "bench", BENCH);
       await logOneSet(root, "8", "100", "kg");
+      await closeNumberPad(root);
       pullDown();
       const first = await waitFor(question, "the question");
       ctx.assert.ok(/keeps running through the reload/.test(first.textContent));
@@ -1576,24 +1785,34 @@ rule("ui: pull-to-refresh never reloads without an update, asks first when a tim
       await waitFor(() => calls.applied === 2, "the update to be applied after the answer");
 
       // text typed and not saved yet: the question warns that it would be lost, and the text stays
-      click(await waitFor(() => action(root, "add-set"), "the Add set button"));
-      const reps = (await waitFor(() => lastPlanned(root), "a new row")).querySelector('[data-field="reps"]');
-      setValue(reps, "12"); // typed, not yet saved to the plan
+      await exerciseMenu(root, BENCH, "write-note");
+      const note = field(root, "exercise-note");
+      note.blur();
+      await waitFor(() => $(root, ".sheet--action") === null, "the menu gone");
+      setValue(note, "slower"); // typed, not yet saved, and the field is not focused
       pullDown();
       const second = await waitFor(question, "the question about the text");
       ctx.assert.ok(/will be lost/.test(second.textContent));
       click(root.querySelector('[data-action="pull-cancel-reload"]'));
       await waitFor(() => !question(), "the question to close");
-      ctx.assert.equal(reps.value, "12");
+      ctx.assert.equal(note.value, "slower");
       ctx.assert.equal(calls.applied, 2);
 
       // while an input is focused a pull does nothing at all
-      reps.focus();
+      note.focus();
       const checksWhileTyping = calls.checks;
       pullDown();
       await pause(60);
       ctx.assert.equal(calls.checks, checksWhileTyping);
-      reps.blur();
+      note.blur();
+
+      // nor while a number is typed on the app's own pad
+      click(await waitFor(() => action(root, "add-set"), "the Add set button"));
+      typeNumber(root, await waitFor(() => lastPlanned(root), "a new row"), "reps", "12");
+      pullDown();
+      await pause(60);
+      ctx.assert.deepEqual([calls.checks, question()], [checksWhileTyping, null]);
+      await closeNumberPad(root);
     } finally {
       pull.uninstall();
     }
@@ -2345,7 +2564,7 @@ rule("ui: a library that cannot load shows the plain note, and the app goes on w
 
 const elapsedOf = (root) => region(root, "elapsed");
 
-rule("elapsed: a tick updates only the timer element's text; the card is not redrawn and a field's value and focus survive", async (ctx) => {
+rule("elapsed: a tick updates only the timer element's text; the card is not redrawn and a number being typed survives", async (ctx) => {
   await withApp(ctx, async ({ root, app }) => {
     await pickExercise(root, "bench", BENCH);
     await logOneSet(root, "8", "100", "kg");
@@ -2357,19 +2576,15 @@ rule("elapsed: a tick updates only the timer element's text; the card is not red
     ctx.assert.equal(timer.closest("[aria-live]:not([aria-live=off])"), null, "not inside a live region");
     ctx.assert.ok(/^\d+:\d\d$/.test(timer.textContent), timer.textContent);
     ctx.assert.ok(region(root, "started").textContent.trim().endsWith(" · 1 set"));
-    ctx.assert.ok(!region(root, "started").contains(timer)); // the time is in the title row, not in the sentence
-    ctx.assert.ok(timer.closest(".card-head").querySelector("h2"), "the time shares the title row");
-    const reps = lastPlanned(root).querySelector('[data-field="reps"]');
-    reps.focus();
-    setValue(reps, "12");
-    reps.setSelectionRange(1, 1);
+    ctx.assert.ok(!region(root, "started").contains(timer)); // the time is in the bar at the top, not in the sentence
+    ctx.assert.equal(timer.closest(".workout-bar"), action(root, "finish").closest(".workout-bar"), "the time shares the bar with Finish");
     const row = lastPlanned(root);
+    typeNumber(root, row, "reps", "12");
     const before = timer.textContent;
     await waitFor(() => timer.textContent !== before, "the timer to tick", 3500);
     ctx.assert.equal(elapsedOf(root), timer); // the same element
     ctx.assert.equal(lastPlanned(root), row); // the list was not redrawn
-    ctx.assert.equal(document.activeElement, reps);
-    ctx.assert.deepEqual([reps.value, reps.selectionStart], ["12", 1]);
+    ctx.assert.deepEqual([shownNumber(row, "reps"), numberCell(row, "reps").classList.contains("is-typed")], ["12", true]);
     ctx.assert.equal(app.state.log.seen.size, 2);
   });
 });
@@ -2441,35 +2656,38 @@ rule("elapsed: the time is worked out from the stored start, never counted: an o
 
 export const layoutMeasures = [];
 
-async function openEditForm(root) {
-  await pickExercise(root, "bench", BENCH);
-  await logOneSet(root, "8", "100", "kg");
-  click(loggedRows(root)[0].querySelector('[data-cell="reps"] [data-action="edit-set"]'));
-  return waitFor(() => region(root, "set-editor"), "the edit form");
-}
-
 for (const [width, fontSize] of [[320, null], [375, null], [320, "24px"]]) {
-  rule(`styles: at ${width} px${fontSize ? " with larger text" : ""} the edit form's fields share a line, Save and Cancel share the next, equal and 44 px high, and nothing overflows`, async (ctx) => {
+  rule(`styles: at ${width} px${fontSize ? " with larger text" : ""} the number pad's keys are equal and 44 px high, the set being typed stays in sight above it, and nothing overflows`, async (ctx) => {
     await withApp(ctx, async ({ root, frame }) => {
-      const form = await openEditForm(root);
+      await pickExercise(root, "bench", BENCH);
+      await logOneSet(root, "8", "100", "kg");
+      for (let i = 2; i <= 8; i += 1) {
+        click(action(root, "add-set"));
+        await waitFor(() => root.querySelectorAll("li.set-row").length === i, "another set");
+      }
       const win = frame.contentWindow;
       const box = (el) => el.getBoundingClientRect();
-      const [weight, reps] = ["edit-weight", "edit-reps"].map((name) => box(form.querySelector(`[data-field="${name}"]`)));
-      const save = box(form.querySelector('[data-action="save-set-edit"]'));
-      const cancel = box(form.querySelector('[data-action="cancel-set-edit"]'));
-      const rowAbove = box(loggedRows(root)[0].querySelector(".set-main"));
-      const formBox = box(form);
-      layoutMeasures.push(`${width}px${fontSize ? " " + fontSize : ""}: form ${Math.round(formBox.width)} scrollW ${form.scrollWidth}/${form.clientWidth}, Save ${Math.round(save.width)} x ${Math.round(save.height)}, Cancel ${Math.round(cancel.width)} @${Math.round(cancel.top - save.top)}, gap above ${Math.round(formBox.top - rowAbove.bottom)}, field tops ${Math.round(weight.top)}/${Math.round(reps.top)}, doc ${frame.contentDocument.documentElement.scrollWidth}/${win.innerWidth}`);
-      if (!fontSize) ctx.assert.ok(Math.abs(weight.top - reps.top) < 1, `fields on one line (${weight.top} / ${reps.top})`);
-      ctx.assert.ok(Math.abs(save.top - cancel.top) < 1, "Save and Cancel on one line");
-      ctx.assert.ok(Math.abs(save.width - cancel.width) < 1.5, `equal widths ${save.width} / ${cancel.width}`);
-      ctx.assert.ok(save.height >= 43.99 && cancel.height >= 43.99, `tap targets ${save.height} / ${cancel.height}`);
-      ctx.assert.ok(save.top >= Math.max(weight.bottom, reps.bottom), "Save is below the fields");
-      ctx.assert.ok(formBox.top - rowAbove.bottom >= 8, `gap above the form ${formBox.top - rowAbove.bottom}`);
-      ctx.assert.ok(form.scrollWidth <= form.clientWidth, "the form does not overflow");
-      ctx.assert.ok(formBox.left >= 0 && formBox.right <= win.innerWidth, "the form is inside the window");
+      win.scrollTo(0, 99999); // the last set is where the pad will be
+      const row = lastPlanned(root);
+      click(numberCell(row, "weight"));
+      const pad = $(root, ".number-pad:not([inert])");
+      const line = () => box(row.querySelector(".set-main"));
+      await waitFor(() => pad.getAnimations().length === 0 && line().bottom <= box(pad).top + 0.5 && line().top >= box($(root, ".workout-bar")).bottom - 0.5, "the row between the bar at the top and the pad");
+      ctx.assert.ok(Math.abs(box(pad).bottom - win.innerHeight) < 1, "the pad is at the bottom of the screen");
+      const keys = [...pad.querySelectorAll("[data-key]")];
+      ctx.assert.deepEqual(keys.map((key) => key.dataset.key), ["1", "2", "3", "minus", "4", "5", "6", "plus", "7", "8", "9", "go", ".", "0", "back"]);
+      const digits = keys.filter((key) => /^[\d.]$/.test(key.dataset.key)).map(box);
+      ctx.assert.ok(digits.every((one) => Math.abs(one.width - digits[0].width) < 1 && Math.abs(one.height - digits[0].height) < 1), "the digits are the same size");
+      for (const part of pad.querySelectorAll("button")) {
+        const { left, right, top, bottom, height } = box(part);
+        const name = part.dataset.key ?? part.dataset.action;
+        ctx.assert.ok(height >= 43.99, `${name} is ${height} px high`);
+        ctx.assert.ok(left >= 0 && right <= width && top >= box(pad).top && bottom <= win.innerHeight, `${name} is on the screen`);
+        ctx.assert.ok(part.scrollWidth <= part.clientWidth + 1, `${name} fits its key`);
+      }
+      layoutMeasures.push(`Number pad, ${width}px${fontSize ? " " + fontSize : ""}: ${Math.round(box(pad).height)} high, keys ${Math.round(digits[0].width)} x ${Math.round(digits[0].height)}, doc ${frame.contentDocument.documentElement.scrollWidth}/${win.innerWidth}`);
       ctx.assert.ok(frame.contentDocument.documentElement.scrollWidth <= win.innerWidth, "no horizontal scroll");
-    }, { width, fontSize });
+    }, { width, fontSize, height: 640 });
   });
 }
 
@@ -2482,8 +2700,8 @@ for (const [width, fontSize] of [[320, null], [375, null], [320, "24px"]]) {
       const rows = [];
       const measure = (label) => {
         const timer = elapsedOf(root);
-        const head = timer.closest(".card-head");
-        const card = head.parentElement;
+        const head = timer.closest(".workout-bar");
+        const card = $(root, ".view");
         const seen = [];
         for (const value of ELAPSED_VALUES) {
           timer.textContent = value; // what a tick does: one element's text
@@ -2516,38 +2734,36 @@ for (const [width, fontSize] of [[320, null], [375, null], [320, "24px"]]) {
 }
 
 for (const [width, fontSize] of [[320, null], [375, null], [320, "24px"]]) {
-  rule(`styles: at ${width} px${fontSize ? " with larger text" : ""} the edit form's fields sit in the rows' Weight and Reps columns and the form does not overflow`, async (ctx) => {
+  rule(`styles: at ${width} px${fontSize ? " with larger text" : ""} the numbers of checked and unchecked sets share their columns, a number keeps its place and size while it is typed, and long ones fit`, async (ctx) => {
     await withApp(ctx, async ({ root, frame }) => {
       await pickExercise(root, "bench", BENCH);
-      await logOneSet(root, "8", "100", "kg");
-      click(action(root, "add-set")); // an unchecked row: its cells are the reference columns
+      await logOneSet(root, "1000", "1102.25", "kg");
+      click(action(root, "add-set"));
       await waitFor(() => lastPlanned(root), "an unchecked row");
-      click(loggedRows(root)[0].querySelector('[data-cell="reps"] [data-action="edit-set"]'));
-      const form = await waitFor(() => region(root, "set-editor"), "the edit form");
-      const planned = lastPlanned(root); // after the form opened: the view was drawn again
+      await waitFor(() => $(root, ".view").getAnimations({ subtree: true }).length === 0, "at rest");
+      const win = frame.contentWindow;
       const box = (el) => el.getBoundingClientRect();
       const close = (a, b, what) => { if (!(Math.abs(a - b) < 0.6)) throw new Error(`${what}: ${a} vs ${b}`); };
-      const weightCell = box(planned.querySelector(".cell-weight"));
-      const repsCell = box(planned.querySelector(".cell-reps"));
-      const editWeightCell = box(form.querySelector(".cell-weight"));
-      const editRepsCell = box(form.querySelector(".cell-reps"));
-      close(editWeightCell.left, weightCell.left, "weight column x");
-      close(editWeightCell.width, weightCell.width, "weight column width");
-      close(editRepsCell.left, repsCell.left, "reps column x");
-      close(editRepsCell.width, repsCell.width, "reps column width");
-      // the same field styling as the rows' inputs
-      const win = frame.contentWindow;
-      const rowInput = win.getComputedStyle(planned.querySelector('[data-field="weight"]'));
-      const formInput = win.getComputedStyle(form.querySelector('[data-field="edit-weight"]'));
-      for (const property of ["backgroundColor", "borderTopWidth", "borderTopColor", "borderTopLeftRadius", "fontSize", "paddingLeft", "paddingRight", "minHeight"]) {
-        ctx.assert.equal(formInput[property], rowInput[property], property);
+      const [logged, planned] = [loggedRows(root)[0], lastPlanned(root)];
+      for (const name of ["weight", "reps"]) {
+        const [one, other] = [logged, planned].map((row) => numberCell(row, name));
+        close(box(one).left, box(other).left, `${name} column x`);
+        close(box(one).width, box(other).width, `${name} column width`);
+        const [was, font, high] = [box(one), win.getComputedStyle(one.querySelector("b")).fontSize, box(logged).height];
+        click(one);
+        ctx.assert.ok(one.classList.contains("is-typed"));
+        for (const side of ["left", "top", "width", "height"]) close(box(one)[side], was[side], `${name} ${side} while it is typed`);
+        ctx.assert.equal(win.getComputedStyle(one.querySelector("b")).fontSize, font);
+        close(box(logged).height, high, "the row's height");
+        await closeNumberPad(root);
       }
-      const save = box(form.querySelector('[data-action="save-set-edit"]'));
-      const cancel = box(form.querySelector('[data-action="cancel-set-edit"]'));
-      ctx.assert.ok(Math.abs(save.top - cancel.top) < 1, "Save and Cancel on one line");
-      if (form.scrollWidth > form.clientWidth) throw new Error(`form overflows ${form.scrollWidth}/${form.clientWidth}`);
+      for (const row of [logged, planned]) {
+        const parts = [...row.querySelectorAll(".set-main > *")].map(box);
+        parts.slice(1).forEach((part, i) => ctx.assert.ok(part.left >= parts[i].right - 0.6, `part ${i + 2} starts after part ${i + 1}`));
+        for (const cell of row.querySelectorAll(".value-cell")) ctx.assert.ok(cell.scrollWidth <= cell.clientWidth + 1, `${cell.dataset.field} "${cell.textContent}" fits: ${cell.scrollWidth}/${cell.clientWidth}`);
+        ctx.assert.ok(parts.at(-1).right <= width, "the check is on the screen");
+      }
       if (frame.contentDocument.documentElement.scrollWidth > win.innerWidth) throw new Error(`page scrolls sideways ${frame.contentDocument.documentElement.scrollWidth}/${win.innerWidth}`);
-      layoutMeasures.push(`Edit form columns, ${width}px${fontSize ? " " + fontSize : ""}: weight x ${weightCell.left.toFixed(1)}/${editWeightCell.left.toFixed(1)} w ${weightCell.width.toFixed(1)}/${editWeightCell.width.toFixed(1)}, reps x ${repsCell.left.toFixed(1)}/${editRepsCell.left.toFixed(1)} w ${repsCell.width.toFixed(1)}/${editRepsCell.width.toFixed(1)} (row/form)`);
     }, { width, fontSize });
   });
 }
@@ -2573,91 +2789,109 @@ rule("styles: the check control is a 44 px target with a ring when unchecked and
   }, { width: 375 });
 });
 
-rule("motion: unchecking a set fades its weight and reps boxes back in once, and checking or a redraw starts no such fade", async (ctx) => {
-  await withApp(ctx, async ({ root, frame, app }) => {
+rule("motion: checking a set fades its RIR in once, unchecking lets the check go once, and a redraw starts neither", async (ctx) => {
+  await withApp(ctx, async ({ root, app }) => {
     await pickExercise(root, "bench", BENCH);
     await logOneSet(root, "8", "100", "kg");
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const row = () => $(root, "li.set-row");
-    const boxFades = (li) => li.getAnimations({ subtree: true }).filter((a) => a.animationName === "box-in");
-    // In every mode (the code sets the mark whatever the motion setting): checked shows text, not boxes.
+    const named = (li) => li.getAnimations({ subtree: true }).map((a) => a.animationName).filter(Boolean);
+    // In every mode (the code sets the mark whatever the motion setting)
     ctx.assert.equal(row().dataset.anim, "check");
-    ctx.assert.ok(row().querySelector("button.cell-edit") !== null && row().querySelector(".cell input") === null);
-    ctx.assert.equal(boxFades(row()).length, 0, "checking must not fade the boxes");
+    ctx.assert.equal(action(root, "edit-rir").dataset.anim, "in");
+    ctx.assert.equal(named(row()).includes("fade-in"), !reduced, "RIR fades in (and not at all under reduced motion)");
     await app.render();
     ctx.assert.equal(row().dataset.anim, undefined, "a redraw must not mark the row");
+    ctx.assert.equal(action(root, "edit-rir").dataset.anim, undefined);
     click(row().querySelector('[data-action="toggle-set"]')); // uncheck
-    await waitFor(() => row().querySelector('[data-field="weight"]'), "the boxes back");
+    await waitFor(() => row().dataset.kind === "planned", "the set unchecked");
     ctx.assert.equal(row().dataset.anim, "uncheck");
-    const fades = boxFades(row());
-    ctx.assert.deepEqual(
-      fades.map((a) => a.effect.target.dataset.field).sort(),
-      reduced ? [] : ["reps", "weight"],
-      "the weight and reps boxes should fade in (and not at all under reduced motion)",
-    );
-    await Promise.allSettled(fades.map((a) => a.finished));
-    for (const field of ["weight", "reps"]) {
-      ctx.assert.equal(frame.contentWindow.getComputedStyle(row().querySelector(`[data-field="${field}"]`)).opacity, "1", `${field} box is fully shown afterwards`);
-    }
+    ctx.assert.equal(action(root, "edit-rir"), null, "no RIR on a set that is not done");
+    ctx.assert.equal(named(row()).includes("disc-out"), !reduced, "the disc of the check goes");
+    ctx.assert.deepEqual([shownNumber(row(), "weight"), shownNumber(row(), "reps")], ["100", "8"], "the numbers never left");
+    await waitFor(() => row().getAnimations({ subtree: true }).length === 0, "at rest");
     await app.render();
     ctx.assert.equal(row().dataset.anim, undefined, "a redrawn row must not be marked");
-    ctx.assert.equal(row().getAnimations({ subtree: true }).length, 0, "a redraw must not replay the fade");
+    ctx.assert.equal(row().getAnimations({ subtree: true }).length, 0, "a redraw must not replay it");
   }, { width: 375 });
 });
 
-rule("ui: an exercise and its sets can be moved with buttons that are 44 px high, labelled, and fit a 320 px screen", async (ctx) => {
+rule("ui: exercises and sets are put in order by dragging a row, or with labelled Move buttons for a screen reader; the menu's rows are 44 px high and fit a 320 px screen", async (ctx) => {
   const SQUAT = "seed-barbell-squat";
   await withApp(ctx, async ({ root, adapter, frame }) => {
     const { assert } = ctx;
     const doc = frame.contentDocument;
     const blockIds = () => [...root.querySelectorAll(".entry[data-exercise-id]")].map((block) => block.dataset.exerciseId);
     const block = (id) => $(root, `.entry[data-exercise-id="${id}"]`);
+    const fits = (items) => {
+      for (const item of items) {
+        const rect = item.getBoundingClientRect();
+        const name = item.dataset.action ?? item.textContent;
+        assert.ok(rect.height >= 43.99, `${name} is ${rect.height} px high`);
+        assert.ok(rect.left >= 0 && rect.right <= 320 && rect.top >= 0 && rect.bottom <= frame.contentWindow.innerHeight, `${name} is on the screen`);
+      }
+    };
+    const still = (name) => waitFor(() => region(root, name)?.getAnimations({ subtree: true }).filter((a) => a.id !== "hold").length === 0, "the sheet at rest");
+    // One finger down on a row, moved by whole rows, and let go.
+    const drag = (row, places, end = "pointerup") => {
+      const rect = row.getBoundingClientRect();
+      const y = rect.top + rect.height / 2;
+      const touch = (type, by) => row.dispatchEvent(new frame.contentWindow.PointerEvent(type, { pointerId: 5, isPrimary: true, clientX: 60, clientY: y + by * rect.height, bubbles: true, cancelable: true }));
+      touch("pointerdown", 0);
+      touch("pointermove", places / 2);
+      touch("pointermove", places);
+      touch(end, places);
+    };
     await pickExercise(root, "bench", BENCH);
+    await exerciseMenu(root, BENCH);
+    assert.deepEqual([action(root, "reorder-sets"), action(root, "reorder-exercises")], [null, null], "one of each: nothing to put in order");
+    await closeSheet(root);
     await pickExercise(root, "squat", SQUAT);
     await waitFor(() => blockIds().length === 2, "both exercises");
     assert.deepEqual(blockIds(), [BENCH, SQUAT]);
 
-    // the exercise menu: Move up / Move down, 44 px high, inside the screen
-    click($(block(SQUAT), '[data-action="exercise-menu"]'));
-    const up = await waitFor(() => $(block(SQUAT), '[data-action="move-exercise-up"]'), "the Move up item");
-    const down = $(block(SQUAT), '[data-action="move-exercise-down"]');
+    await exerciseMenu(root, SQUAT);
+    await still("exercise-menu");
+    fits(region(root, "exercise-menu").querySelectorAll("button.sheet-row"));
+    click(action(root, "reorder-exercises"));
+    await still("exercise-order");
+    const move = (what, way, id) => $(root, `[data-action="move-${what}-${way}"][data-${what}-id="${id}"]`);
+    const [up, down] = ["up", "down"].map((way) => move("exercise", way, SQUAT));
     assert.equal(up.getAttribute("aria-label"), "Move Barbell Back Squat up");
     assert.equal(down.getAttribute("aria-label"), "Move Barbell Back Squat down");
     assert.deepEqual([up.disabled, down.disabled], [false, true]); // last of two
-    await waitFor(() => up.closest(".menu").getAnimations().length === 0, "the menu at its full size");
-    for (const item of [up, down, $(block(SQUAT), '[data-action="reorder-sets"]')]) {
-      const rect = item.getBoundingClientRect();
-      assert.ok(rect.height >= 43.99, `${item.dataset.action} is ${rect.height} px high`);
-      assert.ok(rect.left >= 0 && rect.right <= 320, `${item.dataset.action} fits 320 px`);
-    }
+    fits(root.querySelectorAll(".sheet-drag"));
     click(up);
+    // Move up is now disabled, so focus went to Move down
+    assert.equal(doc.activeElement, down);
     await waitFor(() => blockIds()[0] === SQUAT, "squat to move up");
     assert.deepEqual(blockIds(), [SQUAT, BENCH]);
-    // Move up is now disabled, so focus went to Move down
-    await waitFor(() => doc.activeElement && doc.activeElement.dataset.action === "move-exercise-down", "focus on Move down");
     assert.deepEqual(await rawCounts(adapter), { workouts: 0, entries: 0, sets: 0 }); // nothing stored but the plan
+    click(action(root, "done-reordering"));
+    await waitFor(() => $(root, ".sheet--action") === null, "the sheet gone");
 
-    // the sets of bench: two rows, then Reorder sets shows a Move line under each
-    click(action(block(BENCH), "add-set"));
-    await waitFor(() => block(BENCH).querySelectorAll("li.set-row").length === 2, "two bench rows");
-    const rowIds = () => [...block(BENCH).querySelectorAll("li.set-row")].map((row) => row.dataset.setId);
-    const [first, second] = rowIds();
-    click($(block(BENCH), '[data-action="exercise-menu"]'));
-    click(await waitFor(() => $(block(BENCH), '[data-action="reorder-sets"]'), "Reorder sets"));
-    const moveDown = await waitFor(() => $(block(BENCH), `[data-action="move-set-down"][data-set-id="${first}"]`), "Move down for the first row");
-    assert.equal(moveDown.getAttribute("aria-label"), "Move set 1 of Barbell Bench Press down");
-    assert.equal($(block(BENCH), `[data-action="move-set-up"][data-set-id="${first}"]`).disabled, true);
-    for (const item of block(BENCH).querySelectorAll(".move-line button")) {
-      const rect = item.getBoundingClientRect();
-      assert.ok(rect.height >= 43.99 && rect.width >= 43.99, `${item.dataset.action} is ${rect.width} x ${rect.height}`);
-      assert.ok(rect.left >= 0 && rect.right <= 320);
+    // the sets of bench: three rows, the first dragged to the end
+    for (const count of [2, 3]) {
+      click(action(block(BENCH), "add-set"));
+      await waitFor(() => block(BENCH).querySelectorAll("li.set-row").length === count, `${count} bench rows`);
     }
-    click(moveDown);
-    await waitFor(() => rowIds()[0] === second, "the first row to move down");
-    assert.deepEqual(rowIds(), [second, first]);
-    click(action(block(BENCH), "done-reordering"));
-    await waitFor(() => $(block(BENCH), ".move-line") === null, "the move lines to go");
-  }, { width: 320 });
+    const rowIds = () => [...block(BENCH).querySelectorAll("li.set-row")].map((row) => row.dataset.setId);
+    const [first, second, third] = rowIds();
+    await exerciseMenu(root, BENCH, "reorder-sets");
+    await still("set-order");
+    assert.equal(move("set", "down", first).getAttribute("aria-label"), "Move set 1 of Barbell Bench Press down");
+    assert.equal(move("set", "up", first).disabled, true);
+    const rows = root.querySelectorAll(".sheet-drag");
+    fits(rows);
+    drag(rows[0], 2, "pointercancel"); // taken away by the phone: nothing moves
+    await still("set-order");
+    drag(rows[0], 2);
+    await waitFor(() => rowIds()[2] === first, "the first row to move to the end");
+    assert.deepEqual(rowIds(), [second, third, first]);
+    assert.deepEqual([...root.querySelectorAll(".sheet-drag")].map((row) => row.dataset.id), [second, third, first]);
+    click(action(root, "done-reordering"));
+    await waitFor(() => $(root, ".sheet--action") === null, "the sheet to go");
+  }, { width: 320, height: 640 });
 });
 
 // ---- focus after a move, with renders held open so the order of events does not depend on timing ----
@@ -2690,16 +2924,19 @@ async function twoExercises(root, app) {
 
 const focusedAction = () => document.activeElement && document.activeElement.dataset.action;
 
-rule("new tab: the Rest line never slides or turns solid: it lies partly over the boxes above it and would cut them off", async (ctx) => {
-  await withApp(ctx, async ({ root, frame }) => {
+rule("new tab: the Rest line stands under its set, never over the numbers, and leaves nothing behind when the set is unchecked", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
     await pickExercise(root, "bench", BENCH);
     await logOneSet(root, "8", "100", "kg");
     const line = () => $(root, "li.set-row .rest-line");
-    click($(root, '[data-action="toggle-set"]')); // uncheck: the line goes up again, towards the boxes
-    await waitFor(() => $(root, 'li.set-row[data-kind="planned"] [data-field="weight"]'), "the boxes back");
-    ctx.assert.equal(line().classList.contains("is-flowing"), false);
-    ctx.assert.equal(line().getAnimations().some((a) => a.effect.getKeyframes().some((k) => "transform" in k)), false);
-    ctx.assert.equal(frame.contentWindow.getComputedStyle(line()).backgroundColor, "rgba(0, 0, 0, 0)");
+    const clear = () => line().getBoundingClientRect().top >= $(root, "li.set-row .set-main").getBoundingClientRect().bottom - 0.5;
+    ctx.assert.ok(clear(), "under the numbers");
+    await waitFor(() => $(root, ".view").getAnimations({ subtree: true }).length === 0, "at rest");
+    ctx.assert.ok(clear(), "and at rest too");
+    click($(root, '[data-action="toggle-set"]')); // uncheck: the line goes
+    await waitFor(() => $(root, 'li.set-row[data-kind="planned"]'), "the set unchecked");
+    ctx.assert.equal(line(), null);
+    await waitFor(() => $(root, ".view").getAnimations({ subtree: true }).length === 0 && $(root, ".is-gone, .ghost, .is-flowing") === null, "nothing left");
   }, { width: 390 });
 });
 
@@ -2742,7 +2979,7 @@ rule("new tab: taps do not read the library again, but a change to an exercise i
   });
 });
 
-rule("new tab: a redraw carries its parts over: what is below a new set, a question or a moved exercise starts where it was, solid, and ends in place; nothing is left after", async (ctx) => {
+rule("new tab: a redraw carries its parts over: what is below a new set, a message, a deleted set or a moved exercise starts where it was, solid, and ends in place; nothing is left after", async (ctx) => {
   await withApp(ctx, async ({ root, app, frame }) => {
     const win = frame.contentWindow;
     const doc = frame.contentDocument;
@@ -2762,7 +2999,7 @@ rule("new tab: a redraw carries its parts over: what is below a new set, a quest
       for (const moving of view().getAnimations({ subtree: true })) { moving.pause(); moving.currentTime = 0; }
       if (!still) {
         ctx.assert.ok(Math.abs(top() - was) < 1.5, `${what}: it starts where it was (${top()}, ${was})`);
-        ctx.assert.equal(win.getComputedStyle(squat()).backgroundColor, "rgb(11, 11, 12)", `${what}: solid`);
+        ctx.assert.ok(/^rgb\(/.test(win.getComputedStyle(squat(), "::before").backgroundColor), `${what}: solid`);
       } else ctx.assert.equal(view().getAnimations({ subtree: true }).length, 0);
       for (const moving of view().getAnimations({ subtree: true })) moving.play();
       await atRest();
@@ -2770,14 +3007,13 @@ rule("new tab: a redraw carries its parts over: what is below a new set, a quest
     };
     const first = () => $(root, ".entry");
     await step("a new set", () => click($(first(), '[data-action="add-set"]')), () => first().querySelectorAll("li.set-row").length === 2, false);
-    await step("a question", () => click($(first(), '[data-action="delete-set"]')), () => $(root, ".delete-confirm"), false);
-    await step("a set deleted", () => click($(root, '[data-action="confirm-delete-set"]')), () => first().querySelectorAll("li.set-row").length === 1, true);
-    click(squatControl(root, "exercise-menu"));
-    await waitFor(() => squatControl(root, "move-exercise-up"), "the menu");
+    await step("a message", () => click($(first(), '[data-action="toggle-set"]')), () => region(root, "view-error"), false);
+    await step("a set deleted, and the message gone", () => click($(first(), '[data-action="delete-set"]')), () => first().querySelectorAll("li.set-row:not(.is-gone)").length === 1, true);
+    await exerciseMenu(root, SQUAT_BLOCK, "reorder-exercises");
     await app.idle();
-    await step("an exercise moved up", () => click(squatControl(root, "move-exercise-up")), () => first().dataset.exerciseId === SQUAT_BLOCK, true);
-    click($(root, ".menu-guard")); // a tap beside the menu closes it
-    await waitFor(() => $(root, ".entry-head > .menu") === null, "the menu closed");
+    await step("an exercise moved up", () => click($(root, `[data-action="move-exercise-up"][data-exercise-id="${SQUAT_BLOCK}"]`)), () => first().dataset.exerciseId === SQUAT_BLOCK, true);
+    click($(root, ".sheet-backdrop")); // a tap beside the sheet closes it
+    await waitFor(() => $(root, ".sheet--action") === null, "the sheet closed");
     await atRest();
   }, { width: 390, height: 900 });
 });
@@ -2788,28 +3024,29 @@ const isReduced = (win) => win.matchMedia("(prefers-reduced-motion: reduce)").ma
 const noPictures = (doc) => doc.querySelector(".ghost, .is-flowing, .is-turning, .is-over") === null;
 const heldAt = (animations, ms) => { for (const moving of animations) { moving.pause(); moving.currentTime = ms; } };
 
-rule("new tab: the exercise menu goes back into its dots in sight: solid and clearly smaller after 90 ms, not gone after a few frames; with reduced motion it is gone at once", async (ctx) => {
+rule("new tab: the exercise menu goes back down in sight: solid and on its way after 90 ms, not gone after a few frames; with reduced motion it is gone at once", async (ctx) => {
   await withApp(ctx, async ({ root, frame }) => {
     const [win, doc] = [frame.contentWindow, frame.contentDocument];
     await pickExercise(root, "bench", BENCH);
-    click(action(root, "exercise-menu"));
-    const open = await waitFor(() => $(root, ".entry-head > .menu"), "the menu");
-    await waitFor(() => open.getAnimations().length === 0, "the menu at rest");
-    const width = open.getBoundingClientRect().width;
-    click($(root, ".menu-guard"));
-    await waitFor(() => $(root, ".entry-head > .menu") === null, "the menu closed");
-    const picture = doc.querySelector(".ghost .menu");
+    await exerciseMenu(root, BENCH);
+    const open = region(root, "exercise-menu");
+    await waitFor(() => open.getAnimations({ subtree: true }).length === 0, "the menu at rest");
+    const panel = open.querySelector(".sheet-panel");
+    const { top, height } = panel.getBoundingClientRect();
+    click($(root, ".sheet-backdrop"));
+    ctx.assert.equal($(root, "#view").inert, false, "the page can be used at once");
     if (isReduced(win)) {
-      ctx.assert.equal(picture, null);
+      ctx.assert.equal(open.isConnected, false);
       return;
     }
-    heldAt(picture.getAnimations().filter((a) => a.id !== "hold"), 90);
-    ctx.assert.ok(Number(win.getComputedStyle(picture).opacity) > 0.95, "still solid");
-    const now = picture.getBoundingClientRect().width / width;
-    ctx.assert.ok(now < 0.95 && now > 0.6, `on its way (${now})`);
-    for (const moving of picture.getAnimations()) moving.play();
-    await waitFor(() => noPictures(doc), "nothing left");
-  }, { width: 390 });
+    ctx.assert.equal(open.inert, true, "what is leaving takes no taps");
+    heldAt(open.getAnimations({ subtree: true }), 90);
+    ctx.assert.ok(Number(win.getComputedStyle(panel).opacity) > 0.95 && Number(win.getComputedStyle(open).opacity) > 0.95, "still solid");
+    const gone = (panel.getBoundingClientRect().top - top) / height;
+    ctx.assert.ok(gone > 0.05 && gone < 0.95, `on its way (${gone})`);
+    for (const moving of open.getAnimations({ subtree: true })) moving.play();
+    await waitFor(() => !open.isConnected && noPictures(doc), "nothing left");
+  }, { width: 390, height: 800 });
 });
 
 // Makes an own exercise in the picker: its message is then at the top, and leaves with the next drawing.
@@ -2822,27 +3059,27 @@ async function makeOwn(root, name) {
   await waitFor(() => sheet(root) === null && $(root, ".entry"), "the exercise in the workout");
 }
 
-rule("new tab: a new exercise's name does not fly over the title; its menu, opened while the message leaves, is above Add exercise from the first frame", async (ctx) => {
+rule("new tab: a new exercise's name does not fly over the title; its menu, opened while the message leaves, is above everything of the page from the first frame", async (ctx) => {
   await withApp(ctx, async ({ root, frame }) => {
     const [win, doc] = [frame.contentWindow, frame.contentDocument];
     await makeOwn(root, "Hello");
     ctx.assert.equal(doc.querySelector(".flyer"), null, "no flying name");
     await waitFor(() => doc.querySelector(".is-leaving") === null && $(root, ".view").getAnimations({ subtree: true }).length === 0, "at rest");
     click(action(root, "exercise-menu"));
-    const menu = await waitFor(() => $(root, ".entry-head > .menu"), "the menu");
+    const menu = await waitFor(() => region(root, "exercise-menu"), "the menu");
     if (isReduced(win)) return;
-    heldAt($(root, ".view").getAnimations({ subtree: true }).filter((a) => a.id !== "hold"), 200);
-    const [over, under] = [menu.getBoundingClientRect(), action(root, "choose-exercise").getBoundingClientRect()];
-    ctx.assert.ok(over.bottom > under.top + 4, "the menu hangs over the button");
-    const stack = doc.elementsFromPoint(over.right - 20, (under.top + over.bottom) / 2);
-    const place = (element) => stack.findIndex((one) => element.contains(one));
-    ctx.assert.ok(place(menu) >= 0 && place(menu) < place(action(root, "choose-exercise")), "the menu is on top");
-    for (const moving of $(root, ".view").getAnimations({ subtree: true })) moving.play();
+    heldAt(menu.getAnimations({ subtree: true }), 200);
+    const over = menu.querySelector(".sheet-panel").getBoundingClientRect();
+    ctx.assert.ok(over.top < win.innerHeight - 60, "partly up");
+    for (const y of [over.top + 24, win.innerHeight - 20]) for (const x of [30, 195, 360]) {
+      ctx.assert.ok(menu.contains(doc.elementFromPoint(x, y)), `the menu is on top at ${x}, ${y}`);
+    }
+    for (const moving of menu.getAnimations({ subtree: true })) moving.play();
     await waitFor(() => noPictures(doc), "nothing left");
   }, { width: 390, height: 800 });
 });
 
-rule("new tab: the Discard question comes into sight above the tab bar; after it the templates come up with the button above them, never under it; no picture is fixed to the screen", async (ctx) => {
+rule("new tab: the Discard question comes into sight; after it the templates come up with the button above them, never under it; no picture is fixed to the screen", async (ctx) => {
   await withApp(ctx, async ({ root, frame }) => {
     const [win, doc] = [frame.contentWindow, frame.contentDocument];
     await pickExercise(root, "bench", BENCH);
@@ -2851,12 +3088,11 @@ rule("new tab: the Discard question comes into sight above the tab bar; after it
       click(action(root, "add-set"));
       await waitFor(() => root.querySelectorAll(".set-row").length === i, "another set");
     }
-    const bar = () => $(root, ".tabs").getBoundingClientRect().top;
-    win.scrollBy(0, 300); // a scrolled page: Discard now sits in the title row, which stays at the top (was: scrolled until the bottom Discard was just in sight)
+    win.scrollBy(0, 300); // a scrolled page: Discard is in the bar that stays at the top
     click(action(root, "discard"));
     const yes = await waitFor(() => action(root, "confirm-discard"), "the question");
-    let last = null; // a smooth scroll has ended when two looks agree
-    await waitFor(() => { const at = yes.getBoundingClientRect().bottom; const same = at === last; last = at; return same && noPictures(doc) && at <= bar(); }, "its buttons above the tab bar");
+    let last = null; // the sheet is up when two looks agree
+    await waitFor(() => { const at = yes.getBoundingClientRect().bottom; const same = at === last; last = at; return same && noPictures(doc) && at <= win.innerHeight; }, "its buttons in sight");
     ctx.assert.ok(win.scrollY > 0, "a page that is scrolled");
     const was = yes.getBoundingClientRect().top;
     click(yes);
@@ -2871,8 +3107,12 @@ rule("new tab: the Discard question comes into sight above the tab bar; after it
       ctx.assert.ok([picture, ...picture.querySelectorAll("*")].every((part) => win.getComputedStyle(part).position !== "fixed"), "Safari colours the bar behind the clock from what is fixed");
       ctx.assert.ok(Math.abs(picture.getBoundingClientRect().top) < 1, "and it still lies over the screen");
     }
-    const old = pictures.flatMap((picture) => [...picture.querySelectorAll("button.danger")]).find((button) => button.textContent === "Discard workout");
-    ctx.assert.ok(old !== undefined && Math.abs(old.getBoundingClientRect().top - was) < 1.5, "in the place it had");
+    const leaving = doc.querySelector(".sheet.is-leaving");
+    ctx.assert.ok(leaving !== null, "the question leaves in sight");
+    heldAt(leaving.getAnimations({ subtree: true }), 0);
+    const old = [...leaving.querySelectorAll("button")].find((button) => button.textContent === "Discard workout");
+    ctx.assert.ok(old !== undefined && Math.abs(old.getBoundingClientRect().top - was) < 1.5, "from the place it had");
+    for (const moving of leaving.getAnimations({ subtree: true })) moving.play();
     for (const moving of $(root, ".view").getAnimations({ subtree: true })) moving.play();
     await waitFor(() => noPictures(doc), "nothing left");
     await waitFor(() => $(root, ".view").getAnimations({ subtree: true }).length === 0, "at rest again");
@@ -3136,36 +3376,45 @@ rule("settings: the kg/lb knob rests on the stored unit and slides there across 
   }, { width: 390 });
 });
 
-rule("ui: Escape closes the Log tab's exercise menu, from its button or from an item, with focus back on the button", async (ctx) => {
+rule("ui: Escape closes the New tab's exercise menu, from its Close button or from an item, with focus back on the three dots", async (ctx) => {
   await withApp(ctx, async ({ root, app }) => {
     await twoExercises(root, app);
-    const toggle = () => squatControl(root, "exercise-menu");
-    const escapeFrom = async (target) => {
-      target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-      await waitFor(() => toggle().getAttribute("aria-expanded") === "false" && document.activeElement === toggle(), "the menu closed, focus on its button");
-    };
-    for (const from of [toggle, () => squatControl(root, "reorder-sets")]) {
-      click(toggle());
-      await waitFor(() => toggle().getAttribute("aria-expanded") === "true" && document.activeElement === toggle(), "the menu open, focus on its button");
-      await escapeFrom(from());
+    const dots = () => squatControl(root, "exercise-menu");
+    for (const from of ["close-sheet", "reorder-exercises"]) {
+      dots().focus();
+      await exerciseMenu(root, SQUAT_BLOCK);
+      ctx.assert.equal(focusedAction(), "close-sheet", "focus in the menu");
+      ctx.assert.ok($(root, "#view").inert, "the page behind is out of reach");
+      keyOn(action(root, from), "Escape");
+      await waitFor(() => region(root, "exercise-menu") === null && document.activeElement === dots(), "the menu closed, focus on its button");
+      ctx.assert.equal($(root, "#view").inert, false);
     }
   });
 });
 
-rule("ui: a Move click made while the menu's render is still reading the reminder keeps its focus request (focus goes to Move down)", async (ctx) => {
+rule("ui: moves made faster than they are drawn all count, focus stays in the sheet, and closing it gives focus back to the three dots", async (ctx) => {
   await withApp(ctx, async ({ root, services, app }) => {
     await twoExercises(root, app);
     const inputs = await services.backup.getReminderInputs();
     const menuRender = holdFirstCall(services.backup, "getReminderInputs", inputs);
+    const order = () => [...root.querySelectorAll(".entry[data-exercise-id]")].map((entry) => entry.dataset.exerciseId);
+    const press = (key) => keyOn(root.querySelector(`.sheet-drag[data-id="${SQUAT_BLOCK}"]`), key);
     try {
-      click(squatControl(root, "exercise-menu")); // that render draws the menu, then waits for the reminder
-      const moveUp = await waitFor(() => squatControl(root, "move-exercise-up"), "the Move up item");
-      ctx.assert.ok(menuRender.held); // the menu's render is still waiting
-      click(moveUp); // sets the focus request; the move is being written to the database
-      menuRender.release(); // the held render finishes before that write does
-      await waitFor(() => $(root, ".entry[data-exercise-id]").dataset.exerciseId === SQUAT_BLOCK, "squat to move up");
+      squatControl(root, "exercise-menu").focus();
+      await exerciseMenu(root, SQUAT_BLOCK, "reorder-exercises");
+      root.querySelector(`.sheet-drag[data-id="${SQUAT_BLOCK}"]`).focus();
+      press("ArrowUp"); // this move's render draws, then waits for the reminder
+      press("ArrowDown");
+      press("ArrowUp");
+      menuRender.release();
+      await waitFor(() => order()[0] === SQUAT_BLOCK, "squat to move up");
+      await nap(100);
       await app.idle();
-      ctx.assert.equal(focusedAction(), "move-exercise-down"); // Move up is now disabled
+      ctx.assert.deepEqual(order(), [SQUAT_BLOCK, BENCH], "the last move is what counts");
+      ctx.assert.equal(document.activeElement.dataset.id, SQUAT_BLOCK, "focus on the row that was moved");
+      click(action(root, "done-reordering"));
+      await waitFor(() => region(root, "exercise-order") === null, "the sheet to close");
+      ctx.assert.equal(document.activeElement, squatControl(root, "exercise-menu"));
     } finally {
       menuRender.release(); // a failed wait must not leave a render hanging
     }
@@ -3174,14 +3423,13 @@ rule("ui: a Move click made while the menu's render is still reading the reminde
 
 rule("ui: a focus request is passed on from a render that a newer render replaced", async (ctx) => {
   await withApp(ctx, async ({ root, services, app }) => {
-    await twoExercises(root, app);
-    click(squatControl(root, "exercise-menu"));
-    const up = await waitFor(() => squatControl(root, "move-exercise-up"), "the Move up item");
+    await benchOneSet(root);
+    await openFinishQuestion(root);
     await app.idle();
-    const readingSession = holdFirstCall(services.logger, "getSession"); // render A, started by the move, waits here
+    const readingSession = holdFirstCall(services.logger, "getSession"); // render A, started by Keep logging, waits here
     const readingReminder = holdFirstCall(services.backup, "getReminderInputs"); // render B waits here, after drawing
     try {
-      click(up); // sets the focus request
+      click(action(root, "keep-logging")); // sets the focus request
       await waitFor(() => readingSession.held, "render A to wait");
       ctx.assert.equal(app.state.focus, null); // A took the request when it started
       const renderB = app.render(); // B starts with no request of its own
@@ -3191,7 +3439,7 @@ rule("ui: a focus request is passed on from a render that a newer render replace
       readingReminder.release();
       await renderB;
       await app.idle();
-      ctx.assert.equal(focusedAction(), "move-exercise-down");
+      ctx.assert.equal(focusedAction(), "finish");
       ctx.assert.equal(app.state.focus, null);
     } finally {
       readingSession.release(); // a failed wait must not leave a render hanging
@@ -3245,7 +3493,7 @@ rule("ui: a render does not take a focus request made after one was handed back 
 
 // ---- motion: a panel fades in when it opens, and a redraw with it still open does not replay the fade ----
 
-rule("motion: opening a confirm starts its fade, and a redraw with the confirm still open starts none", async (ctx) => {
+rule("motion: opening a question starts its way up, and a redraw with the question still open starts none", async (ctx) => {
   await withApp(ctx, async ({ root, app }) => {
     await pickExercise(root, "bench", BENCH);
     await logOneSet(root, "8", "100", "kg");
@@ -3253,34 +3501,38 @@ rule("motion: opening a confirm starts its fade, and a redraw with the confirm s
     await waitFor(() => lastPlanned(root), "the new row");
     click(action(root, "finish")); // an unchecked set is left, so it asks first
     const opened = await waitFor(() => region(root, "confirm-finish"), "the confirmation");
-    // Positive control: with the real stylesheet loaded, the new panel has a running fade. If the CSS stops
+    // Positive control: with the real stylesheet loaded, the new sheet is sliding up. If the CSS stops
     // matching, this fails instead of the next check passing for nothing. A browser set to reduce motion
     // (this desktop's Chrome is) shows no motion at all, so there the control is the opposite: still none.
     // In every mode (the mark is set by the code whatever the motion setting): the new panel is marked, a redrawn one is not.
     ctx.assert.equal(opened.dataset.anim, "in", "the opened confirm should be marked data-anim=in");
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    ctx.assert.deepEqual(opened.getAnimations().map((a) => a.animationName), reduced ? [] : ["fade-in"], "the opened confirm should fade in (and not at all under reduced motion)");
+    ctx.assert.deepEqual(opened.getAnimations({ subtree: true }).map((a) => a.animationName).sort(), reduced ? [] : ["backdrop-in", "sheet-up"], "the opened question should slide up over a page that dims (and not at all under reduced motion)");
     await app.render(); // a redraw nobody asked for, with the confirm still open
     const redrawn = region(root, "confirm-finish");
     ctx.assert.ok(redrawn !== opened && !opened.isConnected, "the redraw built a new element");
     ctx.assert.equal(redrawn.dataset.anim, undefined, "a redrawn confirm must not be marked");
-    ctx.assert.equal(redrawn.getAnimations().length, 0, "a redraw must not replay the fade");
+    ctx.assert.equal(redrawn.getAnimations({ subtree: true }).length, 0, "a redraw must not replay it");
   }, { width: 320 });
 });
 
-// The :active state cannot be simulated from a page, so the dip itself (scale 0.9) and the reduced-motion colour cue are not tested here.
-rule("motion: the set delete button transitions its transform when motion is allowed", async (ctx) => {
-  await withApp(ctx, async ({ root, frame }) => {
+rule("motion: a deleted set slides off its red Delete before it goes, and is gone at once with reduced motion", async (ctx) => {
+  await withApp(ctx, async ({ root, adapter }) => {
     await pickExercise(root, "bench", BENCH);
     await logOneSet(root, "8", "100", "kg");
     click(action(root, "add-set"));
     const row = await waitFor(() => lastPlanned(root), "the new row");
     const del = row.querySelector('[data-action="delete-set"]');
-    ctx.assert.ok(del !== null && del.classList.contains("delete-button"));
+    ctx.assert.ok(del !== null && del.classList.contains("set-delete"));
+    const front = row.querySelector(".set-main");
+    await waitFor(() => row.getAnimations({ subtree: true }).length === 0, "the new row at rest");
+    click(del);
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!reduced) {
-      ctx.assert.ok(frame.contentWindow.getComputedStyle(del).transitionProperty.split(",").map((p) => p.trim()).includes("transform"), "the delete button should transition transform");
-    }
+    const slides = front.getAnimations().filter((a) => a.id !== "hold" && a.effect.getKeyframes().some((k) => /translateX/.test(k.transform ?? "")));
+    ctx.assert.equal(slides.length, reduced ? 0 : 1);
+    if (!reduced) ctx.assert.equal(plannedRows(root).length, 1, "still there while it slides");
+    await waitFor(() => plannedRows(root).length === 0, "the row gone");
+    ctx.assert.deepEqual(await rawCounts(adapter), { workouts: 1, entries: 1, sets: 1 });
   }, { width: 320 });
 });
 
@@ -4098,13 +4350,16 @@ rule("styles: the next set is a plain row like the others (no box), and typing i
     await waitFor(() => plannedRows(root).length === 3, "three unchecked rows");
     const active = () => plannedRows(root).map((row) => row.dataset.active === "true");
     ctx.assert.deepEqual(active(), [true, false, false], "the first unchecked set");
-    const size = (row) => win.getComputedStyle(row.querySelector('[data-field="weight"]')).fontSize;
+    const size = (row) => win.getComputedStyle(numberCell(row, "weight").querySelector("b")).fontSize;
     ctx.assert.equal(new Set(plannedRows(root).map(size)).size, 1, "same number size in every row");
-    ctx.assert.equal(win.getComputedStyle(plannedRows(root)[0]).backgroundColor, "rgba(0, 0, 0, 0)");
-    const field = plannedRows(root)[2].querySelector('[data-field="weight"]');
-    field.focus();
+    ctx.assert.equal(new Set(plannedRows(root).map((row) => win.getComputedStyle(row).backgroundColor)).size, 1, "the card's own colour in every row");
+    const last = plannedRows(root)[2];
+    typeNumber(root, last, "weight", "60");
     ctx.assert.deepEqual(active(), [false, false, true], "the set being typed in");
-    ctx.assert.equal(field.ownerDocument.activeElement, field, "the field keeps its focus");
+    ctx.assert.equal(plannedRows(root)[2], last, "nothing was drawn again: the typing goes on");
+    await closeNumberPad(root);
+    await waitFor(() => plannedRows(root)[2] !== last, "the drawing after Done");
+    ctx.assert.deepEqual(active(), [false, false, true], "and it stays the next one");
   }, { prepare: (store) => store.saveTemplate({ id: "t-a", name: "Push", exercises: [{ exerciseId: BENCH, setCount: 3 }] }), width: 390 });
 });
 
@@ -6535,12 +6790,9 @@ rule("custom form: a muscle is a main one or one it also works, never both; Main
 });
 
 rule("picker sheet: a redraw while the sheet is open and a rest timer runs keeps the trap, the body class, the inert page and focus in the sheet", async (ctx) => {
-  await withApp(ctx, async ({ root, app }) => {
+  await withApp(ctx, async ({ root, app, services }) => {
     await pickExercise(root, "bench", BENCH);
-    click(root.querySelector("li.set-row").querySelector('[data-action="edit-rest"]'));
-    setValue(await waitFor(() => field(root, "rest"), "the rest editor"), "5"); // 0:05
-    click(action(root, "save-rest"));
-    await waitFor(() => root.querySelector("li.set-row button.rest-time")?.textContent === "0:05", "the new rest");
+    await services.logger.setRest(lastPlanned(root).dataset.setId, 5);
     await logOneSet(root, "8", "100", "kg");
     const first = () => loggedRows(root)[0];
     await waitFor(() => first().dataset.phase === "resting", "the timer to start");
@@ -6912,17 +7164,16 @@ rule("ui: the set number is a button that toggles a warm-up (W) and back, number
       ["1", "false", "Set 1, tap to mark as warm-up"],
     ]);
     // a checked warm-up starts no timer and has no rest line; marking a checked working set keeps its timer
-    const first = plannedRows(root)[0];
-    setValue(first.querySelector('[data-field="reps"]'), "5");
-    setValue(first.querySelector('[data-field="weight"]'), "40");
-    click(first.querySelector('[data-action="toggle-set"]'));
+    const fill = ({ dataset: { setId } }, weight) => {
+      typeNumber(root, rowOf(root, setId), "reps", "5");
+      typeNumber(root, rowOf(root, setId), "weight", weight);
+      click(rowOf(root, setId).querySelector('[data-action="toggle-set"]'));
+    };
+    fill(plannedRows(root)[0], "40");
     await waitFor(() => loggedRows(root).length === 1, "the warm-up checked");
     ctx.assert.equal(loggedRows(root)[0].querySelector(".rest-line"), null);
     ctx.assert.equal(root.querySelector('[data-phase="resting"]'), null);
-    const second = plannedRows(root)[0];
-    setValue(second.querySelector('[data-field="reps"]'), "5");
-    setValue(second.querySelector('[data-field="weight"]'), "100");
-    click(second.querySelector('[data-action="toggle-set"]'));
+    fill(plannedRows(root)[0], "100");
     await waitFor(() => root.querySelector('[data-phase="resting"]'), "the rest timer running");
     click(numberButtons(root)[1]); // mark the resting working set as a warm-up: the timer keeps running
     await waitFor(() => numberButtons(root)[1].textContent === "W", "the second W");
@@ -6980,14 +7231,14 @@ rule("ui: a timed set shows its time where reps go, no 0 kg at weight 0, and no 
   await withApp(ctx, async ({ root }) => {
     await waitFor(() => loggedRows(root).length === 3, "the three logged rows");
     const [normal, plank, timed] = loggedRows(root);
-    ctx.assert.equal(normal.querySelector('[data-cell="reps"]').textContent, "8");
-    ctx.assert.ok(normal.querySelector('[data-action="edit-set"]'));
+    ctx.assert.equal(normal.querySelector('[data-cell="reps"]').textContent, "8 reps");
+    ctx.assert.ok(normal.querySelector('[data-action="edit-value"]'));
     ctx.assert.equal(plank.querySelector('[data-cell="reps"]').textContent, "45 s");
     ctx.assert.equal(plank.querySelector('[data-cell="weight"]').textContent, "");
     ctx.assert.equal(timed.querySelector('[data-cell="reps"]').textContent, "1:15");
     ctx.assert.equal(timed.querySelector('[data-cell="weight"]').textContent, "10 kg");
-    ctx.assert.equal(plank.querySelector('[data-action="edit-set"]'), null);
-    ctx.assert.equal(timed.querySelector('[data-action="edit-set"]'), null);
+    ctx.assert.equal(plank.querySelector('[data-action="edit-value"]'), null);
+    ctx.assert.equal(timed.querySelector('[data-action="edit-value"]'), null);
     ctx.assert.ok(!root.textContent.includes("undefined"));
   }, { prepare: timedWorkout(10 * 60 * 1000, false) });
 
@@ -7221,6 +7472,7 @@ rule("new tab: Delete exercise in the three-dot menu removes an exercise with no
     const doc = frame ? frame.contentDocument : document;
     const forId = (name, id) => $(root, `[data-action="${name}"][data-exercise-id="${id}"]`);
     const SQ = "seed-barbell-squat";
+    const atRest = () => waitFor(() => $(root, ".sheet--action") === null, "the last sheet gone");
     await pickExercise(root, "bench", BENCH);
     await logOneSet(root, "8", "100", "kg");
     click(action(root, "add-set"));
@@ -7234,6 +7486,14 @@ rule("new tab: Delete exercise in the three-dot menu removes an exercise with no
     await waitFor(() => $(root, `.entry[data-exercise-id="${SQ}"]`) === null, "the squat to go at once");
     ctx.assert.equal(root.querySelector('[data-action="confirm-delete-exercise"]'), null, "no question");
     ctx.assert.deepEqual(await rawCounts(adapter), { workouts: 1, entries: 1, sets: 1 });
+    // Undo brings it back in its place; then it goes for good
+    click(await waitFor(() => action(root, "undo"), "Undo"));
+    await waitFor(() => $(root, `.entry[data-exercise-id="${SQ}"]`), "the squat again");
+    await atRest();
+    click(forId("exercise-menu", SQ));
+    click(await waitFor(() => forId("delete-exercise", SQ), "Delete exercise in the squat's menu again"));
+    await waitFor(() => $(root, `.entry[data-exercise-id="${SQ}"]`) === null, "the squat to go again");
+    await atRest();
 
     click(forId("exercise-menu", BENCH));
     click(await waitFor(() => forId("delete-exercise", BENCH), "Delete exercise in the bench's menu"));
@@ -7241,6 +7501,7 @@ rule("new tab: Delete exercise in the three-dot menu removes an exercise with no
     await waitFor(() => doc.activeElement === forId("keep-exercise", BENCH), "focus on Keep");
     click(forId("keep-exercise", BENCH));
     await waitFor(() => !root.textContent.includes("Delete Barbell Bench Press"), "the question to close");
+    await atRest();
     ctx.assert.deepEqual(await rawCounts(adapter), { workouts: 1, entries: 1, sets: 1 });
 
     click(forId("exercise-menu", BENCH));
@@ -7262,13 +7523,15 @@ rule("new tab: How to do it is the first row of the three-dot menu of an exercis
     click(await waitFor(() => forId("exercise-menu", OWN), "the own exercise's three dots"));
     await waitFor(() => forId("delete-exercise", OWN), "the own exercise's menu");
     ctx.assert.equal(forId("show-demo", OWN), null, "no demo, no row");
+    await closeSheet(root);
+    forId("exercise-menu", SQ).focus();
     click(forId("exercise-menu", SQ));
     const row = await waitFor(() => forId("show-demo", SQ), "How to do it");
     ctx.assert.equal(row, row.parentElement.firstElementChild);
     click(row);
     const sheet = await waitFor(() => doc.querySelector('[data-region="demo-sheet"]'), "the demo");
     ctx.assert.equal(root.inert, true);
-    ctx.assert.equal(forId("show-demo", SQ), null, "the menu is closed");
+    await waitFor(() => forId("show-demo", SQ) === null, "the menu closed");
     await waitFor(() => !sheet.querySelector('[data-action="demo-play"]').hidden, "the figure", 20000);
     const canvas = sheet.querySelector("canvas");
     const drag = (type, x) => canvas.dispatchEvent(new PointerEvent(type, { pointerId: 7, clientX: x, clientY: 300, bubbles: true }));
@@ -7321,7 +7584,7 @@ rule("new tab: the bar under a demo stops the movement where the finger is; Play
   }, { width: 390, height: 800 });
 });
 
-rule("new tab: Discard is a trash icon beside Finish in the title row, in sight after scrolling, and its question opens under that row", async (ctx) => {
+rule("new tab: Discard is a trash icon beside Finish in the bar at the top, in sight after scrolling, and its question opens over the page, in sight", async (ctx) => {
   await withApp(ctx, async ({ root, frame }) => {
     const win = frame.contentWindow;
     await pickExercise(root, "bench", BENCH);
@@ -7331,7 +7594,8 @@ rule("new tab: Discard is a trash icon beside Finish in the title row, in sight 
       await waitFor(() => root.querySelectorAll(".set-row").length === i, "another set");
     }
     const trash = action(root, "discard");
-    ctx.assert.equal(trash.closest(".card-head"), action(root, "finish").closest(".card-head"), "in the title row with Finish");
+    ctx.assert.ok(trash.closest(".workout-bar") !== null);
+    ctx.assert.equal(trash.closest(".workout-bar"), action(root, "finish").closest(".workout-bar"), "in the bar with Finish");
     ctx.assert.equal(trash.getAttribute("aria-label"), "Discard workout");
     await waitFor(() => $(root, ".view").getAnimations({ subtree: true }).length === 0, "at rest");
     win.scrollTo(0, 99999);
@@ -7342,7 +7606,10 @@ rule("new tab: Discard is a trash icon beside Finish in the title row, in sight 
     ctx.assert.ok(box.width >= 43.99 && box.height >= 43.99, "a 44 px target");
     click(action(root, "discard"));
     const yes = await waitFor(() => action(root, "confirm-discard"), "the question");
-    ctx.assert.equal(action(root, "discard"), null, "the icon is gone while the question is open");
-    ctx.assert.equal(yes.closest(".card.workout"), $(root, ".card.workout"), "drawn in the workout, under the title row");
+    await waitFor(() => yes.closest(".sheet").getAnimations({ subtree: true }).length === 0, "the sheet up");
+    const { x, y, width, height } = yes.getBoundingClientRect();
+    ctx.assert.equal(frame.contentDocument.elementFromPoint(x + width / 2, y + height / 2)?.closest("button"), yes, "it can be tapped");
+    const icon = action(root, "discard").getBoundingClientRect();
+    ctx.assert.equal(frame.contentDocument.elementFromPoint(icon.x + icon.width / 2, icon.y + icon.height / 2).closest(".sheet"), yes.closest(".sheet"), "the icon behind it cannot");
   }, { width: 320, height: 700 });
 });
