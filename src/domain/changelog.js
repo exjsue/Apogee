@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.109",
+    date: "2026-12-23",
+    lines: [
+      "Smoother: when you pick an exercise, its name glides straight into its card instead of jumping at the end.",
+    ],
+  },
+  {
     version: "0.108",
     date: "2026-12-23",
     lines: [

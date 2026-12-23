@@ -6590,6 +6590,23 @@ rule("picker sheet: choosing is done at once and the leaving sheet is only a pic
       const middle = (element) => { const box = element.getBoundingClientRect(); return (box.top + box.bottom) / 2; };
       ctx.assert.ok(Math.abs(flyer.getBoundingClientRect().left - old.getBoundingClientRect().left) < 1.5 && Math.abs(middle(flyer) - middle(old)) < 1.5, `it sets off from exactly where it was (${middle(flyer)} and ${middle(old)})`);
       for (const moving of [...flyer.getAnimations(), ...left.getAnimations({ subtree: true })]) if (moving.id !== "hold") moving.play();
+      // it lands exactly on the name that takes its place, and there is never a frame with neither
+      const goal = $(root, ".entry h3");
+      const flight = flyer.getAnimations().find((moving) => moving.id !== "hold");
+      flight.pause();
+      flight.currentTime = flight.effect.getComputedTiming().endTime - 0.01;
+      const [hiding] = goal.getAnimations();
+      hiding.pause();
+      await waitFor(() => $(root, ".view").getAnimations({ subtree: true }).every((moving) => moving === hiding), "the card at rest");
+      const text = (element) => { const range = doc.createRange(); range.selectNodeContents(element); return range.getBoundingClientRect(); };
+      for (const side of ["left", "top", "width", "height"]) ctx.assert.ok(Math.abs(text(flyer)[side] - text(goal)[side]) < 0.6, `it lands in place, ${side}: ${text(flyer)[side]} and ${text(goal)[side]}`);
+      flight.play();
+      hiding.play();
+      await waitFor(() => {
+        const seen = frame.contentWindow.getComputedStyle(goal).opacity === "1";
+        if (!seen && !flyer.isConnected) throw new Error("neither name is seen");
+        return seen && !flyer.isConnected;
+      }, "the name in its place");
     }
     await waitFor(() => doc.querySelector(".is-leaving, .flyer") === null, "all of it gone");
     ctx.assert.equal($(root, ".entry h3").textContent, "Barbell Bench Press");
