@@ -210,8 +210,8 @@ export function squatsMoreDemos(base, { both, smithRails, landmine, tower }) {
     rest: { foot: { at: [0.24, 0.105, 0.0], turn: 20 }, knee: [0.35, 0, 1] },
   });
   demos["apogee-anderson-squat"] = squat({
-    equipment: (equipment) => [...equipment, ...both({ shape: "box", size: [0.06, 0.9, 0.06], at: [0.6, 0.45, 0.04], colour: "frame" }),
-      ...both({ shape: "box", size: [0.1, 0.03, 0.06], at: [0.6, 0.915, 0.04], colour: "frame" })],
+    equipment: (equipment) => [...equipment, ...both({ shape: "box", size: [0.06, 0.9, 0.06], at: [0.6, 0.445, 0.015], colour: "frame" }),
+      ...both({ shape: "box", size: [0.1, 0.03, 0.06], at: [0.6, 0.905, 0.015], colour: "frame" })],
     steps: [
       "Set the pins of a rack at the height of the bar at the bottom of your squat, with the safety bars below them.",
       "Rest the bar on the pins and duck under it, with the bar on your upper back. Stand with your feet about shoulder width apart, and start from the bottom position, with your thighs about level with the floor.",
@@ -455,6 +455,7 @@ export function squatsMoreDemos(base, { both, smithRails, landmine, tower }) {
     warning: "The bar presses into your elbows, so wrap it in a thick pad or use a light one to start. If you lose your balance, lean forward and put the bar down on the safety bars.",
   });
   demos.Overhead_Squat = squat({
+    view: { yaw: -38, tilt: 8, centre: [0, 1.12, 0], width: 2.3, height: 2.6 },
     rest: {
       pelvis: { at: [0, 1.0, 0.0], pitch: 3 }, shrug: 0, protract: 0,
       hand: { at: [0.5, 2.05, 0.0], bar: [-1, 0, 0], palm: [0, 0, 1], frame: undefined, free: undefined }, elbow: [0.5, 1, 0],
@@ -1304,7 +1305,14 @@ export function squatsMoreDemos(base, { both, smithRails, landmine, tower }) {
   // ---- the last few ----
   demos.Barbell_Squat_To_A_Bench = vary(base.Box_Squat, {});
   demos["apogee-trap-bar-squat"] = vary(demos.Dumbbell_Squat, {
-    equipment: trapBar,
+    equipment: [ // wide enough for the thighs to pass between the handles, and with the plates it was missing
+      { shape: "tube", radius: 0.016, length: 0.17, on: "hand", colour: "steel" },
+      ...bothEnds({ shape: "tube", radius: 0.016, ends: [[0.38, 0, -0.3], [0.38, 0, 0.3]], on: "hands", colour: "steel" }),
+      ...[-0.3, 0.3].map((z) => ({ shape: "tube", radius: 0.016, ends: [[-0.38, 0, z], [0.38, 0, z]], on: "hands", colour: "steel" })),
+      ...both({ shape: "tube", radius: 0.02, length: 0.45, at: [0.6, 0, 0], on: "hands", colour: "steel" }),
+      ...both({ shape: "tube", radius: 0.22, length: 0.05, at: [0.7, 0, 0], on: "hands", colour: "iron" }),
+      ...both({ shape: "tube", radius: 0.17, length: 0.04, at: [0.75, 0, 0], on: "hands", colour: "iron" }),
+    ],
     steps: [
       "Stand inside a trap bar with your feet about shoulder width apart and your toes turned out a little. Hold the two handles at your sides, with your arms straight.",
       "Stand up with the bar, then sit down and back, bending your hips and knees together, with the bar hanging beside you.",

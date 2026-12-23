@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import zlib from "node:zlib";
 import { DEMOS, demoPhase, demoPose, demoSeconds } from "../src/domain/exercise-demos.js";
 import { demoPoseAt } from "../src/domain/demo-motion.js";
-import { BONES, LIMBS, solvePose, writeBones, overheadOf, sub, dot, rotate, length } from "../src/domain/body-rig.js";
+import { BONES, LIMBS, solvePose, writeBones, overheadOf, add, sub, dot, rotate, length } from "../src/domain/body-rig.js";
 import { SEED_EXERCISES } from "../src/domain/seed.js";
 import { CATALOG } from "../src/catalog/catalog.js";
 import { RIG_POINTS, RIG_DEFLATED_BASE64, SHAPES_DEFLATED_BASE64 } from "../assets/body/body-rig.js";
@@ -621,4 +621,24 @@ test("demos: in a deadlift on one leg, or with one foot back, each foot is under
       assert.ok(bones["foot.l"].to[0] - bones["foot.r"].to[0] > 0.1, `${id}: the feet are ${(bones["foot.l"].to[0] - bones["foot.r"].to[0]).toFixed(2)} apart at ${k}`);
     }
   }
+});
+
+// The knees used to shoot forward half way down and slide back under the load, and the bar drifted off the feet on the way up.
+test("demos: in a squat the knees never slide back on the way down, and the bar stays over the feet both ways", () => {
+  for (const id of ["seed-barbell-squat", "apogee-low-bar-back-squat", "Front_Barbell_Squat", "Goblet_Squat", "Bodyweight_Squat", "Dumbbell_Squat"]) {
+    const demo = DEMOS[id], bar = demo.equipment.find(({ on, length: long }) => on === "chest" && long > 1);
+    for (const returns of [false, true]) {
+      let furthest = -Infinity;
+      for (let i = 0; i <= STEPS; i++) {
+        const { bones } = solvePose(demoPose(demo, i / STEPS, returns)), knee = bones["shin.l"].to[2], ankle = bones["foot.l"].to[2];
+        furthest = Math.max(furthest, knee);
+        if (!returns) assert.ok(furthest - knee < 0.01, `${id}: the knees slide back ${(furthest - knee).toFixed(3)} by ${i}/${STEPS} of the way down`);
+        if (bar === undefined) continue;
+        const { turn, from, to } = bones.chest, z = add(rotate(turn, sub(bar.at, from)), to)[2] - ankle;
+        assert.ok(z > -0.05 && z < 0.17, `${id}: the bar is ${z.toFixed(3)} in front of the ankle at ${i}/${STEPS}${returns ? " of the way up" : ""}`); // from the heel to the ball of the foot
+      }
+    }
+  }
+  const lean = (returns) => demoPose(DEMOS["seed-barbell-squat"], 0.4, returns).pelvis.pitch;
+  assert.ok(lean(true) > lean(false) + 2, "coming up the trunk stays leaned for longer than going down");
 });

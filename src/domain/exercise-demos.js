@@ -65,6 +65,7 @@ import { coreFinalDemos } from "./exercise-demos-core-final.js";
 import { coreRestDemos } from "./exercise-demos-core-rest.js";
 import { holdsDemos } from "./exercise-demos-holds.js";
 import { LEG_DEMOS } from "./exercise-demos-legs.js";
+import { squatDemos } from "./exercise-demos-squats.js";
 import { pullDemos } from "./exercise-demos-pulls.js";
 import { shoulderMoreDemos } from "./exercise-demos-shoulders-more.js";
 import { squatsMoreDemos } from "./exercise-demos-squats-more.js";
@@ -1211,7 +1212,7 @@ const BUILT = {
   ...kneelingMoreDemos(),
   ...holdsDemos(CORE_DEMOS, { both }, { ...CORE_MORE, ...CORE_REST, ...CORE_LAST, ...SQUATS_MORE }),
 };
-export const DEMOS = Object.freeze({ ...BUILT, ...redrawnMachines(BUILT), ...pullDemos(BUILT) });
+export const DEMOS = Object.freeze({ ...BUILT, ...redrawnMachines(BUILT), ...pullDemos(BUILT), ...squatDemos(BUILT) });
 
 export const hasDemo = (exerciseId) => Object.hasOwn(DEMOS, exerciseId);
 
