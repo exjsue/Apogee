@@ -13,6 +13,7 @@
 // barbell lunge, by eye. For the lean in a step-up no measurement was found: it is what keeps the weight over the foot on the box.
 
 import { smooth } from "./smooth.js";
+import { whenOpened } from "./when-opened.js";
 import { add, sub, scale, rotate, quatAxis, quatMultiply, solveLimb, trunkOf, JOINTS, LIMBS } from "./body-rig.js";
 
 const RAD = Math.PI / 180;
@@ -242,4 +243,4 @@ function hingedBar([, y, z]) {
 }
 
 // The demos of `built` that move by the rules above.
-export const lungeDemos = (built) => Object.fromEntries(Object.entries(LUNGES).map(([id, how]) => [id, lunge(built[id], how)]));
+export const lungeDemos = (built) => whenOpened(LUNGES, (id, how) => lunge(built[id], how));

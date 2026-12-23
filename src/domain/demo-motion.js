@@ -67,7 +67,7 @@ const valueWhen = (demo, path, seconds) => valueAt(demo, path, demoPhase(demo, s
 // The pose `seconds` into the exercise. `loose` (0 to 1) is how much the body wanders: at 0 every repetition is the same, so
 // that a moment of it always shows the same pose (the scrubber).
 export function demoPoseAt(demo, seconds, loose = 1) {
-  const drift = (period, start) => loose * wave(seconds, period, start);
+  const drift = (period, start) => loose * (demo.wander ?? 1) * wave(seconds, period, start); // `wander`: a demo whose body sways more or less than its stance does
   const { effort, stance } = demo, wander = STANCES[stance];
   const base = poseWhen(demo, seconds), pose = { ...base };
   const past = (weights, later, value) => weights.reduce((sum, [ago, weight]) => sum + weight * value(seconds - later - ago), 0);

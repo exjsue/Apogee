@@ -18,6 +18,7 @@
 // leans in against the cables (1.5 degrees), and the turn towards an arm that works alone (2 degrees).
 
 import { smooth } from "./smooth.js";
+import { whenOpened } from "./when-opened.js";
 import { add, sub, scale, dot, length, rotate, quatAxis, solvePose } from "./body-rig.js";
 import { armsOf, riseWith, backWith } from "./exercise-demos-raises.js";
 
@@ -105,4 +106,4 @@ function move(demo, demoPose, { drag = 0, up, chest, lean = 0, turn, upright = f
 }
 
 // The demos of `built` that move by the rules above. `demoPose`: what works out a demo's pose (exercise-demos.js).
-export const flyDemos = (built, demoPose) => Object.fromEntries(Object.entries(MOVES).map(([id, how]) => [id, move(built[id], demoPose, how)]));
+export const flyDemos = (built, demoPose) => whenOpened(MOVES, (id, how) => move(built[id], demoPose, how));
