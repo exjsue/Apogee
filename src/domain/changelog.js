@@ -4,6 +4,16 @@
 
 export const CHANGELOG = [
   {
+    version: "0.97",
+    date: "2026-12-23",
+    lines: [
+      "Deadlifts move like a real person: the hips go back first on the way down, and coming up the legs push first and the chest rises last. Conventional, Sumo, Romanian, Stiff-Legged, Rack Pull, Trap Bar and their variations.",
+      "Bent-over rows: the upper body comes up a few degrees with the pull and settles again, instead of standing frozen. Barbell, T-Bar, Smith Machine, Dumbbell, Pendlay and more.",
+      "The bar now stays against the legs in deadlifts instead of passing through them.",
+      "Single-leg and B-stance Romanian Deadlifts: the two legs no longer stand inside each other.",
+    ],
+  },
+  {
     version: "0.96",
     date: "2026-12-23",
     lines: [

@@ -567,3 +567,58 @@ test("demos: a movement with poses on the way passes them: the muscle-up goes ov
   const early = demoPose(DEMOS["apogee-jefferson-curl"], 0.3);
   assert.ok(early.neck > 20 && early.spine < 10 && early.pelvis.pitch < 5, "the neck bends first, the hips last");
 });
+
+// John, 2026-12-23: demos looked stiff, because the way back was the way out played backwards. A demo with `back` has a way of its own.
+const TWO_WAYS = Object.entries(DEMOS).filter(([, { back }]) => back !== undefined);
+
+test("demos: a way back of its own meets the way out at both ends, keeps hands and feet on their targets, and nothing jumps", () => {
+  assert.ok(TWO_WAYS.length >= 68, `${TWO_WAYS.length} demos`);
+  for (const [id, demo] of TWO_WAYS) {
+    for (const k of [0, 1]) {
+      const [out, back] = [false, true].map((returns) => writeBones(solvePose(demoPose(demo, k, returns))));
+      assert.ok(out.every((x, i) => Math.abs(x - back[i]) < 1e-6), `${id}: the ways do not meet at ${k}`);
+    }
+    let before = null;
+    for (let i = 0; i <= STEPS; i++) {
+      const { bones, missed } = solvePose(demoPose(demo, i / STEPS, true));
+      assert.ok(missed < 0.002, `${id}: a hand or foot is ${missed.toFixed(3)} from its target at ${i}/${STEPS} of the way back`);
+      if (before !== null) for (const name of BONES) {
+        const same = Math.abs(bones[name].turn.reduce((sum, x, k) => sum + x * before[name].turn[k], 0));
+        const degrees = 2 * Math.acos(Math.min(1, same)) * 180 / Math.PI;
+        assert.ok(degrees < 12, `${id}: ${name} turns ${degrees.toFixed(0)} degrees in one step at ${i}/${STEPS} of the way back`);
+      }
+      before = bones;
+    }
+  }
+});
+
+test("demos: a bar that is lifted from the floor stays in front of the legs, both ways, and the trunk leans further going down than coming up", () => {
+  for (const id of ["seed-conventional-deadlift", "Snatch_Deadlift", "Sumo_Deadlift", "apogee-smith-machine-deadlift", "Rack_Pulls", "seed-romanian-deadlift", "Stiff-Legged_Barbell_Deadlift"]) {
+    for (const returns of [false, true]) for (let i = 0; i <= STEPS; i++) {
+      const pose = demoPose(DEMOS[id], i / STEPS, returns), { bones } = solvePose(pose), [, y, z] = pose.hand.at;
+      const [hip, knee, ankle] = ["thighSwing.l", "shin.l", "foot.l"].map((name) => bones[name].to), [from, to] = y < knee[1] ? [ankle, knee] : [knee, hip];
+      const leg = from[2] + (to[2] - from[2]) * Math.min(1, (y - from[1]) / (to[1] - from[1]));
+      assert.ok(z - leg > 0.055, `${id}: the bar is ${(z - leg).toFixed(3)} in front of the middle of the leg at ${i}/${STEPS}${returns ? " of the way back" : ""}`);
+    }
+  }
+  // With the bar at the same height, on the lower half of the way.
+  for (const id of ["seed-conventional-deadlift", "Sumo_Deadlift"]) {
+    const demo = DEMOS[id], middle = (demo.rest.hand.at[1] + demo.far.hand.at[1]) / 2;
+    const [down, up] = [false, true].map((returns) => {
+      const poses = Array.from({ length: STEPS + 1 }, (_, i) => demoPose(demo, i / STEPS, returns));
+      return poses.find(({ hand }) => hand.at[1] <= demo.far.hand.at[1] + (middle - demo.far.hand.at[1]) * 0.4);
+    });
+    assert.ok(down.pelvis.pitch > up.pelvis.pitch + 4, `${id}: the hips tip ${down.pelvis.pitch.toFixed(0)} degrees going down and ${up.pelvis.pitch.toFixed(0)} coming up`);
+  }
+});
+
+// Both feet were on the same side of the body, one through the other.
+test("demos: in a deadlift on one leg, or with one foot back, each foot is under its own hip", () => {
+  for (const id of ["apogee-b-stance-romanian-deadlift", "apogee-smith-machine-b-stance-romanian-deadlift", "apogee-single-leg-romanian-deadlift", "apogee-barbell-single-leg-romanian-deadlift", "Kettlebell_One-Legged_Deadlift",
+    "apogee-cable-single-leg-romanian-deadlift", "apogee-smith-machine-single-leg-romanian-deadlift", "apogee-landmine-single-leg-romanian-deadlift"]) {
+    for (const k of [0, 0.5, 1]) {
+      const { bones } = solvePose(demoPose(DEMOS[id], k));
+      assert.ok(bones["foot.l"].to[0] - bones["foot.r"].to[0] > 0.1, `${id}: the feet are ${(bones["foot.l"].to[0] - bones["foot.r"].to[0]).toFixed(2)} apart at ${k}`);
+    }
+  }
+});

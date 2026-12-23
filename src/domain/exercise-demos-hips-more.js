@@ -70,7 +70,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     steps: [
       "Stand with your feet about hip width apart and the bar over the middle of your feet. Bend down and take the bar with a very wide, overhand grip, wide enough that the bar would sit in the crease of your hips when you stand.",
       "Your hips start lower and your torso more horizontal than in a conventional deadlift. Lift your chest and pull your shoulders down so that your back is flat and your arms are straight.",
-      "Push the floor away with your legs, keeping the bar against your legs, and bring your hips forward at the same pace as your shoulders rise.",
+      "Push the floor away with your legs, keeping the bar against them. Your hips and shoulders rise together until the bar is at your knees, then your hips drive forward.",
       "Stand tall at the top, then lower the same way, under control.",
       STRAPS_OPTIONAL,
     ],
@@ -169,13 +169,14 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
   });
 
   // ---- Smith machine: the bar only goes up and down, so the hands stay at one distance from the front ----
+  const SMITH_Z = 0.115; // in front of the thighs when standing
   const smith = (parent, z, changes = {}) => vary(parent, {
     rest: { hand: { at: (at) => [at[0], at[1], z] } },
     far: { hand: { at: (at) => [at[0], at[1], z] } },
     equipment: (equipment) => [...equipment, ...smithRails(z)],
     ...changes,
   });
-  demos["apogee-smith-machine-deadlift"] = smith(CD, 0.03, {
+  demos["apogee-smith-machine-deadlift"] = smith(CD, SMITH_Z, {
     steps: [
       "Set the Smith machine bar at the floor, or on its lowest stops. Stand with the bar over the middle of your feet, feet about hip width apart, and take the bar just outside your legs.",
       ...CD.steps.slice(1, 5),
@@ -183,7 +184,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
       STRAPS_OPTIONAL,
     ],
   });
-  demos["apogee-smith-machine-sumo-deadlift"] = smith(SD, 0.03, {
+  demos["apogee-smith-machine-sumo-deadlift"] = smith(SD, SMITH_Z, {
     steps: [
       "Set the Smith machine bar at the floor, or on its lowest stops. Stand with your feet wide, toes turned out about 30 to 45 degrees, and take the bar with your hands inside your knees.",
       ...SD.steps.slice(1, 4),
@@ -191,7 +192,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
       STRAPS_OPTIONAL,
     ],
   });
-  demos["apogee-smith-machine-rack-pull"] = smith(RP, 0.09, {
+  demos["apogee-smith-machine-rack-pull"] = smith(RP, SMITH_Z, {
     steps: [
       "Set the Smith machine's stops so that the bar sits just below your knees. Stand with the bar over the middle of your feet, feet about hip width apart.",
       ...RP.steps.slice(1, 4),
@@ -199,7 +200,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
       RP.steps[5],
     ],
   });
-  demos["Smith_Machine_Stiff-Legged_Deadlift"] = smith(SLD, 0.08, {
+  demos["Smith_Machine_Stiff-Legged_Deadlift"] = smith(SLD, SMITH_Z, {
     steps: [
       "Set the Smith machine bar at about hip height. Stand with your feet about hip width apart, holding the bar in front of your thighs, with your legs almost straight.",
       ...SLD.steps.slice(1, 4),
@@ -207,7 +208,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
       STRAPS_RECOMMENDED,
     ],
   });
-  demos["apogee-smith-machine-romanian-deadlift"] = smith(RDL, 0.08, {
+  demos["apogee-smith-machine-romanian-deadlift"] = smith(RDL, SMITH_Z, {
     steps: [
       "Set the Smith machine bar at about hip height. Stand with your feet about hip width apart, with your knees slightly bent. Hold the bar in front of your thighs, just outside them.",
       ...RDL.steps.slice(1, 5),
@@ -292,7 +293,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     steps: [
       "Stand with your feet about hip width apart and a dumbbell on the floor at each side of your feet, in line with the middle of them. Bend down and take them, with your palms facing your legs.",
       "Lift your chest and pull your shoulders down so that your back is flat and your arms are straight.",
-      "Push the floor away with your legs and stand up, bringing your hips forward at the same pace as your shoulders rise.",
+      "Push the floor away with your legs. Your hips and shoulders rise together until the weight is at your knees, then your hips drive forward.",
       "Stand tall at the top, squeezing your buttocks. Lower the dumbbells under control, hips back and knees bending, and set them down.",
       "Because the weight is at your sides and not in front of you, this is easier on your back than a barbell deadlift.",
     ],
@@ -337,7 +338,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     steps: [
       "Stand with your feet about hip width apart and the kettlebell on the floor between them, a little in front of your toes. Bend down and take the handle with both hands.",
       "Lift your chest and pull your shoulders down so that your back is flat and your arms are straight.",
-      "Push the floor away with your legs and stand up, bringing your hips forward at the same pace as your shoulders rise.",
+      "Push the floor away with your legs. Your hips and shoulders rise together until the weight is at your knees, then your hips drive forward.",
       "Stand tall at the top, squeezing your buttocks. Lower the bell by pushing your hips back first, then bending your knees, and set it down.",
     ],
     warning: BACK_WARNING,
@@ -403,14 +404,14 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
       pelvis: { at: [0, 1.0, -0.04], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
       hand: { at: hand, bar, palm, free: true }, elbow: [0.3, -1, -0.3],
       foot: { at: [0.1, 0.105, -0.05], turn: 6 }, knee: [0.1, 0, 1],
-      other: { foot: { at: [-0.1, 0.105, -0.05], turn: 6 }, knee: [-0.1, 0, 1] },
+      other: { foot: { at: [0.1, 0.105, -0.05], turn: 6 }, knee: [0.1, 0, 1] },
       ...rest,
     },
     far: {
       pelvis: { at: [-0.07, 0.93, -0.26], pitch: 78 }, neck: -14, head: -8, spine: 2,
       hand: { at: handFar, bar, palm },
       foot: { at: [0.02, 0.95, -1.1], turn: 6 }, knee: [0.02, -1, 0.2],
-      other: { foot: { at: [-0.1, 0.105, -0.05], turn: 6 }, knee: [-0.1, 0, 1] },
+      other: { foot: { at: [0.1, 0.105, -0.05], turn: 6 }, knee: [0.1, 0, 1] },
       ...far,
     },
     via: [0, 0.05, 0],
@@ -463,11 +464,11 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     steps: [...SL_STEPS("holding the Smith machine bar in front of your thighs with both hands"), STRAPS_RECOMMENDED],
     warning: SL_WARNING,
     strapsRecommended: true,
-  }, 0.08);
+  }, SMITH_Z);
   // a staggered stance: the front leg does the work, the back foot only helps to balance, with its toes on the floor
-  const BACK_FOOT = { at: [0.1, 0.19, -0.42], turn: 6, pitch: -45 };
+  const BACK_FOOT = { at: [0.1, 0.204, -0.36], turn: 6, pitch: 45 };
   const bStance = (parent, changes = {}) => vary(parent, {
-    rest: { pelvis: { at: [-0.04, 0.96, -0.04] }, foot: BACK_FOOT, knee: [0.1, 0.1, 1], other: { foot: { at: [-0.1, 0.105, 0.0], turn: 6 }, knee: [-0.1, 0, 1] } },
+    rest: { pelvis: { at: [-0.04, 0.96, -0.04] }, foot: BACK_FOOT, knee: [0.1, 0.1, 1], other: { foot: { at: [0.1, 0.105, 0.0], turn: 6 }, knee: [0.1, 0, 1] } },
     far: { pelvis: { at: [-0.04, 0.91, -0.3], pitch: 72 } },
     ...changes,
   });
@@ -483,7 +484,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
   });
   demos["apogee-smith-machine-b-stance-romanian-deadlift"] = smith(bStance(RDL, {
     steps: B_STEPS("holding the Smith machine bar in front of your thighs with both hands", STRAPS_RECOMMENDED),
-  }), 0.08);
+  }), SMITH_Z);
 
   // ---- good mornings: the bar rests on the upper back and the torso hinges forward about the hips ----
   const GM = base.Good_Morning, PT = base.Pull_Through;
