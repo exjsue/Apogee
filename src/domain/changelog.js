@@ -4,6 +4,16 @@
 
 export const CHANGELOG = [
   {
+    version: "0.96",
+    date: "2026-12-23",
+    lines: [
+      "Bars, dumbbells, ropes and bands in the 3D demos no longer pass through the head: skull crushers, pullovers, cable crunches, band-assisted pull-ups and others.",
+      "Skull crushers now lower the weight just past the top of your head.",
+      "Assisted and band Nordic curls now anchor the band behind you, where it helps you, not in front.",
+      "Handles that stand upright, as in cable flies and one-arm rows, were invisible and now show.",
+    ],
+  },
+  {
     version: "0.95",
     date: "2026-12-22",
     lines: [

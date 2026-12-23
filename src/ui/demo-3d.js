@@ -271,6 +271,7 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
     }
   }
   // `rope: true` on a tube held in the hand: the rope's strand from the end of the cable to that hand's grip, so both hands hold one rope.
+  // `over` on that cable: it ends at a point above the head (in the head's frame), where the two strands split and pass on either side of it.
   // The cable's end is found the way the cable finds it (the middle of both hands, or the point it was given); the strand joins the grip's near end.
   function addRopeStrands(part) {
     const cable = demo.equipment.find(({ shape, on, side }) => shape === "cable" && on === "hands" && side === undefined);
@@ -282,7 +283,7 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
     });
     movers.push((bones, pose) => [[strands[0], 1, pose.hand], [strands[1], -1, pose.other?.hand ?? pose.hand]].forEach(([mesh, side, hand]) => {
       const flip = ([a, b, c]) => [a * side, b, c], at = flip(hand.at), bar = unit(flip(hand.bar));
-      const end = cable === undefined || !cable.held ? [0, pose.hand.at[1], pose.hand.at[2]] : heldAt(bones);
+      const end = cable?.over !== undefined ? onHead(bones.head, cable.over) : cable === undefined || !cable.held ? [0, pose.hand.at[1], pose.hand.at[2]] : heldAt(bones);
       const join = add(end, cable?.offset ?? [0, 0, 0]);
       const half = (part.length ?? 0.2) / 2, near = [-half, half].map((k) => add(at, scale(bar, k + (part.offset?.[0] ?? 0)))).sort((a, b) => length(sub(a, join)) - length(sub(b, join)))[0];
       const line = sub(join, near), way = unit(line), across = unit(cross(way, Math.abs(way[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
@@ -362,8 +363,8 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
       // `mirror: true`: it follows the foot on the other side (x < 0), which moves the other way (hip abduction pads)
       movers.push((_, pose, rest) => { const [dx, dy, dz] = sub(pose.foot.at, rest.foot.at); place(mesh, x, y, z, add(offset, [part.mirror ? -dx : dx, dy, dz])); });
     } else if (part.on === "stack") {
-      const { from, held } = demo.equipment.find(({ shape }) => shape === "cable");
-      const drawn = held ? (_, bones) => length(sub(heldAt(bones), from)) : ({ hand }) => length(sub([0, hand.at[1], hand.at[2]], from));
+      const { from, held, over } = demo.equipment.find(({ shape }) => shape === "cable");
+      const drawn = over !== undefined ? (_, bones) => length(sub(onHead(bones.head, over), from)) : held ? (_, bones) => length(sub(heldAt(bones), from)) : ({ hand }) => length(sub([0, hand.at[1], hand.at[2]], from));
       const start = drawn(demo.rest, solvePose(demo.rest).bones);
       movers.push((bones, pose) => place(mesh, x, y, z, add(offset, [0, Math.max(0, drawn(pose, bones) - start), 0])));
     } else if (part.on === "hand") {
@@ -373,7 +374,8 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
       if (part.only === "r") mesh.visible = false;
       movers.push((_, pose) => [[mesh, 1, pose.hand], [other, -1, pose.other?.hand ?? pose.hand]].forEach(([one, side, hand]) => {
         const flip = ([a, b, c]) => [a * side, b, c];
-        const bar = unit(flip(hand.bar)), up = unit(sub([0, 1, 0], scale(bar, dot([0, 1, 0], bar))));
+        // Across what is held, as near to upward as it goes; what stands exactly upright has no "upward" across it, so forward then.
+        const bar = unit(flip(hand.bar)), aim = Math.abs(bar[1]) > 0.999999 ? [0, 0, 1] : [0, 1, 0], up = unit(sub(aim, scale(bar, dot(aim, bar))));
         const where = add(add(flip(hand.at), scale(bar, offset[0])), part.shift === undefined ? [0, 0, 0] : flip(part.shift));
         // `across: true`: the long axis runs across the hand, from the thumb side to the palm side, instead of along what it holds (a plate hanging by its rim)
         if (part.across) place(one, cross(bar, up), up, scale(bar, -1), where);
@@ -390,7 +392,7 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
           return place(mesh, scale(way, length(line)), side, cross(way, side), add(to, scale(line, 0.5)));
         }
         const hand = part.by === "foot" ? (part.side === -1 ? pose.other?.foot ?? pose.foot : pose.foot) : part.side === -1 ? pose.other?.hand ?? pose.hand : pose.hand; // `by: "foot"`: a band that ends at a foot
-        const held = part.held ? heldAt(bones) : part.side === undefined ? [0, hand.at[1], hand.at[2]] : [part.side * hand.at[0], hand.at[1], hand.at[2]];
+        const held = part.over !== undefined ? onHead(bones.head, part.over) : part.held ? heldAt(bones) : part.side === undefined ? [0, hand.at[1], hand.at[2]] : [part.side * hand.at[0], hand.at[1], hand.at[2]];
         const from = part.from === "foot" ? pose.foot.at : part.from; // `from: "foot"`: a belt that starts at the foot
         const to = add(held, part.offset ?? [0, 0, 0]), start = part.start === undefined ? from : add(held, part.start);
         const line = sub(start, to), way = unit(line), side = unit(cross(way, Math.abs(way[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));

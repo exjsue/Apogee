@@ -362,9 +362,9 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
     view: { yaw: -48, tilt: 14, centre: [0, 0.7, -0.45], width: 2.3, height: 1.9 },
     equipment: [
       ...pullOver,
-      { shape: "tube", radius: 0.016, length: 0.17, at: [0, 1.09, -0.49], turn: 90, colour: "steel", ...onLever },
+      { shape: "tube", radius: 0.016, length: 0.11, at: [0, 1.12, -0.49], turn: 90, colour: "steel", ...onLever },
       { shape: "tube", radius: 0.07, length: 0.085, at: [0, 1.205, -0.49], turn: 90, colour: "iron", ...onLever },
-      { shape: "tube", radius: 0.07, length: 0.085, at: [0, 0.975, -0.49], turn: 90, colour: "iron", ...onLever },
+      { shape: "tube", radius: 0.07, length: 0.085, at: [0, 1.04, -0.49], turn: 90, colour: "iron", ...onLever },
     ],
     steps: [
       "Lie on a flat bench with your head near its end and your feet flat on the floor. Hold one dumbbell upright with both hands under its top plate, over your chest.",
@@ -713,6 +713,7 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
     ],
     warning: "Stop when your lower back starts to arch. Rolling out further than you can control strains your lower back.",
   };
+  const ROPE_OVER = [0, 2.16, -0.04];
   const cableCrunch = {
     rest: { ...KNEEL, pelvis: { at: [0, 0.57, 0], pitch: 8 }, neck: -4, head: -2, hand: { at: [0.17, 1.17, 0.215], bar: [0, 1, 0], palm: [-1, 0, 0], free: true }, elbow: [0.6, -1, 0.3] },
     far: { pelvis: { at: [0, 0.57, 0], pitch: 22 }, spine: 28, chest: 30, neck: 12, head: 6, hand: { at: [0.17, 0.635, 0.505], bar: [0, 1, 0], palm: [-1, 0, 0], free: true } },
@@ -724,9 +725,10 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
     view: { yaw: -80, tilt: 8, centre: [0, 1.0, 0.3], width: 2.5, height: 2.6 },
     equipment: [
       kneelPad,
-      { shape: "cable", radius: 0.006, from: [0, 2.2, 0.35], on: "hands", colour: "steel" },
-      { shape: "tube", radius: 0.014, length: 0.2, on: "hands", colour: "steel" },
-      ...tower({ z: 0.75, height: 2.3, pulley: 2.2, reach: 0.4 }),
+      // the rope splits above the head and comes down on both sides of it
+      { shape: "cable", radius: 0.006, from: [0, 2.2, 0.35], over: ROPE_OVER, on: "hands", colour: "steel" },
+      { shape: "tube", radius: 0.016, length: 0.1, on: "hand", colour: "pad", rope: true },
+      ...tower({ z: 1.05, height: 2.3, pulley: 2.2, reach: 0.7 }),
     ],
     steps: [
       "Attach a rope to a high cable and kneel a little behind it on a soft pad, facing the machine. Hold the rope with both hands beside your head.",

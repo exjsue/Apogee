@@ -123,8 +123,8 @@ export const armDemos = ({ dumbbell, both, tower, inclineBench, smithRails, leve
   const LYING = { pelvis: { at: [0, 0.625, 0], pitch: -90 }, spine: -5, chest: -5, neck: 10, head: 4, shrug: -4, protract: -8, foot: { at: [0.23, 0.105, 0.4], turn: 14 }, knee: [0.25, 1, 0.3] };
   const LYING_EFFORT = { chest: -1.5, neck: 1, head: 2, shrug: 3 };
   // A lying triceps extension: the upper arm tilts back over the head and stays there; the forearms swing about the elbows.
-  const lyingExtension = ({ x, bar, palm, equipment, steps, from = 95, to = 243 }) => {
-    const elbow = elbowOf(LYING, [0, 1, -0.36]);
+  const lyingExtension = ({ x, bar, palm, equipment, steps, from = 112, to = 228 }) => {
+    const elbow = elbowOf(LYING, [0, 1, -0.64]);
     const hand = forearm({ elbow, x, from, to, bar, palm });
     return {
       rest: { ...LYING, hand: hand.rest, elbow: [0.1, 1, -0.4] },
@@ -397,11 +397,11 @@ export const armDemos = ({ dumbbell, both, tower, inclineBench, smithRails, leve
 
     "EZ-Bar_Skullcrusher": lyingExtension({
       x: 0.14, bar: [-Math.cos(25 * DEG), 0, Math.sin(25 * DEG)], palm: [-Math.sin(25 * DEG), 0, -Math.cos(25 * DEG)],
-      equipment: (hand) => ezBar({ x: 0.14, y: hand.rest.at[1], z: hand.rest.at[2], roll: 95 + 90, over: true }),
+      equipment: (hand) => ezBar({ x: 0.14, y: hand.rest.at[1], z: hand.rest.at[2], roll: 112 + 90, over: true }),
       steps: [
         "Lie on a flat bench with your feet flat on the floor, holding an EZ bar over your chest with your hands about shoulder width apart, palms facing your feet.",
         "Tilt your upper arms back a little, so the bar is over your upper chest or face, not your hips. Keep them there for the whole set.",
-        "Bend only your elbows to lower the bar until it is just above your forehead, or a little behind your head if that feels better. Keep your elbows pointing up and not flaring out.",
+        "Bend only your elbows to lower the bar just past the top of your head. Keep your elbows pointing up and not flaring out.",
         "Stretch your triceps at the bottom for a moment, then straighten your elbows to bring the bar back up.",
         "Don't let your upper arms move: if they do, the weight is too heavy. A spotter or a lighter weight keeps the bar clear of your face.",
       ],
@@ -412,7 +412,7 @@ export const armDemos = ({ dumbbell, both, tower, inclineBench, smithRails, leve
       steps: [
         "Lie on a flat bench with your feet flat on the floor and a dumbbell in each hand, held over your chest with your palms facing each other.",
         "Tilt your upper arms back a little, so the dumbbells are over your upper chest or face. Keep your upper arms still for the whole set.",
-        "Bend only your elbows to lower the dumbbells until they are level with the sides of your head.",
+        "Bend only your elbows to lower the dumbbells until they are just past the top of your head, one on each side of it.",
         "Stretch your triceps at the bottom for a moment, then straighten your elbows to bring them back up.",
         "Don't let your upper arms drift: if they do, the weight is too heavy.",
       ],

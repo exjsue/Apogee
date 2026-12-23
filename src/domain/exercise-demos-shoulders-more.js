@@ -151,7 +151,7 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
 
   // Behind the neck: the bar on the upper back, hands wide, elbows out to the sides under the hands. Only for those whose
   // shoulders let the arms go back without strain.
-  const BEHIND = { sway: { neck: 0, head: 0 }, hands: [[0.52, 1.72, -0.145], [0.5, 2.2, -0.13]], restElbow: [0.9, -0.6, -0.3], farElbow: [1, -0.4, -0.3], via: null, equipment: [...longBar] };
+  const BEHIND = { sway: { neck: 0, head: 0 }, hands: [[0.52, 1.72, -0.17], [0.5, 2.2, -0.145]], restElbow: [0.9, -0.6, -0.3], farElbow: [1, -0.4, -0.3], via: null, equipment: [...longBar] };
   const behindSteps = (how) => [
     how === "seated" ? "Sit with your back against an upright pad, your feet flat on the floor, and rest the bar on the back of your shoulders, just below your neck."
       : how === "smith" ? "Set the bench or stand so that the bar comes down just behind your head. Rest the bar on the back of your shoulders, just below your neck. Set the safety stops there, because the rails don't let you correct it later."
@@ -168,7 +168,7 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
     steps: behindSteps("smith"), warning: BEHIND_WARNING });
 
   // Bradford press: the bar goes from in front of the face to behind the head and back, never up to lockout.
-  const bradford = (steps) => ({ ...press({ hands: [[0.4, 1.78, 0.1], [0.5, 1.78, -0.12]], restElbow: [0.6, -0.5, 1], farElbow: [0.9, -0.5, -0.4], via: null, equipment: [...longBar], time: { out: 2.2, back: 2.2 }, steps,
+  const bradford = (steps) => ({ ...press({ hands: [[0.4, 1.78, 0.125], [0.5, 1.78, -0.14]], restElbow: [0.6, -0.5, 1], farElbow: [0.9, -0.5, -0.4], via: null, equipment: [...longBar], time: { out: 2.2, back: 2.2 }, steps,
     warning: "Use a light bar, and go only as far back as your shoulders let you without strain.",
     through: [[0.5, { hand: { at: [0.44, 2.22, -0.04] } }]] }) });
   const BRADFORD_STEPS = [
@@ -218,7 +218,7 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
   ];
   demos["apogee-swiss-bar-overhead-press"] = press({ ...NEUTRAL_BAR, hands: [[0.2, 1.58, 0.1], [0.2, 2.28, 0.0]], equipment: swissBar, steps: neutralBarSteps("Swiss bar"),
     warning: "Don't lean back or arch your lower back to finish a rep. If it stalls, lower the bar to your shoulders." });
-  demos["apogee-trap-bar-overhead-press"] = press({ ...NEUTRAL_BAR, hands: [[0.27, 1.58, 0.1], [0.27, 2.28, 0.01]], sway: { neck: -3, head: -2 }, equipment: trapBar, steps: neutralBarSteps("trap bar's handles"),
+  demos["apogee-trap-bar-overhead-press"] = press({ ...NEUTRAL_BAR, via: [0, 0, 0.025], hands: [[0.27, 1.58, 0.1], [0.27, 2.28, 0.01]], sway: { neck: -3, head: -2 }, equipment: trapBar, steps: neutralBarSteps("trap bar's handles"),
     warning: "Don't lean back or arch your lower back to finish a rep. If it stalls, lower the bar to your shoulders." });
 
   // ---- cable and band presses ----

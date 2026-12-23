@@ -879,7 +879,7 @@ export function squatsMoreDemos(base, { both, smithRails, landmine, tower }) {
       text: "Hold one end of a kettlebell, or a dumbbell upright by its top end, against the middle of your chest, with your elbows pointing down, and stand tall with your feet about hip width apart." },
     rack: { rest: FSR, equipment: barOn(1.55, 0.02), warning: "If your elbows drop, the bar rolls forward. Let it go in front of you, and start with an empty bar.",
       text: "Use a rack, with its safety bars just below your lowest point. Rest the bar on the front of your shoulders, with your elbows high and pointing forward, so that the bar can't roll, and stand tall with your feet about hip width apart." },
-    overhead: { rest: { hand: { at: [0.2, 2.0, 0.03], bar: [0, 1, 0], palm: [-1, 0, 0] }, elbow: [0.4, 1, 0] }, equipment: platePair(), rides: true, follow: true,
+    overhead: { rest: { hand: { at: [0.2, 2.15, 0.02], bar: [0, 1, 0], palm: [-1, 0, 0] }, elbow: [0.4, 1, 0] }, equipment: platePair(), rides: true, follow: true,
       text: "Hold a weight plate with both hands overhead and your arms straight. Stand tall with your feet about hip width apart.", warning: "If you lose your balance, let the plate fall forward or to the side, away from you." },
   };
   const MOVES = {

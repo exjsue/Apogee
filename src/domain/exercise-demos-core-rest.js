@@ -229,7 +229,8 @@ export function coreRestDemos(base, { both, dumbbell, longBar, tower, levers, la
   const handsAtChest = { at: [0.12, 1.4, 0.3], bar: [1, 0, 0], palm: [0, 0, 1], free: true, frame: "chest" };
   demos["Press_Sit-Up"] = vary(SITUP, {
     rest: { hand: handsAtChest, elbow: [0.5, -1, 0.1] },
-    far: { hand: { at: [0.1, 2.0, 0.12], bar: [1, 0, 0], palm: [0, 0, 1], free: true, frame: "chest" }, elbow: [0.6, -0.4, 0.1] },
+    far: { hand: { at: [0.1, 2.0, 0.17], bar: [1, 0, 0], palm: [0, 0, 1], free: true, frame: "chest" }, elbow: [0.6, -0.4, 0.1] },
+    via: [0, 0.1, 0.22],
     equipment: [mat, { shape: "tube", radius: 0.11, length: 0.06, on: "held", colour: "iron" }],
     time: { out: 2.0, back: 2.2 },
     steps: [
@@ -246,8 +247,11 @@ export function coreRestDemos(base, { both, dumbbell, longBar, tower, levers, la
     rest: { hand: handsAtChest, elbow: [0.5, -1, 0.1] },
     equipment: [
       mat,
-      { shape: "tube", radius: 0.014, length: 0.2, on: "held", colour: "steel" },
-      { shape: "cable", radius: 0.012, from: [0, 0.3, -1.3], held: true, on: "hands", colour: "strap" },
+      // a band from each hand over the shoulder, past the side of the head
+      ...[1, -1].flatMap((side) => [
+        { shape: "tube", radius: 0.012, ends: [[side * 0.08, 1.45, 0.15], [side * 0.15, 1.63, 0.03]], on: "chest", colour: "strap" },
+        { shape: "cable", radius: 0.012, from: [side * 0.17, 0.3, -1.3], offset: [side * 0.15, 1.63, 0.03], on: "chest", colour: "strap" },
+      ]),
       { shape: "box", size: [0.1, 0.6, 0.14], at: [0, 0.3, -1.4], colour: "frame" },
     ],
     steps: [
@@ -297,8 +301,8 @@ export function coreRestDemos(base, { both, dumbbell, longBar, tower, levers, la
     rest: { hand: { at: [0.112, 1.86, -0.05], bar: [0, 0, 1], palm: [-1, 0, 0], frame: "head", free: true }, elbow: [1, 0, 0.15], grip: 0.25 },
     equipment: [
       mat,
-      { shape: "tube", radius: 0.014, length: 0.2, on: "held", colour: "steel" },
-      { shape: "cable", radius: 0.006, from: [0, 0.3, -1.2], held: true, on: "hands", colour: "steel" },
+      { shape: "tube", radius: 0.016, length: 0.1, on: "hand", colour: "pad", rope: true },
+      { shape: "cable", radius: 0.006, from: [0, 0.3, -1.2], over: [0, 2.16, -0.04], on: "hands", colour: "steel" },
       { shape: "tube", radius: 0.045, length: 0.03, at: [0, 0.3, -1.2], turn: 90, colour: "steel" },
       { shape: "box", size: [0.1, 0.6, 0.14], at: [0, 0.3, -1.3], colour: "frame" },
     ],
