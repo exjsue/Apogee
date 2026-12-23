@@ -1158,7 +1158,11 @@ function showLeaving(log, view) {
   });
   if (travels === null) return;
   const goal = view.querySelector(`.entry[data-exercise-id="${CSS.escape(travels.id)}"] h3`);
-  if (goal !== null && travel(travels.name, travels.from, goal, wait)) part.querySelector(travels.was)?.classList.add("has-left");
+  if (goal === null || !travel(travels.name, travels.from, goal, wait)) return;
+  part.querySelector(travels.was)?.classList.add("has-left");
+  // A new card's set comes up once the name has passed over its place.
+  const sets = goal.closest(".entry").querySelector(".sets");
+  if (sets.children.length === 1) play(sets, { opacity: [0, 1] }, 220, OUT, { delay: wait + 140, fill: "backwards" });
 }
 
 function picker(ctx, lines) {

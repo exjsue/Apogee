@@ -188,9 +188,11 @@ export const scrollsIn = (part) => [...part.querySelectorAll("*")].filter((eleme
 // caller hides the name where it was, or it would be seen twice.
 export function travel(name, from, goal, delay = 0) {
   const win = windowOf(goal);
-  const to = goal.getBoundingClientRect();
-  if (isStill(goal) || to.bottom < 0 || to.top > win.innerHeight || from.rect.bottom < 0 || from.rect.top > win.innerHeight) return false;
+  const box = goal.getBoundingClientRect();
   const style = win.getComputedStyle(goal);
+  const [above, right, below, left] = ["Top", "Right", "Bottom", "Left"].map((side) => parseFloat(style[`padding${side}`]));
+  const to = { left: box.left + left, top: box.top + above, bottom: box.bottom - below, width: box.width - left - right }; // where its text is
+  if (isStill(goal) || to.bottom < 0 || to.top > win.innerHeight || from.rect.bottom < 0 || from.rect.top > win.innerHeight) return false;
   const flyer = h("span", { class: "flyer", "aria-hidden": "true" }, name);
   goal.ownerDocument.body.append(flyer);
   const type = Object.fromEntries(["fontSize", "fontWeight", "lineHeight", "letterSpacing"].map((name) => [name, style[name]]));
@@ -199,9 +201,10 @@ export function travel(name, from, goal, delay = 0) {
   const scale = from.size / parseFloat(style.fontSize);
   const x = from.rect.left - to.left;
   const y = from.rect.top + from.line / 2 - to.top - (scale * lineOf(style)) / 2;
-  play(goal, { opacity: [0, 0] }, MS.flight, "linear", options);
-  play(flyer, { transform: [`translate(${x}px, ${y}px) scale(${scale})`, "none"] }, MS.flight, MOVE, options);
-  win.setTimeout(() => flyer.remove(), delay + MS.flight);
+  // The flying one goes in the very frame in which the real one is seen: by a timer, there was a frame without either.
+  play(goal, { opacity: [0, 0] }, MS.flight, "linear", options).onfinish = () => flyer.remove();
+  play(flyer, { transform: [`translate(${x}px, ${y}px) scale(${scale})`, "none"] }, MS.flight, SHEET, options);
+  win.setTimeout(() => flyer.remove(), delay + MS.flight + 200); // the place may be gone by then
   return true;
 }
 const lineOf = (style) => parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2;
