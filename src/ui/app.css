@@ -1691,6 +1691,172 @@ fieldset.chips { min-width: 0; margin: 0; padding: 0; border: 0; }
   white-space: normal;
 }
 
+/* The first screen for newcomers (src/ui/welcome-view.js): what Apogee is, then a drawn phone that does the taps. */
+#app.is-welcome { max-width: none; padding: 0; }
+.welcome { position: relative; display: grid; min-height: 100vh; min-height: 100svh; overflow: hidden; }
+.welcome button { border: 0; background: none; }
+.welcome-panel { display: flex; grid-area: 1 / 1; flex-direction: column; width: 100%; max-width: 27rem; margin: 0 auto; padding: env(safe-area-inset-top, 0px) calc(22px + env(safe-area-inset-right, 0px)) calc(18px + env(safe-area-inset-bottom, 0px)) calc(22px + env(safe-area-inset-left, 0px)); }
+.welcome-panel[inert] { position: absolute; inset: 0 0 auto; visibility: hidden; opacity: 0; }
+.welcome-figure { position: relative; flex: 1 1 300px; min-height: 250px; margin: 0 -22px; container-type: size; }
+.welcome-brand { position: absolute; z-index: 1; top: 18px; left: 22px; display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.welcome-brand img { width: 30px; height: 30px; border-radius: 7px; }
+/* The square the figure stands in fades into the page at its edges. A drag over it scrolls the page: it cannot be turned here. */
+.welcome-stage {
+  --edge: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent), linear-gradient(transparent, #000 5%, #000 90%, transparent);
+  position: absolute;
+  top: 54%;
+  left: 50%;
+  width: min(100cqw, 106cqh);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  -webkit-mask: var(--edge);
+  -webkit-mask-composite: source-in;
+  mask: var(--edge);
+  mask-composite: intersect;
+  pointer-events: none;
+}
+.welcome-words { position: relative; z-index: 1; } /* over the figure's square */
+.welcome-stage > * { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.welcome-stage > canvas { visibility: hidden; }
+.welcome-stage.is-live > canvas { visibility: visible; }
+.welcome-stage.is-live > img { visibility: hidden; }
+.welcome h1 { color: var(--text); font-size: clamp(1.625rem, 8.6vw, 2.125rem); font-weight: 700; line-height: 1.08; letter-spacing: -0.022em; }
+.welcome h1 span { display: block; }
+.welcome h2 { margin: 0; font-size: 1.5625rem; font-weight: 700; line-height: 1.12; letter-spacing: -0.018em; text-wrap: balance; }
+.welcome-lead { max-width: 36ch; margin: 12px 0 0; color: var(--text-secondary); }
+.welcome-how .welcome-lead { margin-top: 8px; font-size: 0.9375rem; }
+#app button.welcome-main { display: block; width: 100%; min-height: 54px; margin-top: 24px; border-radius: 14px; background: var(--accent); color: var(--accent-text); font-size: 1.0625rem; font-weight: 600; }
+#app button.welcome-quiet { display: block; width: 100%; min-height: 48px; margin-top: 4px; border: 0; background: none; color: var(--muted); font-size: 0.9375rem; }
+.welcome button.welcome-back { display: flex; align-items: center; justify-content: center; align-self: flex-start; width: 44px; height: 44px; margin: 8px 0 0 -12px; padding: 0; color: var(--text-secondary); }
+.welcome button.welcome-other { align-self: center; min-height: 44px; margin-top: 6px; color: var(--muted); font-size: 0.9375rem; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
+.welcome-steps { display: grid; gap: 2px; margin: 12px 0 0; }
+.welcome .welcome-steps button { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 44px; padding: 4px 10px; border-radius: 12px; color: var(--muted); line-height: 1.3; text-align: left; }
+.welcome .welcome-steps .is-now { background: var(--surface); color: var(--text); }
+.welcome-number { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line-strong); font-size: 0.875rem; font-weight: 600; }
+.is-now .welcome-number { background: var(--text); box-shadow: none; color: var(--bg); }
+.welcome-steps .icon { margin: 0 2px; vertical-align: -3px; stroke-width: 2; }
+.welcome-steps small { display: block; color: var(--muted); font-size: 0.875rem; }
+.welcome-computer { display: flex; align-items: center; gap: 18px; margin-top: 26px; }
+.welcome-computer h2 { font-size: 1.125rem; }
+.welcome-computer p { margin: 4px 0 0; color: var(--text-secondary); }
+#app .welcome-computer button { width: auto; padding: 0; }
+.welcome-code { flex: none; width: 132px; padding: 10px; border-radius: 14px; background: #fff; color: #0b0b0c; }
+.welcome-code svg { display: block; }
+@media (min-width: 760px) {
+  .welcome[data-kind="computer"] .welcome-hello { flex-direction: row; align-items: center; gap: 4vw; max-width: 77rem; padding: 32px 6vw; }
+  [data-kind="computer"] .welcome-figure { flex: 1.1; align-self: stretch; margin: 0; }
+  [data-kind="computer"] .welcome-brand { top: 0; left: 0; }
+  [data-kind="computer"] .welcome-words { flex: 1; }
+  [data-kind="computer"] h1 { font-size: clamp(2rem, 4vw, 3.25rem); }
+}
+/* The drawn phone: only its lower part (or its upper part), so that everything in it is large enough to read. Its
+   colours are a phone's, not the theme's. data-scene says what is on its screen. */
+.welcome-phone {
+  position: relative;
+  flex: none;
+  width: min(100%, 318px);
+  height: 256px;
+  margin: 12px auto 0;
+  overflow: hidden;
+  border: solid #27272b;
+  border-width: 0 7px 7px;
+  border-radius: 0 0 46px 46px;
+  background: #0b0b0c;
+  color: #ecebe4;
+  font-size: 13px;
+  line-height: 1.3;
+  -webkit-mask: linear-gradient(transparent, #000 56px);
+  mask: linear-gradient(transparent, #000 56px);
+}
+.welcome-phone--top { border-width: 7px 7px 0; border-radius: 46px 46px 0 0; -webkit-mask: linear-gradient(#000 calc(100% - 56px), transparent); mask: linear-gradient(#000 calc(100% - 56px), transparent); }
+.welcome-phone.is-blank { opacity: 0; }
+.welcome-phone > * { position: absolute; }
+.welcome-phone .icon { display: block; flex: none; stroke-width: 2; }
+.welcome .is-dots { stroke-width: 3.5; }
+.draw-page { inset: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; padding: 0 18px 84px; }
+.draw-page i { height: 9px; border-radius: 5px; background: #26262a; }
+.draw-page i:nth-child(-n + 2) { width: 78%; height: 17px; background: #3a3a40; }
+.draw-page i:nth-child(2) { width: 56%; margin-bottom: 4px; }
+.draw-page i:nth-child(4) { width: 70%; }
+.draw-page i:nth-child(5) { height: 36px; margin-top: 8px; border-radius: 10px; background: #d9d9d5; }
+.welcome-phone--top .draw-page { justify-content: flex-start; padding: 130px 18px 0; }
+.draw-bar { right: 12px; bottom: 18px; left: 12px; display: flex; align-items: center; gap: 8px; height: 44px; }
+.draw-pill { display: flex; flex: 1; align-items: center; min-width: 0; height: 44px; border-radius: 22px; background: #2a2a2e; box-shadow: inset 0 0 0 1px #ffffff14; }
+.draw-pill b { flex: 1; overflow: hidden; font-size: 14px; font-weight: 500; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.draw-pill span, .draw-round, .draw-tools span, .draw-top span { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 50%; }
+.draw-round { background: #2a2a2e; box-shadow: inset 0 0 0 1px #ffffff14; }
+.draw-bar--dots .draw-pill span { width: 34px; }
+.draw-bar--share { bottom: 10px; flex-direction: column; gap: 0; height: 84px; }
+.draw-bar--share .draw-pill { flex: none; width: 100%; height: 40px; }
+.welcome-phone[data-start="share"] .draw-page { padding-bottom: 104px; }
+.draw-bar--any { justify-content: center; }
+.draw-bar--any .draw-round { width: 56px; height: 56px; }
+.draw-tools { display: flex; justify-content: space-between; width: 100%; padding: 0 4px; color: #a9a9b0; }
+.draw-top { top: 0; right: 0; left: 0; display: flex; align-items: center; justify-content: space-between; height: 84px; padding: 38px 14px 0; background: #17171a; box-shadow: 0 1px 0 #ffffff14; font-size: 14px; }
+.draw-top b { font-weight: 600; }
+.draw-menu { bottom: 70px; left: 12px; width: 196px; padding: 6px 0; border-radius: 18px; background: #2c2c30; box-shadow: 0 12px 40px #000a, inset 0 0 0 1px #ffffff14; opacity: 0; transform: scale(0.2); transform-origin: 22px 100%; }
+.draw-menu--dots { right: 12px; left: auto; transform-origin: calc(100% - 22px) 100%; }
+.draw-menu--top { top: 86px; right: 12px; bottom: auto; left: auto; width: 240px; transform-origin: calc(100% - 18px) 0; }
+.draw-row { display: flex; align-items: center; gap: 11px; height: 38px; padding: 0 14px; font-size: 14px; }
+.draw-menu .draw-row { flex-direction: row-reverse; justify-content: flex-end; }
+.draw-row.is-dim { color: #8b8b93; }
+.draw-sheet { right: 0; bottom: 0; left: 0; height: 204px; padding: 10px 12px 0; border-radius: 20px 20px 0 0; background: #1c1c1f; box-shadow: 0 -1px 0 #ffffff14, 0 -20px 50px #0008; transform: translateY(105%); }
+.draw-site { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
+.draw-sheet > .draw-site { padding: 2px 4px 11px; }
+.draw-site img { width: 34px; height: 34px; border-radius: 8px; }
+.draw-site small { display: block; color: #8b8b93; font-size: 12px; font-weight: 400; }
+.draw-list { overflow: hidden; border-radius: 14px; background: #2a2a2e; }
+.draw-list .draw-row { justify-content: space-between; height: 42px; }
+.draw-list .draw-row + .draw-row { box-shadow: 0 -1px 0 #ffffff12; }
+.draw-sheet--add .draw-row { height: 52px; }
+.draw-head { display: flex; align-items: center; justify-content: space-between; height: 36px; margin-bottom: 10px; font-size: 14px; font-weight: 600; }
+.draw-head span { padding: 0 4px; color: #8b8b93; font-weight: 400; }
+.draw-head b { padding: 7px 15px; border-radius: 16px; background: #0a84ff; color: #fff; font-weight: 600; }
+.draw-on { position: relative; width: 42px; height: 25px; border-radius: 13px; background: #30d158; }
+.draw-on::after { content: ""; position: absolute; top: 2px; right: 2px; width: 21px; height: 21px; border-radius: 50%; background: #fff; }
+.draw-home { inset: 0; display: grid; grid-template-columns: repeat(4, 1fr); align-content: end; justify-items: center; gap: 16px 0; padding: 0 14px 20px; background: linear-gradient(#1b2433, #38304a 60%, #51394a); font-size: 11px; opacity: 0; text-align: center; }
+.draw-home i, .draw-home img { display: block; width: 50px; height: 50px; margin-bottom: 4px; border-radius: 12px; background: #ffffff1f; }
+.welcome-phone--top .draw-home { align-content: start; padding-top: 48px; }
+.draw-new img { transform: scale(0); }
+.draw-dock { display: flex; grid-column: 1 / -1; justify-content: space-around; width: 100%; padding: 9px 4px; border-radius: 24px; background: #ffffff1c; }
+.draw-dock i { width: 46px; height: 46px; margin: 0; }
+.draw-open { inset: 0; display: grid; place-items: center; border-radius: 40px; background: #0b0b0c; opacity: 0; transform: scale(0.25); transform-origin: var(--tap-x, 50%) var(--tap-y, 50%); }
+.draw-open img { width: 74px; height: 74px; border-radius: 17px; }
+[data-scene="menu"] .draw-menu { opacity: 1; transform: none; }
+[data-scene="list"] .draw-sheet--list, [data-scene="add"] .draw-sheet--add { transform: none; }
+[data-scene="add"] .draw-sheet--list { transform: translateY(20px) scale(0.94); }
+:is([data-scene="home"], [data-scene="open"]) .draw-home { opacity: 1; }
+:is([data-scene="home"], [data-scene="open"]) .draw-new img { transform: none; }
+[data-scene="open"] .draw-open { opacity: 1; transform: none; }
+.welcome-phone .is-hit { background-color: #ffffff26; }
+.draw-head b.is-hit { background: #4aa3ff; }
+.draw-dot { top: 0; left: 0; z-index: 1; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; background: #ffffff59; box-shadow: 0 0 0 1.5px #ffffffb3; opacity: 0; transform: scale(1.5); }
+.draw-dot.is-shown { opacity: 1; transform: none; }
+.draw-dot.is-down { background: #ffffff8c; transform: scale(0.72); }
+@media (prefers-reduced-motion: no-preference) {
+  .welcome { --glide: cubic-bezier(0.32, 0.72, 0, 1); }
+  .welcome-panel { transition: transform 500ms var(--glide), opacity 350ms ease; }
+  .welcome-panel[inert] { transition: transform 500ms var(--glide), opacity 300ms ease, visibility 0s 500ms; }
+  .welcome-hello[inert] { transform: translateX(-28%); }
+  .welcome-how[inert] { transform: translateX(60%); }
+  .welcome-words > * { animation: welcome-rise 700ms var(--glide) backwards; }
+  .welcome-words > :nth-child(2) { animation-delay: 70ms; }
+  .welcome-words > :nth-child(3) { animation-delay: 140ms; }
+  .welcome-words > :nth-child(4) { animation-delay: 210ms; }
+  #app button.welcome-main { transition: transform 200ms var(--glide); }
+  #app button.welcome-main:active { transform: scale(0.975); }
+  .welcome-steps button, .welcome-number { transition: background-color 300ms, color 300ms; }
+  .welcome-phone { transition: opacity 300ms; }
+  .draw-menu { transition: transform 380ms var(--glide), opacity 200ms; }
+  .draw-row { transition: background-color 200ms; }
+  .draw-sheet { transition: transform 520ms var(--glide); }
+  .draw-home { transition: opacity 400ms; }
+  .draw-new img { transition: transform 550ms cubic-bezier(0.34, 1.5, 0.64, 1) 350ms; }
+  .draw-open { transition: transform 500ms var(--glide), opacity 220ms; }
+  .draw-dot { transition: opacity 250ms, transform 250ms; }
+  @keyframes welcome-rise { from { opacity: 0; transform: translateY(16px); } }
+}
+
 /* set rows: a card for each exercise, a line for each set (number, weight, reps, RIR, the check). A card's parts move by
    themselves when a set comes, goes or rests, so each paints its own piece of the card: the card itself only fills what
    is over Add set, its last part. */
