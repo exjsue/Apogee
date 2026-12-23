@@ -12,7 +12,7 @@ import { NAME_TAKEN } from "../domain/exercise-names.js";
 import { isRunning } from "../domain/rest-timer.js";
 import { trapTab, pullToClose } from "./sheet.js";
 import { exerciseBlocks, startTicker, stopTicker, perform } from "./exercise-cards.js";
-import { offerSupersetUndo } from "./workout-sheets.js";
+import { showJoined } from "./workout-sheets.js";
 import { sheetFrame, sheetButton, closeSheetNow } from "./action-sheet.js";
 import { dropPad } from "./number-pad.js";
 import { hideToast } from "./toast.js";
@@ -29,7 +29,7 @@ const TYPING_PAUSE_MS = 400;
 export const freshLogState = () => ({
   pickerOpen: false,
   joining: null, // { group, ids }: the superset that the picker's next exercise joins (group null: a new one), see addPicked
-  joined: null, // { text, undo }: what addPicked did, for the message after the next drawing
+  joined: null, // { exerciseId, text, undo }: what addPicked did, for the message after the next drawing
   addingCustom: false,
   query: "",
   muscle: "", // the picker's filters: a muscle id or an equipment id, "" for any
@@ -798,7 +798,7 @@ async function addPicked(ctx, exerciseId) {
   if (ids.length < 2) return;
   log.activeSetId = null; // as when it is made in the sheet
   const undo = await logger.setSuperset(ids, { group: joining.group });
-  log.joined = { text: joining.group === null ? "Superset made" : "Superset changed", undo };
+  log.joined = { exerciseId, text: joining.group === null ? "Superset made" : "Superset changed", undo };
 }
 
 // The selector of a picker row's three-dot button.
@@ -1178,7 +1178,11 @@ function showLeaving(log, view) {
   });
   if (travels === null) return;
   const goal = view.querySelector(`.entry[data-exercise-id="${CSS.escape(travels.id)}"] h3`);
-  if (goal !== null && travel(travels.name, travels.from, goal, wait)) part.querySelector(travels.was)?.classList.add("has-left");
+  if (goal === null || !travel(travels.name, travels.from, goal, wait)) return;
+  part.querySelector(travels.was)?.classList.add("has-left");
+  // A new card's set comes up once the name has passed over its place.
+  const sets = goal.closest(".entry").querySelector(".sets");
+  if (sets.children.length === 1) play(sets, { opacity: [0, 1] }, 220, OUT, { delay: wait + 140, fill: "backwards" });
 }
 
 function picker(ctx, lines) {
@@ -1597,12 +1601,12 @@ export async function renderLogView(ctx) {
   // goes to the same control in the new one (or the search field), never to the page behind.
   ctx.afterAttach(() => {
     holdPage(sheet);
-    showLeaving(log, view);
     if (log.joined !== null) {
-      const { text, undo } = log.joined;
+      const { joined } = log;
       log.joined = null;
-      offerSupersetUndo(ctx, view.closest("#view").parentElement, text, undo);
+      showJoined(ctx, view.closest("#view").parentElement, joined);
     }
+    showLeaving(log, view);
     if (kept === null || sheet === null || !sheet.isConnected || sheet.contains(sheet.ownerDocument.activeElement)) return;
     const search = '[data-field="search"]';
     (sheet.querySelector(kept || search) ?? sheet.querySelector(search))?.focus({ preventScroll: true });

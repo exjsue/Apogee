@@ -107,18 +107,29 @@ async function changeSuperset(ctx, root, text, change) {
   let undo = null;
   ctx.state.log.activeSetId = null; // its next set is the round's, not one typed in earlier
   await act(ctx, async () => { undo = await change(); });
-  offerSupersetUndo(ctx, root, text, undo);
-}
-// Also for the picker, which adds an exercise and joins it in one tap.
-export function offerSupersetUndo(ctx, root, text, undo) {
-  if (undo === null || !root.isConnected || ctx.state.tab !== "log") return;
-  const now = undo.now === null ? null : root.querySelector(`.superset[data-superset="${CSS.escape(undo.now)}"]`);
-  if (now !== null) {
+  const now = undo === null || undo.now === null ? null : root.querySelector(`.superset[data-superset="${CSS.escape(undo.now)}"]`);
+  if (now !== null && ctx.state.tab === "log") {
     const win = root.ownerDocument.defaultView;
     const { top } = now.getBoundingClientRect();
     const high = root.querySelector(".workout-bar").getBoundingClientRect().bottom + 14;
     if (top < high || top > win.innerHeight / 2) win.scrollBy({ top: top - high, behavior: isStill(root) ? "auto" : "smooth" });
   }
+  offerSupersetUndo(ctx, root, text, undo);
+}
+// The picker adds an exercise and joins it in one tap. The page goes to it at once, behind the sheet that is leaving: the
+// name that flies into its card needs a place that stays where it is.
+export function showJoined(ctx, root, { exerciseId, text, undo }) {
+  const entry = root.querySelector(`.superset > .entry[data-exercise-id="${CSS.escape(exerciseId)}"]`);
+  if (entry !== null) {
+    const win = root.ownerDocument.defaultView;
+    const { top, bottom } = entry.getBoundingClientRect();
+    const high = root.querySelector(".workout-bar").getBoundingClientRect().bottom + entry.parentElement.querySelector(".superset-head").offsetHeight + 14;
+    if (top < high || bottom > win.innerHeight - 140) win.scrollBy(0, top - high); // the tabs and the message are under it
+  }
+  offerSupersetUndo(ctx, root, text, undo);
+}
+function offerSupersetUndo(ctx, root, text, undo) {
+  if (undo === null || !root.isConnected || ctx.state.tab !== "log") return;
   showToast(root, text, { undo: () => act(ctx, () => ctx.services.logger.undoSuperset(undo)) });
 }
 
