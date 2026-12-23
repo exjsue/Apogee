@@ -4,6 +4,16 @@
 
 export const CHANGELOG = [
   {
+    version: "0.98",
+    date: "2026-12-23",
+    lines: [
+      "Squats move like a real person: hips and knees bend together, the body leans just enough to stay balanced over the feet, and coming up the hips lead and the chest straightens last. Back, Front, Goblet, Box, Smith Machine, Dumbbell, Overhead and their variations.",
+      "The knees no longer shoot forward halfway down and slide back at the bottom, and you now stand up tall between reps.",
+      "Dumbbell and Trap Bar Squat: the weights no longer pass through the legs, and the trap bar has its plates.",
+      "Overhead Squat: the arms are now close to straight, as the steps say.",
+    ],
+  },
+  {
     version: "0.97",
     date: "2026-12-23",
     lines: [
