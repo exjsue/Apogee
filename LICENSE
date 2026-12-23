@@ -1,0 +1,43 @@
+Apogee
+Copyright (c) 2026 exjsue. All rights reserved.
+
+This is not an open source license. The source code is public so the app can be
+hosted and inspected, not so that it can be reused.
+
+WHAT YOU MAY DO
+
+Anyone may use the Apogee app, free of charge, as published by the copyright
+holder, including opening it in a browser, adding it to a Home Screen and using
+it offline. Your browser may keep the copies needed for that. The data you record
+in the app is yours.
+
+WHAT YOU MAY NOT DO
+
+Without written permission from the copyright holder, you may not copy, modify,
+publish, host, distribute, sublicense or sell Apogee or any part of it, or make
+a product derived from it.
+
+The one other permission is what GitHub's Terms of Service require for a public
+repository: other GitHub users may view it and fork it on GitHub. A fork gives no
+further right to use, change, host or distribute the code.
+
+PARTS THIS NOTICE DOES NOT COVER
+
+The following come with their own terms, which apply instead of this notice.
+Nothing above limits what those terms allow.
+
+- The 3D body model and files adapted from it: assets/body/ (including the
+  lighting lookup and the body rig data). CC BY-SA 4.0. See
+  assets/body/body-alloy-LICENSE.txt for credits and terms.
+- Exercise catalog entries with origin "upstream" in src/catalog/catalog.js, and
+  the test sample taken from the same source in tests/fixtures/exercise-catalog/.
+  Unlicense. See the NOTICE.md in each of those two places. Entries with origin
+  "authored" are covered by this notice.
+- three.js, in vendor/three-bundle.min.js. MIT License. See
+  vendor/three-bundle.LICENSE.txt.
+
+NO WARRANTY
+
+Apogee is provided "as is", without warranty of any kind, express or implied. To
+the extent the law allows, the copyright holder is not liable for any claim,
+damages or other liability arising from the app or its use.
