@@ -603,10 +603,10 @@ test("demos: a bar that is lifted from the floor stays in front of the legs, bot
   }
   // With the bar at the same height, on the lower half of the way.
   for (const id of ["seed-conventional-deadlift", "Sumo_Deadlift"]) {
-    const demo = DEMOS[id], middle = (demo.rest.hand.at[1] + demo.far.hand.at[1]) / 2;
-    const [down, up] = [false, true].map((returns) => {
+    const demo = DEMOS[id], [floor, top] = [demo.rest, demo.far].map(({ hand }) => hand.at[1]); // it starts on the floor
+    const [up, down] = [false, true].map((returns) => {
       const poses = Array.from({ length: STEPS + 1 }, (_, i) => demoPose(demo, i / STEPS, returns));
-      return poses.find(({ hand }) => hand.at[1] <= demo.far.hand.at[1] + (middle - demo.far.hand.at[1]) * 0.4);
+      return poses.find(({ hand }) => hand.at[1] >= floor + (top - floor) * 0.2);
     });
     assert.ok(down.pelvis.pitch > up.pelvis.pitch + 4, `${id}: the hips tip ${down.pelvis.pitch.toFixed(0)} degrees going down and ${up.pelvis.pitch.toFixed(0)} coming up`);
   }
@@ -641,4 +641,13 @@ test("demos: in a squat the knees never slide back on the way down, and the bar 
   }
   const lean = (returns) => demoPose(DEMOS["seed-barbell-squat"], 0.4, returns).pelvis.pitch;
   assert.ok(lean(true) > lean(false) + 2, "coming up the trunk stays leaned for longer than going down");
+});
+
+// John, 2026-12-23: "I think deadlifts should start from the bottom not the top".
+test("demos: a deadlift from the floor, blocks or pins starts at the bottom, and one that begins standing starts at the top", () => {
+  const goesUp = (id) => demoPoseAt(DEMOS[id], DEMOS[id].time.out + 0.05, 0).hand.at[1] - demoPoseAt(DEMOS[id], 0, 0).hand.at[1];
+  const lifted = Object.keys(DEMOS).filter((id) => /deadlift|rack_?-?pull|block-pull/i.test(id) && !/romanian|stiff|one-legged/i.test(id));
+  assert.ok(lifted.length >= 27, `${lifted.length} demos`);
+  for (const id of lifted) assert.ok(goesUp(id) > 0.25 && !DEMOS[id].lowers, `${id}: the weight goes ${goesUp(id).toFixed(2)} up first`);
+  for (const id of ["seed-romanian-deadlift", "apogee-single-leg-romanian-deadlift", "Stiff-Legged_Barbell_Deadlift"]) assert.ok(goesUp(id) < -0.25 && DEMOS[id].lowers, `${id}: the weight goes ${goesUp(id).toFixed(2)} up first`);
 });
