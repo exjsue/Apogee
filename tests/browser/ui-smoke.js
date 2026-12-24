@@ -7698,3 +7698,31 @@ rule("superset: joined from the menu, its rest is in the head and moves nothing,
     assert.equal(root.querySelectorAll('[data-action="add-set"]').length, 3);
   }, { width: 320 });
 });
+
+rule("ui: the pad's trash still deletes the set after a number was saved while the pad stayed open", async (ctx) => {
+  await withApp(ctx, async ({ root }) => {
+    await pickExercise(root, "bench", BENCH);
+    const row = await waitFor(() => lastPlanned(root), "the row");
+    typeNumber(root, row, "weight", "60");
+    padKey(root, "go"); // Next: saves the weight and draws again, with the pad still open
+    await waitFor(() => lastPlanned(root) !== row, "the new drawing");
+    click($(root, '.number-pad:not([inert]) [data-action="pad-delete"]'));
+    await waitFor(() => plannedRows(root).length === 0, "the set to be deleted");
+  });
+});
+
+rule("ui: a note still being typed is saved when the app goes to the background", async (ctx) => {
+  await withApp(ctx, async ({ root, services }) => {
+    await pickExercise(root, "bench", BENCH);
+    const note = await waitFor(() => field(root, "workout-note"), "the workout note");
+    note.focus();
+    setValue(note, "left shoulder felt tight");
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    try {
+      document.dispatchEvent(new Event("visibilitychange"));
+    } finally {
+      delete document.visibilityState;
+    }
+    await waitForStored(async () => (await services.logger.getSession()).note === "left shoulder felt tight", "the note to be stored");
+  });
+});

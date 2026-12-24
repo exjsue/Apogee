@@ -2263,7 +2263,7 @@ section.card:is([data-region="templates"], .was-templates) { margin-top: 28px; p
 .past-page .entry-header { padding: 14px 16px 10px; }
 .past-page .entry-card h3 { font-size: 1.1875rem; }
 .past-page .entry-card .sets li { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 12px 4px 16px; border: 0; border-top: 1px solid var(--divider); }
-.past-page .set-text { flex: 1; display: grid; grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr) 4rem; align-items: center; gap: 8px; font-size: 1.0625rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.past-page .set-text { flex: 1; display: grid; grid-template-columns: 28px 6.5rem minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: 1.0625rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .past-line-num { grid-column: 1; grid-row: 1; }
 .past-line-weight { grid-column: 2; grid-row: 1; }
 .past-line-reps { grid-column: 3; grid-row: 1; }
