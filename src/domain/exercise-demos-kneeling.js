@@ -50,10 +50,10 @@ export function kneelingDemos() {
   // the arm goes from the floor by the head to its place by way of the side: a straight line from hand to hand passes too close to the shoulder
   const OUT = [[0.3, [hand(0.42, 0.1, 0.35), [1, 0.4, 0.2]]], [0.6, [hand(0.38, 0.22, 0.05), [1, 0.5, 0]]]];
   const armTo = (end, via = OUT) => [[0, [fwd, [1, 0.5, 0]]], ...via, [1, end]];
-  const prone = ({ chest, neck = 6, head = 2, hands, equipment = [], steps }) => {
+  const prone = ({ chest, neck = 6, head = 2, hands, equipment = [], stance = "lying", steps }) => {
     const farPose = { ...PRONE, ...BENT, chest, neck, head };
     const target = hands(farPose), l = armTo(target.l, target.viaL), r = armTo(target.r, target.viaR);
-    return flat({
+    return flat({ stance,
       arms: l.map(([t, left], n) => [t, left, r[n][1]]),
       legs: [[0, { ...FLAT, other: FLAT }], ...FOLDING.map(([t, at, pitch]) => [t, { foot: { at, turn: 4, pitch }, knee: [0.1, -1, 0], other: FLAT }]), [1, { ...BENT, other: FLAT }]],
       rest: { ...PRONE }, far: { chest, neck, head }, equipment: [{ ...mat, size: [1.0, 0.02, 2.6] }, ...equipment],
@@ -74,7 +74,7 @@ export function kneelingDemos() {
       "Hold for about 20 to 30 seconds, breathing slowly, then swap legs. Stop if you feel pain in the knee.",
     ],
   });
-  demos.One_Half_Locust = prone({
+  demos.One_Half_Locust = prone({ stance: "supported",
     chest: -26, neck: 14, head: 8,
     hands: (pose) => {
       const g = hand(...gripAt(pose, [0.02, 0.04, -0.05]), null, [-1, 0, 0], { grip: 0.7 });
@@ -106,7 +106,7 @@ export function kneelingDemos() {
   // lying on the stomach, arms out to the sides: the chest lifts using the lower back, the hands only rest on the floor
   {
     const out = hand(0.85, 0.075, 0.5, [0, 0, 1], [0, -1, 0], { faces: [0, -1, 0], grip: 0.2 });
-    demos.Lower_Back_Curl = flat({
+    demos.Lower_Back_Curl = flat({ stance: "supported",
       arms: [[0, [out, [0.5, 0.5, 0.2]], [out, [0.5, 0.5, 0.2]]], [1, [hand(0.85, 0.09, 0.5, [0, 0, 1], [0, -1, 0], { faces: [0, -1, 0], grip: 0.2 }), [0.5, 0.5, 0.2]], [hand(0.85, 0.09, 0.5, [0, 0, 1], [0, -1, 0], { faces: [0, -1, 0], grip: 0.2 }), [0.5, 0.5, 0.2]]]],
       rest: { ...PRONE, chest: 0, neck: 0, head: 0, foot: PRONE.foot },
       far: { spine: -8, chest: -24, neck: 12, head: 6 },

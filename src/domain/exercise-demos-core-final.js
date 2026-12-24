@@ -18,23 +18,14 @@ export function coreFinalDemos(base, { both, dumbbell, longBar, tower, levers, l
   const vary = (parent, changes) => merge(parent, changes);
   const mat = { shape: "box", size: [1.0, 0.02, 2.4], at: [0, 0.01, -0.35], colour: "pad" };
   const up = ([x, y, z], dy) => [x, y + dy, z];
-  // A stability ball: a barrel of five discs along x, so that it reads as a drum from the front.
-  const ball = (centre, radius = 0.3, extra = {}) => {
-    const [x, y, z] = centre, k = radius / 0.3;
-    return [[0, 0.3], [0.17, 0.12], [-0.17, 0.12], [0.26, 0.06], [-0.26, 0.06]].map(([dx, long]) => ({
-      shape: "tube", radius: Math.sqrt(Math.max(1e-4, radius * radius - (Math.abs(dx) * k) ** 2)) * 0.98, length: long * k, at: [x + dx * k, y, z], colour: "frame", ...extra }));
-  };
+  const ball = (centre, radius = 0.3, extra = {}) => [{ shape: "ball", radius, at: centre, colour: "frame", ...extra }];
 
   // ---- Bosu ball cable crunch with side bends: the kneeling cable crunch on a Bosu dome, the curl held, the ribs bending side to side ----
-  // A Bosu: a flat base and a dome, drawn as a stack of discs that narrow with height.
-  const bosu = (top = 0.17, across = 0.33) => {
-    const sphere = (across * across + top * top) / (2 * top);
-    const discs = [0.02, 0.05, 0.08, 0.11, 0.14, 0.165].map((height) => {
-      const r = Math.sqrt(Math.max(1e-4, sphere * sphere - (height - (top - sphere)) ** 2));
-      return { shape: "tube", radius: r, length: 0.03, at: [0, height - 0.015, -0.1], turn: 90, colour: "pad" };
-    });
-    return [{ shape: "tube", radius: across + 0.01, length: 0.03, at: [0, 0.015, -0.1], turn: 90, colour: "frame" }, ...discs];
-  };
+  // A Bosu: a flat base and a dome.
+  const bosu = (top = 0.17, across = 0.33) => [
+    { shape: "tube", radius: across + 0.01, length: 0.03, at: [0, 0.015, -0.1], turn: 90, colour: "pad" },
+    { shape: "ball", radius: across, dome: top - 0.03, at: [0, 0.03, -0.1], colour: "frame" },
+  ];
   const CC = base.Cable_Crunch;
   const atHead = { at: [0.112, 1.86, -0.05], bar: [0, 0, 1], palm: [-1, 0, 0], frame: "head", free: true };
   const heldCable = (list) => list.map((part) => (part.shape === "cable" ? { ...part, held: true } : part.shape === "tube" && part.on === "hands" ? { ...part, on: "held" } : part));
@@ -223,10 +214,7 @@ export function coreFinalDemos(base, { both, dumbbell, longBar, tower, levers, l
 
   // ---- kettlebell windmill: the bell locked out overhead in the top hand, the hips pushed out to that side, the body hinging down over the other leg until the free hand reaches the floor ----
   const BW = base["One-Arm_Overhead_Kettlebell_Squats"];
-  const KB_OVER = [
-    { shape: "tube", radius: 0.012, length: 0.13, on: "hand", only: "l", colour: "steel" },
-    { shape: "tube", radius: 0.085, length: 0.14, at: [-0.14, 0, 0], on: "hand", only: "l", colour: "iron" },
-  ];
+  const KB_OVER = [{ shape: "kettlebell", on: "hand", only: "l", colour: "iron" }];
   const WM = {
     stand: {
       pelvis: { at: [0.02, 1.0, 0.0], pitch: 0 }, spine: 0, chest: 0, neck: -2, head: -2, shrug: 0, protract: 0,
@@ -238,15 +226,16 @@ export function coreFinalDemos(base, { both, dumbbell, longBar, tower, levers, l
   demos.Kettlebell_Windmill = {
     rest: {
       ...WM.stand,
-      hand: { at: [0.2, 1.97, 0.0], bar: [0, 0, 1], palm: [-1, 0.4, 0] }, elbow: [0.5, 1, 0],
+      hand: { at: [0.27, 2.21, -0.02], bar: [0.5, 0, 1], palm: [-1, 0, 0.5], free: true }, elbow: [0.5, 1, 0],
       other: { ...WM.stand.other, hand: { at: [0.27, 0.9, 0.05], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.5, -1, 0] },
     },
     far: {
       pelvis: { at: [0.1, 0.96, -0.15], pitch: 100 }, neck: -25, head: -10,
       twist: { pelvis: [24, -4], spine: [-6, 24], chest: [30, 20], neck: [-10, 0], head: [0, 0] },
-      hand: { at: [0.27, 1.44, 0.43] }, elbow: [0.5, 1, 0],
+      hand: { at: [0.28, 1.6, 0.41] }, elbow: [0.5, 1, 0],
       other: { hand: { at: [0.2, 0.34, 0.13] } },
     },
+    through: [[0.5, { hand: { at: [0.29, 1.94, 0.34] } }]], // the bell stays straight over the shoulder, which goes forward early
     stance: "standing", rides: false,
     effort: { neck: 0, head: 0 },
     time: { out: 2.6, back: 2.6 },
@@ -264,9 +253,7 @@ export function coreFinalDemos(base, { both, dumbbell, longBar, tower, levers, l
 
   // Two bells: the second hangs from the free hand, which is lowered to the floor with it.
   demos.Double_Kettlebell_Windmill = vary(demos.Kettlebell_Windmill, {
-    equipment: [...KB_OVER,
-      { shape: "tube", radius: 0.012, length: 0.13, on: "hand", only: "r", colour: "steel" },
-      { shape: "tube", radius: 0.085, length: 0.11, on: "hand", only: "r", shift: [0.0, -0.14, 0.0], colour: "iron" }],
+    equipment: [...KB_OVER, { shape: "kettlebell", on: "hand", only: "r", colour: "iron" }],
     steps: [
       "Clean and press one kettlebell overhead with one arm, until your arm is locked out beside your ear, and hold the second kettlebell by its handle in your other hand, at your side. Stand with your feet a little wider than your shoulders, the foot on the overhead bell's side turned out about 45 degrees.",
       "Push your hips out to the overhead bell's side and hinge forward from your hips, with your knees almost straight, while the hanging bell travels down the inside of your front leg.",

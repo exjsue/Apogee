@@ -46,12 +46,8 @@ export function coreMoreDemos(base, { both, dumbbell, longBar, tower, levers }) 
       [3, "Lower slowly, under control. Keep the weight on your chest the whole time and don't pull on your neck."]),
   });
 
-  // ---- a stability ball: a barrel of three discs along x ----
-  const ball = (centre, radius = 0.3, extra = {}) => {
-    const [x, y, z] = centre, k = radius / 0.3;
-    return [[0, 0.3], [0.17, 0.12], [-0.17, 0.12], [0.26, 0.06], [-0.26, 0.06]].map(([dx, long]) => ({
-      shape: "tube", radius: Math.sqrt(Math.max(1e-4, radius * radius - (Math.abs(dx) * k) ** 2)) * 0.98, length: long * k, at: [x + dx * k, y, z], colour: "frame", ...extra }));
-  };
+  // ---- a ball: a stability ball, or a small iron one ----
+  const ball = (centre, radius = 0.3, extra = {}) => [{ shape: "ball", radius, at: centre, colour: "frame", ...extra }];
 
   // ---- reverse crunch: the knees come in over the hips and the hips curl up off the floor ----
   const FLOOR_HANDS = { hand: { at: [0.27, 0.056, 0.02], bar: [0, 0, 1], palm: [0, -1, 0], free: true }, elbow: [0.2, 0.2, -1], grip: 0.2 };
@@ -127,7 +123,7 @@ export function coreMoreDemos(base, { both, dumbbell, longBar, tower, levers }) 
   });
   demos.Decline_Crunch = declineCrunch;
   demos["apogee-decline-weighted-crunch"] = vary(declineCrunch, {
-    rest: { hand: { at: [0.1, 1.4, 0.16], bar: [1, 0, 0], palm: [0, 0, 1], free: true, frame: "chest" }, elbow: [0.5, -1, 0.1] },
+    rest: { hand: { at: [0.1, 1.4, 0.16], bar: [1, 0, 0], palm: [0, 0, 1], free: true, frame: "chest" }, elbow: [0.5, -1, 0.1], grip: undefined, other: undefined },
     equipment: (list) => [...list, ...plate(0.11)],
     steps: steps(declineCrunch, [0, "Lie on a decline bench and hook your feet under the pads, with your knees bent. Hold a weight plate flat against your chest with both hands."],
       [3, "Lower slowly, under control. The plate stays on your chest, and you don't swing it."]),
@@ -417,8 +413,7 @@ export function coreMoreDemos(base, { both, dumbbell, longBar, tower, levers }) 
     ],
   });
   demos["apogee-long-lever-plank"] = vary(PLANK, {
-    rest: { hand: { at: [0.17, 0.02, 1.08] }, elbow: [0.2, -1, -0.3] },
-    far: { pelvis: { at: [0, 0.365, 0] } },
+    rest: { hand: { at: [0.17, 0.02, 1.12] }, elbow: [0.2, -1, -0.3] },
     steps: [
       "Lie face down, then lift your body onto your forearms and toes, with your elbows about a hand's length ahead of your shoulders and your forearms pointing straight ahead.",
       "Make one straight line from your head to your heels. Tighten your stomach and buttocks, so your hips don't sag or rise.",
@@ -429,16 +424,22 @@ export function coreMoreDemos(base, { both, dumbbell, longBar, tower, levers }) 
 
   // high plank with a shoulder tap: one hand lifts to touch the opposite shoulder, then goes back down
   const HIGH = {
-    pelvis: { at: [0, 0.5, 0], pitch: 80 }, spine: 0, chest: 0, neck: -6, head: -4, shrug: 0, protract: 10,
+    pelvis: { at: [0, 0.5, 0.045], pitch: 74 }, spine: 0, chest: 0, neck: -6, head: -4, shrug: 0, protract: 10,
     foot: { at: [0.1, 0.242, -0.83], pitch: 60 }, knee: [0, -1, 0.2],
   };
+  const DOWN = { grip: 0.01, hand: { at: [0.19, 0.021, 0.56], bar: [-1, 0, 0], palm: [0, -1, 0] }, elbow: [1, -0.1, -0.3] };
+  const TAP = { grip: 0.01, hand: { at: [-0.13, 0.6, 0.66], bar: [0, 0.35, 0.9], palm: [-0.7, 0.6, -0.3] }, elbow: [1, -0.6, 0.1] };
+  const LIFT = { grip: 0.01, hand: { at: [0.07, 0.3, 0.72], bar: [-0.3, 0.95, 0.2], palm: [-0.72, -0.1, -0.68] }, elbow: [1, -0.4, -0.1] }; // on the way: thumb up, in front of the chest
   demos["apogee-plank-shoulder-tap"] = {
-    rest: { ...HIGH, grip: 0.01, hand: { at: [0.19, 0.075, 0.5], bar: [-1, 0, 0], palm: [0, -1, 0], free: true }, elbow: [0.3, 0, -1] },
-    far: { grip: 0.5, hand: { at: [-0.12, 0.68, 0.5], bar: [-1, 0, 0], palm: [0.2, -1, 0.3], free: true }, elbow: [0.5, 0.4, -1] },
+    // one hand taps while the other holds the body up, then they swap over the middle, where both are down
+    rest: { ...HIGH, ...TAP, other: DOWN },
+    through: [[0.24, { ...LIFT, other: DOWN }], [0.5, { ...DOWN, other: DOWN }], [0.76, { ...DOWN, other: LIFT }]],
+    far: { ...HIGH, ...DOWN, other: TAP },
+    alternates: true,
     lowers: false,
     stance: "plank",
     effort: { spine: -1, chest: -1, neck: 1, head: 1 },
-    time: { out: 1.3, back: 1.3 },
+    time: { out: 1.8, back: 1.8 },
     view: { yaw: -45, tilt: 14, centre: [0, 0.4, 0], width: 2.6, height: 1.4 },
     equipment: [{ shape: "box", size: [0.9, 0.02, 2.6], at: [0, 0.01, -0.15], colour: "pad" }],
     steps: [
@@ -450,7 +451,7 @@ export function coreMoreDemos(base, { both, dumbbell, longBar, tower, levers }) 
   };
 
   // body saw: forearm plank with the feet on sliders, the body rocking forward and back about the forearms
-  const sawPose = (dz) => ({ pelvis: { at: [0, 0.36, dz], pitch: 84 }, foot: { at: [0.1, 0.242, -0.83 + dz], pitch: 60 }, knee: [0, -1, 0.2] });
+  const sawPose = (dz) => ({ pelvis: { at: [0, 0.33, 0.085 + dz], pitch: 84 }, foot: { at: [0.1, 0.242, -0.83 + dz], pitch: 60 }, knee: [0, -1, 0.2] });
   demos["apogee-body-saw"] = vary(PLANK, {
     rest: sawPose(-0.06),
     far: sawPose(0.1),
@@ -732,7 +733,7 @@ export function coreMoreDemos(base, { both, dumbbell, longBar, tower, levers }) 
   // ---- side bends: with a barbell, a ball in the hand, and the side plank with a hip dip ----
   const SB = base.Dumbbell_Side_Bend;
   demos["Weighted_Ball_Side_Bend"] = vary(SB, {
-    equipment: ball([0, -0.12, 0.0], 0.12, { on: "hand", only: "l", colour: "iron" }),
+    equipment: ball([0, 0, 0], 0.11, { on: "hand", only: "l", shift: [0, -0.09, 0], colour: "iron" }),
     steps: steps(SB, [0, "Stand tall with your feet about hip width apart, a weighted ball (a medicine ball or a slam ball) in one hand, held at your side, and your other hand on your hip."],
       [4, "Use one ball, not two: a second one balances the first and takes the work away. Do all your reps, then switch sides."]),
   });

@@ -4,6 +4,7 @@
 // Lengths: the body is 2 tall, so 1 is about 90 cm.
 
 import { smithFrame } from "./machines-upper.js";
+import { CROSSED, GHD_BENCH } from "./demo-gear.js";
 import { pair, leaningPad, roller, weightStack, footFrame } from "./machine-parts.js";
 import { seatedLegCurl, lyingLegCurl, linearLegPress, hackSquat, hipMachine, standingCalf, seatedCalf, vSquat, pendulumSquat, beltSquat, gluteDrive, hipAndGlute } from "./machines-legs.js";
 
@@ -14,8 +15,8 @@ const dumbbells = [
   { shape: "tube", radius: 0.016, length: 0.17, on: "hand", colour: "steel" },
   ...both({ shape: "tube", radius: 0.07, length: 0.085, at: [0.115, 0, 0], on: "hand", colour: "iron" }),
 ];
-// The Nordic curl: the hips swing about the knees on the floor, the body in one line.
-const NORDIC = { pelvis: (pitch) => ({ at: [0, 0.57, 0.0], pitch }) };
+// The Nordic curl: the hips swing about the knees on the pad (0.13 high), the body in one line at every angle.
+const NORDIC = { knee: [0.13, 0.02], pelvis: (pitch) => ({ at: [0, 0.13 + 0.482 * Math.cos(pitch * Math.PI / 180), 0.02 + 0.482 * Math.sin(pitch * Math.PI / 180)], pitch }) };
 const longBar = [
   { shape: "tube", radius: 0.015, length: 2.2, on: "hands", colour: "steel" },
   ...both({ shape: "tube", radius: 0.22, length: 0.05, at: [0.8, 0, 0], on: "hands", colour: "iron" }),
@@ -147,10 +148,7 @@ export const LEG_DEMOS = {
     time: { out: 1.9, back: 1.3 },
     view: { yaw: -38, tilt: 8, centre: [0, 0.98, 0.0], width: 2.0, height: 2.3 },
     equipment: [
-      { shape: "tube", radius: 0.09, length: 0.17, at: [0, 1.22, 0.2], turn: 90, on: "chest", colour: "iron" },
-      { shape: "tube", radius: 0.06, length: 0.04, at: [0, 1.325, 0.2], turn: 90, on: "chest", colour: "iron" },
-      ...both({ shape: "tube", radius: 0.012, length: 0.13, at: [0.085, 1.4, 0.2], turn: 90, on: "chest", colour: "steel" }),
-      { shape: "tube", radius: 0.012, length: 0.17, at: [0, 1.465, 0.2], on: "chest", colour: "steel" },
+      { shape: "kettlebell", at: [0, 1.415, 0.21], on: "chest", colour: "iron" },
     ],
     steps: [
       "Hold one end of a kettlebell, or a dumbbell upright by its top end, against the middle of your chest, with your elbows pointing down.",
@@ -326,20 +324,24 @@ export const LEG_DEMOS = {
   },
   "apogee-sissy-squat": {
     rest: {
-      pelvis: { at: [0, 1.1, 0.0], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
-      hand: { at: [0.3, 1.5, 0.45], bar: [0, 1, 0], palm: [-1, 0, 0], free: true }, elbow: [0.5, -1, -0.3],
+      pelvis: { at: [0, 1.106, 0.03], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+      hand: { at: [0.34, 1.3, 0.42], bar: [0, 1, 0], palm: [-1, 0, 0], free: true }, elbow: [0.5, -1, -0.3],
       foot: { at: [0.15, 0.19, 0.0], turn: 10, pitch: 30 }, knee: [0.1, 0, 1],
-      other: { hand: { at: [0.12, 1.62, 0.52], bar: [0, 0, 1], palm: [-1, 0, 0], free: true } },
+      other: { hand: { at: [0.16, 1.5, 0.52], bar: [0, 0, 1], palm: [-1, 0, 0], free: true } },
     },
-    far: { pelvis: { at: [0, 0.95, 0.16], pitch: -22 }, spine: 0, chest: 0, neck: 12, head: 8 },
+    // deep: the knees far ahead of the toes, the heels high, knees, hips and shoulders still one line
+    far: {
+      pelvis: { at: [0, 0.82, 0.16], pitch: -40 }, spine: 0, chest: 0, neck: 14, head: 10, foot: { at: [0.15, 0.229, 0.086], pitch: 55 },
+      other: { hand: { at: [0.16, 1.3, 0.4] } },
+    },
     lowers: true,
     stance: "standing",
     effort: { pelvis: { at: [0, 0.01, -0.01], pitch: 3 }, neck: 0, head: 0 },
     time: { out: 2.2, back: 1.6 },
     view: { yaw: -85, tilt: 8, centre: [0, 0.95, 0.1], width: 2.1, height: 2.2 },
     equipment: [
-      { shape: "tube", radius: 0.02, length: 1.55, at: [0.3, 0.775, 0.45], turn: 90, colour: "steel" },
-      { shape: "box", size: [0.4, 0.04, 0.4], at: [0.3, 0.02, 0.45], colour: "frame" },
+      { shape: "tube", radius: 0.02, length: 1.55, at: [0.34, 0.775, 0.42], turn: 90, colour: "steel" },
+      { shape: "box", size: [0.3, 0.04, 0.4], at: [0.42, 0.02, 0.42], colour: "frame" },
     ],
     steps: [
       "Stand on the balls of your feet, with your feet about hip width apart. Hold a post or rack with one hand and keep the other arm out in front of you for balance.",
@@ -657,21 +659,28 @@ export const LEG_DEMOS = {
   },
   "Floor_Glute-Ham_Raise": {
     rest: {
-      pelvis: NORDIC.pelvis(0), spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
-      hand: { at: [0.2, 1.35, 0.3], bar: [1, 0, 0], palm: [0, 0, 1], free: true, frame: "chest" }, elbow: [0.5, -1, 0],
-      foot: { at: [0.12, 0.12, -0.41], turn: 0, pitch: 80 }, knee: [0.1, -1, 0.3],
+      pelvis: NORDIC.pelvis(3), spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0, grip: 0.01,
+      hand: { at: [0.27, 0.98, 0.36], bar: [-1, 0, 0], palm: [0, -0.5, 1] }, elbow: [0.5, -1, -0.3],
+      foot: { at: [0.12, 0.2, -0.41], turn: 0, pitch: 80 }, knee: [0.1, -1, 0.3],
     },
-    far: { pelvis: NORDIC.pelvis(72) },
-    arc: { pelvis: [0, 0.09, 0.0] },
+    // the hands reach ahead, meet the floor at about two thirds of the way and let the chest down between them
+    through: [
+      [0.4, { hand: { at: [0.32, 0.62, 0.82], palm: [0, -0.8, 0.8] }, elbow: [0.9, -0.5, -0.4], neck: -4 }],
+      [0.6, { hand: { at: [0.33, 0.2, 1.0], palm: [0, -1, 0.3] }, elbow: [0.9, -0.2, -0.5] }],
+      [0.76, { hand: { at: [0.32, 0.022, 1.0], palm: [0, -1, 0] }, elbow: [0.9, 0.2, -0.6], neck: -10, head: -4 }],
+    ],
+    far: { pelvis: NORDIC.pelvis(82), neck: -14, head: -8, hand: { at: [0.32, 0.022, 1.0], palm: [0, -1, 0] }, elbow: [0.9, 0.6, -0.5] },
+    arc: { pelvis: [0, ...NORDIC.knee] },
     lowers: true,
-    stance: "standing",
-    effort: { pelvis: { at: [0, 0, 0.01], pitch: 3 }, neck: 0, head: 0 },
-    time: { out: 2.8, back: 1.6 },
-    view: { yaw: -85, tilt: 8, centre: [0, 0.5, 0.1], width: 2.4, height: 1.7 },
+    stance: "supported",
+    effort: { neck: 0, head: 0 },
+    time: { out: 3.0, back: 2.2 },
+    view: { yaw: -70, tilt: 8, centre: [0, 0.72, 0.35], width: 2.2, height: 1.9 },
     equipment: [
-      { shape: "box", size: [0.45, 0.06, 0.5], at: [0, 0.03, 0.0], colour: "pad" },
-      { shape: "tube", radius: 0.04, length: 0.55, at: [0, 0.17, -0.44], colour: "pad" },
-      ...both({ shape: "box", size: [0.06, 0.2, 0.06], at: [0.26, 0.1, -0.44], colour: "frame" }),
+      { shape: "box", size: [0.5, 0.07, 0.5], round: 0.025, at: [0, 0.035, -0.02], colour: "cushion" },
+      { shape: "tube", radius: 0.045, length: 0.5, at: [0, 0.27, -0.36], colour: "cushion" }, // across the back of the ankles
+      ...both({ shape: "box", size: [0.05, 0.3, 0.05], at: [0.26, 0.15, -0.36], colour: "frame" }),
+      ...both({ shape: "box", size: [0.05, 0.04, 0.5], at: [0.26, 0.02, -0.36], colour: "frame" }),
     ],
     steps: [
       "Kneel on a soft pad with your ankles held down firmly, by a partner or under a bar or low rail. Stand tall on your knees with your arms bent in front of you.",
@@ -683,28 +692,25 @@ export const LEG_DEMOS = {
   },
   Glute_Ham_Raise: {
     rest: {
-      pelvis: { at: [0, 0.9, -0.12], pitch: 150 }, spine: 0, chest: 0, neck: -20, head: -10, shrug: 0, protract: 0,
-      hand: { at: [0.12, 1.4, 0.3], bar: [1, 0, 0], palm: [0, 0, 1], free: true, frame: "chest" }, elbow: [0.5, -1, 0.1],
-      foot: { at: [0.12, 0.86, -0.93], turn: 0, pitch: 80 }, knee: [0.1, 0.5, 1],
+      // the shins lie level, held at the ankles; the knees are the hinge, and knees, hips and shoulders stay in one line
+      pelvis: { at: [0, 1.05, 0.02], pitch: 90 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
+      ...CROSSED,
+      foot: { at: [0.12, 1.05, -0.9], turn: 0, pitch: 90 }, knee: [0.1, -1, 0.3],
     },
-    far: { pelvis: { at: [0, 0.9, -0.05], pitch: 95 }, neck: 10, head: 6, foot: { at: [0.12, 0.86, -0.93], turn: 0, pitch: 80 } },
+    far: { pelvis: { at: [0, 1.525, -0.385], pitch: 9 } },
+    arc: { pelvis: [0, 1.05, -0.46] },
     lowers: false,
     stance: "supported",
     effort: { neck: 0, head: 0 },
-    time: { out: 2.0, back: 1.8 },
-    view: { yaw: -85, tilt: 8, centre: [0, 0.8, -0.2], width: 2.4, height: 1.9 },
-    equipment: [
-      { shape: "box", size: [0.4, 0.1, 0.4], at: [0, 0.78, -0.4], colour: "pad" },
-      { shape: "box", size: [0.5, 0.1, 0.08], at: [0, 0.86, -1.02], colour: "pad" },
-      { shape: "box", size: [0.07, 0.8, 0.07], at: [0, 0.4, -0.4], colour: "frame" },
-      { shape: "box", size: [0.07, 0.9, 0.07], at: [0, 0.45, -1.1], colour: "frame" },
-      { shape: "box", size: [0.5, 0.05, 1.3], at: [0, 0.025, -0.5], colour: "frame" },
-    ],
+    time: { out: 2.2, back: 2.6 },
+    view: { yaw: -75, tilt: 8, centre: [0, 1.22, -0.1], width: 2.3, height: 2.7 },
+    equipment: GHD_BENCH(-0.4),
     steps: [
-      "Set the foot plate so that your knees are just past the front edge of the thigh pad and your hips are free, with your feet flat against the plate.",
-      "Start with your body hanging forward from the hips, your legs straight and your back flat.",
-      "Squeeze your hamstrings and glutes to bring your torso up until your body is in one straight line, or a little above it.",
-      "Lower slowly, under control, back to the hanging position.",
+      "Set the foot plate so that your knees rest on the pad, just behind its highest point. Put your feet flat against the plate and your ankles between the rollers.",
+      "Start with your body level with the floor, in one straight line from your knees to your head, with your arms crossed over your chest.",
+      "Push your toes into the plate and pull with your hamstrings, as in a leg curl, to bend your knees and raise your body in one piece until you are almost upright. Keep your buttocks tight, so that your hips don't fold.",
+      "Lower slowly, under control, until your body is level with the floor again. That is the hardest part.",
+      "If you can't lift yourself yet, push off lightly with your hands on something in front of you, or do only the lowering part.",
     ],
   },
   "seed-conventional-deadlift": {
@@ -972,12 +978,12 @@ export const LEG_DEMOS = {
   },
   Reverse_Hyperextension: {
     rest: {
-      pelvis: { at: [0, 1.02, 0.0], pitch: 88 }, spine: 0, chest: 0, neck: 8, head: 4, shrug: 0, protract: 0,
-      hand: { at: [0.2, 0.8, 0.5], bar: [1, 0, 0], palm: [0, 0, -1], free: true }, elbow: [0.5, -1, 0.3],
-      foot: { at: [0.1, 0.14, -0.05], turn: 4 }, knee: [0.1, 0, -1],
+      pelvis: { at: [0, 1.07, 0.0], pitch: 88 }, spine: 0, chest: 0, neck: 8, head: 4, shrug: 0, protract: 0,
+      hand: { at: [0.3, 0.74, 0.6], bar: [-1, 0, 0], palm: [0, 1, 0], free: true }, elbow: [1, -0.6, 0.2],
+      foot: { at: [0.1, 0.184, 0.105], turn: 4, pitch: 15 }, knee: [0.1, 0, 1],
     },
-    far: { foot: { at: [0.1, 0.96, -0.86], turn: 4 }, knee: [0.1, 0.5, -1] },
-    arc: { foot: [0.1, 1.0, 0.0] },
+    far: { foot: { at: [0.1, 1.07, -0.915], turn: 4, pitch: 100 }, knee: [0.1, -1, 0] },
+    arc: { foot: [0.1, 1.07, -0.02] },
     lowers: false,
     stance: "supported",
     effort: { neck: 0, head: 0 },
@@ -987,9 +993,12 @@ export const LEG_DEMOS = {
       { shape: "box", size: [0.45, 0.14, 0.9], at: [0, 0.86, 0.45], colour: "pad" },
       ...both({ shape: "box", size: [0.07, 0.8, 0.07], at: [0.2, 0.4, 0.8], colour: "frame" }),
       { shape: "box", size: [0.5, 0.05, 1.2], at: [0, 0.025, 0.4], colour: "frame" },
-      ...both({ shape: "box", size: [0.05, 0.05, 0.5], at: [0.26, 0.56, 0.88], colour: "frame" }),
+      { shape: "tube", radius: 0.018, length: 0.78, at: [0, 0.74, 0.6], colour: "steel" }, // the handles, under the pad
+      ...both({ shape: "box", size: [0.04, 0.09, 0.04], at: [0.18, 0.77, 0.6], colour: "frame" }),
       // the roller behind the ankles, on the swing arm, as on the Hammer Strength Glute Ham Reverse Hyper
-      { shape: "tube", radius: 0.045, length: 0.45, at: [0, 0.22, -0.2], on: "feet", colour: "pad" },
+      { shape: "tube", radius: 0.045, length: 0.5, at: [0, 0.232, 0.01], on: "lever", by: "foot", pivot: [1.07, -0.02], colour: "cushion" },
+      ...bothEnds({ shape: "tube", radius: 0.018, ends: [[0.25, 1.07, -0.02], [0.25, 0.232, 0.01]], on: "lever", by: "foot", pivot: [1.07, -0.02], colour: "steel" }),
+      ...bothEnds({ shape: "tube", radius: 0.022, ends: [[0.25, 1.07, -0.02], [0.2, 0.84, 0.1]], colour: "frame" }),
     ],
     steps: [
       "Lie face down on the pad, with your hips at the end of it and your legs hanging down, with the roller of the swing arm behind your ankles, and hold the handles in front of you.",
@@ -1048,21 +1057,22 @@ export const LEG_DEMOS = {
 LEG_DEMOS["apogee-two-arm-kettlebell-swing"] = {
   rest: {
     pelvis: { at: [0, 1.015, -0.04], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
-    hand: { at: [0.06, 1.42, 0.55], bar: [1, 0, 0], palm: [0, -1, 0], free: true }, elbow: [0.1, -1, 0],
+    hand: { at: [0.06, 1.42, 0.55], bar: [1, 0, 0], palm: [0, -1, 0], free: true }, elbow: [0.8, -0.4, -0.5],
     foot: { at: [0.22, 0.105, -0.05], turn: 18 }, knee: [0.3, 0, 1],
   },
   far: {
     pelvis: { at: [0, 0.85, -0.32], pitch: 62 }, neck: -12, head: -8, spine: 2,
-    hand: { at: [0.06, 0.66, -0.02], bar: [1, 0, 0], palm: [0, -1, 0] }, knee: [0.4, 0, 1],
+    hand: { at: [0.06, 0.64, -0.14], bar: [1, 0, 0], palm: [0, -1, 0] }, knee: [0.4, 0, 1],
   },
+  // the bell swings on straight arms: down in front of the body, then back between the thighs
+  through: [[0.25, { hand: { at: [0.06, 1.1, 0.53] } }], [0.5, { hand: { at: [0.06, 0.8, 0.36] } }], [0.75, { hand: { at: [0.06, 0.66, 0.1] } }]],
   lowers: false,
   stance: "standing", rides: true,
   effort: { pelvis: { at: [0, 0.004, 0.012], pitch: 3 }, spine: 2, chest: 2, neck: -4, head: -3 },
   time: { out: 0.7, back: 0.7 },
   view: { yaw: -100, tilt: 8, centre: [0, 0.9, 0.2], width: 2.2, height: 2.3 },
   equipment: [
-    { shape: "tube", radius: 0.016, length: 0.17, on: "hands", colour: "steel" },
-    { shape: "tube", radius: 0.1, length: 0.2, at: [0, -0.2, 0.0], turn: 90, on: "hands", colour: "iron" },
+    { shape: "kettlebell", on: "hands", hang: "arms", colour: "iron" },
   ],
   steps: [
     "Stand with your feet a little wider than your shoulders and the kettlebell on the floor a foot or so in front of you. Bend your hips back and take it with both hands, then hike it back between your legs like a football snap.",

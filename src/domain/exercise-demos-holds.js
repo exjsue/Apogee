@@ -187,14 +187,14 @@ export function holdsDemos(base, { both }, core) {
     rest: {
       pelvis: { at: [0, 0.188, 0], pitch: 90 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
       hand: { at: [0.18, 0.1, 1.18], bar: [1, 0, 0], palm: [0, -1, 0], free: true }, elbow: [0.2, 1, 0], grip: 0.2,
-      foot: { at: [0.1, 0.225, -0.84], turn: 4, pitch: 70 }, knee: [0.1, 1, 0],
+      foot: { at: [0.1, 0.225, -0.89], turn: 4, pitch: 70 }, knee: [0.1, -1, 0],
     },
     far: {
       spine: -10, chest: -12, neck: 8, head: 6,
-      hand: { at: [0.18, 0.34, 1.1] }, foot: { at: [0.1, 0.3, -0.82] },
+      hand: { at: [0.18, 0.34, 1.1] }, foot: { at: [0.1, 0.33, -0.88] },
     },
     lowers: false,
-    stance: "lying",
+    stance: "supported", // face down: the chest leaves the floor, the hips stay
     effort: { neck: 0, head: 0 },
     time: { out: 1.5, back: 2.0, hold: 2 },
     view: { yaw: -85, tilt: 10, centre: [0, 0.3, 0.2], width: 3.1, height: 1.6 },

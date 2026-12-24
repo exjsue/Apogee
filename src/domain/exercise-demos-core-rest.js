@@ -3,6 +3,8 @@
 // parent demo with what defines the variation changed. exercise-demos.js hands in every demo built so far (`base`) and its building
 // blocks, and adds what this returns to DEMOS. The form is in DECISIONS.md, "core demos, the rest".
 
+import { CROSSED } from "./demo-gear.js";
+
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 // A copy of `a` with `b` laid over it, part by part. A function in `b` is given what it replaces; an array or a number replaces it.
 const merge = (a, b) => {
@@ -18,12 +20,7 @@ export function coreRestDemos(base, { both, dumbbell, longBar, tower, levers, la
   const vary = (parent, changes) => merge(parent, changes);
   const steps = (parent, ...changes) => changes.reduce((list, [at, text]) => list.map((line, i) => (i === at ? text : line)), parent.steps);
   const mat = { shape: "box", size: [1.0, 0.02, 2.4], at: [0, 0.01, -0.35], colour: "pad" };
-  // A stability ball: a barrel of five discs along x, so that it reads as a drum from the front.
-  const ball = (centre, radius = 0.3, extra = {}) => {
-    const [x, y, z] = centre, k = radius / 0.3;
-    return [[0, 0.3], [0.17, 0.12], [-0.17, 0.12], [0.26, 0.06], [-0.26, 0.06]].map(([dx, long]) => ({
-      shape: "tube", radius: Math.sqrt(Math.max(1e-4, radius * radius - (Math.abs(dx) * k) ** 2)) * 0.98, length: long * k, at: [x + dx * k, y, z], colour: "frame", ...extra }));
-  };
+  const ball = (centre, radius = 0.3, extra = {}) => [{ shape: "ball", radius, at: centre, colour: "frame", ...extra }];
   const CRUNCH = base.Crunches, SITUP = base["Sit-Up"], DECLINE = base["apogee-decline-sit-up"];
 
   // ---- crunch on a stability ball: the back is draped over the ball, so the curl starts from an arch and has a longer range ----
@@ -54,7 +51,7 @@ export function coreRestDemos(base, { both, dumbbell, longBar, tower, levers, la
       "Keep your lower back on the bench and your hips still.",
     ],
   });
-  Object.assign(demos.Decline_Oblique_Crunch.rest, { hand: { ...crossBody.rest.hand }, elbow: [...crossBody.rest.elbow], grip: crossBody.rest.grip });
+  Object.assign(demos.Decline_Oblique_Crunch.rest, { other: undefined, hand: { ...crossBody.rest.hand }, elbow: [...crossBody.rest.elbow], grip: crossBody.rest.grip });
 
   // ---- cable crunches: the same cable and tower as the kneeling Cable Crunch ----
   const CC = base.Cable_Crunch;
@@ -228,7 +225,7 @@ export function coreRestDemos(base, { both, dumbbell, longBar, tower, levers, la
   // ---- sit-ups with something in the hands ----
   const handsAtChest = { at: [0.12, 1.4, 0.3], bar: [1, 0, 0], palm: [0, 0, 1], free: true, frame: "chest" };
   demos["Press_Sit-Up"] = vary(SITUP, {
-    rest: { hand: handsAtChest, elbow: [0.5, -1, 0.1] },
+    rest: { hand: handsAtChest, elbow: [0.5, -1, 0.1], grip: undefined, other: undefined },
     far: { hand: { at: [0.1, 2.0, 0.17], bar: [1, 0, 0], palm: [0, 0, 1], free: true, frame: "chest" }, elbow: [0.6, -0.4, 0.1] },
     via: [0, 0.1, 0.22],
     equipment: [mat, { shape: "tube", radius: 0.11, length: 0.06, on: "held", colour: "iron" }],
@@ -244,7 +241,7 @@ export function coreRestDemos(base, { both, dumbbell, longBar, tower, levers, la
 
   // A resistance band from a post behind the head to the hands, which hold it at the chest.
   demos["Weighted_Sit-Ups_-_With_Bands"] = vary(SITUP, {
-    rest: { hand: handsAtChest, elbow: [0.5, -1, 0.1] },
+    rest: { hand: { at: [0.08, 1.45, 0.17], bar: [0, 1, 0], palm: [-1, 0, 0], free: true, frame: "chest" }, elbow: [0.5, -1, 0.1], grip: undefined, other: undefined },
     equipment: [
       mat,
       // a band from each hand over the shoulder, past the side of the head
@@ -252,8 +249,9 @@ export function coreRestDemos(base, { both, dumbbell, longBar, tower, levers, la
         { shape: "tube", radius: 0.012, ends: [[side * 0.08, 1.45, 0.15], [side * 0.15, 1.63, 0.03]], on: "chest", colour: "strap" },
         { shape: "cable", radius: 0.012, from: [side * 0.17, 0.3, -1.3], offset: [side * 0.15, 1.63, 0.03], on: "chest", colour: "strap" },
       ]),
-      { shape: "box", size: [0.1, 0.6, 0.14], at: [0, 0.3, -1.4], colour: "frame" },
+      { shape: "box", size: [0.4, 0.6, 0.1], at: [0, 0.3, -1.35], colour: "frame" },
     ],
+    view: { yaw: -85, tilt: 10, centre: [0, 0.5, -0.35], width: 2.9, height: 1.7 },
     steps: [
       "Anchor a resistance band low, on a post or heavy furniture behind your head. Lie on your back with your knees bent and your feet flat, held down by a partner or tucked under something heavy, and hold the band against your chest with both hands.",
       "Tighten your stomach and curl your head, shoulders and then your back up off the floor, one section at a time. The band pulls you back down.",
@@ -268,15 +266,16 @@ export function coreRestDemos(base, { both, dumbbell, longBar, tower, levers, la
   const ghd = (padPitch = 0) => [
     { shape: "box", size: [0.4, 0.1, 0.24], at: [0, 0.78, 0.12], pitch: padPitch, colour: "pad" },
     { shape: "box", size: [0.4, 0.1, 0.24], at: [0, 0.78, 0.38], pitch: padPitch, colour: "pad" },
-    { shape: "tube", radius: 0.05, length: 0.46, at: [0, 0.8, 0.96], turn: 90, colour: "pad" },
-    { shape: "tube", radius: 0.05, length: 0.46, at: [0, 0.8, 1.06], turn: 90, colour: "pad" },
+    { shape: "tube", radius: 0.05, length: 0.46, at: [0, 0.86, 0.94], colour: "cushion" }, // over the insteps
+    { shape: "tube", radius: 0.05, length: 0.46, at: [0, 0.68, 0.79], colour: "cushion" }, // under the calves
+    ...both({ shape: "box", size: [0.03, 0.34, 0.05], at: [0.24, 0.74, 0.94], colour: "frame" }),
     { shape: "box", size: [0.46, 0.03, 0.3], at: [0, 0.6, 0.98], colour: "frame" },
     { shape: "box", size: [0.07, 0.8, 0.07], at: [0, 0.4, 0.25], colour: "frame" },
     { shape: "box", size: [0.07, 0.8, 0.07], at: [0, 0.4, 1.1], colour: "frame" },
     { shape: "box", size: [0.5, 0.05, 1.5], at: [0, 0.025, 0.55], colour: "frame" },
   ];
   const GHD_REST = { pelvis: { at: [0, 0.96, 0.05], pitch: -100 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
-    hand: { at: [0.12, 1.4, 0.3], bar: [1, 0, 0], palm: [0, 0, 1], free: true, frame: "chest" }, elbow: [0.5, -1, 0.1], foot: { at: [0.12, 0.74, 0.9], turn: 0, pitch: 70 }, knee: [0.1, 1, 0] };
+    ...CROSSED, foot: { at: [0.12, 0.74, 0.9], turn: 0, pitch: 70 }, knee: [0.1, 1, 0] };
   const ghdSitUp = (angle) => ({
     rest: GHD_REST,
     far: { pelvis: { at: [0, 0.96, 0.05], pitch: -30 }, spine: 14, chest: 14, neck: 6, head: 2 },

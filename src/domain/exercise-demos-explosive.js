@@ -23,16 +23,13 @@ export function explosiveDemos(base, { both, longBar }) {
   // ---- swings: the two-arm kettlebell swing with one hand, or with a dumbbell held by its end ----
   const SW = base["apogee-two-arm-kettlebell-swing"];
   const SWING_WARNING = SW.warning;
-  const oneHand = () => [
-    { shape: "tube", radius: 0.016, length: 0.17, on: "hand", only: "l", colour: "steel" },
-    { shape: "tube", radius: 0.1, length: 0.2, turn: 90, on: "hand", only: "l", shift: [0, -0.2, 0], colour: "iron" },
-  ];
+  const oneHand = () => [{ shape: "kettlebell", on: "hand", only: "l", hang: "arms", colour: "iron" }];
   demos["One-Arm_Kettlebell_Swings"] = vary(SW, {
     rest: {
       hand: { at: [0.04, 1.42, 0.55] },
-      other: { hand: { at: [0.5, 1.12, 0.1], bar: [1, 0, 0], palm: [0, -1, 0], free: true }, elbow: [0.5, 0, -0.2], foot: { at: [0.22, 0.105, -0.05], turn: 18 }, knee: [0.3, 0, 1] },
+      other: { hand: { at: [0.5, 1.12, 0.1], bar: [1, 0, 0], palm: [0, -1, 0], free: true }, elbow: [0.9, 0, -0.4], foot: { at: [0.22, 0.105, -0.05], turn: 18 }, knee: [0.3, 0, 1] },
     },
-    far: { hand: { at: [0.04, 0.66, -0.02] }, other: { hand: { at: [0.46, 0.62, 0.12] }, elbow: [0.5, -1, 0] } },
+    far: { hand: { at: [0.04, 0.66, -0.02] }, other: { hand: { at: [0.46, 0.62, 0.12] }, elbow: [0.9, -0.1, -0.4] } },
     equipment: oneHand,
     steps: [
       "Stand with your feet a little wider than your shoulders and the kettlebell on the floor a foot or so in front of you. Bend your hips back, take the handle with one hand, and hike it back between your legs.",
@@ -248,43 +245,38 @@ export function explosiveDemos(base, { both, longBar }) {
   });
 
   // ---- kettlebell cleans and snatches: from the hinge, the hips drive the weight up close to the body, to the rack or overhead ----
-  // The bell hangs below the handle, as in the presses (exercise-demos-shoulders-more.js); the flip of the bell round the wrist
-  // is not shown, only the path of the hand and the body.
-  const BELL = (only) => [
-    { shape: "tube", radius: 0.014, length: 0.13, on: "hand", colour: "steel", ...(only ? { only: "l" } : {}) },
-    { shape: "tube", radius: 0.095, length: 0.11, on: "hand", shift: [0.03, -0.14, -0.04], colour: "iron", ...(only ? { only: "l" } : {}) },
-  ];
-  const BELL_UP = (only) => [
-    { shape: "tube", radius: 0.014, length: 0.13, on: "hand", colour: "steel", ...(only ? { only: "l" } : {}) },
-    { shape: "tube", radius: 0.095, length: 0.11, on: "hand", shift: [0, 0.15, 0], colour: "iron", ...(only ? { only: "l" } : {}) },
-  ];
+  // The bell hangs from the handle and comes to rest on the back of the forearm as that turns upright (kettlebell.js).
+  const BELL = (only) => [{ shape: "kettlebell", on: "hand", colour: "iron", ...(only ? { only: "l" } : {}) }];
+  const BELL_UP = (only) => [{ shape: "kettlebell", on: "hand", hang: "arms", colour: "iron", ...(only ? { only: "l" } : {}) }];
   const DUMBBELL_ONE = [
     { shape: "tube", radius: 0.016, length: 0.17, on: "hand", only: "l", colour: "steel" },
     ...[0.115, -0.115].map((x) => ({ shape: "tube", radius: 0.07, length: 0.085, at: [x, 0, 0], on: "hand", only: "l", colour: "iron" })),
   ];
   const ballistic = ({ to, two = false, floor = false, equipment, steps, warning, time = { out: 1.2, back: 1.9 } }) => {
     const x = two ? 0.12 : 0.06;
-    const low = floor ? [x, 0.24, 0.08] : [x, 0.66, -0.02];
+    const low = floor ? [x, 0.262, 0.08] : [x, 0.66, -0.02];
     const hinge = floor
       ? { pelvis: { at: [0, 0.6, -0.45], pitch: 58 }, spine: 0, chest: 0, neck: -12, head: -6, knee: [0.4, 0, 1] }
       : { pelvis: { at: [0, 0.85, -0.32], pitch: 62 }, spine: 2, chest: 0, neck: -12, head: -8, knee: [0.4, 0, 1] };
-    const rack = two ? [0.32, 1.5, 0.22] : [0.3, 1.5, 0.22], over = two ? [0.26, 2.0, 0.0] : [0.29, 2.0, 0.0];
+    const rack = [0.27, 1.5, 0.19], over = [0.27, 2.24, -0.02];
     const end = to === "rack" ? rack : over;
     const idle = { hand: { at: [0.46, floor ? 0.5 : 0.62, 0.12], bar: [1, 0, 0], palm: [0, -1, 0] }, elbow: [0.5, -1, 0], foot: { at: [0.22, 0.105, -0.05], turn: 18 }, knee: [0.3, 0, 1] };
     return {
       rest: {
         ...hinge, shrug: 0, protract: 0,
-        hand: { at: low, bar: [0, 0, 1], palm: [-1, 0, 0] }, elbow: [0.1, -1, 0],
+        hand: { at: low, bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.3, -0.2, -1],
         foot: { at: [0.22, 0.105, -0.05], turn: 18 },
         ...(two ? {} : { other: idle }),
       },
       through: [
-        [0.4, { pelvis: { at: [0, 0.96, -0.14], pitch: 30 }, spine: 0, neck: -4, head: -2, knee: [0.3, 0, 1], shrug: 4, hand: { at: [x + 0.06, 0.98, 0.14] }, elbow: [0.9, -0.3, -0.4], ...(two ? {} : { other: { hand: { at: [0.5, 0.86, 0.14] } } }) }],
-        [0.66, { pelvis: { at: [0, 1.015, -0.03], pitch: 0 }, spine: 0, neck: 0, head: 0, knee: [0.2, 0, 1], shrug: 8, hand: { at: [x + 0.12, 1.32, 0.16] }, elbow: [0.9, 0, -0.1], ...(two ? {} : { other: { hand: { at: [0.54, 1.12, 0.1] } } }) }],
+        [0.4, { pelvis: { at: [0, 0.96, -0.14], pitch: 30 }, spine: 0, neck: -4, head: -2, knee: [0.3, 0, 1], shrug: 4, hand: { at: [x + 0.06, 0.98, 0.14], ...(to === "rack" ? { bar: [0.25, 0, 1], palm: [-1, 0, 0.25] } : { bar: [0, 0, 1], palm: [-1, 0, 0] }) }, elbow: to === "rack" ? [0.8, -0.3, -0.6] : [0.9, -0.3, -0.4], ...(two ? {} : { other: { hand: { at: [0.5, 0.86, 0.14] } } }) }],
+        [0.66, { pelvis: { at: [0, 1.015, -0.03], pitch: 0 }, spine: 0, neck: 0, head: 0, knee: [0.2, 0, 1], shrug: 8, hand: { at: to === "rack" ? [x + 0.12, 1.32, 0.16] : [0.18, 1.32, 0.2], ...(to === "rack" ? { bar: [1, 0, 0.6], palm: [0, -1, 0] } : { bar: [-0.4, 0, 1], palm: [0, -1, 0] }) }, elbow: to === "rack" ? [0.5, -0.8, -0.5] : [0.9, -0.2, -0.1], ...(two ? {} : { other: { hand: { at: [0.54, 1.12, 0.1] } } }) }],
+        // the hand spirals under the weight: to the rack the palm turns past the face and in, overhead it only turns to the front
+        ...(to === "rack" ? [[0.84, { pelvis: { at: [0, 1.015, -0.03], pitch: 0 }, hand: { at: [x + 0.18, 1.42, 0.27], bar: [0.9, 0, -0.6], palm: [-0.6, 0, -0.9] }, elbow: [0.5, -0.8, 0] }]] : []),
       ],
       far: {
         pelvis: { at: [0, 1.015, -0.03], pitch: 0 }, spine: 0, chest: 0, neck: to === "rack" ? 0 : -4, head: 0, shrug: to === "rack" ? 4 : 22, knee: [0.2, 0, 1],
-        hand: { at: end, bar: [0, 0, 1], palm: [-1, 0, 0], ...(to === "rack" ? {} : { free: true }) }, elbow: to === "rack" ? [0.5, -0.8, 0.3] : [1, -0.4, 0.6],
+        hand: { at: end, ...(to === "rack" ? { bar: [0.3, 0, -1], palm: [-1, 0, -0.3] } : { bar: [-1, 0, 0], palm: [0, 0, 1] }) }, elbow: to === "rack" ? [0.5, -0.8, 0.3] : [1, -0.4, 0.2],
         ...(two ? {} : { other: { ...idle, hand: { ...idle.hand, at: to === "rack" ? [0.55, 1.2, 0.08] : [0.56, 1.25, 0.08] } } }),
       },
       lowers: false,
@@ -350,8 +342,7 @@ export function explosiveDemos(base, { both, longBar }) {
     time: { out: 1.2, back: 1.9 },
     view: { yaw: -112, tilt: 8, centre: [0, 0.9, 0.05], width: 1.9, height: 2.4 },
     equipment: [
-      { shape: "tube", radius: 0.016, length: 0.17, on: "hands", colour: "steel" },
-      { shape: "tube", radius: 0.1, length: 0.2, at: [0, -0.2, 0], turn: 90, on: "hands", colour: "iron" },
+      { shape: "kettlebell", on: "hands", colour: "iron" },
     ],
     steps: [
       "Stand with your feet wide apart, toes turned out, with the kettlebell on the floor between your feet. Squat down and take the handle with both hands, your back flat and your chest up.",
