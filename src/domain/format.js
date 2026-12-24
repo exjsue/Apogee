@@ -108,19 +108,29 @@ export function formatSetWeightParts(value, storedUnit, displayUnit) {
   };
 }
 
+// Making a formatter costs far more than using one (a long History spent most of its drawing on it), so they are kept.
+// The time zone's offset at that date is part of the key: a phone that changes zones while the app is open gets new ones.
+const dateFormats = new Map();
+function dateFormat(date, locale, options) {
+  const key = JSON.stringify([locale, options, date.getTimezoneOffset()]);
+  let format = dateFormats.get(key);
+  if (format === undefined) dateFormats.set(key, format = new Intl.DateTimeFormat(locale, options));
+  return format;
+}
+
 // A stored UTC timestamp as local date and time. `locale` and `timeZone`
 // default to the browser's and exist so tests are deterministic.
 export function formatDateTime(isoTimestamp, { locale, timeZone } = {}) {
   const date = new Date(isoTimestamp);
   if (Number.isNaN(date.getTime())) fail("not a valid timestamp");
-  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone }).format(date);
+  return dateFormat(date, locale, { dateStyle: "medium", timeStyle: "short", timeZone }).format(date);
 }
 
 // The parts of a date the History list shows apart: "December 2026", "13" and "11:55 AM".
 export function formatDateParts(isoTimestamp, { locale, timeZone } = {}) {
   const date = new Date(isoTimestamp);
   if (Number.isNaN(date.getTime())) fail("not a valid timestamp");
-  const part = (options) => new Intl.DateTimeFormat(locale, { ...options, timeZone }).format(date);
+  const part = (options) => dateFormat(date, locale, { ...options, timeZone }).format(date);
   return { month: part({ month: "long", year: "numeric" }), day: part({ day: "numeric" }), time: part({ timeStyle: "short" }) };
 }
 
