@@ -32,8 +32,8 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
   const seat = [
     { shape: "box", size: [0.36, 0.07, 0.36], at: [0, 0.455, -0.03], colour: "pad" },
     { shape: "box", size: [0.07, 0.42, 0.07], at: [0, 0.21, -0.03], colour: "frame" },
-    { shape: "box", size: [0.34, 1.0, 0.08], at: [0, 1.0, -0.2], pitch: -5, colour: "pad" },
-    { shape: "box", size: [0.07, 1.5, 0.07], at: [0, 0.8, -0.36], pitch: -5, colour: "frame" },
+    { shape: "box", size: [0.34, 0.7, 0.08], at: [0, 0.85, -0.187], pitch: -5, colour: "pad" }, // up to the shoulders: the head stays free
+    { shape: "box", size: [0.07, 1.1, 0.07], at: [0, 0.6, -0.343], pitch: -5, colour: "frame" },
     { shape: "box", size: [0.07, 0.05, 1.0], at: [0, 0.025, 0.05], colour: "frame" },
     { shape: "box", size: [0.5, 0.05, 0.07], at: [0, 0.025, -0.4], colour: "frame" },
   ];
@@ -109,11 +109,11 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
       "Lower them under control, turning your palms back towards you as the dumbbells come down in front of your chest.",
       "Go smoothly and use less weight than for an ordinary press: the turn makes it harder.",
       seated ? BACK_ON_PAD : NO_ARCH,
-    ], bar: [-1, 0, 0], palm: [0, 0, -1], farBar: [-1, 0, 0], farPalm: [0, 0, 1], restElbow: [0.1, -0.5, 1], farElbow: [1, -0.4, 0.5], time: { out: 2.0, back: 1.8 } });
+    ], bar: [1, 0, 0], palm: [0, 0, -1], farBar: [-1, 0, 0], farPalm: [0, 0, 1], restElbow: [0.1, -0.5, 1], farElbow: [1, -0.4, 0.5], time: { out: 2.0, back: 1.8 } });
     // the hands start in front of the chest, their bar across, and half way the dumbbells are in line with the forearms' direction
     const lowHand = [0.2, 1.46, 0.2];
-    return { ...d, rest: { ...d.rest, hand: { ...d.rest.hand, at: seated ? [lowHand[0], lowHand[1] - UP, lowHand[2]] : lowHand, bar: [-1, 0, 0], palm: [0, 0, -1] } },
-      through: [[0.5, { hand: { bar: [0, 0, 1], palm: [-1, 0, 0] } }]] };
+    return { ...d, rest: { ...d.rest, hand: { ...d.rest.hand, at: seated ? [lowHand[0], lowHand[1] - UP, lowHand[2]] : lowHand, bar: [1, 0, 0], palm: [0, 0, -1] } },
+      through: [[0.5, { hand: { bar: [0, 0, -1], palm: [-1, 0, 0] } }]] };
   };
   demos.Arnold_Dumbbell_Press = arnold(false);
   demos["apogee-seated-arnold-press"] = arnold(true);
@@ -205,10 +205,10 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
       { shape: "tube", radius: 0.014, ends: [[side * 0.27, 0, 0.13], [0, 0, 0.3]], on: "hands", colour: "steel" },
       { shape: "tube", radius: 0.014, ends: [[side * 0.27, 0, -0.13], [0, 0, -0.22]], on: "hands", colour: "steel" },
     ]),
-    { shape: "tube", radius: 0.014, ends: [[0, 0, 0.3], [0, 0, 0.9]], on: "hands", colour: "steel" },
-    { shape: "tube", radius: 0.014, ends: [[0, 0, -0.22], [0, 0, -0.82]], on: "hands", colour: "steel" },
-    { shape: "tube", radius: 0.22, ends: [[0, 0, 0.62], [0, 0, 0.67]], on: "hands", colour: "iron" },
-    { shape: "tube", radius: 0.22, ends: [[0, 0, -0.55], [0, 0, -0.6]], on: "hands", colour: "iron" },
+    ...[1, -1].flatMap((side) => [
+      { shape: "tube", radius: 0.02, ends: [[side * 0.27, 0, 0], [side * 0.72, 0, 0]], on: "hands", colour: "steel" },
+      { shape: "tube", radius: 0.22, ends: [[side * 0.6, 0, 0], [side * 0.65, 0, 0]], on: "hands", colour: "iron" },
+    ]),
   ];
   const neutralBarSteps = (name) => [
     "Stand with your feet about hip width apart, with the " + name + " resting on the front of your shoulders and your palms facing each other.",
@@ -383,7 +383,7 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
   demos["apogee-band-front-raise"] = raise({ ...front, equipment: [...[1, -1].map((side) => ({ shape: "cable", radius: 0.008, from: [side * 0.13, 0.03, -0.05], on: "hands", side, colour: "frame" })), handleOn],
     steps: frontSteps({ what: "the ends of a resistance band that you stand on, " }) });
   demos["apogee-kettlebell-front-raise"] = raise({ ...front, from: [-0.13, -1, 0.3], to: [-0.13, 0.12, 1], grip: { bar: [0, 0, 1], palm: [-1, 0, 0] }, farGrip: { bar: [0, 1, 0], palm: [-1, 0, 0] },
-    equipment: [{ shape: "tube", radius: 0.014, length: 0.2, on: "hands", colour: "steel" }, { shape: "tube", radius: 0.1, ends: [[0, -0.2, 0], [0, -0.1, 0]], on: "hands", colour: "iron" }],
+    equipment: [{ shape: "kettlebell", on: "hands", colour: "iron" }],
     steps: frontSteps({ what: "a kettlebell held by its horns in both hands, " }) });
 
 
@@ -678,12 +678,9 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
   ], [...dumbbell], DB.hands);
 
   // ======== the last shoulder demos (2026-12-22): kettlebells, jerks, overhead raises, more raises and rear delt work ========
-  // ---- kettlebells: the handle in the hand, the bell hanging below it (or above it, bottoms-up) ----
-  // `shift` moves a part on a hand in world directions (x outwards from the figure's middle): the bell hangs below the handle.
-  const bell = (shift) => ({ shape: "tube", radius: 0.095, length: 0.11, on: "hand", shift, colour: "iron" });
-  const kbHandle = { shape: "tube", radius: 0.014, length: 0.13, on: "hand", colour: "steel" };
-  const KETTLEBELL = [kbHandle, bell([0.03, -0.14, -0.04])];
-  const KETTLEBELL_UP = [kbHandle, bell([0, 0.15, 0])];
+  // ---- kettlebells: the handle in the hand, the bell against the back of the forearm (kettlebell.js), or above the hand, bottoms-up ----
+  const KETTLEBELL = [{ shape: "kettlebell", on: "hand", colour: "iron" }];
+  const KETTLEBELL_UP = [{ shape: "kettlebell", on: "hand", hang: [0, 1, 0], colour: "iron" }];
   const oneHand = (parts) => parts.map((part) => ({ ...part, only: "l" }));
   const KB = { ...DB_NEUTRAL, equipment: KETTLEBELL };
   const kbSteps = ({ seated, one, alt, what = "a kettlebell" }) => [
@@ -887,7 +884,8 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
       "Lower them under control. The pad takes your balance and your swing away, so your side delts do all the work: use a light weight."] });
 
   // Cable Y raise: two low pulleys, the cables cross in front of the thighs and the arms go up and out in a Y.
-  demos["apogee-cable-y-raise"] = raise({ from: [-0.15, -1, 0.3], to: [0.4, 0.8, 0.35], reach: 0.6, grip: { bar: [0, 0, 1], palm: [-1, 0, 0] }, farGrip: { bar: [1, 0, 0.3], palm: [-0.3, 0.3, 1] }, farElbow: [0.6, -0.3, 0],
+  demos["apogee-cable-y-raise"] = raise({ from: [-0.15, -1, 0.3], to: [0.4, 0.8, 0.35], reach: 0.6, grip: { bar: [0, 0, 1], palm: [-1, 0, 0] }, farGrip: { bar: [-0.4, 0.2, -1], palm: [-1, 0, 0.4] }, farElbow: [0.6, -0.3, 0],
+    through: [[0.5, { hand: { bar: [-0.4, 1, 0.3], palm: [-0.7, -0.4, 0.4] } }]], // the thumbs lead: forward, up, then back
     equipment: [handleOn, ...sideTower(1), ...sideTower(-1), crossCable(1), crossCable(-1)],
     steps: ["Stand between two cable towers with the pulleys low. Take the handle from the opposite tower in each hand, so that the cables cross in front of your thighs.",
       "Keep a slight bend in your elbows and your thumbs pointing forward and up, and brace your middle.",

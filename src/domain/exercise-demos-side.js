@@ -261,8 +261,8 @@ export function sideStretchDemos() {
     const UPLEG = { foot: { at: [0.1, 0.84, 0.2], turn: 4, pitch: -10 }, knee: [0, 0.3, -1] };
     const toe = [H(0.11, 0.84, 0.16, { grip: 0.3 }), [0.3, 0.5, 0.2]];
     const farBody = { neck: 18, head: 8, chest: 44, spine: 22 };
-    demos.Toe_Touchers = lying({
-      arms: [[0, FLOOR_HAND, FLOOR_HAND], [1, toe, toe]],
+    demos.Toe_Touchers = lying({ stance: "supported",
+      arms: [[0, [FLOOR_HAND[0], [1, 0.4, 0]], [FLOOR_HAND[0], [1, 0.4, 0]]], [1, toe, toe]],
       legs: [[0, { foot: UPLEG.foot, knee: UPLEG.knee, other: UPLEG }], [1, { ...UPLEG, other: UPLEG }]],
       rest: { ...SUPINE, ...UPLEG, other: UPLEG }, far: farBody,
       time: { out: 1.8, back: 1.8, hold: 0.5 },

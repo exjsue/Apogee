@@ -3,6 +3,7 @@
 // researched first: Hypertrophy Evidence Reference, "Exercise form". Rules for what a demo is: exercise-demos.js.
 
 import { CHEST_DIP, DIP_BARS } from "./exercise-demos-dips.js";
+import { CROSSED } from "./demo-gear.js";
 import { pulloverMachine } from "./machines-overhead.js";
 import { selectPress, pressPads, pressCage, flyColumn } from "./machines-upper.js";
 
@@ -26,12 +27,12 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
 
   // ---- on the floor: the elbows stop at the floor, so the range is shorter and the shoulders are spared ----
   const floorRest = {
-    pelvis: { at: [0, 0.125, 0], pitch: -90 }, spine: -5, chest: -5, neck: 10, head: 4, shrug: -4, protract: -8,
+    pelvis: { at: [0, 0.145, 0], pitch: -90 }, spine: 2, chest: 1, neck: 2, head: 0, shrug: -4, protract: -4,
     foot: { at: [0.23, 0.105, 0.4], turn: 14 }, knee: [0.25, 1, 0.3],
   };
   const floorDumbbell = {
-    rest: { ...floorRest, hand: { at: [0.215, 0.728, -0.5], bar: [-1, 0, 0.12], palm: [0.12, 0, 1], free: true }, upright: 1, elbow: [0.9, -0.25, 0.45] },
-    far: { protract: -16, hand: { at: [0.455, 0.41, -0.35], bar: [-1, 0.05, 0.4], palm: [0.4, 0, 1] }, elbow: [0, -0.3, 1] },
+    rest: { ...floorRest, hand: { at: [0.225, 0.79, -0.5], bar: [-1, 0, 0.12], palm: [0.12, 0, 1], free: true }, upright: 1, elbow: [0.9, -0.25, 0.45] },
+    far: { protract: -16, hand: { at: [0.455, 0.45, -0.35], bar: [-1, 0.05, 0.4], palm: [0.4, 0, 1] }, elbow: [0, -0.3, 1] },
     via: [0.05, 0, 0],
     lowers: true,
     stance: "lying",
@@ -49,8 +50,8 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
     ],
   };
   const floorBarbell = {
-    rest: { ...floorRest, hand: { at: [0.4, 0.7, -0.5], bar: [-1, 0, 0], palm: [0, 0, 1], free: true }, upright: 1, elbow: [0.9, -0.25, 0.45] },
-    far: { protract: -16, hand: { at: [0.4, 0.39, -0.4], bar: [-1, 0, 0], palm: [0, 0, 1] }, elbow: [0, -0.3, 1] },
+    rest: { ...floorRest, hand: { at: [0.42, 0.77, -0.5], bar: [-1, 0, 0], palm: [0, 0, 1], free: true }, upright: 1, elbow: [0.9, -0.25, 0.45] },
+    far: { protract: -16, hand: { at: [0.42, 0.42, -0.38], bar: [-1, 0, 0], palm: [0, 0, 1] }, elbow: [0, -0.3, 1] },
     lowers: true,
     stance: "lying",
     effort: { chest: -1.5, neck: 1, head: 2, shrug: 4 },
@@ -350,11 +351,11 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
   const dumbbellPullover = {
     rest: {
       pelvis: { at: [0, 0.625, 0], pitch: -90 }, spine: -5, chest: -5, neck: 10, head: 4, shrug: -4, protract: -8,
-      hand: { at: [0.07, 1.13, -0.49], bar: [0, 1, 0], palm: [-1, 0, 0], free: true }, elbow: [1, 0, -0.3],
+      hand: { at: [0.045, 1.087, -0.49], bar: [-0.3, 0, -1], palm: [0, 1, 0] }, elbow: [1, 0.2, -0.1], grip: 0.3, // the palms press up against the top plate
       foot: { at: [0.23, 0.105, 0.4], turn: 14 }, knee: [0.25, 1, 0.3],
     },
-    far: { protract: -14, hand: { at: [0.07, 0.445, -1.118], bar: [0, 1, 0], palm: [-1, 0, 0] }, elbow: [1, 0, -0.3] },
-    arc: { hand: [0.07, 0.5, -0.49] },
+    far: { protract: -14, hand: { at: [0.045, 0.449, -1.075], bar: [-0.3, -1, 0], palm: [0, 0, -1] }, elbow: [1, 0, -0.3] },
+    arc: { hand: [0.045, 0.5, -0.49] },
     lowers: true,
     stance: "lying",
     effort: { chest: -1.5, neck: 1, head: 2, shrug: 3 },
@@ -362,9 +363,9 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
     view: { yaw: -48, tilt: 14, centre: [0, 0.7, -0.45], width: 2.3, height: 1.9 },
     equipment: [
       ...pullOver,
-      { shape: "tube", radius: 0.016, length: 0.11, at: [0, 1.12, -0.49], turn: 90, colour: "steel", ...onLever },
-      { shape: "tube", radius: 0.07, length: 0.085, at: [0, 1.205, -0.49], turn: 90, colour: "iron", ...onLever },
-      { shape: "tube", radius: 0.07, length: 0.085, at: [0, 1.04, -0.49], turn: 90, colour: "iron", ...onLever },
+      { shape: "tube", radius: 0.016, length: 0.11, at: [0, 1.077, -0.49], turn: 90, colour: "steel", ...onLever },
+      { shape: "tube", radius: 0.07, length: 0.085, at: [0, 1.162, -0.49], turn: 90, colour: "iron", ...onLever },
+      { shape: "tube", radius: 0.07, length: 0.085, at: [0, 0.997, -0.49], turn: 90, colour: "iron", ...onLever },
     ],
     steps: [
       "Lie on a flat bench with your head near its end and your feet flat on the floor. Hold one dumbbell upright with both hands under its top plate, over your chest.",
@@ -482,25 +483,29 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
     ],
     steps: saSteps(grip),
   });
-  // ---- 45 degree back extension: the bench rises towards the heels, the hips are on the pad, the body hangs forward ----
+  // ---- 45 degree back extension: feet low on a sloped plate, the legs rise forward at 45 degrees to a pad under the hips, the trunk hangs over it ----
   const backExtension = {
     rest: {
-      pelvis: { at: [0, 0.9, -0.05], pitch: 165 }, spine: 0, chest: 0, neck: -20, head: -10, shrug: 0, protract: 0,
-      hand: { at: [0.12, 1.4, 0.3], bar: [1, 0, 0], palm: [0, 0, 1], free: true, frame: "chest" }, elbow: [0.5, -1, 0.1],
-      foot: { at: [0.12, 1.45, -0.63], turn: 0, pitch: 45 }, knee: [0.1, 0.5, 1],
+      pelvis: { at: [0, 0.92, 0.008], pitch: 135 }, spine: 0, chest: 0, neck: -12, head: -6, shrug: 0, protract: 0,
+      ...CROSSED,
+      foot: { at: [0.12, 0.3, -0.64], turn: 0, pitch: 45 }, knee: [0.1, -0.7, 0.7],
     },
-    far: { pelvis: { at: [0, 0.9, -0.05], pitch: 135 }, neck: 0, head: 0, foot: { at: [0.12, 1.45, -0.63], turn: 0, pitch: 45 } },
+    far: { pelvis: { at: [0, 0.948, 0.008], pitch: 45 }, neck: 0, head: 0 },
     lowers: false,
     stance: "supported",
     effort: { neck: 0, head: 0 },
     time: { out: 1.6, back: 2.0 },
-    view: { yaw: -85, tilt: 8, centre: [0, 0.9, -0.2], width: 2.4, height: 2.2 },
+    view: { yaw: -75, tilt: 8, centre: [0, 0.82, 0.02], width: 2.0, height: 1.9 },
     equipment: [
-      { shape: "box", size: [0.4, 0.1, 0.5], at: [0, 0.8, -0.2], pitch: 45, colour: "pad" },
-      { shape: "box", size: [0.4, 0.1, 0.12], at: [0, 1.36, -0.7], pitch: 45, colour: "pad" },
-      { shape: "box", size: [0.5, 0.05, 1.5], at: [0, 0.025, -0.35], colour: "frame" },
-      { shape: "box", size: [0.07, 0.75, 0.07], at: [0, 0.4, -0.05], colour: "frame" },
-      { shape: "box", size: [0.07, 1.3, 0.07], at: [0, 0.68, -0.85], colour: "frame" },
+      { shape: "box", size: [0.44, 0.09, 0.3], round: 0.035, at: [0, 0.648, -0.062], pitch: -45, colour: "cushion" }, // under the thighs, its top edge just below the hips
+      { shape: "tube", radius: 0.042, length: 0.46, at: [0, 0.445, -0.68], colour: "cushion" }, // the roller behind the ankles
+      { shape: "box", size: [0.46, 0.025, 0.36], at: [0, 0.182, -0.688], pitch: 45, colour: "frame" }, // the foot plate
+      { shape: "box", size: [0.06, 0.05, 0.86], at: [0, 0.4, -0.19], pitch: -45, colour: "frame" }, // the beam from the plate to the pad
+      { shape: "tube", radius: 0.018, ends: [[0, 0.445, -0.68], [0, 0.22, -0.4]], colour: "steel" },
+      { shape: "box", size: [0.06, 0.6, 0.06], at: [0, 0.31, 0.02], colour: "frame" },
+      { shape: "box", size: [0.06, 0.05, 1.05], at: [0, 0.025, -0.36], colour: "frame" },
+      { shape: "box", size: [0.56, 0.05, 0.06], at: [0, 0.025, 0.16], colour: "frame" },
+      { shape: "box", size: [0.56, 0.05, 0.06], at: [0, 0.025, -0.88], colour: "frame" },
     ],
     steps: [
       "Set the pad so it sits just below your hip bones, with your hips free to bend, and hook your heels under the rollers with your legs straight.",
@@ -532,7 +537,7 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
   // ---- core, on the floor: crunch and sit-up ----
   const crunchRest = {
     pelvis: { at: [0, 0.125, 0], pitch: -90 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
-    hand: { at: [0.1, 1.62, -0.06], bar: [-1, 0, 0], palm: [0, 0, 1], free: true, frame: "chest" }, elbow: [1, 0.1, -0.05],
+    hand: { at: [0.125, 1.71, -0.045], bar: [-0.7, -1, 0.15], palm: [-0.4, 0.3, 1], frame: "chest" }, elbow: [1, 0.1, 0.35], grip: 0.25,
     foot: { at: [0.13, 0.105, 0.5], turn: 10 }, knee: [0.1, 1, 0.3],
   };
   const crunch = {
@@ -552,7 +557,7 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
     ],
   };
   const sitUp = {
-    rest: { ...crunchRest, hand: { at: [0.12, 1.4, 0.3], bar: [1, 0, 0], palm: [0, 0, 1], free: true, frame: "chest" }, elbow: [0.5, -1, 0.1] },
+    rest: { ...crunchRest, ...CROSSED },
     far: { pelvis: { at: [0, 0.125, 0], pitch: -22 }, spine: 14, chest: 14, neck: 6, head: 2 },
     lowers: false,
     stance: "seated",
@@ -571,7 +576,7 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
   const declineSitUp = {
     rest: {
       pelvis: { at: [0, 0.78, 0], pitch: -110 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
-      hand: { at: [0.12, 1.4, 0.3], bar: [1, 0, 0], palm: [0, 0, 1], free: true, frame: "chest" }, elbow: [0.5, -1, 0.1],
+      ...CROSSED,
       foot: { at: [0.13, 0.64, 0.62], turn: 14 }, knee: [0.2, 1, 0.1],
     },
     far: { pelvis: { at: [0, 0.78, 0], pitch: -40 }, spine: 14, chest: 14, neck: 6, head: 2 },
@@ -643,11 +648,11 @@ export function torsoDemos({ both, dumbbell, longBar, inclineBench, smithRails, 
   // ---- core, isometric and anti-movement ----
   const plank = {
     rest: {
-      pelvis: { at: [0, 0.36, 0], pitch: 84 }, spine: 0, chest: 0, neck: -6, head: -4, shrug: 0, protract: 12, grip: 0,
-      hand: { at: [0.17, 0.02, 0.81], bar: [-1, 0, 0], palm: [0, -1, 0], free: true }, elbow: [0.2, -1, -0.8],
+      pelvis: { at: [0, 0.35, 0.085], pitch: 82.5 }, spine: 0, chest: 0, neck: -6, head: -4, shrug: 0, protract: 12, grip: 0,
+      hand: { at: [0.17, 0.02, 0.895], bar: [-1, 0, 0], palm: [0, -1, 0], free: true }, elbow: [0.2, -1, -0.8],
       foot: { at: [0.1, 0.242, -0.83], pitch: 60 }, knee: [0, -1, 0.2],
     },
-    far: { pelvis: { at: [0, 0.365, 0], pitch: 86 }, protract: 16 },
+    far: { pelvis: { at: [0, 0.358, 0.085], pitch: 83 }, protract: 16 },
     stance: "plank",
     effort: { spine: -1, chest: -1, neck: 1, head: 1 },
     time: { out: 2.0, back: 2.5 },

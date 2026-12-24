@@ -21,8 +21,8 @@ export function coreLastDemos(base, { both, dumbbell, longBar, tower, levers, la
   // ---- Roman chair sit-up: hips on a sloping pad, ankles under rollers on a lower foot plate ----
   const roman = [
     { shape: "box", size: [0.4, 0.1, 0.6], at: [0, 0.89, 0.3], pitch: 22, colour: "pad" },
-    { shape: "tube", radius: 0.05, length: 0.46, at: [0, 0.75, 0.88], turn: 90, colour: "pad" },
-    { shape: "tube", radius: 0.05, length: 0.46, at: [0, 0.75, 0.98], turn: 90, colour: "pad" },
+    { shape: "tube", radius: 0.05, length: 0.46, at: [0, 0.745, 0.87], colour: "cushion" },
+    { shape: "tube", radius: 0.05, length: 0.46, at: [0, 0.6, 0.62], colour: "cushion" },
     { shape: "box", size: [0.46, 0.03, 0.3], at: [0, 0.5, 0.92], frame: 0, colour: "frame" },
     { shape: "box", size: [0.07, 0.8, 0.07], at: [0, 0.4, 0.15], colour: "frame" },
     { shape: "box", size: [0.07, 0.7, 0.07], at: [0, 0.35, 1.05], colour: "frame" },
