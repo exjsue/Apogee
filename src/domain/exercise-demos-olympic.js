@@ -58,7 +58,8 @@ const lineOf = (solved, x) => { // that line's own directions: the one that is 0
 };
 const swivelOf = (solved, x) => { const [none, quarter] = lineOf(solved, x), arm = sub(solved.bones["foreSwing.l"].to, solved.bones["armSwing.l"].to), angle = Math.atan2(dot(arm, quarter), dot(arm, none)) / RAD; return angle > 90 ? angle - 360 : angle; };
 // With `neutral` the palms face each other, and `round` turns the thumb from the front (0) up (90) and back (180).
-const held = (pose, round) => ({ ...pose, hand: { ...pose.hand, placed: true, ...(pose.neutral ? { bar: [0, Math.sin(round * RAD), Math.cos(round * RAD)], palm: [-1, 0, 0] } : { bar: aslant(pose.slant ?? 0), palm: palmAt(round) }) } });
+const held = (pose, round) => ({ ...pose, hand: { ...pose.hand, placed: true, ...(pose.neutral ? { bar: [0, Math.sin(round * RAD), Math.cos(round * RAD)], palm: [-1, 0, 0] } : { bar: aslant(pose.slant ?? (pose.hand.at[0] > WIDE_GRIP ? 0 : HOOKED * step(120, 262, round))), palm: palmAt(round) }) } });
+const HOOKED = 30; // the same for one that lies back over the shoulder with the bar on its fingers
 const aslant = (slant) => [-Math.cos(slant * RAD), Math.sin(slant * RAD), 0]; // a hand that is far out beside the shoulder lies across the bar a little
 const posed = ({ round, swivel, ...pose }) => {
   if (swivel === undefined) return pose; // a pose of another demo, which says where its elbow is
@@ -109,12 +110,12 @@ const hanging = (x, rows, { z, x: _, ...grip } = {}) => { // `z`: the hands keep
   };
 };
 
-// The bar on the front of the shoulders: it goes where the chest goes. `up`: 0 the elbows still under the bar, 1 up in front.
-const RACK = { at: [1.62, 0.07], round: 192, elbow: [0.1, -0.6, 1] }, UNDER = -100;
+// The bar on the front of the shoulders: it goes where the chest goes. The hands lie back under it, palms up, with the bar on the fingers. `up`: 0 the elbows still under the bar, 1 up in front.
+const RACK = { at: [1.655, 0.06], round: 272, low: 215, elbow: [0.1, 0.1, 1] }, UNDER = -100;
 const racked = (x, body, up = 1) => {
   const { chest } = trunkOf(body), way = (v) => rotate(chest.turn, v);
-  const pose = { ...body, shrug: 0, protract: 14, hand: { at: add(way(sub([x, ...RACK.at], chest.from)), chest.to) } }, round = roundOf(way(palmAt(RACK.round)));
-  return { ...pose, round, swivel: mix(UNDER, swivelOf(solvePose({ ...held(pose, round), elbow: way(RACK.elbow) }), x), up) };
+  const pose = { ...body, shrug: 0, protract: 24, hand: { at: add(way(sub([x, ...RACK.at], chest.from)), chest.to) } }, lean = roundOf(way(palmAt(180))) - 180, high = RACK.round + lean;
+  return { ...pose, round: mix(RACK.low + lean, high, up), swivel: mix(UNDER, swivelOf(solvePose({ ...held(pose, high), elbow: way(RACK.elbow) }), x), up) };
 };
 // The bar overhead on straight arms, over `z` on the floor.
 const ACTIVE = 20; // the shoulders pushed up under it
@@ -134,9 +135,9 @@ const arms = ({ swivel = [], round = [], forward, shrug = 0, chin = 0 }) => (pos
   shrug: mix(pose.shrug, Math.max(shrug, pose.shrug), Math.sin(Math.PI * u) ** 2), neck: pose.neck - chin * Math.sin(Math.PI * u) ** 2, head: pose.head - 0.7 * chin * Math.sin(Math.PI * u) ** 2,
 });
 // The elbows stay close and drop behind the bar while it rises past the ribs, then swing under it and up in front.
-const TURN_UNDER = arms({ swivel: [[0.2, -25], [0.5, -55], [0.8, -82]], round: [[0.18, 42], [0.42, 84], [0.8, 150]], forward: [0.12, [0.2, 0.7], [0.65, 1]], shrug: 18 });
-const TURN_ON_RAILS = arms({ swivel: [[0.2, -25], [0.5, -55], [0.8, -82]], round: [[0.18, 42], [0.42, 84], [0.8, 150]], shrug: 18 });
-const TURN_BACK = arms({ swivel: [[0.25, -120], [0.45, -68], [0.75, -28]], round: [[0.2, 160], [0.4, 100], [0.65, 45]], forward: [0.1, [0, 0.35], [0.3, 0.8]] });
+const TURN_UNDER = arms({ swivel: [[0.2, -30], [0.5, -70], [0.75, -98]], round: [[0.18, 38], [0.42, 72], [0.8, 163]], forward: [0.12, [0.2, 0.7], [0.65, 1]], shrug: 18 });
+const TURN_ON_RAILS = arms({ swivel: [[0.2, -25], [0.5, -55], [0.8, -100]], round: [[0.2, 38], [0.5, 80], [0.8, 180]], shrug: 18 });
+const TURN_BACK = arms({ swivel: [[0.25, -120], [0.45, -68], [0.75, -28]], round: [[0.24, 190], [0.48, 104], [0.73, 43]], forward: [0.1, [0, 0.35], [0.3, 0.8]] });
 // The bar passes close to the face with the elbows high and out, then the hands turn over it.
 const TURN_OVER = arms({ swivel: [[0.3, -118], [0.55, -178], [0.8, -245]], round: [[0.3, 48], [0.6, 112]], forward: [0.18, [0.15, 0.6], [0.68, 1]], shrug: 20, chin: 10 });
 const TURN_DOWN = arms({ swivel: [[0.2, -245], [0.45, -178], [0.7, -118]], round: [[0.4, 112], [0.7, 48]], forward: [0.17, [0, 0.4], [0.45, 0.9]], shrug: 20, chin: 10 });
@@ -192,8 +193,8 @@ const BLOCKED = "Set the blocks so that the bar starts at about your knees. ";
 const BLOCK_PUSH = "Take the slack out of the bar, then push with your legs and keep the bar against your thighs.";
 const UNDER_IT = "Pull yourself down as the bar rises. Your elbows stay close and pass under the bar, then swing up in front of it. Your feet move out to your squat stance.";
 const OVER_IT = "Pull yourself down as the bar rises close to your body, with your elbows high and out. Then turn your hands over and push up against the bar, while your feet move out to your squat stance.";
-const LOW_RACK = "Catch the bar on the front of your shoulders in a full front squat, elbows high, then stand up.";
-const HIGH_RACK = "Catch the bar on the front of your shoulders with your knees bent about a quarter of a squat, elbows in front, then stand up.";
+const LOW_RACK = "Catch the bar on the front of your shoulders in a full front squat, elbows high and your hands laid back with the bar on your fingers, then stand up.";
+const HIGH_RACK = "Catch the bar on the front of your shoulders with your knees bent about a quarter of a squat, elbows in front and your hands laid back with the bar on your fingers, then stand up.";
 const LOW_TOP = "Catch the bar with straight arms at the bottom of an overhead squat, the bar over the middle of your feet. Steady it, then stand up.";
 const HIGH_TOP = "Catch the bar with straight arms and your knees only partly bent, the bar over the middle of your feet, then stand up.";
 const CLEAN_DOWN = (where) => `To lower it, let your elbows drop back round the bar, meet it with your thighs and slightly bent knees, then hinge and lower it ${where}. With bumper plates on a platform you can also drop it.`;

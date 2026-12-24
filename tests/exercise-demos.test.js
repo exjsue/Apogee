@@ -905,3 +905,17 @@ test("demos: the wrists of an Olympic lift never bend further than a front rack 
     }
   }
 });
+
+// John, 2026-12-24, on a picture of the catch: "Fix the wrists". They were bent forward over the bar, inside every limit above.
+test("demos: with the bar on the shoulders the hands lie back, palms up and elbows in front", () => {
+  const caught = WITH_BAR.filter(([id]) => /Clean/.test(id)), racked = [...caught.map(([id, { time }]) => [id, time.out]), ...["Split_Jerk", "Squat_Jerk", "Jerk_Balance", "Jerk_Dip_Squat"].map((id) => [id, 0])];
+  assert.ok(caught.length >= 10, `${caught.length} cleans`);
+  for (const [id, at] of racked) {
+    if (["Clean_and_Jerk", "Clean_and_Press"].includes(id)) continue; // their way out ends overhead
+    const { bones } = solvePose(demoPoseAt(DEMOS[id], at, 0)), { turn } = bones["hand.l"], palm = rotate(turn, HAND.palm), arm = unit(sub(bones["foreSwing.l"].to, bones["armSwing.l"].to));
+    const { along, straight } = wristOf(turn, unit(sub(bones["hand.l"].to, bones["foreSwing.l"].to)));
+    assert.ok(dot(sub(along, straight), palm) < 0, `${id}: the wrist bends forward`);
+    assert.ok(palm[1] > 0.5, `${id}: the palm does not face up`);
+    assert.ok(arm[2] > 0.6, `${id}: the elbow is not in front`);
+  }
+});
