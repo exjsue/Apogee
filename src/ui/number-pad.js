@@ -15,7 +15,9 @@ const MINUS = "\u2212";
 // A number too long for its place at the normal size.
 export const isLong = (field, number) => /^\d/.test(number) && number.length > (field === "reps" ? 3 : 5);
 
-let pad = null; // { ctx, root, row, field, text, fresh, element, stop, act }; text is null until something is typed
+// It also types into a plain input (History's Edit): then `input` is set instead of a row, and each key writes the input
+// and fires its input event, so there is nothing to save when it is left.
+let pad = null; // { ctx, root, row, field, text, fresh, element, stop, act } or { root, input, about, field, fresh, element, stop }; text is null until something is typed
 
 const steps = (field, unit) => (field === "reps" ? 1 : unit === "kg" ? 2.5 : 5);
 const cellOf = ({ root, row }, field) => root.querySelector(`[data-action="edit-value"][data-set-id="${CSS.escape(row.id)}"][data-field="${field}"]`);
@@ -30,17 +32,28 @@ function numberOf(row, field) {
 // row: as exercise-cards.js draws it (set, or planned row) with `unit` (what a typed weight is in), `shownGhost` { weight,
 // reps } as shown, and `name` ("Set 2"). act: { toggleWarmup(row), remove(row) }.
 export function openPad(ctx, root, row, field, act) {
-  if (pad !== null && pad.root === root && pad.row.id === row.id && pad.field === field) return;
+  if (pad !== null && pad.root === root && pad.input === null && pad.row.id === row.id && pad.field === field) return;
+  const already = ready(root);
+  const active = root.ownerDocument.activeElement;
+  if (active?.matches("input, textarea")) active.blur(); // the phone's keyboard goes
+  Object.assign(pad, { ctx, row, field, act, input: null, about: null, text: null, fresh: true, restore: null });
+  if (row.kind !== "logged") ctx.state.log.activeSetId = row.id; // the next set to do, from the next drawing on
+  show(already);
+}
+
+// The pad for this root, after what was typed in the one before is saved. Returns whether it is already up.
+function ready(root) {
   const already = pad !== null && pad.root === root;
   if (already) commit();
   else {
     dropPad();
     pad = { root, element: h("section", { class: "number-pad", "data-region": "number-pad", "data-no-pull": "", "aria-label": "Number pad" }) };
   }
-  const active = root.ownerDocument.activeElement;
-  if (active?.matches("input, textarea")) active.blur(); // the phone's keyboard goes
-  Object.assign(pad, { ctx, row, field, act, text: null, fresh: true, restore: null });
-  if (row.kind !== "logged") ctx.state.log.activeSetId = row.id; // the next set to do, from the next drawing on
+  return already;
+}
+
+function show(already) {
+  const { root } = pad;
   drawPad();
   if (!already) {
     root.append(pad.element);
@@ -52,9 +65,28 @@ export function openPad(ctx, root, row, field, act) {
   showRow();
 }
 
+// about() says what the row is now: { name, isWarmup, unit, next (the input Next goes to, or null), toggleWarmup(), remove() }.
+export function openInputPad(root, input, field, about) {
+  if (pad !== null && pad.root === root && pad.input === input) return;
+  const already = ready(root);
+  Object.assign(pad, { input, about, field, ctx: null, row: null, act: null, text: null, fresh: true, restore: null });
+  show(already);
+}
+
+// After History's Edit is drawn again: find(key) gives the new { input, about } for the row the pad is on, or null.
+export function syncInputPad(root, find) {
+  if (pad === null || pad.root !== root || pad.input === null) return;
+  const found = find(pad.input.dataset.padKey);
+  if (found === null) return dropPad();
+  Object.assign(pad, found);
+  drawPad();
+  mark();
+}
+
 // After every drawing: rows by id, or an empty map when there are none. The pad goes with its row.
 export function syncPad(ctx, rows, act) {
   if (pad === null) return;
+  if (pad.input !== null) return dropPad();
   const row = rows.get(pad.row.id);
   if (row === undefined || (row.kind === "logged" && row.durationSeconds !== undefined)) return dropPad({ save: false });
   const before = pad.row;
@@ -65,21 +97,29 @@ export function syncPad(ctx, rows, act) {
 
 export const padIsOpen = () => pad !== null;
 
+// What the pad's head and keys say about the row it is on.
+const subject = () => (pad.input !== null ? pad.about() : {
+  name: pad.row.name, isWarmup: pad.row.isWarmup, unit: pad.row.unit, next: pad.field === "weight" ? true : null,
+  toggleWarmup: () => pad.act.toggleWarmup(pad.row),
+  remove: () => {
+    const { row: gone, act } = pad;
+    closePad({ save: false });
+    act.remove(gone);
+  },
+});
+
 function drawPad() {
-  const { row, field, element } = pad;
+  const { field, element } = pad;
+  const row = subject();
   const step = steps(field, row.unit);
   const key = (name, label, { class: css = "", ...props } = {}) => button(label, { class: `pad-key ${css}`.trim(), "data-key": name, ...props });
   const digit = (name) => key(name, name);
-  const go = field === "weight" ? "Next" : "Done";
+  const go = row.next === null ? "Done" : "Next";
   element.replaceChildren(
     h("div", { class: "pad-head" },
       h("strong", {}, row.name),
-      button("Warm-up", { class: "pad-chip", "data-action": "pad-warmup", "aria-pressed": String(row.isWarmup), onClick: () => pad.act.toggleWarmup(pad.row) }),
-      button(svgIcon("trash", { size: 21 }), { class: "pad-icon", "data-action": "pad-delete", "aria-label": `Delete ${row.name.toLowerCase()}`, onClick: () => {
-        const { row: gone, act } = pad; // as they are now: the act of an earlier drawing looks for the row where it no longer is
-        closePad({ save: false });
-        act.remove(gone);
-      } }),
+      button("Warm-up", { class: "pad-chip", "data-action": "pad-warmup", "aria-pressed": String(row.isWarmup), onClick: () => subject().toggleWarmup() }),
+      button(svgIcon("trash", { size: 21 }), { class: "pad-icon", "data-action": "pad-delete", "aria-label": `Delete ${row.name.toLowerCase()}`, onClick: () => subject().remove() }),
       button(svgIcon("chevron", { size: 24 }), { class: "pad-icon", "data-action": "pad-close", "aria-label": "Close number pad", onClick: () => closePad() })),
     h("div", { class: "pad-keys" },
       ["1", "2", "3"].map(digit), key("minus", `${MINUS}${step}`, { class: "pad-key--step", "aria-label": `${step} less` }),
@@ -93,9 +133,14 @@ function drawPad() {
 // Shows in the row which number is being typed, and the number. The first digit replaces what is there, so until then it
 // looks selected.
 function mark() {
-  const cell = cellOf(pad, pad.field);
-  for (const other of pad.root.querySelectorAll(".value-cell.is-typed")) if (other !== cell) other.classList.remove("is-typed", "is-fresh");
+  const cell = pad.input ?? cellOf(pad, pad.field);
+  for (const other of pad.root.querySelectorAll(".value-cell.is-typed, .past-input.is-typed")) if (other !== cell) other.classList.remove("is-typed", "is-fresh");
   if (cell === null) return;
+  if (pad.input !== null) {
+    cell.classList.add("is-typed");
+    cell.classList.toggle("is-fresh", pad.fresh);
+    return;
+  }
   const { row, field, text, fresh } = pad;
   const planned = row.kind !== "logged";
   const shown = text === null || (text === "" && planned) ? numberOf(row, field) : text;
@@ -120,16 +165,18 @@ function mark() {
 
 export function press(key) {
   if (pad === null) return;
-  const { row, field } = pad;
+  const { row, field, input } = pad;
   if (key === "go") {
-    if (field === "weight") openPad(pad.ctx, pad.root, row, "reps", pad.act);
-    else closePad();
+    const { next } = subject();
+    if (next === null) closePad();
+    else if (input === null) openPad(pad.ctx, pad.root, row, "reps", pad.act);
+    else next.focus({ preventScroll: true }); // its focus opens the pad on it
     return;
   }
-  let text = pad.text ?? numberOf(row, field);
+  let text = input !== null ? input.value.trim() : pad.text ?? numberOf(row, field);
   if (key === "minus" || key === "plus") {
-    const by = steps(field, row.unit) * (key === "plus" ? 1 : -1);
-    text = String(Math.max(row.kind === "logged" && field === "reps" ? 1 : 0, Math.round(((parseFloat(text) || 0) + by) * 100) / 100));
+    const by = steps(field, subject().unit) * (key === "plus" ? 1 : -1);
+    text = String(Math.max((input !== null || row.kind === "logged") && field === "reps" ? 1 : 0, Math.round(((parseFloat(text) || 0) + by) * 100) / 100));
   } else if (key === "back") text = pad.fresh ? "" : text.slice(0, -1);
   else {
     const kept = pad.fresh || (text === "0" && key !== ".") ? "" : text;
@@ -139,13 +186,17 @@ export function press(key) {
   }
   if (!TYPED[field].test(text)) return mark();
   pad.fresh = false;
-  pad.text = text;
+  if (input !== null) {
+    input.value = text;
+    input.dispatchEvent(new input.ownerDocument.defaultView.Event("input", { bubbles: true }));
+  } else pad.text = text;
   mark();
 }
 
 // Saves what was typed, in the queue that the next drawing waits for (like the title and the notes), then draws again: the
 // suggestions of the rows under it follow it.
 function commit() {
+  if (pad.input !== null) return;
   const { ctx, row, field } = pad;
   const typed = pad.text;
   pad.text = null;
@@ -171,9 +222,10 @@ export function closePad({ save = true } = {}) {
   if (pad === null) return;
   const { root, element, stop } = pad;
   if (save) commit();
+  if (pad.input !== null && root.ownerDocument.activeElement === pad.input) pad.input.blur();
   pad = null;
   stop();
-  for (const cell of root.querySelectorAll(".value-cell.is-typed")) cell.classList.remove("is-typed", "is-fresh");
+  for (const cell of root.querySelectorAll(".value-cell.is-typed, .past-input.is-typed")) cell.classList.remove("is-typed", "is-fresh");
   element.inert = true;
   if (isStill(element)) {
     element.remove();
@@ -207,17 +259,17 @@ export function dropPad({ save = true } = {}) {
 // The row being typed in stays in sight between the title bar and the pad. A set that was just added is still on its way to
 // its place: then it is looked at again when it is there.
 function showRow({ again = false } = {}) {
-  const row = cellOf(pad, pad.field)?.closest(".set-main");
+  const row = (pad.input ?? cellOf(pad, pad.field))?.closest(".set-main");
   if (!row) return;
   const win = pad.root.ownerDocument.defaultView;
   const { top, bottom } = row.getBoundingClientRect();
   const low = win.innerHeight - pad.element.offsetHeight - 12;
   const head = row.closest(".superset")?.querySelector(".superset-head").offsetHeight ?? 0; // it sticks under the title bar
-  const high = (pad.root.querySelector(".workout-bar")?.getBoundingClientRect().bottom ?? 0) + head + 8;
+  const high = (pad.root.querySelector(".workout-bar, .edit-bar")?.getBoundingClientRect().bottom ?? 0) + head + 8;
   const by = bottom > low ? bottom - low : top < high ? top - high : 0;
   if (by !== 0) win.scrollBy({ top: by, behavior: isStill(pad.element) ? "auto" : "smooth" });
   const { element } = pad;
-  const moving = row.closest(".entries").getAnimations({ subtree: true }).length > 0;
+  const moving = row.closest(".entries, .edit-page").getAnimations({ subtree: true }).length > 0;
   if (moving && !again) win.setTimeout(() => { if (pad?.element === element) showRow({ again: true }); }, MS.flow);
 }
 
@@ -244,7 +296,7 @@ function listen() {
   const onClick = (event) => {
     if (!root.isConnected) return stop();
     if (element.contains(event.target) || !event.target.isConnected) return;
-    if (event.target.closest('[data-action="edit-value"], [data-action="toggle-warmup"]') === null) closePad();
+    if (event.target.closest('[data-action="edit-value"], [data-action="toggle-warmup"], [data-pad]') === null) closePad();
   };
   const onKeyDown = (event) => {
     if (!root.isConnected) return stop();
@@ -256,7 +308,7 @@ function listen() {
     else return;
     event.preventDefault();
   };
-  const onFocus = (event) => { if (event.target.matches?.("input, textarea")) closePad(); };
+  const onFocus = (event) => { if (event.target.matches?.("input:not([data-pad]), textarea")) closePad(); };
   const onHide = () => { if (doc.visibilityState === "hidden") savePad(); };
   const heard = [["click", onClick, true], ["keydown", onKeyDown, true], ["focusin", onFocus, false], ["visibilitychange", onHide, false]];
   const stop = () => { for (const [type, listener, capture] of heard) doc.removeEventListener(type, listener, capture); };
