@@ -705,15 +705,6 @@ input, textarea, .error { -webkit-user-select: text; user-select: text; -webkit-
   border-color: var(--warn-line);
 }
 
-/* Settings: the Strong import adds data, so it is marked with the accent, never Backup's warning look. */
-.card.strong-import { border-left: 4px solid var(--accent); }
-.strong-names { list-style: none; margin: 8px 0 0; padding: 0; }
-.strong-names > li { border-top: 1px solid var(--line); padding: 10px 0; overflow-wrap: anywhere; }
-.strong-name { margin: 0 0 2px; }
-.strong-choices { border: 0; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; }
-.strong-muscles { align-items: center; margin-top: 6px; }
-.strong-report ul { padding-left: 20px; }
-
 .notice, .error, .warning-text {
   padding: 10px 12px;
   border-radius: var(--radius-card);
@@ -746,6 +737,7 @@ button {
   cursor: pointer;
 }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
+button:is(.strong-main, .strong-name):disabled { opacity: 1; } /* the Strong import: greyed by colour, not faded over what scrolls under it */
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
 button.danger { background: var(--danger); border-color: var(--danger); color: var(--bg); font-weight: 600; }
 button.danger-outline { background: transparent; border-color: var(--danger); color: var(--danger); }
@@ -2355,6 +2347,51 @@ button.switch[aria-checked="true"] > .knob::before { background: var(--bg); }
 .fold > summary::after { content: ""; position: absolute; top: 50%; right: 6px; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: translateY(-70%) rotate(45deg); }
 .fold[open] > summary::after { transform: translateY(-30%) rotate(225deg); }
 [data-region="app-version"] { margin: 14px 16px 0; font-size: 0.8125rem; }
+
+/* Settings, Import from Strong: a row that leads to a page of its own. */
+.link-row button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 0; border: 0; border-radius: 0; background: none; font-size: 1.0625rem; font-weight: 500; text-align: left; }
+.link-row button:active { transform: none; }
+.link-row .icon { color: var(--muted); }
+.strong-page > h2 { margin-bottom: 10px; }
+.strong-page h3 { margin: 24px 0 8px; font-size: 1.0625rem; }
+.strong-page .card { margin: 16px 0 0; border: 0; border-radius: 16px; background: var(--surface-raised); }
+.strong-page .card p { margin: 0; }
+.strong-page .card .strong-facts + p { margin-top: 10px; font-size: 0.8125rem; }
+.strong-page .card button { margin-top: 12px; background: var(--surface-active); border: 0; }
+.strong-page .segments.segments--short { max-width: none; }
+.strong-page .segments[data-at=""] .knob { visibility: hidden; }
+.strong-page > p { color: var(--text-secondary); }
+.strong-page > .error { color: var(--danger); }
+.strong-page > .error li { overflow-wrap: anywhere; }
+.strong-steps { margin: 16px 0 0; padding: 14px 16px 8px 36px; border-radius: 16px; background: var(--surface-raised); color: var(--text-secondary); list-style: decimal; }
+.strong-steps li { margin-bottom: 6px; padding-left: 4px; }
+.strong-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.strong-facts strong { display: block; font-size: 1.5rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.strong-facts small, .strong-name small, .sheet-row small { display: block; font-size: 0.8125rem; font-weight: 400; color: var(--muted); }
+.strong-names { border-radius: 16px; overflow: hidden; background: var(--surface-raised); }
+.sheet .strong-names { margin-bottom: 12px; background: var(--surface-active); }
+.strong-names li + li { border-top: 1px solid var(--divider); }
+button.strong-name { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 16px; border: 0; border-radius: 0; background: none; text-align: left; }
+button.strong-name:active { transform: none; background: var(--wash); }
+.strong-name > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.strong-name strong { font-weight: 600; }
+.strong-name > .icon { flex: none; color: var(--muted); }
+.strong-pill { flex: none; padding: 3px 10px; border-radius: 999px; background: var(--surface-active); font-size: 0.75rem; font-weight: 700; }
+.strong-pill.is-needed { background: var(--accent); color: var(--accent-text); }
+.strong-lines > li { position: relative; margin: 6px 0; padding-left: 14px; font-size: 0.9375rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+.strong-lines > li::before { content: ""; position: absolute; top: 0.6em; left: 2px; width: 4px; height: 4px; border-radius: 50%; background: var(--muted); }
+.sheet .strong-lines { margin: 0 4px 16px; }
+.sheet-body > h4 { margin: 0 4px 4px; font-size: 0.9375rem; }
+.strong-go { position: sticky; bottom: calc(var(--tab-bar) + env(safe-area-inset-bottom, 0px)); z-index: 2; margin: 16px calc(var(--gutter) * -1) 0; padding: 12px var(--gutter); background: linear-gradient(transparent, var(--bg) 12px); }
+button.strong-main { width: 100%; min-height: 52px; border: 0; border-radius: 14px; background: var(--accent); color: var(--accent-text); font-weight: 600; }
+button.strong-main:disabled { background: var(--surface-active); color: var(--muted); }
+button.strong-quiet { width: 100%; min-height: 48px; margin-top: 4px; border: 0; background: none; color: var(--text-secondary); font-weight: 600; }
+.strong-done { padding-top: 48px; text-align: center; }
+.strong-page .strong-done h2 { margin: 8px 0; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+.strong-page > .strong-center { margin: 0 0 20px; text-align: center; }
+.strong-page > .strong-center.muted { margin-top: 12px; color: var(--muted); font-size: 0.875rem; }
+.strong-search { margin: 0 0 12px; }
+.strong-none { margin: 0; padding: 16px; }
 
 /* Settings, Theme: a row per theme with three swatches in that theme's own colours (page with a row, accent and
    checked-set colour). [data-preview] picks up the theme's block above; Apogee's is here, since its colours live in :root. */

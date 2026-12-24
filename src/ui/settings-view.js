@@ -1,6 +1,6 @@
 // The Settings tab, a grouped list (Workout, Look, Your data, About): the kg/lb display unit, the colour theme (themes.js), which is a stored preference (meta key
 // preferredUnit, via the logger; choosing one changes only how weights are shown,
-// never what is stored), the user's hidden exercises, the Strong import (strong-view.js), then the Backup section
+// never what is stored), the user's hidden exercises, the row that opens the Strong import (a page of its own, strong-view.js), then the Backup section
 // (backup-view.js).
 
 import { h, button } from "./dom.js";
@@ -8,7 +8,7 @@ import { fold, segments } from "./fold.js";
 import { crossfade, flowKeys } from "./motion.js";
 import { WEIGHT_UNITS } from "../domain/model.js";
 import { renderBackupView } from "./backup-view.js";
-import { renderStrongImport } from "./strong-view.js";
+import { renderStrongPage, strongIsOpen, strongRow } from "./strong-view.js";
 import { THEMES, currentTheme, setTheme, trueBlack, setTrueBlack } from "./themes.js";
 import { STREAK_GOAL } from "../domain/streak.js";
 
@@ -235,6 +235,7 @@ function group(name, label, rows, { above = [], note = null } = {}) {
 
 export async function renderSettingsView(ctx) {
   const { state, services } = ctx;
+  if (strongIsOpen(ctx)) return renderStrongPage(ctx);
   const unitButtons = WEIGHT_UNITS.map((unit) => button(unit, {
     "aria-pressed": String(unit === ctx.unit),
     "data-action": "set-unit",
@@ -269,13 +270,6 @@ export async function renderSettingsView(ctx) {
   } catch (error) {
     hiddenSection = h("p", { class: "error", role: "alert" }, `The hidden exercises could not be shown: ${error.message}`);
   }
-  // Nor may a failure in the Strong import (an add-only import, kept apart from Backup's replace-everything one).
-  let strongSection;
-  try {
-    strongSection = fold(ctx, "strong", renderStrongImport(ctx));
-  } catch (error) {
-    strongSection = h("p", { class: "error", role: "alert" }, `The Strong import could not be shown: ${error.message}`);
-  }
   const backupRow = backup === null ? backupFailed : fold(ctx, "backup", h(
     "section",
     { class: "card", "aria-label": "Backup section" },
@@ -285,7 +279,7 @@ export async function renderSettingsView(ctx) {
   if (backup !== null) flowKeys(backupRow.querySelector(".fold-body"), "backup");
   const view = h(
     "section",
-    { class: "view", "aria-label": "Settings", "data-flows": "" },
+    { class: "view", "aria-label": "Settings", "data-flows": "", "data-page": "list", "data-depth": "0" },
     h("h2", { class: "page-title" }, "Settings"),
     group("workout", "Workout", [
       h(
@@ -297,7 +291,7 @@ export async function renderSettingsView(ctx) {
       streakCard,
     ], { note: "The unit sets how weights are shown. Weights are stored as you entered them and never change." }),
     group("look", "Look", themeSection(ctx)),
-    group("data", "Your data", [backupRow, backup?.restore, strongSection, hiddenSection], { above: backup !== null && !backup.about ? backup.messages : [] }),
+    group("data", "Your data", [backupRow, backup?.restore, strongRow(ctx), hiddenSection], { above: backup !== null && !backup.about ? backup.messages : [] }),
     group("about", "About", [feedbackRow(), backup?.storage, backup?.offline], { above: backup?.about ? backup.messages : [] }),
     h("p", { class: "muted", "data-region": "app-version" }, `Apogee ${APP_VERSION}`),
     h("p", { class: "muted settings-note" }, "Your data stays on this phone."),

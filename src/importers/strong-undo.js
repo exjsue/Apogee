@@ -23,6 +23,7 @@ export const MAX_STEPS = 100000;
 
 const STORE_NAMES = ["workouts", "entries", "sets", "exercises", "templates", "meta"];
 const SKIP = null;
+const SETS_REASON = "its sets differ from the file";
 
 // Records here are flat, so equal fields in any key order is equality.
 const canonical = (record) => JSON.stringify(Object.keys(record).sort().map((key) => [key, record[key]]));
@@ -51,7 +52,7 @@ class TooManySteps extends Error {}
 
 // Is there a choice of names (each skipped as a whole, or given one entry; entries opened in order of first use)
 // under which the stored sets and exercise notes are exactly the rows? -> Map(name key -> entry index | SKIP) or null.
-function explain(rows, entries, setsOf, unit, startedIso, budget) {
+function explain(rows, entries, setsOf, unit, startedIso, budget, withRir) {
   const assigned = new Map();
   const used = entries.map(() => 0);
   let opened = 0;
@@ -62,7 +63,7 @@ function explain(rows, entries, setsOf, unit, startedIso, budget) {
     if (j >= setsOf[e].length) return false;
     let expected;
     try {
-      expected = strongSetRecord(row, entries[e].id, j, unit, startedIso);
+      expected = strongSetRecord(row, entries[e].id, j, unit, startedIso, { withRir });
     } catch {
       return false; // e.g. a weight the model refuses in this unit
     }
@@ -125,18 +126,23 @@ function matchWorkout(item, stored, entries, setsByEntry, maxSteps) {
   const startedIso = expected.startedAt;
   const budget = { steps: 0, max: maxSteps };
   try {
+    const all = setsOf.flat();
+    const early = all.some((set) => set.rpe !== undefined && set.reps !== undefined) && all.every((set) => set.rir === undefined);
     for (const unit of WEIGHT_UNITS) {
-      const assigned = explain(item.workout.rows, ordered, setsOf, unit, startedIso, budget);
+      const assigned = explain(item.workout.rows, ordered, setsOf, unit, startedIso, budget, !early);
       if (assigned !== null) {
         const names = new Map([...assigned].map(([key, e]) => [key, e === SKIP ? SKIP : ordered[e].exerciseId]));
-        return { status: "match", unit, names, entries: ordered.length, sets: setsOf.reduce((sum, list) => sum + list.length, 0) };
+        return {
+          status: "match", unit, names, entries: ordered.length, sets: all.length,
+          effort: early ? "rpe" : all.some((set) => set.rir !== undefined) ? "rir" : null,
+        };
       }
     }
   } catch (error) {
     if (error instanceof TooManySteps) return { status: "unverified" };
     throw error;
   }
-  return { status: "edited", reason: budget.notesDiffer ? "an exercise note differs from the file" : "its sets differ from the file" };
+  return { status: "edited", reason: budget.notesDiffer ? "an exercise note differs from the file" : SETS_REASON };
 }
 
 // Runs inside a transaction; reads only. The full classification and a signature of it.
@@ -167,8 +173,15 @@ async function classify(tx, prepared, maxSteps) {
     for (const [key, value] of result.names) seen.set(key, [...(seen.get(key) ?? []), value]);
   }
   const mixed = new Set([...seen].filter(([, values]) => new Set(values).size > 1).map(([key]) => key));
+  // An import before 2026-12-24 stored no rir. One file came in one way, so when some of its workouts have their rir, one
+  // that has none had it removed by hand and is kept.
+  const hasRir = matches.some(({ result }) => result.effort === "rir");
   const deleting = [];
   for (const match of matches) {
+    if (hasRir && match.result.effort === "rpe") {
+      report.workouts.edited.push({ ...label(match.item), reason: SETS_REASON });
+      continue;
+    }
     const bad = [...match.result.names.keys()].find((key) => mixed.has(key));
     if (bad !== undefined) {
       const name = match.item.workout.rows.find((row) => nameKey(row.exercise) === bad).exercise;

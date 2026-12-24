@@ -187,6 +187,27 @@ test("strong undo: imported notes are undone byte for byte; a note changed since
   assert.equal(await exportOf(adapter), before);
 });
 
+test("strong undo: an import from before RPE became RIR is undone too; a RIR taken off by hand keeps its workout", async () => {
+  const { adapter } = await storeWithExisting();
+  const before = await exportOf(adapter);
+  const plan = await importFile(adapter);
+  const withRir = plan.records.sets.filter((set) => set.rir !== undefined);
+  assert.ok(new Set(withRir.map((set) => set.entryId.split("-")[0])).size >= 2, "the sample has a RIR in two workouts");
+  const bare = ({ rir, ...set }) => set;
+  // One workout without its RIR, while another still has it: someone took it off.
+  const [workoutId] = withRir[0].entryId.split("-");
+  for (const set of withRir.filter((set) => set.entryId.startsWith(workoutId))) await write(adapter, "sets", bare(set));
+  const edited = await undo(adapter);
+  assert.deepEqual(ids(edited.report.workouts.edited), [workoutId]);
+  assert.equal(edited.report.workouts.toDelete.length, 3);
+  // None of them has one: that is how the importer wrote them before.
+  for (const set of withRir) await write(adapter, "sets", bare(set));
+  const early = await undo(adapter);
+  assert.equal(early.report.workouts.toDelete.length, 4);
+  await early.apply();
+  assert.equal(await exportOf(adapter), before);
+});
+
 test("strong undo: a second run deletes nothing", async () => {
   const { adapter } = await storeWithExisting();
   await importFile(adapter);

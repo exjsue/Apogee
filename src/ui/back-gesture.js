@@ -1,7 +1,7 @@
 // Going back without reaching for the button: a swipe from the left edge, and a tap on the tab that is already open.
 // Both press the page's own Back button, so a page with something unsaved asks its question as it always does.
 
-const BACK = ['cancel-past-edit', 'back-to-history', 'trend-back', 'close-inbox'].map((name) => `[data-action="${name}"]`).join(", ");
+const BACK = ['cancel-past-edit', 'back-to-history', 'trend-back', 'close-inbox', 'strong-back'].map((name) => `[data-action="${name}"]`).join(", ");
 
 const EDGE = 24; // how near the left edge a swipe starts, px
 const FAR = 70; // and how far it goes

@@ -12,9 +12,9 @@ import { sessionsOf } from "../src/domain/top-set.js";
 import { SEED_EXERCISES, SEED_VERSION } from "../src/domain/seed.js";
 import { CATALOG, CATALOG_VERSION } from "../src/catalog/catalog.js";
 import { createCatalogStore } from "../src/storage/catalog-store.js";
-import { STRONG_ALIASES } from "../src/importers/strong-aliases.js";
+import { STRONG_ALIASES, STRONG_LIKELY } from "../src/importers/strong-aliases.js";
 import { catalogEntryToRecord } from "../src/domain/builtin.js";
-import { parseCsv, parseDuration, parseStrongCsv, buildStrongPlan, sha256Hex, STRONG_HEADER, STRONG_HEADER_WITH_NOTES } from "../src/importers/strong.js";
+import { parseCsv, parseDuration, parseStrongCsv, buildStrongPlan, strongSetRecord, sha256Hex, STRONG_HEADER, STRONG_HEADER_WITH_NOTES } from "../src/importers/strong.js";
 import { matchStrongNames, strongNameCounts, renderReview, reorderEquipment, tableKey, MAX_SUGGESTIONS } from "../src/importers/strong-match.js";
 import { STRONG_MUSCLES } from "../src/importers/strong-muscles.js";
 import { applyStrongPlan, readImportContext, samePlan } from "../src/importers/strong-apply.js";
@@ -227,6 +227,17 @@ test("strong: the plan maps times, markers, RPE, timed sets, bodyweight and orde
   assert.ok(plank.every((s) => !Object.hasOwn(s, "reps")));
   const twist = setsOf(c, 0);
   assert.deepEqual(twist.map((s) => [s.isWarmup, s.rpe, s.weightValue]), [[true, 6, 10], [false, 7.5, 22.5], [false, undefined, 22.5]]);
+});
+
+test("strong: an RPE is stored as given and as reps in reserve; a timed set and a set without one get no rir", async () => {
+  const row = { seconds: 0, reps: 5, weight: 100, marker: "1" };
+  const rir = (rpe, more = {}) => {
+    const set = strongSetRecord({ ...row, rpe, ...more }, "e", 0, "lb", "2025-01-10T08:00:00.000Z");
+    return [set.rpe, set.rir];
+  };
+  assert.deepEqual([10, 9.5, 9, 8.5, 8, 7.5, 6, 5, 1].map((rpe) => rir(rpe)), [[10, 0], [9.5, 0], [9, 1], [8.5, 1], [8, 2], [7.5, 2], [6, 4], [5, 5], [1, 5]]);
+  assert.deepEqual(rir(8, { seconds: 60, reps: 0 }), [8, undefined]);
+  assert.equal(Object.hasOwn(strongSetRecord({ ...row, rpe: null }, "e", 0, "lb", "2025-01-10T08:00:00.000Z"), "rir"), false);
 });
 
 test("strong: dry-run counts, merges, times and dropped fields", async () => {
@@ -530,18 +541,20 @@ const ALIAS_NAMES = [
 ];
 const BUILT_IN = [...SEED_EXERCISES, ...CATALOG.map(catalogEntryToRecord)];
 
-test("strong aliases: exactly the 16 known misses, each pointing at a seed or catalog exercise that is not retired", () => {
+test("strong aliases: the first 16 are still there, and every one points at a seed or catalog exercise that is not retired", () => {
   assert.equal(CATALOG_VERSION, 4, "the catalog changed: check every alias target again, then update this pin");
-  assert.deepEqual(Object.keys(STRONG_ALIASES).sort(), ALIAS_NAMES.map(nameKey).sort());
+  for (const name of ALIAS_NAMES) assert.ok(Object.hasOwn(STRONG_ALIASES, nameKey(name)), name);
   const byId = new Map(BUILT_IN.map((exercise) => [exercise.id, exercise]));
   for (const [key, id] of Object.entries(STRONG_ALIASES)) {
     assert.ok(byId.has(id), `${key}: ${id} is not a seed or catalog id`);
     assert.notEqual(byId.get(id).retired, true, `${key}: ${id} is retired`);
+    assert.equal(key, nameKey(key), `${key} would never be found`);
   }
+  for (const key of STRONG_LIKELY) assert.ok(Object.hasOwn(STRONG_ALIASES, key), `${key} is marked as a guess but is not in the table`);
 });
 
 test("strong aliases: shown first and only suggested, muscles from the target's record; ignored when the target is not stored or retired", () => {
-  const results = matchStrongNames(names(...ALIAS_NAMES), BUILT_IN);
+  const results = matchStrongNames(names(...ALIAS_NAMES, ...Object.keys(STRONG_ALIASES).filter((key) => !ALIAS_NAMES.map(nameKey).includes(key))), BUILT_IN);
   for (const r of results) {
     const target = BUILT_IN.find((exercise) => exercise.id === STRONG_ALIASES[nameKey(r.name)]);
     assert.equal(r.status, "suggested", r.name);

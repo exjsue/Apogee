@@ -14,7 +14,7 @@
 // workout. A note or workout name longer than Apogee stores is cut, with a warning that names the line.
 
 import {
-  WEIGHT_UNITS, RPE_MIN, RPE_MAX, SET_TYPES, MAX_DURATION_SECONDS, NAME_MAX_LENGTH, NOTES_MAX_LENGTH,
+  WEIGHT_UNITS, RPE_MIN, RPE_MAX, RIR_MAX, SET_TYPES, MAX_DURATION_SECONDS, NAME_MAX_LENGTH, NOTES_MAX_LENGTH,
   createExercise, createWorkout, createWorkoutEntry, createWorkSet,
 } from "../domain/model.js";
 import { nameKey, requireFreeName } from "../domain/exercise-names.js";
@@ -267,13 +267,19 @@ export const strongEntryRecord = (workoutId, position, exerciseId, notes = "") =
   id: `${workoutId}-e${position}`, workoutId, exerciseId, order: position, supersetGroup: null, notes,
 });
 
-// `order` is the set's place in its entry; completedAt is the workout's start (ISO).
-export function strongSetRecord(row, entryId, order, unit, completedAt) {
+// Reps in reserve from Strong's RPE: 10 minus it. A half goes to the harder whole number (8.5 is 1), and 5 stands for
+// "5 or more". Charts read rir only, so without it an imported set's effort would not count.
+const rirFromRpe = (rpe) => Math.min(RIR_MAX, Math.floor(10 - rpe));
+
+// `order` is the set's place in its entry; completedAt is the workout's start (ISO). The RPE is stored as it was given,
+// and as a rir on a set with reps. `withRir: false` builds the set as imports before 2026-12-24 wrote it, for the undo.
+export function strongSetRecord(row, entryId, order, unit, completedAt, { withRir = true } = {}) {
   return createWorkSet({
     id: `${entryId}-s${order}`, entryId, order,
     ...(row.seconds > 0 ? { durationSeconds: row.seconds } : { reps: row.reps }),
     weightValue: row.weight, weightUnit: unit, isWarmup: row.marker === "W", completedAt,
     ...(row.rpe === null ? {} : { rpe: row.rpe }),
+    ...(row.rpe === null || row.seconds > 0 || !withRir ? {} : { rir: rirFromRpe(row.rpe) }),
     ...(row.marker === "F" ? { setType: SET_TYPES[0] } : row.marker === "D" ? { setType: SET_TYPES[1] } : {}),
   });
 }
