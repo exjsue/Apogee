@@ -4,6 +4,24 @@
 
 export const CHANGELOG = [
   {
+    version: "0.121",
+    date: "2026-12-24",
+    lines: [
+      "A past workout has a cleaner screen: its title and length at the top, every set showing, gold PR badges and RIR labels.",
+      "Edit, Save as template and Delete are now under the three dots.",
+    ],
+  },
+  {
+    version: "0.120",
+    date: "2026-12-24",
+    lines: ["History opens faster when you have a lot of workouts."],
+  },
+  {
+    version: "0.119",
+    date: "2026-12-24",
+    lines: ["Trends now moves like the rest of the app: it slides in from the Figure, a muscle's page slides over the list, and changing 3, 6 or 12 months eases the charts in.", "Changing the theme now fades to the new colours."],
+  },
+  {
     version: "0.118",
     date: "2026-12-24",
     lines: [

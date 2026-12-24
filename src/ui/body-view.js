@@ -26,7 +26,7 @@ import { renderBodyDiagram, intensityLines, markSelected } from "./body-diagram.
 import { svgIcon } from "./svg-icon.js";
 import { segments } from "./fold.js";
 import { freshTrendsState, renderTrends } from "./trends-view.js";
-import { fadeAway, pictureOf, play, showError, slideKnob, MS, OUT, STAGGER_MS } from "./motion.js";
+import { fadeAway, pictureOf, play, showError, slideIn, slideKnob, MS, OUT, STAGGER_MS } from "./motion.js";
 import { BODY_REGIONS } from "./body-regions.js";
 import { resolveTap } from "./body-hit.js";
 import { statusFromDetails, STATUS_OF_POSITION } from "./body-3d.js";
@@ -49,6 +49,7 @@ function bodyTabs(ctx) {
     "data-tab-name": tab,
     onClick: async () => {
       if (tab === body.tab && !(tab === "trends" && body.trends.muscle !== null)) return;
+      if (tab !== body.tab) body.came = tab === "trends" ? 1 : -1; // the side the new one comes in from
       body.tab = tab;
       body.trends.muscle = null;
       body.selected = null;
@@ -58,6 +59,18 @@ function bodyTabs(ctx) {
   }));
   const control = segments("body-tab", "Body views", buttons, BODY_TABS.findIndex(([tab]) => tab === body.tab));
   return h("div", { class: "body-head" }, h("h2", {}, "Body"), control);
+}
+
+// After a change between Figure and Trends: the knob slides over, and what is under the heading comes in from its side.
+function arrive(ctx, view) {
+  const side = ctx.state.body.came ?? 0;
+  if (side === 0) return view;
+  ctx.state.body.came = 0;
+  ctx.afterAttach(() => {
+    slideKnob(view.querySelector(".body-head .knob"), side > 0 ? 0 : 1, side > 0 ? 1 : 0);
+    slideIn([...view.children].slice(1), side);
+  });
+  return view;
 }
 
 // What a tap or a click counts as "inside": it does not close the panel.
@@ -465,7 +478,10 @@ export async function renderBodyView(ctx) {
     if (body.dropOutside !== null) body.dropOutside();
     body.dropOutside = null;
     body.reuse = false;
-    return h("section", { class: "view", "aria-label": "Body" }, bodyTabs(ctx), await renderTrends(ctx));
+    // One muscle's page is deeper than the list, so it slides in over it and back off (motion.js).
+    const content = await renderTrends(ctx);
+    const open = body.trends.muscle !== null;
+    return arrive(ctx, h("section", { class: "view", "aria-label": "Body", "data-flows": "", "data-page": open ? "muscle" : "list", "data-depth": open ? "1" : "0" }, bodyTabs(ctx), content));
   }
   const current = body.view;
   const load3d = body.flat ? null : ctx.body3d ?? null;
@@ -805,5 +821,5 @@ export async function renderBodyView(ctx) {
   } else {
     stopOutside();
   }
-  return section;
+  return arrive(ctx, section);
 }
