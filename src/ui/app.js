@@ -16,6 +16,7 @@ import { goBack, installBackSwipe } from "./back-gesture.js";
 import { rowIsOpen } from "./swipe-row.js";
 import { renderHistoryView, freshHistoryState } from "./history-view.js";
 import { freshBackupState } from "./backup-view.js";
+import { renderExercisesView, freshExercisesState } from "./exercises-view.js";
 import { renderBodyView, freshBodyState } from "./body-view.js";
 import { renderSettingsView, APP_VERSION } from "./settings-view.js";
 import { renderInboxView, createNotesStore } from "./inbox-view.js";
@@ -27,6 +28,7 @@ import { hasUnreadNotes } from "../domain/changelog.js";
 const TABS = [
   { id: "log", label: "New", icon: "plus", render: renderLogView },
   { id: "history", label: "History", icon: "clock", render: renderHistoryView },
+  { id: "exercises", label: "Exercises", icon: "book", render: renderExercisesView },
   { id: "body", label: "Body", icon: "person", render: renderBodyView },
   { id: "settings", label: "Settings", icon: "sliders", render: renderSettingsView },
 ];
@@ -46,6 +48,7 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
     log: freshLogState(),
     history: freshHistoryState(),
     backup: freshBackupState(),
+    exercises: freshExercisesState(),
     body: freshBodyState(),
     inboxFrom: "log", // the tab the inbox goes back to
     notesSince: null, // the last-read version when the inbox was opened: its newer entries are marked New
@@ -329,6 +332,7 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
         if (typeof state.log.stopElapsed === "function") state.log.stopElapsed();
         state.log = freshLogState();
         state.history = freshHistoryState();
+        state.exercises = freshExercisesState();
         askPickerFocus(null); // the fresh log state had no focus request either
         // A file with settings replaced the kg/lb unit, which is read once at start; the targets are read on each use.
         state.unit = await services.logger.getPreferredUnit();
