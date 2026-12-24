@@ -496,6 +496,8 @@ const finishedWorkouts = (lists) => async (store) => {
 
 // Opens a finished workout's menu (the three dots) and gives one of its rows.
 async function workoutMenu(root, name) {
+  // a closed sheet stays in the page while it slides away, and a script's click would reach its buttons
+  await waitFor(() => $(root, ".sheet.is-leaving") === null, "the last sheet gone");
   const dots = await waitFor(() => action(root, "workout-menu"), "the workout's three dots");
   dots.focus(); // as a keyboard would have: a sheet hands focus back to what had it
   click(dots);
