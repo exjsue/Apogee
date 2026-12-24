@@ -754,6 +754,16 @@ rule("ui: Edit in History: a refused value, a future date or a change from elsew
 const startButton = (root, id) => $(root, `[data-action="start-template"][data-template-id="${id}"]`);
 const templateButton = (root, name, id) => $(root, `[data-action="${name}"][data-template-id="${id}"]`);
 
+// Opens a template's sheet (the three dots; the first template when no id is given) and gives one of its rows.
+async function templateMenu(root, name, id = null) {
+  await waitFor(() => $(root, ".sheet.is-leaving") === null, "the last sheet gone");
+  const one = (action) => (id === null ? $(root, `[data-action="${action}"]`) : templateButton(root, action, id));
+  const dots = await waitFor(() => one("template-menu"), "the template's three dots");
+  dots.focus();
+  click(dots);
+  return waitFor(() => one(name), `the template's ${name} row`);
+}
+
 rule("ui: templates on the New tab: list with exercise counts, Start (refused while rows are planned, not drawn while a workout runs), rename, delete with confirm", async (ctx) => {
   const prepare = async (store) => {
     await store.saveTemplate({ id: "t-a", name: "Push", exercises: [{ exerciseId: BENCH, setCount: 3 }, { exerciseId: "seed-barbell-squat", setCount: 2 }] });
@@ -795,14 +805,13 @@ rule("ui: templates on the New tab: list with exercise counts, Start (refused wh
     await waitFor(() => region(root, "templates") !== null, "the templates again after the workout");
 
     // Rename and Delete are behind the three-dot button
-    const hiddenMenu = () => templateButton(root, "rename-template", "t-b").getClientRects().length === 0;
-    ctx.assert.ok(hiddenMenu(), "Rename is not shown until the menu is opened");
-    click(templateButton(root, "template-menu", "t-b"));
-    ctx.assert.ok(!hiddenMenu(), "the menu shows Rename");
-    ctx.assert.equal(templateButton(root, "template-menu", "t-b").getAttribute("aria-expanded"), "true");
+    ctx.assert.equal(templateButton(root, "rename-template", "t-b"), null, "Rename is not shown until the menu is opened");
+    const renameRow = await templateMenu(root, "rename-template", "t-b");
+    ctx.assert.ok(renameRow.getClientRects().length > 0, "the menu shows Rename");
+    ctx.assert.ok(region(root, "template-actions").contains(renameRow), "in the sheet");
 
     // rename: an empty name is refused and the field stays; a good one is saved
-    click(templateButton(root, "rename-template", "t-b"));
+    click(renameRow);
     const input = await waitFor(() => field(root, "template-name"), "the rename field");
     await waitFor(() => document.activeElement === field(root, "template-name"), "focus in the rename field");
     ctx.assert.equal(input.value, "Push");
@@ -817,24 +826,24 @@ rule("ui: templates on the New tab: list with exercise counts, Start (refused wh
     setValue(input, "Pull");
     click(action(root, "save-rename-template"));
     await waitForText(root, 'Renamed to "Pull".');
-    await waitFor(() => document.activeElement === templateButton(root, "rename-template", "t-b"), "focus back on Rename");
+    await waitFor(() => document.activeElement === templateButton(root, "template-menu", "t-b"), "focus back on the three dots");
     ctx.assert.equal((await store.getTemplate("t-b")).name, "Pull");
 
     // delete: Keep changes nothing; Delete removes only the template
     const before = await rawCounts(adapter);
-    click(templateButton(root, "delete-template", "t-b"));
+    click(await templateMenu(root, "delete-template", "t-b"));
     await waitFor(() => region(root, "confirm-delete-template"), "the confirmation");
     ctx.assert.equal((await store.listTemplates()).length, 2);
     click(action(root, "cancel-delete-template"));
-    await waitFor(() => !region(root, "confirm-delete-template") && document.activeElement === templateButton(root, "delete-template", "t-b"), "the confirmation to close");
-    click(templateButton(root, "delete-template", "t-b"));
+    await waitFor(() => !region(root, "confirm-delete-template") && document.activeElement === templateButton(root, "template-menu", "t-b"), "the confirmation to close");
+    click(await templateMenu(root, "delete-template", "t-b"));
     click(await waitFor(() => action(root, "confirm-delete-template"), "the confirm button"));
     await waitForText(root, 'Deleted the template "Pull".');
     await waitFor(() => document.activeElement === region(root, "templates-heading"), "focus on the Templates heading");
     ctx.assert.deepEqual((await store.listTemplates()).map((template) => template.id), ["t-a"]);
 
     // the last one: the section goes, focus moves to the Current workout heading
-    click(templateButton(root, "delete-template", "t-a"));
+    click(await templateMenu(root, "delete-template", "t-a"));
     click(await waitFor(() => action(root, "confirm-delete-template"), "the confirm button"));
     await waitFor(() => region(root, "templates") === null && document.activeElement === region(root, "current-heading"), "the section gone, focus on Current workout");
     ctx.assert.deepEqual(await store.listTemplates(), []);
@@ -942,7 +951,7 @@ rule("ui: Discard on an old unfinished workout asks first and removes it; Finish
 
 rule("ui: deleting the last template while a workout is unfinished moves focus to that card's heading", async (ctx) => {
   await withApp(ctx, async ({ root }) => {
-    click(await waitFor(() => action(root, "delete-template"), "the template's Delete button"));
+    click(await templateMenu(root, "delete-template"));
     click(await waitFor(() => action(root, "confirm-delete-template"), "the confirm button"));
     await waitFor(() => region(root, "templates") === null && document.activeElement === region(root, "stale-heading"), "the section gone, focus on the unfinished workout");
   }, {
@@ -1980,15 +1989,15 @@ rule("inbox: the bell's dot shows unread notes, the inbox lists What's new with 
   }, { notes });
 });
 
-rule("inbox: the bell keeps the header as tall as the title alone, at 320 and 390 px", async (ctx) => {
+rule("inbox: the bell takes no line of its own: it sits over the top right of the page, a 44 px target, at 320 and 390 px", async (ctx) => {
   for (const width of [320, 390]) {
     await withApp(ctx, async ({ root }) => {
       await waitFor(() => action(root, "choose-exercise"), "the New tab");
-      const header = $(root, "header.top");
+      const view = $(root, "#view").getBoundingClientRect();
       const title = $(root, "header.top h1").getBoundingClientRect();
       const bell = action(root, "open-inbox").getBoundingClientRect();
-      // padding 10 + 2 around the title; a bell taller than the title by even half a pixel moved every tap test below it
-      ctx.assert.ok(Math.abs(header.getBoundingClientRect().height - (title.height + 12)) < 0.01, `header ${header.getBoundingClientRect().height} px, title ${title.height} px, at ${width}`);
+      ctx.assert.ok(view.top < bell.bottom, `the page starts beside the bell, not under it, at ${width}`);
+      ctx.assert.ok(title.width <= 1 && title.height <= 1, "the app's name is for screen readers only");
       ctx.assert.ok(bell.width >= 43.99 && bell.height >= 43.99, "a 44 px target");
       ctx.assert.ok(bell.right <= root.getBoundingClientRect().right + 0.5 + 10, "inside the page column, up to its own margin");
     }, { width });
@@ -4681,7 +4690,7 @@ rule("body panel: the muscle comes from geometry: overlapping hit areas go to th
       tapDiagram(root, 1, 1);
     }
     await showView(root, "back");
-    for (const [x, y, name] of [[71.3, 80.5, "Traps and neck"], [55.25, 97.5, "Triceps"], [55, 94, "Rear delts"], [84.9, 115.9, "Upper back"], [88.9, 163.8, "Lower back"], [80.8, 231.8, "Glutes"]]) {
+    for (const [x, y, name] of [[71.3, 80.5, "Traps and neck"], [54.5, 98, "Triceps"], [55, 94, "Rear delts"], [84.9, 115.9, "Upper back"], [88.9, 163.8, "Lower back"], [80.8, 231.8, "Glutes"]]) {
       tapDiagram(root, x, y);
       ctx.assert.equal(panelName(root), name, `back: a tap at ${x},${y}`);
       tapDiagram(root, 1, 1);
@@ -7444,13 +7453,14 @@ rule("styles: every small button drawn is at least 44 px high (the inbox and its
     ctx.assert.ok(measure("Inbox") >= 3, "Back and the reminder's two buttons");
     await goToTab(root, "log");
     await waitFor(() => action(root, "start-template"), "the template");
-    click(action(root, "template-menu")); // Rename and Delete are behind it
-    ctx.assert.ok(measure("New") >= 3, "the template's three");
+    ctx.assert.ok(measure("New") >= 1, "the template's Start");
+    await templateMenu(root, "rename-template"); // Rename and Delete are behind the three dots, rows of a sheet
+    for (const row of region(root, "template-actions").querySelectorAll(".sheet-row")) ctx.assert.ok(row.offsetHeight >= 44, `${row.dataset.action} is ${row.offsetHeight} high`);
     click(action(root, "rename-template"));
     await waitFor(() => action(root, "save-rename-template"), "the rename form");
     measure("New, rename form");
     click(action(root, "cancel-rename-template"));
-    await waitFor(() => action(root, "rename-template"), "the rename form to close");
+    await waitFor(() => action(root, "save-rename-template") === null && action(root, "template-menu"), "the rename form to close");
     await openWorkout(root, 0);
     measure("History detail");
     await goToTab(root, "settings");
