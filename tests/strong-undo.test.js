@@ -164,6 +164,29 @@ test("strong undo: a custom exercise in use (a template, another workout) or ren
   assert.equal((await store.listTemplates()).length, 1);
 });
 
+test("strong undo: imported notes are undone byte for byte; a note changed since keeps its workout", async () => {
+  const text = [
+    "Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,Notes,Workout Notes,RPE",
+    '2025-04-01 10:00:00,"One",50m,"Squat (Barbell)",1,135.0,5.0,0,0.0,"wide stance","felt good",',
+    '2025-04-01 10:00:00,"One",50m,"Squat (Barbell)",Rest Timer,0,0.0,0,90.0,,,',
+    '2025-04-01 10:00:00,"One",50m,"Front Squat (Barbell)",1,95.0,5.0,0,0.0,"cross grip",,',
+    '2025-04-02 10:00:00,"Two",50m,"Plank",1,0,0.0,0,60.0,"on elbows",,',
+  ].join("\n");
+  const { adapter, exercise } = await storeWithExisting();
+  const before = await exportOf(adapter);
+  // both squats go to one exercise, so its note is made of two
+  const plan = await importFile(adapter, { text, pick: (name) => (/Squat/.test(name) ? { kind: "existing", exerciseId: exercise.id } : chest()) });
+  assert.deepEqual(plan.records.entries.map((e) => e.notes), ["wide stance / cross grip", "on elbows"]);
+  const [entry] = plan.records.entries;
+  await write(adapter, "entries", { ...entry, notes: "wide stance" });
+  const edited = (await undo(adapter, text)).report;
+  assert.deepEqual([ids(edited.workouts.edited), edited.workouts.toDelete.length], [[entry.workoutId], 1]);
+  assert.match(edited.workouts.edited[0].reason, /note/);
+  await write(adapter, "entries", entry);
+  await (await undo(adapter, text)).apply();
+  assert.equal(await exportOf(adapter), before);
+});
+
 test("strong undo: a second run deletes nothing", async () => {
   const { adapter } = await storeWithExisting();
   await importFile(adapter);

@@ -15,7 +15,7 @@ import { WEIGHT_UNITS } from "../domain/model.js";
 import { nameKey } from "../domain/exercise-names.js";
 import { readExerciseUsage, raisePlanRevision } from "../storage/store.js";
 import {
-  parseStrongCsv, strongWorkoutId, strongExerciseId, strongWorkoutRecord, strongEntryRecord, strongSetRecord,
+  parseStrongCsv, strongWorkoutId, strongExerciseId, strongWorkoutRecord, strongEntryRecord, strongEntryNote, strongSetRecord,
 } from "./strong.js";
 
 // The search for a choice of names that explains a workout stops after this many steps: "could not verify", kept.
@@ -50,11 +50,13 @@ export async function prepareStrongUndo(text) {
 class TooManySteps extends Error {}
 
 // Is there a choice of names (each skipped as a whole, or given one entry; entries opened in order of first use)
-// under which the stored sets are exactly the rows? -> Map(name key -> entry index | SKIP) or null.
+// under which the stored sets and exercise notes are exactly the rows? -> Map(name key -> entry index | SKIP) or null.
 function explain(rows, entries, setsOf, unit, startedIso, budget) {
   const assigned = new Map();
   const used = entries.map(() => 0);
   let opened = 0;
+  const notesMatch = () => entries.every((entry, e) => entry.notes === strongEntryNote(rows.filter((row) => assigned.get(nameKey(row.exercise)) === e)).text)
+    || (budget.notesDiffer = true, false); // the sets fit, only a note does not
   const consume = (row, e, r) => {
     const j = used[e];
     if (j >= setsOf[e].length) return false;
@@ -73,7 +75,7 @@ function explain(rows, entries, setsOf, unit, startedIso, budget) {
   function step(r) {
     budget.steps += 1;
     if (budget.steps > budget.max) throw new TooManySteps();
-    if (r === rows.length) return opened === entries.length && used.every((count, e) => count === setsOf[e].length);
+    if (r === rows.length) return opened === entries.length && used.every((count, e) => count === setsOf[e].length) && notesMatch();
     const row = rows[r];
     const key = nameKey(row.exercise);
     if (assigned.has(key)) {
@@ -111,7 +113,7 @@ function matchWorkout(item, stored, entries, setsByEntry, maxSteps) {
   const ordered = [...entries].sort((a, b) => a.order - b.order);
   const entryOk = ordered.every((entry, position) => {
     try {
-      return same(entry, strongEntryRecord(item.id, position, entry.exerciseId));
+      return same(entry, strongEntryRecord(item.id, position, entry.exerciseId, entry.notes));
     } catch {
       return false;
     }
@@ -134,7 +136,7 @@ function matchWorkout(item, stored, entries, setsByEntry, maxSteps) {
     if (error instanceof TooManySteps) return { status: "unverified" };
     throw error;
   }
-  return { status: "edited", reason: "its sets differ from the file" };
+  return { status: "edited", reason: budget.notesDiffer ? "an exercise note differs from the file" : "its sets differ from the file" };
 }
 
 // Runs inside a transaction; reads only. The full classification and a signature of it.

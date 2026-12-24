@@ -12,12 +12,15 @@ export const MAX_SUGGESTIONS = 3;
 export const MIN_SCORE = 0.5;
 
 const IGNORED = new Set(["a", "an", "the", "on", "with", "and"]);
+// Other spellings of one word, only to compare names.
+const SAME_WORD = new Map(Object.entries({ db: "dumbbell", dumbell: "dumbbell", bb: "barbell", kb: "kettlebell", single: "one" }));
 
 // Lower-case words; a trailing "s" is dropped (only to compare, never stored) so "Pushups" meets "Push-up".
 function words(name) {
-  return new Set(name.toLowerCase().replace(/[^a-z0-9]+/g, " ").split(" ")
+  return new Set(name.toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/(^| )(push|pull|chin|sit|step)(ups?)(?= |$)/g, "$1$2 $3").split(" ")
     .filter((word) => word !== "" && !IGNORED.has(word))
-    .map((word) => (word.length > 3 && word.endsWith("s") && !word.endsWith("ss") ? word.slice(0, -1) : word)));
+    .map((word) => (word.length > 3 && word.endsWith("s") && !word.endsWith("ss") ? word.slice(0, -1) : word))
+    .map((word) => (word === "ups" ? "up" : SAME_WORD.get(word) ?? word)));
 }
 
 // "Squat (Barbell)" -> "Barbell Squat". Null when the name has no "(Equipment)" ending.
@@ -33,7 +36,7 @@ export const tableKey = (name) => normalizeName(name.replace(/\s*\([^()]*\)$/, "
 // are never matched or suggested.
 // -> [{ name, sets, workouts, status, rule, target, suggestions, muscles }]
 //   status      "auto" (one stored exercise has the same nameKey, rule a, or the same after reordering the equipment
-//               ending, rule b), "suggested" (candidates by shared words), "none"
+//               ending, rule b, or the same words in any order or punctuation, rule c), "suggested" (candidates by shared words), "none"
 //   target      the stored exercise for "auto"
 //   suggestions up to MAX_SUGGESTIONS [{ exercise, score }], best first. A name in STRONG_ALIASES whose target is
 //               stored and not retired gets that target first as { exercise, score: null, alias: true }, still only
@@ -58,6 +61,8 @@ export function matchStrongNames(names, exercises) {
       if (found.length === 1) return { ...result, status: "auto", rule, target: found[0] };
     }
     const mine = words(name);
+    const sameWords = poolWords.filter(({ words: theirs }) => theirs.size === mine.size && [...mine].every((word) => theirs.has(word)));
+    if (sameWords.length === 1) return { ...result, status: "auto", rule: "c", target: sameWords[0].exercise };
     const scored = poolWords
       .map(({ exercise, words: theirs }) => {
         const shared = [...mine].filter((word) => theirs.has(word)).length;

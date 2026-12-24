@@ -284,6 +284,8 @@
   - Focus commits merged after 2/30 vs 0/80 full no-pref runs. If gate failures of this rule exceed ~1 in 10, revert 12a14f7 and 69c2664 first.
 - [ ] sessionsOf in top-set.js names whichever of two identical sets it meets first; the values are identical, so it is cosmetic only; code left alone (added 2026-10-31).
 - [x] Strong importer: step 1 committed (data layer, matching, muscle table, apply module, memory-adapter tests). Step 2: the review screen (commit 2) and the write path (commit 3: Confirm, re-plan-and-compare gate) are built. Undo: data layer committed; the undo screen ("Undo a Strong import", inside the Strong card) is built. (Added 2026-10-31.)
+- [ ] Strong import: other Strong layouts are refused with a clear message: semicolons with "Weight (kg)" and "Duration (sec)" (reported for Strong 6.2.4), and files with a "Weight Unit" column. Each needs a real sample file before it is read (added 2026-12-24).
+- [ ] Strong import: one row Apogee cannot store (a distance, a set with no reps and no time) blocks the whole file; decide whether to leave out that row and say so (added 2026-12-24).
 - [ ] Strong import Confirm: two quick taps are untested. The busy flag ignores the second tap; if one did get through, its apply would hit an id clash and roll back, so no duplicate (added 2026-10-31).
 - [ ] Strong import: after an import the names match their new stored exercises by name (rule a), so the screen shows a new review that needs a hand choice for each name. It should say "already imported" instead (added 2026-10-31).
 - [ ] Strong import: a write that fails part-way in real IndexedDB is untested; only the memory adapter covers it, with an injected failure (added 2026-10-31).
