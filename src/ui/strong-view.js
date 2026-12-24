@@ -62,6 +62,7 @@ function describeMatch(row) {
   if (top === undefined) return "No similar stored exercise.";
   const what = `"${top.name}" (${muscleText(top.primaryMuscles)})`;
   if (row.ruleA) return `Same name as the stored exercise ${what}.`;
+  if (row.rule === "c") return `Same words as the stored exercise ${what}.`;
   if (row.status === "auto") return `Same as the stored exercise ${what}, with the equipment written first.`;
   return row.alias ? `Most likely ${what}, a known Strong name.` : `Closest stored exercise: ${what}.`;
 }
@@ -91,6 +92,7 @@ function reportView(plan) {
       `Workouts in the file: ${w.total}. New: ${w.new}. Already imported: ${w.alreadyImported}. With errors: ${w.withErrors}. Empty after skips: ${w.emptyAfterSkips}.`,
       `Would add ${formatCount(w.new, "workout")}, ${formatCount(r.entries, "exercise entry", "exercise entries")} and ${formatCount(r.sets, "set")}, weights in ${r.unit}.`,
       `Of those sets: ${r.warmups} warm-up, ${r.failure} failure, ${r.drop} drop, ${r.timed} timed, ${r.bodyweight} bodyweight; ${r.rpeKept} with RPE.`,
+      `Notes: ${r.notes}.`,
       `New custom exercises: ${r.customExercises}.`,
       `Skipped: ${formatCount(r.dropped.skippedSets, "set")} of ${formatCount(r.dropped.skippedExercises, "name")}.`,
       r.firstStart === null ? null : `First workout: ${when(r.firstStart)}. Last: ${when(r.lastStart)}.`,
