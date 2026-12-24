@@ -26,7 +26,7 @@ const legLength = (flex) => Math.sqrt(LIMBS.thigh ** 2 + LIMBS.shin ** 2 + 2 * L
 
 // The hips and their lean for hands at `hand`, an ankle at `foot`, knees bent `flex` degrees and the shoulders `ahead` of the hands.
 // Seen from the side the hip is as far from the ankle as the leg is long, and as far from the shoulder as the trunk is: where the two circles cross.
-function hipsFor({ hand, foot, flex, ahead, trunk, arm = ARM, x = 0 }) {
+export function hipsFor({ hand, foot, flex, ahead, trunk, arm = ARM, x = 0 }) {
   const bones = trunkOf({ pelvis: { at: [0, 0, 0], pitch: 0 }, ...trunk });
   const hipAt = sub(JOINTS.hip, JOINTS.pelvis), hipX = x + hipAt[0];
   const [shoulderX, ...upright] = sub(add(rotate(bones.chest.turn, sub(JOINTS.shoulder, JOINTS.chest)), bones.chest.to), hipAt); // from the hip, y and z
@@ -41,7 +41,7 @@ function hipsFor({ hand, foot, flex, ahead, trunk, arm = ARM, x = 0 }) {
 
 // Where the front of the leg is, `y` above the floor: from the line through its joints, and how thick it is in front of that (from the model).
 const SHIN = [[0.055, 0.067, 0.075, 0.085], [0, 0.3, 0.8, 1]], THIGH = [[0.085, 0.115, 0.15, 0.185], [0, 0.35, 0.75, 1]];
-function frontOf(hip, ankle, knees, y) {
+export function frontOf(hip, ankle, knees, y) {
   const knee = solveLimb(hip, ankle, LIMBS.thigh, LIMBS.shin, knees).middle, low = y < knee[1], [from, to] = low ? [ankle, knee] : [knee, hip];
   const part = Math.max(0, Math.min(1, (y - from[1]) / (to[1] - from[1]))), [sizes, places] = low ? SHIN : THIGH;
   return from[2] + (to[2] - from[2]) * part + smooth(places, sizes, part);

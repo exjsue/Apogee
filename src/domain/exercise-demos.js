@@ -78,6 +78,7 @@ import { pullUpDemos } from "./exercise-demos-pullups.js";
 import { rowDemos } from "./exercise-demos-rows.js";
 import { hangDemos } from "./exercise-demos-hangs.js";
 import { pressDemos } from "./exercise-demos-presses.js";
+import { olympicDemos } from "./exercise-demos-olympic.js";
 import { thrustDemos, bridgeDemos } from "./exercise-demos-thrusts.js";
 import { layered } from "./when-opened.js";
 import { thumbDemos } from "./exercise-demos-thumbs.js";
@@ -1243,11 +1244,17 @@ const run = (x, up, down) => {
 // A weight is driven: off quickly, slower and slower towards the end. It is let down at an even speed.
 const DRIVE = [0.2, 0.6], LOWER = [0.35, 0.4];
 
+// `time.clock`: { out, back }, the seconds at which evenly spread shares of the way are reached, for a lift that is slow in one part and very fast in
+// another (exercise-demos-olympic.js): the fast part then has as many poses as it needs.
+const onClock = (seconds, t) => (t >= seconds.at(-1) ? 1 : smooth(seconds, seconds.map((_, i) => i / (seconds.length - 1)), t));
+
 // How far the movement is from rest (0) to far (1), `seconds` after a repetition began. Repeats.
 export function demoPhase(demo, seconds) {
   const { out, back } = demo.time;
   const t = ((seconds % demoSeconds(demo)) + demoSeconds(demo)) % demoSeconds(demo);
   const stay = holdOf(demo);
+  const { clock } = demo.time;
+  if (clock !== undefined) return t < out ? onClock(clock.out, t) : t < out + stay ? 1 : t < out + stay + back ? 1 - onClock(clock.back, t - out - stay) : 0;
   if (demo.time.even) return t < out ? t / out : t < out + stay ? 1 : Math.max(0, 1 - (t - out - stay) / back); // the poses on the way do the speeding up and slowing down
   const [going, coming] = demo.alternates ? [LOWER, LOWER] : demo.lowers ? [LOWER, DRIVE] : [DRIVE, LOWER];
   if (t < out) return run(t / out, ...going);
@@ -1338,5 +1345,6 @@ export function demoPose(demo, k, returns = false) {
 // All demos. Down here because the raises and flies are laid over what demoPose makes of them, which needs everything above.
 const REDRAWN = { ...BUILT, ...redrawnMachines(BUILT) };
 const MOVING = layered(REDRAWN, pullDemos(BUILT), squatDemos(BUILT), lungeDemos(BUILT), raiseDemos(REDRAWN, demoPose), flyDemos(REDRAWN, demoPose), pullUpDemos(BUILT, demoPose), rowDemos(BUILT, demoPose), thrustDemos(BUILT), bridgeDemos(BUILT),
-  pressDemos(BUILT, demoPose, squatDemos(BUILT)), hangDemos(BUILT));
+  pressDemos(BUILT, demoPose, squatDemos(BUILT)), hangDemos(BUILT),
+  olympicDemos(BUILT, { longBar, dumbbell, smithRails }, { demoPose, demoPhase, holdOf }, squatDemos(BUILT)));
 export const DEMOS = Object.freeze(layered(MOVING, thumbDemos(MOVING)));
