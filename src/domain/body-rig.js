@@ -55,6 +55,8 @@ function twistAbout(q, axis) {
   return [axis[0] * p / size, axis[1] * p / size, axis[2] * p / size, q[3] / size];
 }
 
+const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
 // ---- the skeleton, measured on the model ----
 export const CENTRE_BONES = Object.freeze(["pelvis", "spine", "chest", "neck", "head"]);
 export const SIDE_BONES = Object.freeze(["clavicle", "armSwing", "armTwist", "foreSwing", "foreTwist", "hand", "fingers1", "fingers2",
@@ -92,6 +94,35 @@ const partOf = (q, k) => { const angle = 2 * Math.acos(Math.min(1, q[3])); retur
 const LENGTHS = { arm: length(sub(J.elbow, J.shoulder)), fore: length(sub(J.wrist, J.elbow)), thigh: length(sub(J.knee, J.hip)), shin: length(sub(J.ankle, J.knee)) };
 export const LIMBS = Object.freeze(LENGTHS);
 const HINGE = { elbow: [-0.985, -0.1, 0.14], knee: [1, 0, 0] }; // which way each hinge turns when it bends
+
+// How far a wrist that holds something bends from straight, degrees: towards the palm and back, towards the thumb and the little finger.
+// A real one goes to about 80, 70, 20 and 35.
+export const WRIST = Object.freeze({ palm: 50, back: 70, thumb: 25, little: 35 });
+// The hand's direction in the forearm at rest, so that a wrist counts as straight there.
+const STRAIGHT = quatBetween(unit(sub(J.wrist, J.elbow)), HAND.along);
+// Where the fingers point in a hand turned by `turn` at the end of a forearm that runs along `fore`: [from straight, the most it may be], degrees,
+// and the direction of a straight hand.
+export function wristOf(turn, fore) {
+  const straight = rotate(turn, rotate(STRAIGHT, rotate(conjugate(turn), fore))), along = rotate(turn, HAND.along);
+  const off = unit(without(along, straight)), palm = dot(off, rotate(turn, HAND.palm)), thumb = dot(off, rotate(turn, HAND.thumbward));
+  const size = Math.hypot(palm, thumb) || 1;
+  const most = 1 / Math.hypot(palm / size / (palm > 0 ? WRIST.palm : WRIST.back), thumb / size / (thumb > 0 ? WRIST.thumb : WRIST.little));
+  return { bend: Math.acos(Math.max(-1, Math.min(1, dot(along, straight)))) * 180 / Math.PI, most, straight, along };
+}
+// The same hand, turned back about what it holds as far as the wrist needs: what it holds then lies aslant in the fist, as it does in a person's.
+const withinWrist = (turn, fore) => {
+  const { bend, most, straight, along } = wristOf(turn, fore);
+  return bend <= most ? turn : quatMultiply(quatAxis(unit(cross(along, straight)), bend - most), turn);
+};
+
+// An open hand lies flat on something: it only turns on the spot, towards the thumb or the little finger, and stays flat.
+const flatWithinWrist = (turn, fore) => {
+  const { straight, along } = wristOf(turn, fore), palm = rotate(turn, HAND.palm), flat = without(straight, palm);
+  const aside = Math.atan2(dot(cross(unit(flat), along), palm), dot(unit(flat), along)) * 180 / Math.PI; // > 0: towards the thumb
+  // The more the forearm stands on the palm (a push-up), the less there is a side to turn to.
+  const over = smoothstep(0.4, 0.75, length(flat)) * (aside > 0 ? Math.max(0, aside - WRIST.thumb) : Math.min(0, aside + WRIST.little));
+  return over === 0 ? turn : quatMultiply(quatAxis(palm, -over), turn);
+};
 
 // Two bones from `from` to `to`, the middle joint towards `pole`. Out of reach: stretched straight at the target.
 export function solveLimb(from, to, first, second, pole) {
@@ -155,6 +186,7 @@ export const armSwingOf = (to) => quatMultiply(quatBetween(ARM_VIA, to), TO_VIA)
 //   hand: { at, bar, palm, frame, free }  where the middle of what is held is, the direction along it towards the thumb,
 //                                         and where the palm faces; frame "chest", "head" or "pelvis" gives them relative to that part at rest;
 //                                         free: the palm turns with the forearm, so that the wrist stays straight
+//                                         placed: the wrist bends as far as this asks, not only as far as `WRIST` lets it
 //   elbow                                 the direction the elbows point to (same frame as the hand)
 //   upright                               1: the elbows stay under the hands as far as the arms allow, -1: above them
 //                                         (`elbow` then only decides when both would do)
@@ -211,7 +243,17 @@ export function solvePose(whole, lift) {
       handTurn = quatFrame(HAND.thumbward, HAND.palm, bar, cross(along, bar));
       arm = reachFor(handTurn);
     }
-    const upper = unit(sub(arm.middle, shoulder)), fore = unit(sub(arm.end, arm.middle));
+    // No wrist bends further than a person's. Turning the hand moves the wrist and with it the forearm, so: a few rounds, each half way.
+    const fits = (pose.grip ?? 1) > 0.45 ? withinWrist : flatWithinWrist, held = handTurn;
+    let fore = unit(sub(arm.end, arm.middle));
+    if (!pose.hand.placed) for (let round = 0; round < 12; round++) {
+      handTurn = fits(held, fore);
+      if (round === 0 && handTurn === held) break;
+      arm = reachFor(handTurn);
+      fore = unit(add(fore, unit(sub(arm.end, arm.middle))));
+    }
+    const upper = unit(sub(arm.middle, shoulder));
+    fore = unit(sub(arm.end, arm.middle));
     const upperRest = sub(J.elbow, J.shoulder), foreRest = sub(J.wrist, J.elbow);
     const swing = quatMultiply(girdle, armSwingOf(rotate(conjugate(girdle), upper)));
     set("armSwing", swing, J.shoulder, shoulder);
@@ -289,7 +331,6 @@ const blended = (follows, bones) => {
 };
 const moved = (point, q, d) => add(rotate(q, point), scale(add(sub(scale(d.slice(0, 3), q[3]), scale(q.slice(0, 3), d[3])), cross(q.slice(0, 3), d.slice(0, 3))), 2));
 export const blendTurn = (follows, bones) => blended(follows, bones)[0];
-const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export function skinPoint(point, follows, bones) {
   const [q, d] = blended(follows, bones), total = follows.reduce((sum, [, share]) => sum + share, 0);
   let straight = [0, 0, 0];

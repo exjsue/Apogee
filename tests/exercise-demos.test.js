@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import zlib from "node:zlib";
 import { DEMOS, demoPhase, demoPose, demoSeconds } from "../src/domain/exercise-demos.js";
 import { demoPoseAt } from "../src/domain/demo-motion.js";
-import { BONES, JOINTS, LIMBS, solvePose, writeBones, overheadOf, add, sub, dot, rotate, conjugate, length } from "../src/domain/body-rig.js";
+import { BONES, JOINTS, LIMBS, solvePose, writeBones, overheadOf, add, sub, dot, rotate, conjugate, length, unit, mirrored, wristOf, HAND } from "../src/domain/body-rig.js";
 import { SEED_EXERCISES } from "../src/domain/seed.js";
 import { CATALOG } from "../src/catalog/catalog.js";
 import { RIG_POINTS, RIG_DEFLATED_BASE64, SHAPES_DEFLATED_BASE64 } from "../assets/body/body-rig.js";
@@ -840,5 +840,29 @@ test("demos: in a hanging leg raise the legs stay straight, and the body swings 
     let sum = 0, all = 0;
     for (const [name, part] of share) for (const bone of bones[name] ? [name] : [`${name}.l`, `${name}.r`]) { sum += part * bones[bone].to[2]; all += part; }
     assert.ok(Math.abs(sum / all - bones["hand.l"].to[2]) * 90 < 9, `${id}: the weight hangs ${((sum / all - bones["hand.l"].to[2]) * 90).toFixed(1)} cm off the hands at ${i}/24`);
+  }
+});
+
+// John, 2026-12-24: "The wrist kind of just snaps downwards". Hands were turned to what they held whatever the forearm did, up to 160 degrees.
+test("demos: no wrist that holds something bends further than a person's, and no fixed handle lies across the fist", () => {
+  // Hands that hold a foot or a head, or lie on the floor, are placed by themselves (`placed`); cupped under a bar end or a dumbbell's plate, or
+  // resting on a pad, nothing runs through the fist.
+  const cupped = ["apogee-landmine-bulgarian-split-squat",
+    "apogee-landmine-reverse-lunge", "apogee-landmine-squat", "apogee-overhead-walking-lunge", "Calf_Stretch_Elbows_Against_Wall", "Iliotibial_Tract-SMR", "Peroneals-SMR"];
+  for (const [id, demo] of Object.entries(DEMOS)) {
+    const fixed = !cupped.includes(id) && !demo.equipment.some(({ on }) => on === "hand" || on === "hands" || on === "held" || on === "grip");
+    for (let i = 0; i <= 8; i++) {
+      const pose = demoPoseAt(demo, demo.time.out * i / 8, 0), { bones } = solvePose(pose);
+      for (const side of ["l", "r"]) {
+        const own = side === "r" && pose.other !== undefined ? { ...pose, ...pose.other } : pose;
+        if ((own.grip ?? 1) <= 0.45 || own.hand.placed) continue;
+        const [hand, fore] = [bones[`hand.${side}`], bones[`foreSwing.${side}`]].map((bone) => (side === "r" ? mirrored(bone) : bone));
+        const { bend, most } = wristOf(hand.turn, unit(sub(hand.to, fore.to)));
+        assert.ok(bend < most + 8, `${id}: the ${side} wrist bends ${bend.toFixed(0)} degrees at ${i}/8, ${most.toFixed(0)} is the most`);
+        if (!fixed || own.hand.frame !== undefined) continue;
+        const aslant = Math.acos(Math.min(1, dot(rotate(hand.turn, HAND.thumbward), unit(own.hand.bar)))) * 180 / Math.PI;
+        assert.ok(aslant < 30, `${id}: what the ${side} hand holds lies ${aslant.toFixed(0)} degrees aslant in it at ${i}/8`);
+      }
+    }
   }
 });
