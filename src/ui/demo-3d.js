@@ -362,7 +362,13 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
       });
     } else if (part.on === "feet") { // moves with the feet (the sled of a leg press)
       // `mirror: true`: it follows the foot on the other side (x < 0), which moves the other way (hip abduction pads)
-      movers.push((_, pose, rest) => { const [dx, dy, dz] = sub(pose.foot.at, rest.foot.at); place(mesh, x, y, z, add(offset, [part.mirror ? -dx : dx, dy, dz])); });
+      // `toes: { shift, axis }`: the part is pushed by the ball of the foot along `axis`, not by the ankle alone (a calf press)
+      const ball = (pitch, axis) => { const a = (pitch * Math.PI) / 180, [s, c] = [Math.sin(a), Math.cos(a)]; return 0.12 * (-s * axis[1] + c * axis[2]) - 0.075 * (c * axis[1] + s * axis[2]); };
+      movers.push((_, pose, rest) => {
+        const [dx, dy, dz] = sub(pose.foot.at, rest.foot.at), axis = part.toes?.axis ?? [0, 0, 0];
+        const push = part.toes ? part.toes.shift + ball(pose.foot.pitch, axis) - ball(rest.foot.pitch, axis) : 0;
+        place(mesh, x, y, z, add(offset, [part.mirror ? -dx : dx, dy + push * axis[1], dz + push * axis[2]]));
+      });
     } else if (part.on === "stack") {
       const { from, held, over } = demo.equipment.find(({ shape }) => shape === "cable");
       const drawn = over !== undefined ? (_, bones) => length(sub(onHead(bones.head, over), from)) : held ? (_, bones) => length(sub(heldAt(bones), from)) : ({ hand }) => length(sub([0, hand.at[1], hand.at[2]], from));
