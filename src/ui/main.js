@@ -23,9 +23,8 @@ import { prepareStrongUndo, checkStrongUndo, applyStrongUndo } from "../importer
 
 const root = document.getElementById("app");
 
-// Import from Strong (and its Undo) is hidden until it has been polished (DECISIONS.md, 2026-12-24). The importer, its
-// screen and their tests stay; set this to true to show it again.
-const SHOW_STRONG_IMPORT = false;
+// Import from Strong and its Undo: false takes both out of Settings (they were hidden from 0.127 to 0.129, DECISIONS.md).
+const SHOW_STRONG_IMPORT = true;
 
 // Android offers to install the app through this event, which can come before the database is open. It is kept for the
 // first screen's own button; the browser's menu can install at any time.

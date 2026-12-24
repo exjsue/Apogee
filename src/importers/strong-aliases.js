@@ -1,8 +1,7 @@
-// Strong names that the word match misses, each with the stored exercise it most likely is. Used only as a
-// SUGGESTION: strong-match.js puts the target first among the candidates when it is stored and not retired, and
-// nothing is accepted unless the user picks it. Keys are the full Strong name in nameKey form (lower-case).
-// Targets are ids in the seeds or the catalog of CATALOG_VERSION 2; a test checks each one.
-// Chosen from the catalog names and muscles, not from Strong's own definitions: unverified.
+// Strong names that the word match misses, each with the stored exercise it is. strong-match.js puts the target first
+// among the suggestions when it is stored and not retired; the import screen then uses it unless the user picks another.
+// Keys are the full Strong name in nameKey form (lower-case). Targets are ids in the seeds or the catalog; a test checks
+// each one. Chosen from the names and muscles, not from Strong's own definitions: unverified.
 export const STRONG_ALIASES = Object.freeze({
   "hip abductor (machine)": "Thigh_Abductor",
   "hip adductor (machine)": "Thigh_Adductor",
@@ -20,4 +19,76 @@ export const STRONG_ALIASES = Object.freeze({
   "deadlift (barbell)": "seed-conventional-deadlift",
   "iso-lateral row (machine)": "Leverage_Iso_Row",
   "pec deck (machine)": "apogee-pec-deck-forearm-pads",
+  // 2026-12-24, from the names a real export uses and the same names with other equipment
+  "back extension": "Hyperextensions_Back_Extensions",
+  "bench press - close grip (barbell)": "Close-Grip_Barbell_Bench_Press",
+  "bent over one arm row (dumbbell)": "One-Arm_Dumbbell_Row",
+  "bicep curl (barbell)": "Barbell_Curl",
+  "bicep curl (dumbbell)": "seed-dumbbell-curl",
+  "bicep curl (cable)": "Standing_Biceps_Cable_Curl",
+  "calf press on hack squat": "apogee-hack-squat-calf-raise",
+  "calf press on leg press": "Calf_Press_On_The_Leg_Press_Machine",
+  "calf press on seated leg press": "Calf_Press_On_The_Leg_Press_Machine",
+  "crunch (machine)": "Ab_Crunch_Machine",
+  "cycling (indoor)": "Bicycling_Stationary",
+  "elliptical machine": "Elliptical_Trainer",
+  "hammer curl (dumbbell)": "Hammer_Curls",
+  "hang clean (barbell)": "Hang_Clean",
+  "incline chest fly (dumbbell)": "Incline_Dumbbell_Flyes",
+  "incline dumbbell press": "seed-incline-dumbbell-press",
+  "inverted row (bodyweight)": "Inverted_Row",
+  "lat pulldown (cable)": "seed-lat-pulldown",
+  "lat pulldown - wide grip (cable)": "Wide-Grip_Lat_Pulldown",
+  "leg extension (machine)": "Leg_Extensions",
+  "leg press (machine)": "seed-leg-press",
+  "lying leg curl (machine)": "Lying_Leg_Curls",
+  "nordic curls": "Floor_Glute-Ham_Raise",
+  "rack pull (barbell)": "Rack_Pulls",
+  "reverse fly (cable)": "Cable_Rear_Delt_Fly",
+  "running (treadmill)": "Running_Treadmill",
+  "seated dip (machine)": "Dip_Machine",
+  "seated leg curl (machine)": "seed-seated-leg-curl",
+  "seated overhead press (dumbbell)": "Dumbbell_Shoulder_Press",
+  "skullcrusher (barbell)": "Lying_Close-Grip_Barbell_Triceps_Press_To_Chin",
+  "skullcrusher (dumbbell)": "Lying_Dumbbell_Tricep_Extension",
+  "squat (barbell)": "seed-barbell-squat",
+  "standing calf raise (dumbbell)": "Standing_Dumbbell_Calf_Raise",
+  "standing calf raise (smith machine)": "Smith_Machine_Calf_Raise",
+  "torso rotation (machine)": "Torso_Rotation",
+  "triceps extension (barbell)": "Standing_Overhead_Barbell_Triceps_Extension",
+  "triceps extension (dumbbell)": "Standing_Dumbbell_Triceps_Extension",
+  "triceps extension (cable)": "Cable_Rope_Overhead_Triceps_Extension",
+  "walking": "Walking_Treadmill",
+  // The best guess, but Strong's name leaves something open (STRONG_LIKELY).
+  "barbell reverse wrist curls": "Seated_Palms-Down_Barbell_Wrist_Curl",
+  "barbell wrist curls": "Seated_Palm-Up_Barbell_Wrist_Curl",
+  "box jump": "Front_Box_Jump",
+  "cable chest press": "Cable_Chest_Press",
+  "cable crossover": "Cable_Crossover",
+  "cable wrist curl": "Cable_Wrist_Curl",
+  "chest fly": "Butterfly",
+  "chest fly (cable)": "Cable_Crossover",
+  "db wrist curl (palm down)": "Seated_Dumbbell_Palms-Down_Wrist_Curl",
+  "db wrist curl (palm up)": "Seated_Dumbbell_Palms-Up_Wrist_Curl",
+  "incline row (dumbbell)": "Dumbbell_Incline_Row",
+  "iso-lateral chest press (machine)": "Leverage_Chest_Press",
+  "iso-lateral horizontal bench press": "Leverage_Chest_Press",
+  "iso-lateral low row": "apogee-iso-lateral-low-row-horizontal-grip",
+  "jump squat": "Freehand_Jump_Squat",
+  "kelso shrug": "Middle_Back_Shrug",
+  "seated row (cable)": "Seated_Cable_Rows",
+  "seated row (machine)": "apogee-machine-row-horizontal-grip",
+  "shoulder dumbbell press": "Dumbbell_Shoulder_Press",
+  "t bar row": "T-Bar_Row_with_Handle",
+  "triceps extension": "Standing_Dumbbell_Triceps_Extension",
 });
+
+// The names above whose grip, equipment or position Strong's name does not say: the import screen asks for a look.
+export const STRONG_LIKELY = Object.freeze(new Set([
+  "barbell reverse wrist curls", "barbell wrist curls", "bicep curl (cable)", "box jump", "cable chest press", "cable crossover",
+  "cable wrist curl", "calf press on seated leg press", "chest fly", "chest fly (cable)", "db wrist curl (palm down)",
+  "db wrist curl (palm up)", "incline row (dumbbell)", "iso-lateral chest press (machine)", "iso-lateral horizontal bench press",
+  "iso-lateral low row", "iso-lateral row (machine)", "jump squat", "kelso shrug", "pec deck (machine)", "seated row (cable)",
+  "seated row (machine)", "shoulder dumbbell press", "t bar row", "triceps extension", "triceps extension (barbell)",
+  "triceps extension (cable)", "triceps extension (dumbbell)", "walking",
+]));
