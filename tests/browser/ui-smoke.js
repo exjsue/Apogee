@@ -454,7 +454,7 @@ rule("ui: naming a workout: the title is typed in place, Enter saves,the name re
     ctx.assert.equal($(root, "h2.workout-name").textContent, long);
     noSideScroll("detail");
 
-    click(action(root, "edit-workout"));
+    click(await workoutMenu(root, "edit-workout"));
     const name = await waitFor(() => field(root, "past-name"), "the Name field");
     ctx.assert.equal(name.value, long);
     setValue(name, "");
@@ -493,6 +493,15 @@ const finishedWorkouts = (lists) => async (store) => {
     time += 24 * HOUR;
   }
 };
+
+// Opens a finished workout's menu (the three dots) and gives one of its rows.
+async function workoutMenu(root, name) {
+  const dots = await waitFor(() => action(root, "workout-menu"), "the workout's three dots");
+  dots.focus(); // as a keyboard would have: a sheet hands focus back to what had it
+  click(dots);
+  return waitFor(() => action(root, name), `the ${name} row`);
+}
+const workoutDots = (root) => action(root, "workout-menu");
 
 // Opens the nth row (0 is the newest) of the History list.
 async function openWorkout(root, n) {
@@ -558,7 +567,7 @@ rule("ui: deleting a finished workout asks first, cancel keeps it, confirm remov
     await waitFor(() => rows().length === 2, "two workouts in History");
 
     click(rows()[0]); // the newest
-    click(await waitFor(() => action(root, "delete-workout"), "the Delete workout button"));
+    click(await workoutMenu(root, "delete-workout"));
     const confirm = await waitFor(() => region(root, "confirm-delete"), "the confirmation");
     ctx.assert.ok(confirm.textContent.includes("Delete this workout and its 1 set?"));
     ctx.assert.ok(/cannot be undone/.test(confirm.textContent));
@@ -567,12 +576,12 @@ rule("ui: deleting a finished workout asks first, cancel keeps it, confirm remov
 
     // Cancel changes nothing
     click(action(root, "cancel-delete-workout"));
-    await waitFor(() => !region(root, "confirm-delete") && action(root, "delete-workout"), "the confirmation to close");
+    await waitFor(() => !region(root, "confirm-delete") && document.activeElement === workoutDots(root), "the confirmation to close, focus back on the three dots");
     ctx.assert.ok(action(root, "back-to-history")); // still looking at the workout
     ctx.assert.deepEqual(await rawCounts(adapter), { workouts: 2, entries: 2, sets: 2 });
 
     // Confirm removes it and returns to the refreshed list
-    click(action(root, "delete-workout"));
+    click(await workoutMenu(root, "delete-workout"));
     click(await waitFor(() => action(root, "confirm-delete-workout"), "the confirm button"));
     await waitFor(() => region(root, "history-list") && rows().length === 1, "the list with one workout left");
     ctx.assert.equal(region(root, "notice").textContent, "Workout deleted.");
@@ -581,7 +590,7 @@ rule("ui: deleting a finished workout asks first, cancel keeps it, confirm remov
 
     // Deleting the last one shows the empty state
     click(rows()[0]);
-    click(await waitFor(() => action(root, "delete-workout"), "the Delete workout button"));
+    click(await workoutMenu(root, "delete-workout"));
     click(await waitFor(() => action(root, "confirm-delete-workout"), "the confirm button"));
     await waitForText(root, "No finished workouts yet");
     ctx.assert.equal(region(root, "history-list"), null);
@@ -593,13 +602,18 @@ rule("ui: leaving a workout detail closes its delete confirmation", async (ctx) 
   await withApp(ctx, async ({ root, adapter }) => {
     await goToTab(root, "history");
     click(await waitFor(() => $(root, '[data-action="open-workout"]'), "a workout in History"));
-    click(await waitFor(() => action(root, "delete-workout"), "the Delete workout button"));
+    click(await workoutMenu(root, "delete-workout"));
     await waitFor(() => region(root, "confirm-delete"), "the confirmation");
+    click(action(root, "close-sheet"));
+    await waitFor(() => !region(root, "confirm-delete"), "the sheet gone");
     click(action(root, "back-to-history"));
     await waitFor(() => region(root, "history-list"), "the list");
     click($(root, '[data-action="open-workout"]'));
-    await waitFor(() => action(root, "delete-workout"), "the plain Delete workout button again");
+    await waitFor(() => workoutDots(root), "the detail again");
     ctx.assert.equal(region(root, "confirm-delete"), null); // asks again from scratch
+    click(await workoutMenu(root, "delete-workout"));
+    await goToTab(root, "settings"); // leaving the tab takes the question with it
+    ctx.assert.equal(region(root, "confirm-delete"), null);
     ctx.assert.deepEqual(await rawCounts(adapter), { workouts: 2, entries: 2, sets: 2 });
   }, { prepare: twoFinishedWorkouts });
 });
@@ -608,7 +622,7 @@ rule("ui: Save as template asks for a name, shows the refusal and keeps the fiel
   await withApp(ctx, async ({ root, store }) => {
     await goToTab(root, "history");
     click(await waitFor(() => $(root, '[data-action="open-workout"]'), "a workout in History"));
-    click(await waitFor(() => action(root, "save-template"), "the Save as template button"));
+    click(await workoutMenu(root, "save-template"));
     const name = await waitFor(() => field(root, "template-name"), "the name field");
     await waitFor(() => document.activeElement === field(root, "template-name"), "focus in the name field");
 
@@ -620,7 +634,7 @@ rule("ui: Save as template asks for a name, shows the refusal and keeps the fiel
     setValue(name, "  Bench   day ");
     click(action(root, "confirm-save-template"));
     await waitForText(root, 'Saved template "Bench day" with 1 exercise.');
-    await waitFor(() => document.activeElement === action(root, "save-template"), "focus back on Save as template");
+    await waitFor(() => document.activeElement === workoutDots(root), "focus back on the three dots");
     const saved = await store.listTemplates();
     ctx.assert.deepEqual(saved.map((template) => [template.name, template.exercises]), [["Bench day", [{ exerciseId: BENCH, setCount: 1 }]]]);
   }, { prepare: twoFinishedWorkouts });
@@ -634,7 +648,7 @@ const storedTree = async (store) => Promise.all((await store.listWorkouts()).map
 
 async function openEdit(root) {
   await openWorkout(root, 0);
-  click(await waitFor(() => action(root, "edit-workout"), "the Edit button"));
+  click(await workoutMenu(root, "edit-workout"));
   await waitFor(() => field(root, "past-date") && document.activeElement === field(root, "past-date"), "edit mode with focus on the date");
 }
 
@@ -660,13 +674,13 @@ rule("ui: Edit in History: Back with changes asks first; Keep editing keeps them
     ctx.assert.equal(pastField(pastSets(root)[0], "reps").value, "1", "the changes are still there");
     click(action(root, "cancel-past-edit"));
     click(await waitFor(() => action(root, "discard-past-edit"), "the question again"));
-    await waitFor(() => document.activeElement === action(root, "edit-workout"), "focus back on Edit");
+    await waitFor(() => document.activeElement === workoutDots(root), "focus back on the three dots");
     ctx.assert.ok(root.textContent.includes("8 reps · 100 kg") && root.textContent.includes("5 reps · 110 kg"));
     ctx.assert.deepEqual(await storedTree(store), before);
-    click(action(root, "edit-workout")); // opens again from the stored workout, not the discarded draft
+    click(await workoutMenu(root, "edit-workout")); // opens again from the stored workout, not the discarded draft
     await waitFor(() => pastSets(root).length === 2 && pastField(pastSets(root)[0], "reps").value === "8", "a fresh draft");
     click(action(root, "cancel-past-edit"));
-    await waitFor(() => action(root, "edit-workout"), "back at once: nothing was changed");
+    await waitFor(() => workoutDots(root), "back at once: nothing was changed");
   }, { prepare: async (store) => { await store.setPreferredUnit("kg"); await finishedWorkouts([[["8", "100"], ["5", "110"]]])(store); } });
 });
 
@@ -693,7 +707,7 @@ rule("ui: Edit in History: change, delete and add sets, add an exercise, mark a 
     setValue(pastField(pastSets(root)[2], "weight"), "140");
     click(action(root, "save-past-edit"));
     await waitFor(() => region(root, "notice")?.textContent === "Workout saved.", "the saved notice");
-    await waitFor(() => document.activeElement === action(root, "edit-workout"), "focus back on Edit");
+    await waitFor(() => document.activeElement === workoutDots(root), "focus back on the three dots");
     ctx.assert.equal(field(root, "past-date"), null);
     ctx.assert.ok(root.textContent.includes("9 reps · 45.4 kg (entered 100 lb)"));
     ctx.assert.deepEqual(await rawCounts(adapter), { workouts: 1, entries: 2, sets: 3 });
@@ -3179,7 +3193,7 @@ rule("templates: the message about a missing name goes as soon as a name is type
     click(action(root, "rename-template"));
     await check("save-rename-template");
     await openWorkout(root, 0);
-    click(action(root, "save-template"));
+    click(await workoutMenu(root, "save-template"));
     await check("confirm-save-template");
   }, {
     prepare: async (store) => {
@@ -3237,7 +3251,8 @@ rule("history: a workout slides in over the list from the top of the page, and B
       ctx.assert.ok(doc.documentElement.scrollWidth <= doc.documentElement.clientWidth, "nothing to scroll to sideways");
       ctx.assert.deepEqual(byThemselves(), [], "the page slides in as one piece: no exercise fades or moves by itself");
     }
-    click(action(root, "edit-workout")); // at once, while it still slides
+    click(workoutDots(root)); // at once, while it still slides
+    click(action(root, "edit-workout"));
     await waitFor(() => $(root, '[data-field="past-reps"]'), "the editor");
     if (!isReduced(win)) ctx.assert.deepEqual(byThemselves(), [], "nothing moves or fades by itself inside the editor");
     await waitFor(() => noPictures(doc), "the editor at rest"); // a page is at least a screen tall while it slides
@@ -3261,11 +3276,11 @@ rule("history: a workout slides in over the list from the top of the page, and B
   }, { prepare: finishedWorkouts(Array.from({ length: 25 }, () => [["5", "100"]])), width: 390, height: 420 });
 });
 
-rule("history detail: the delete question is brought into sight (its button is at the top, the question under the last exercise)", async (ctx) => {
+rule("history detail: the delete question is in sight (on a sheet, from the three dots), also on a short screen", async (ctx) => {
   await withApp(ctx, async ({ root, frame }) => {
     await openWorkout(root, 0);
     await waitFor(() => $(root, "#view").getAnimations().length === 0, "the page at rest"); // the backup reminder makes room for itself first
-    click(action(root, "delete-workout"));
+    click(await workoutMenu(root, "delete-workout"));
     const question = await waitFor(() => region(root, "confirm-delete"), "the question");
     await waitFor(() => { const box = question.getBoundingClientRect(); return box.top >= 0 && box.bottom <= frame.contentWindow.innerHeight; }, "the question in sight");
   }, { prepare: finishedWorkouts([[["5", "100"], ["3", "110"]]]), width: 390, height: 360 });
@@ -3299,7 +3314,7 @@ rule("in place: an error message makes room for itself: what is under it starts 
     const [win, doc] = [frame.contentWindow, frame.contentDocument];
     await openWorkout(root, 0);
     await waitFor(() => noPictures(doc) && doc.getAnimations().length === 0, "at rest");
-    click(action(root, "save-template"));
+    click(await workoutMenu(root, "save-template"));
     const save = await waitFor(() => action(root, "confirm-save-template"), "the form");
     await waitFor(() => noPictures(doc) && $(root, ".view").getAnimations({ subtree: true }).length === 0, "at rest again");
     const top = () => save.getBoundingClientRect().top;
@@ -3337,10 +3352,9 @@ rule("in place: what is under a card or a section that opens or closes starts wh
       ctx.assert.ok(down ? now > was + 10 : now < was - 10, `${what}: from ${was} to ${now}`);
     };
     await openWorkout(root, 0);
-    const toggle = () => click($(root, ".entry-toggle"));
-    const second = () => root.querySelectorAll(".entry-card")[1];
-    await step("a card opens", toggle, second, true);
-    await step("a card closes", toggle, second, false);
+    const cards = [...root.querySelectorAll(".entry-card")];
+    ctx.assert.equal(cards.length, 2);
+    for (const card of cards) ctx.assert.ok(card.querySelector(".sets li").getBoundingClientRect().height > 0, "a workout's sets show without opening anything");
     await goToTab(root, "settings");
     const section = () => region(root, "hidden-exercises").querySelector("details");
     const heading = () => region(root, "backup-heading")?.closest("section.card"); // the folded Backup row under it (0.25)
@@ -7276,70 +7290,27 @@ rule("ui: a timed set shows its time where reps go, no 0 kg at weight 0, and no 
 
 // ---- the History detail: collapsible cards, the "Finished" line and the top bar ----
 
-const entryParts = (card) => ({
-  toggle: card.querySelector(".entry-toggle"),
-  sets: card.querySelector(".entry-sets"),
-  best: card.querySelector('[data-region="best-set"]'),
-});
+const shownSets = (root) => [...root.querySelectorAll(".entry-card .sets li")].filter((line) => line.getBoundingClientRect().height > 0).length;
+const factsText = (root) => region(root, "workout-date").textContent;
 
-rule("history detail: each exercise card starts collapsed, the toggle opens and closes it, and an open card stays open when the delete question redraws the screen", async (ctx) => {
+rule("history detail: every set shows at once under its exercise, with nothing to open, and still does after the delete question is asked and cancelled", async (ctx) => {
   await withApp(ctx, async ({ root }) => {
     await openWorkout(root, 0);
-    const cards = [...root.querySelectorAll(".entry")];
-    ctx.assert.equal(cards.length, 1);
-    const card = () => root.querySelector(".entry");
-    let { toggle, sets, best } = entryParts(card());
-    ctx.assert.equal(toggle.getAttribute("aria-expanded"), "false");
-    ctx.assert.equal(toggle.getAttribute("aria-controls"), sets.id);
-    ctx.assert.ok(sets.hidden && root.querySelector(".card.entry li") !== null, "the sets are in the page but hidden");
-    ctx.assert.ok(!best.hidden && best.textContent.startsWith("Best set: "), "the best set line shows while collapsed");
-
-    click(toggle);
-    ({ toggle, sets, best } = entryParts(card()));
-    ctx.assert.equal(toggle.getAttribute("aria-expanded"), "true");
-    ctx.assert.ok(!sets.hidden && best.hidden);
-
-    click(toggle);
-    ctx.assert.equal(toggle.getAttribute("aria-expanded"), "false");
-    ctx.assert.ok(sets.hidden && !best.hidden);
-
-    // open it again, then redraw the screen by asking the delete question: it is still open afterwards
-    click(toggle);
-    click(await waitFor(() => action(root, "delete-workout"), "the Delete workout button"));
+    ctx.assert.equal(root.querySelectorAll(".entry").length, 1);
+    ctx.assert.equal(shownSets(root), 2);
+    ctx.assert.equal($(root, ".entry [aria-expanded]"), null);
+    click(await workoutMenu(root, "delete-workout"));
     await waitFor(() => region(root, "confirm-delete"), "the delete question");
-    ({ toggle, sets, best } = entryParts(card()));
-    ctx.assert.equal(toggle.getAttribute("aria-expanded"), "true", "still open after the redraw");
-    ctx.assert.ok(!sets.hidden && best.hidden);
     click(action(root, "cancel-delete-workout"));
-    await waitFor(() => !region(root, "confirm-delete") && action(root, "delete-workout"), "the question to close");
-    ctx.assert.equal(entryParts(card()).toggle.getAttribute("aria-expanded"), "true");
+    await waitFor(() => !region(root, "confirm-delete"), "the question to close");
+    ctx.assert.equal(shownSets(root), 2);
     ctx.assert.equal(root.querySelectorAll('[data-region="history-list"]').length, 0, "still in the workout");
   }, { prepare: finishedWorkouts([[["5", "100"], ["3", "110"]]]) });
 });
 
-rule("history detail: the Finished line shows for an end at or after the start, and not for an end before it", async (ctx) => {
+rule("history detail: the facts under the title give the length only for an end a minute or more after the start", async (ctx) => {
   await withApp(ctx, async ({ root, adapter }) => {
     await openWorkout(root, 0);
-    const line = () => [...root.querySelectorAll("section.view > p.muted")].find((p) => p.textContent.startsWith("Finished"));
-    ctx.assert.ok(line() !== undefined, "a normal workout shows it");
-    // an end before the start, written past the model's check (as the odd-unit rule does for a unit)
-    await adapter.transaction(["workouts"], "readwrite", async (tx) => {
-      const [workout] = await tx.getAll("workouts");
-      await tx.put("workouts", { ...workout, endedAt: new Date(Date.parse(workout.startedAt) - 60 * 1000).toISOString() });
-    });
-    click(action(root, "back-to-history"));
-    await waitFor(() => region(root, "history-list"), "the list");
-    click(action(root, "open-workout"));
-    await waitFor(() => action(root, "back-to-history"), "the detail");
-    ctx.assert.equal(line(), undefined, "no line for an end before the start");
-    ctx.assert.ok(root.querySelector("section.view h2") !== null && !root.textContent.includes("Invalid") && !root.textContent.includes("undefined"));
-  }, { prepare: finishedWorkouts([[["5", "100"]]]) });
-});
-
-rule("history detail: the Finished line shows for an end equal to the start, and not for an end that is no time", async (ctx) => {
-  await withApp(ctx, async ({ root, adapter }) => {
-    await openWorkout(root, 0);
-    const line = () => [...root.querySelectorAll("section.view > p.muted")].find((p) => p.textContent.startsWith("Finished"));
     const reopenWith = async (endedAt) => {
       await adapter.transaction(["workouts"], "readwrite", async (tx) => {
         const [workout] = await tx.getAll("workouts");
@@ -7350,97 +7321,72 @@ rule("history detail: the Finished line shows for an end equal to the start, and
       click(action(root, "open-workout"));
       await waitFor(() => action(root, "back-to-history"), "the detail");
     };
-    await reopenWith((workout) => workout.startedAt);
-    ctx.assert.ok(line() !== undefined, "shown for an end equal to the start");
-    await reopenWith(() => "not a time");
-    ctx.assert.equal(line(), undefined, "no line for an end that is no time");
+    const later = (workout, minutes) => new Date(Date.parse(workout.startedAt) + minutes * 60 * 1000).toISOString();
+    await reopenWith((workout) => later(workout, 75));
+    ctx.assert.ok(factsText(root).includes("· 1 h 15 min ·"), factsText(root));
+    for (const [what, endedAt] of [["before the start", (workout) => later(workout, -1)], ["equal to the start", (workout) => workout.startedAt], ["no time", () => "not a time"]]) {
+      await reopenWith(endedAt);
+      ctx.assert.ok(!/\bmin\b/.test(factsText(root)) && factsText(root).endsWith("1 set"), `an end ${what}: ${factsText(root)}`);
+      ctx.assert.ok(!/Invalid|undefined|NaN/.test(root.textContent), `an end ${what}`);
+    }
   }, { prepare: finishedWorkouts([[["5", "100"]]]) });
 });
 
 for (const width of [390, 320]) {
-  rule(`styles: at ${width} px the History detail's top bar buttons are 44 px high, Delete workout is at the right end, and nothing scrolls sideways`, async (ctx) => {
+  rule(`styles: at ${width} px the History detail's Back and three dots are 44 px, at the two ends, its menu rows are 44 px high, and nothing scrolls sideways`, async (ctx) => {
     await withApp(ctx, async ({ root, frame }) => {
       await openWorkout(root, 0);
       const bar = root.querySelector(".detail-bar");
       const barBox = bar.getBoundingClientRect();
       const buttons = [...bar.querySelectorAll("button")];
-      ctx.assert.deepEqual(buttons.map((b) => b.dataset.action), ["back-to-history", "edit-workout", "save-template", "delete-workout"]);
+      ctx.assert.deepEqual(buttons.map((b) => b.dataset.action), ["back-to-history", "workout-menu"]);
       for (const b of buttons) ctx.assert.ok(b.getBoundingClientRect().height >= 43.99, `${b.dataset.action} is ${b.getBoundingClientRect().height} high`);
-      const del = buttons.at(-1).getBoundingClientRect();
-      ctx.assert.ok(Math.abs(del.right - barBox.right) <= 1, `Delete workout ends at ${del.right}, the bar at ${barBox.right}`);
+      ctx.assert.ok(Math.abs(buttons[1].getBoundingClientRect().right - barBox.right) <= 1, "the three dots are at the right end");
       const doc = frame.contentDocument.documentElement;
       ctx.assert.ok(doc.scrollWidth <= doc.clientWidth, "no sideways scroll");
+      click(buttons[1]);
+      const rows = [...(await waitFor(() => region(root, "workout-menu"), "the menu")).querySelectorAll(".sheet-row")];
+      ctx.assert.deepEqual(rows.map((b) => b.dataset.action), ["edit-workout", "save-template", "delete-workout"]);
+      for (const b of rows) ctx.assert.ok(b.offsetHeight >= 44, `${b.dataset.action} is ${b.offsetHeight} high`);
     }, { prepare: finishedWorkouts([[["5", "100"]]]), width });
   });
 }
 
-rule("history detail: a tap on the name, the Records line or the Best set line toggles the card, and a tap in the open set list does not", async (ctx) => {
+rule("history detail: a tap on the name, the Records line or a set leaves the workout as it is", async (ctx) => {
   await withApp(ctx, async ({ root, frame }) => {
     await openWorkout(root, 0);
     const doc = frame.contentDocument;
     await waitFor(() => noPictures(doc), "the page to have slid in");
     const card = () => root.querySelector(".entry");
-    const toggle = () => card().querySelector(".entry-toggle");
-    const open = () => toggle().getAttribute("aria-expanded") === "true";
-    // The page cannot send a real mouse event, so this does what the pointer does: finds what is under the middle of the
-    // element (the hit test, which includes the toggle's ::before) and clicks that.
-    const tap = (element) => {
-      const box = element.getBoundingClientRect();
-      const hit = doc.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-      hit.click();
-      return hit;
-    };
-    // (the runner prints only an Error's message, so these throw one that names what was hit)
-    const describe = (element) => `${element.tagName.toLowerCase()}.${element.className}`;
-    const expectToggle = (element, what) => {
-      const hit = tap(element);
-      if (hit !== toggle()) throw new Error(`a tap on ${what} hit ${describe(hit)}, not the toggle`);
-    };
-    if (open()) throw new Error("the card should start collapsed");
-    expectToggle(card().querySelector('[data-region="best-set"]'), "the Best set line");
-    if (!open()) throw new Error("a tap on the Best set line should open the card");
-    expectToggle(card().querySelector("h3"), "the name");
-    if (open()) throw new Error("a tap on the name should close the card");
-    expectToggle(card().querySelector('[data-region="records"]'), "the Records line");
-    if (!open()) throw new Error("a tap on the Records line should open the card");
-    // in the open set list nothing toggles
-    for (const target of [card().querySelector(".entry-sets"), card().querySelector(".entry-sets li"), card().querySelector(".set-text")]) {
-      const hit = tap(target);
-      if (hit === toggle()) throw new Error(`a tap in the set list hit the toggle (${describe(target)})`);
-      if (!open()) throw new Error(`a tap in the set list (${describe(target)}) closed the card`);
+    for (const [what, css] of [["the name", "h3"], ["the Records line", '[data-region="records"]'], ["a set", ".set-text"]]) {
+      card().querySelector(css).click();
+      ctx.assert.equal(shownSets(root), 3, `after a tap on ${what}`);
+      ctx.assert.equal($(root, ".sheet"), null, `nothing opens on a tap on ${what}`);
+      ctx.assert.ok(action(root, "back-to-history"));
     }
   }, { prepare: finishedWorkouts([[["5", "100"], ["3", "110"], ["8", "80"]]]), width: 390 });
 });
 
 // A scripted key event never activates a button, so the page alone can only check what the browser's own Enter and
-// Space handling depends on: a real enabled button in the tab order that takes focus, and no handler cancelling the
-// keys. Run by tools/drive.mjs, the rule also asks it for real key presses (window.apogeeKey) and checks the card.
-rule("history detail: the card toggle is an enabled, focusable button and nothing cancels Enter or Space on it; real Enter and Space presses (sent by tools/drive.mjs) open and close the card", async (ctx) => {
+// Space handling depends on: a real enabled button in the tab order that takes focus. Run by tools/drive.mjs, the rule
+// also asks it for real key presses (window.apogeeKey) and checks the menu.
+rule("history detail: the three dots are an enabled, focusable button; real Enter and Space presses (sent by tools/drive.mjs) open the menu", async (ctx) => {
   await withApp(ctx, async ({ root }) => {
     await openWorkout(root, 0);
-    const toggle = () => root.querySelector(".entry .entry-toggle");
-    const open = () => toggle().getAttribute("aria-expanded") === "true";
-    ctx.assert.ok(toggle() instanceof HTMLButtonElement && !toggle().disabled && toggle().tabIndex === 0, "a real, enabled button in the tab order");
-    toggle().focus();
-    ctx.assert.equal(document.activeElement, toggle(), "the toggle takes focus");
-    for (const key of ["Enter", " "]) {
-      for (const type of ["keydown", "keyup"]) {
-        const event = new KeyboardEvent(type, { key, bubbles: true, cancelable: true });
-        toggle().dispatchEvent(event);
-        ctx.assert.equal(event.defaultPrevented, false, `${type} of ${JSON.stringify(key)} is cancelled by a handler`);
-      }
-    }
-    ctx.assert.equal(open(), false, "still collapsed: a scripted key event is not a press");
+    const dots = () => workoutDots(root);
+    ctx.assert.ok(dots() instanceof HTMLButtonElement && !dots().disabled && dots().tabIndex === 0, "a real, enabled button in the tab order");
+    dots().focus();
+    ctx.assert.equal(document.activeElement, dots(), "it takes focus");
     if (typeof window.apogeeKey !== "function") {
-      layoutMeasures.push("card toggle: real Enter and Space presses were NOT sent (the page was not run by tools/drive.mjs)");
+      layoutMeasures.push("workout menu: real Enter and Space presses were NOT sent (the page was not run by tools/drive.mjs)");
       return;
     }
-    for (const [key, want] of [["Enter", true], ["Space", false], ["Space", true], ["Enter", false]]) {
-      toggle().focus();
+    for (const key of ["Enter", "Space"]) {
+      dots().focus();
       window.apogeeKey(key);
-      await waitFor(() => open() === want, `a real ${key} press to ${want ? "open" : "close"} the card`);
-      ctx.assert.equal(root.querySelector(".entry .entry-sets").hidden, !want, "the set list follows the toggle");
-      ctx.assert.equal(document.activeElement, toggle(), "focus stays on the toggle");
+      await waitFor(() => region(root, "workout-menu"), `a real ${key} press to open the menu`);
+      click(action(root, "close-sheet"));
+      await waitFor(() => !region(root, "workout-menu") && document.activeElement === dots(), "closed, focus back on the three dots");
     }
   }, { prepare: finishedWorkouts([[["5", "100"], ["3", "110"]]]) });
 });

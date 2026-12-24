@@ -42,7 +42,7 @@ function editView(ctx) {
   const leave = () => {
     history.editing = null;
     history.scrollTo = 0;
-    ctx.state.focus = '[data-action="edit-workout"]';
+    ctx.state.focus = '[data-action="workout-menu"]';
     return redraw();
   };
   const back = button(svgIcon("back", { size: 20 }), {
@@ -66,7 +66,7 @@ function editView(ctx) {
         history.editing = null;
         history.scrollTo = 0;
         history.notice = "Workout saved.";
-        ctx.state.focus = '[data-action="edit-workout"]';
+        ctx.state.focus = '[data-action="workout-menu"]';
       } catch (error) {
         editing.error = error.message; // the draft is kept, so the value can be fixed
       }
@@ -392,14 +392,6 @@ function factsLine(workout) {
 // A stored set with a unit the app does not know shows as stored ("100 st") instead of breaking the whole detail.
 function weightText(set, unit) {
   try { return formatSetWeight(set.weightValue, set.weightUnit, unit); } catch { return `${set.weightValue} ${set.weightUnit}`; }
-}
-
-// "Finished <date and time>" under the title: only when endedAt is a real time at or after startedAt, else no line.
-function finishedLine(workout) {
-  const started = Date.parse(workout.startedAt);
-  const ended = Date.parse(workout.endedAt);
-  if (!Number.isFinite(started) || !Number.isFinite(ended) || ended < started) return null;
-  return h("p", { class: "muted" }, `Finished ${formatDateTime(workout.endedAt)}`);
 }
 
 // One exercise of a finished workout: its name, a gold PR badge when a set of it was a record, the Records line, and a
