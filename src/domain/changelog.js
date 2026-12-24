@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.118",
+    date: "2026-12-24",
+    lines: [
+      "Editing a past workout now works like logging one: tap a number for the number pad, tap the set number for warm-up, and swipe a set to delete it.",
+    ],
+  },
+  {
     version: "0.116",
     date: "2026-12-24",
     lines: [
