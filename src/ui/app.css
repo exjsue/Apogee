@@ -1521,7 +1521,7 @@ button.trend-row { width: 100%; min-height: 60px; padding: 8px 0; border: 0; bor
 .trend-dot.is-below { background: #467ed0; }
 .trend-dot.is-within { background: #22b6a0; }
 .trend-dot.is-above { background: #a55e88; }
-.trend-mini, .trend-bars, .trend-line { display: block; width: 100%; overflow: visible; }
+.trend-mini, .trend-bars, .trend-line { display: block; width: 100%; overflow: visible; transform-origin: 50% 100%; }
 .trend-mini { height: 30px; }
 .trend-bars { height: 110px; }
 .trend-line { height: 46px; }

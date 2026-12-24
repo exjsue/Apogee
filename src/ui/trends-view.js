@@ -5,11 +5,12 @@
 import { h, button } from "./dom.js";
 import { svgElement, svgIcon } from "./svg-icon.js";
 import { segments } from "./fold.js";
+import { play, MS, OUT, SHEET } from "./motion.js";
 import { TREND_RANGES, MIN_WEEKS, FLAT_PERCENT, CHANGE_SESSIONS, direction, trendOf } from "../domain/trends.js";
 import { TARGET_MUSCLES, positionOf, targetFor } from "../domain/body-status.js";
 import { formatLabel, formatCount } from "../domain/format.js";
 
-export const freshTrendsState = () => ({ range: 0, muscle: null, data: null, reuse: false, listScroll: 0 });
+export const freshTrendsState = () => ({ range: 0, muscle: null, data: null, reuse: false, listScroll: 0, scrollTo: null, ranged: false });
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const POSITION_WORDS = { below: "below target", within: "in target range", above: "above target" };
@@ -69,6 +70,12 @@ function liftPlot(name, weekly, unit) {
   return { svg, show };
 }
 
+// Another range: the charts grow from their baseline, and the numbers that belong to it come into focus.
+function redrawn(node) {
+  for (const chart of node.querySelectorAll("svg.trend-mini, svg.trend-bars, svg.trend-line")) play(chart, { opacity: [0, 1], transform: ["scaleY(0.6)", "none"] }, MS.flow, SHEET);
+  for (const text of node.querySelectorAll(".trend-sub, .trend-now, .trend-note, .trend-axis, .tile-value, .trend-percent")) play(text, { opacity: [0, 1], filter: ["blur(3px)", "blur(0)"] }, MS.menu, OUT);
+}
+
 const tile = (value, label) => h("div", { class: "tile" }, h("span", { class: "tile-value" }, value), h("span", { class: "tile-label" }, label));
 
 export async function renderTrends(ctx) {
@@ -93,6 +100,16 @@ export async function renderTrends(ctx) {
     await ctx.rerender();
   }
 
+  // Before the page slides, so that it slides to where it will rest.
+  const { scrollTo, ranged } = view;
+  view.scrollTo = null;
+  view.ranged = false;
+  if (scrollTo !== null) ctx.afterAttach(() => window.scrollTo(0, scrollTo));
+  const drawn = (node) => {
+    if (ranged) ctx.afterAttach(() => redrawn(node));
+    return node;
+  };
+
   if (data.weeksLogged < MIN_WEEKS) {
     return h("div", { class: "card", "data-region": "trends-empty" },
       h("h2", {}, "Trends need a few weeks"),
@@ -105,6 +122,7 @@ export async function renderTrends(ctx) {
     "data-action": "trend-range",
     "data-range": String(i),
     onClick: () => {
+      view.ranged = view.range !== i;
       view.range = i;
       return redraw(`[data-action="trend-range"][data-range="${i}"]`);
     },
@@ -128,16 +146,16 @@ export async function renderTrends(ctx) {
           const win = window;
           view.listScroll = win.scrollY;
           view.muscle = muscle;
+          view.scrollTo = 0;
           await redraw('[data-action="trend-back"]');
-          win.scrollTo(0, 0);
         },
       }));
     });
-    return h("div", { "data-region": "trends-list" },
+    return drawn(h("div", { "data-region": "trends-list" },
       rangeControl,
       h("div", { class: "trend-cols trend-head", "aria-hidden": "true" }, h("span", {}, "Muscle"), h("span", {}, "Sets each week"), h("span", {}, "Now")),
       h("ul", { class: "card trend-list" }, rows),
-      h("p", { class: "trend-foot" }, `Now is your average weekly sets over the last 4 weeks. The dot compares it with that muscle's target. A lift counts as up or down when it moves more than ${FLAT_PERCENT}%.`));
+      h("p", { class: "trend-foot" }, `Now is your average weekly sets over the last 4 weeks. The dot compares it with that muscle's target. A lift counts as up or down when it moves more than ${FLAT_PERCENT}%.`)));
   }
 
   const muscle = view.muscle;
@@ -191,8 +209,9 @@ export async function renderTrends(ctx) {
       onClick: async () => {
         const win = window;
         view.muscle = null;
+        view.scrollTo = view.listScroll;
         await redraw(`[data-action="trend-open"][data-muscle="${muscle}"]`);
-        win.scrollTo(0, view.listScroll);
+        win.scrollTo(0, view.listScroll); // focusing the row may have moved it
       },
     }),
     h("h2", { class: "trend-title" }, labelOf(muscle)),
@@ -210,5 +229,5 @@ export async function renderTrends(ctx) {
       lifts.length === 0 ? h("p", { class: "muted" }, "No lift that trains this muscle directly has an estimated 1RM in this time.") : [lifts, axis()]),
     h("p", { class: "trend-foot" }, "Main lifts are the exercises that train this muscle directly and that you do most. Sets and strength moving together does not show that one caused the other."));
   for (const mark of marks) mark(null);
-  return node;
+  return drawn(node);
 }

@@ -38,6 +38,20 @@ export function slideKnob(knob, from, to) {
   play(knob, { transform: [`translateX(${from * 100}%)`, `translateX(${(from + to) * 50}%) scaleX(1.12)`, `translateX(${to * 100}%)`] }, MS.move, MOVE);
 }
 
+// New content beside what stays comes in from one side (1: the right, -1: the left), as a tab does (app.css).
+export function slideIn(parts, side) {
+  for (const part of parts) play(part, { opacity: [0, 1], transform: [`translateX(${side * 24}px)`, "none"] }, 280, OUT, { delay: 50, fill: "backwards" });
+}
+
+// A change that repaints everything (a theme) fades from the old screen to the new one, where the browser can do that.
+export function crossfade(element, change) {
+  const doc = element.ownerDocument;
+  if (isStill(element) || doc.startViewTransition === undefined) return change();
+  const transition = doc.startViewTransition(change);
+  for (const promise of [transition.ready, transition.finished]) promise.catch(() => {}); // skipped: the change is made anyway
+  return transition.updateCallbackDone;
+}
+
 // One ring, once, where something succeeded.
 export function pulse(element) {
   if (isStill(element)) return;
@@ -154,7 +168,7 @@ export function foldRows(list, before, opened, closed) {
 }
 
 // Makes a part a picture only: inert, hidden from assistive tech, without ids, regions or actions.
-const KEPT = new Set(["data-at", "data-chips", "data-kind", "data-phase", "data-active"]); // only the stylesheet reads these
+const KEPT = new Set(["data-at", "data-knob", "data-chips", "data-kind", "data-phase", "data-active"]); // only the stylesheet reads these
 function strip(part) {
   for (const element of [part, ...part.querySelectorAll("*")]) {
     if (element.localName === "canvas") continue; // the 3D body has one canvas, used again
