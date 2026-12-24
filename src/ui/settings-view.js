@@ -1,4 +1,4 @@
-// The Settings tab: the kg/lb display unit, the colour theme (themes.js), which is a stored preference (meta key
+// The Settings tab, a grouped list (Workout, Look, Your data, About): the kg/lb display unit, the colour theme (themes.js), which is a stored preference (meta key
 // preferredUnit, via the logger; choosing one changes only how weights are shown,
 // never what is stored), the user's hidden exercises, the Strong import (strong-view.js), then the Backup section
 // (backup-view.js).
@@ -13,7 +13,7 @@ import { THEMES, currentTheme, setTheme, trueBlack, setTrueBlack } from "./theme
 import { STREAK_GOAL } from "../domain/streak.js";
 
 // Shown at the bottom of Settings. Change it with each release, to match the tag.
-export const APP_VERSION = "0.122";
+export const APP_VERSION = "0.123";
 
 const HEADING = '[data-region="hidden-exercises-heading"]';
 
@@ -154,14 +154,20 @@ function themeSection(ctx) {
     })));
   }
   const name = THEMES.find((theme) => theme.id === chosen).name;
-  return fold(ctx, "theme", h(
-    "section",
-    { class: "card", "aria-label": "Theme", "data-region": "theme" },
-    h("h2", {}, "Theme"),
-    h("div", { class: "theme-black" }, h("span", {}, "True black"), segments("black", "True black", blackButtons, black ? 1 : 0)),
-    h("p", { class: "muted" }, "A pure black page on any theme, for OLED screens."),
-    h("ul", { class: "theme-list" }, rows),
-  ), h("p", {}, black ? `${name}, true black` : name));
+  return [
+    fold(ctx, "theme", h(
+      "section",
+      { class: "card", "aria-label": "Theme", "data-region": "theme" },
+      h("h2", {}, "Theme"),
+      h("ul", { class: "theme-list" }, rows),
+    ), h("p", {}, name)),
+    h(
+      "div",
+      { class: "card setting-row", "aria-label": "True black", "data-region": "true-black" },
+      h("h2", {}, "True black"),
+      segments("black", "True black", blackButtons, black ? 1 : 0),
+    ),
+  ];
 }
 
 // How many days a week the streak needs. A tap saves at once.
@@ -179,13 +185,29 @@ async function streakSection(ctx) {
       await ctx.rerender();
     },
   }));
-  return h(
+  return fold(ctx, "streak", h(
     "div",
     { class: "card", "aria-label": "Weekly streak", "data-region": "streak-goal" },
-    h("h2", {}, "Weekly streak"),
+    h("h2", {}, "Weekly streak goal"),
     h("p", { class: "muted" }, "Days a week with a workout that keep the streak going. A higher goal starts this week; a lower one also counts for past weeks."),
     segments("streak", "Days a week", buttons, choices.indexOf(chosen)),
+  ), h("p", {}, `${chosen} days`));
+}
+
+// One group of the list: its label, its rows in one rounded box, and a line under it where a row needs explaining.
+function group(name, label, rows, { above = [], note = null } = {}) {
+  const box = h("div", { class: "settings-box" }, rows);
+  flowKeys(box, `settings-${name}`);
+  const part = h(
+    "div",
+    { class: "settings-group", "data-region": `settings-${name}` },
+    h("h3", { class: "settings-label" }, label),
+    above,
+    box,
+    note === null ? null : h("p", { class: "muted settings-note" }, note),
   );
+  flowKeys(part, `group-${name}`);
+  return part;
 }
 
 export async function renderSettingsView(ctx) {
@@ -208,16 +230,19 @@ export async function renderSettingsView(ctx) {
     streakCard = h("p", { class: "error", role: "alert" }, `The weekly streak setting could not be shown: ${error.message}`);
   }
   // A failure in the Backup section must not take the unit toggle down with it.
-  let backupSection;
+  let backup = null;
+  let backupFailed = null;
   try {
-    backupSection = await renderBackupView(ctx);
+    backup = await renderBackupView(ctx);
   } catch (error) {
-    backupSection = h("p", { class: "error", role: "alert" }, `The Backup section could not be shown: ${error.message}`);
+    backupFailed = h("p", { class: "error", role: "alert" }, `The Backup section could not be shown: ${error.message}`);
   }
   // Nor may a failure in the hidden list.
   let hiddenSection;
   try {
-    hiddenSection = fold(ctx, "hidden", await hiddenExercisesSection(ctx));
+    const section = await hiddenExercisesSection(ctx);
+    const count = section.querySelectorAll("li[data-exercise-id]").length;
+    hiddenSection = fold(ctx, "hidden", section, h("p", {}, String(count)));
   } catch (error) {
     hiddenSection = h("p", { class: "error", role: "alert" }, `The hidden exercises could not be shown: ${error.message}`);
   }
@@ -228,31 +253,32 @@ export async function renderSettingsView(ctx) {
   } catch (error) {
     strongSection = h("p", { class: "error", role: "alert" }, `The Strong import could not be shown: ${error.message}`);
   }
+  const backupRow = backup === null ? backupFailed : fold(ctx, "backup", h(
+    "section",
+    { class: "card", "aria-label": "Backup section" },
+    h("h2", { tabindex: "-1", "data-region": "backup-heading" }, "Back up"),
+    backup.exportCard,
+  ), h("p", {}, backup.lastSaved));
+  if (backup !== null) flowKeys(backupRow.querySelector(".fold-body"), "backup");
   const view = h(
     "section",
     { class: "view", "aria-label": "Settings", "data-flows": "" },
     h("h2", { class: "page-title" }, "Settings"),
-    h(
-      "div",
-      { class: "card", "aria-label": "Weight unit" },
-      h("h2", {}, "Weight unit"),
-      h("p", { class: "muted" }, "Sets how weights are shown. Weights are stored as you entered them and never change."),
-      segments("unit", "Display unit", unitButtons, WEIGHT_UNITS.indexOf(ctx.unit)),
-    ),
-    streakCard,
-    themeSection(ctx),
-    hiddenSection,
-    strongSection,
-    // One folded row like the sections above it; Export, Import, Storage and Offline open under it.
-    fold(ctx, "backup", h(
-      "section",
-      { class: "card", "aria-label": "Backup section" },
-      h("h2", { tabindex: "-1", "data-region": "backup-heading" }, "Backup"),
-      backupSection,
-    )),
+    group("workout", "Workout", [
+      h(
+        "div",
+        { class: "card setting-row", "aria-label": "Weight unit" },
+        h("h2", {}, "Weight unit"),
+        segments("unit", "Display unit", unitButtons, WEIGHT_UNITS.indexOf(ctx.unit)),
+      ),
+      streakCard,
+    ], { note: "The unit sets how weights are shown. Weights are stored as you entered them and never change." }),
+    group("look", "Look", themeSection(ctx)),
+    group("data", "Your data", [backupRow, backup?.restore, strongSection, hiddenSection], { above: backup !== null && !backup.about ? backup.messages : [] }),
+    backup === null ? null : group("about", "About", [backup.storage, backup.offline], { above: backup.about ? backup.messages : [] }),
     h("p", { class: "muted", "data-region": "app-version" }, `Apogee ${APP_VERSION}`),
+    h("p", { class: "muted settings-note" }, "Your data stays on this phone."),
   );
-  flowKeys(backupSection, "backup");
   flowKeys(view, "settings");
   return view;
 }

@@ -2150,7 +2150,7 @@ button.discard-button { flex: none; display: grid; place-items: center; width: 4
 #app:has(> #view > :is(.is-turning, [data-from])) { overflow-x: clip; }
 .is-turning.is-over { min-height: 100vh; background: var(--bg); box-shadow: calc(var(--gutter) * -1) 0 var(--bg), var(--gutter) 0 var(--bg); }
 #view > .is-turning.is-over { position: relative; z-index: 1; }
-.is-flowing:not(button, .notice, .error, .confirm, .superset, .workout .entry, .workout .entry *, .past-superset, .past-superset *, .edit-page .past-card, .edit-page .past-card *, .past-page .card.entry-card, .past-page .card.entry-card *) { background: var(--bg) !important; transition: none; } /* whatever it is at rest: what it slides over must not show */
+.is-flowing:not(button, .notice, .error, .confirm, .superset, .workout .entry, .workout .entry *, .past-superset, .past-superset *, .edit-page .past-card, .edit-page .past-card *, .past-page .card.entry-card, .past-page .card.entry-card *, .settings-box, .settings-box *) { background: var(--bg) !important; transition: none; } /* whatever it is at rest: what it slides over must not show */
 :is([data-page], [aria-label="Settings"]) > .is-flowing, [aria-label="Settings"] .fold-body > .is-flowing { box-shadow: 0 16px var(--bg); } /* the gap under it too */
 .pick-list--rows > .is-flowing { position: relative; z-index: 1; background: var(--sheet) !important; } /* the sheet has its own ground */
 .ghost-fold { z-index: -1; } /* under the parts that close over it */
@@ -2311,9 +2311,20 @@ section.card:is([data-region="templates"], .was-templates) { margin-top: 28px; p
 .edit-page .past-add { padding: 12px 16px; }
 .edit-page .past-add h3 { margin: 0 0 8px; }
 
-/* Settings: sections under lines; a folded one is a single row. */
-.view[aria-label="Settings"] .card:not(.warning) { margin: 0; padding: 16px 0; border: 0; border-top: 1px solid var(--divider); border-radius: 0; background: none; }
-.view[aria-label="Settings"] .card.folded { padding: 0; }
+/* Settings: a grouped list. Each group is one rounded box of rows; a row that opens shows its part under it. */
+.settings-label { margin: 20px 16px 6px; font-size: 0.8125rem; font-weight: 500; color: var(--muted); }
+.settings-box { border-radius: 16px; background: var(--surface-raised); overflow: hidden; }
+.view[aria-label="Settings"] .card:not(.warning) { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+.settings-box > * + * { border-top: 1px solid var(--divider) !important; }
+.settings-box > * { padding: 0 16px !important; }
+.settings-box > .error { margin: 0; padding: 12px 16px !important; }
+.settings-note { margin: 6px 16px 0; font-size: 0.8125rem; }
+.setting-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; }
+.setting-row h2 { margin: 0; font-size: 1.0625rem; font-weight: 500; }
+.setting-row .segments { flex: 0 0 132px; }
+.settings-box .fold-body .card + .card { margin-top: 12px; }
+/* A row that slides is solid in the box's own colour, so what it passes over does not show through. */
+.view[aria-label="Settings"] .settings-box .is-flowing:not(button, .notice, .error, .confirm) { background: var(--surface-raised); box-shadow: none; }
 .section-divider { margin-top: 16px; padding-top: 20px; border-top-color: var(--divider); font-size: 1.1875rem; }
 .fold[open] { padding-bottom: 16px; }
 .fold > summary { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding-right: 26px; list-style: none; cursor: pointer; }
@@ -2323,13 +2334,11 @@ section.card:is([data-region="templates"], .was-templates) { margin-top: 28px; p
 .fold > summary strong { font-weight: 400; }
 .fold > summary::after { content: ""; position: absolute; top: 50%; right: 6px; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: translateY(-70%) rotate(45deg); }
 .fold[open] > summary::after { transform: translateY(-30%) rotate(225deg); }
-[data-region="app-version"] { margin: 20px 0 0; padding-top: 16px; border-top: 1px solid var(--divider); font-size: 0.8125rem; }
+[data-region="app-version"] { margin: 14px 16px 0; font-size: 0.8125rem; }
 
 /* Settings, Theme: a row per theme with three swatches in that theme's own colours (page with a row, accent and
    checked-set colour). [data-preview] picks up the theme's block above; Apogee's is here, since its colours live in :root. */
 [data-preview="original"] { --bg: #0b0b0c; --surface-raised: #1d1d20; --accent: #ffffff; --flair: #6b6b72; --mark: #ecebe4; }
-.theme-black { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.theme-black + .muted { margin-top: 4px; }
 .theme-list { margin: 12px 0 0; }
 .theme-list li { margin: 0 0 6px; }
 .theme-list li.theme-group { margin: 12px 0 4px; font-size: 0.875rem; font-weight: 600; color: var(--muted); }

@@ -3359,7 +3359,7 @@ rule("in place: what is under a card or a section that opens or closes starts wh
     for (const card of cards) ctx.assert.ok(card.querySelector(".sets li").getBoundingClientRect().height > 0, "a workout's sets show without opening anything");
     await goToTab(root, "settings");
     const section = () => region(root, "hidden-exercises").querySelector("details");
-    const heading = () => region(root, "backup-heading")?.closest("section.card"); // the folded Backup row under it (0.25)
+    const heading = () => region(root, "settings-about"); // the group under it: Hidden exercises is the last row of Your data (0.123)
     await waitFor(heading, "Settings");
     await step("a section opens", () => click(section().querySelector("summary")), heading, true);
     ctx.assert.equal(section().open, true);
@@ -3669,7 +3669,7 @@ rule("settings: the Backup section sits below the Weight unit card; there is no 
     const unitCard = $(root, '#view .card[aria-label="Weight unit"]');
     const heading = region(root, "backup-heading");
     ctx.assert.ok(unitCard && heading);
-    ctx.assert.equal(heading.textContent, "Backup");
+    ctx.assert.equal(heading.textContent, "Back up");
     ctx.assert.ok(unitCard.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING, "the heading follows the Weight unit card");
     ctx.assert.ok(heading.compareDocumentPosition(action(root, "download-export")) & Node.DOCUMENT_POSITION_FOLLOWING, "the export button follows the heading");
     ctx.assert.equal($(root, '[data-action="tab"][data-tab="backup"]'), null, "there is no Backup tab any more");
@@ -3722,7 +3722,8 @@ rule("strong import: its own section in Settings, apart from Backup's replace-ev
     await goToTab(root, "settings");
     const section = await waitFor(() => region(root, "strong-import"), "the Strong section");
     await waitFor(() => action(root, "check-import"), "the Backup section");
-    ctx.assert.ok(section.compareDocumentPosition(region(root, "backup-heading")) & Node.DOCUMENT_POSITION_FOLLOWING, "Backup comes after it");
+    ctx.assert.ok(section.compareDocumentPosition(region(root, "backup-heading")) & Node.DOCUMENT_POSITION_PRECEDING, "Backup comes before it");
+    ctx.assert.ok(!section.contains(region(root, "backup-heading")), "in a row of its own");
     ctx.assert.ok(/never replaces or changes anything already stored/.test(section.textContent));
     ctx.assert.ok(section.classList.contains("strong-import") && !section.classList.contains("warning"));
     for (const css of ['[data-field="confirm-replace"]', '[data-action="confirm-import"]', '[data-action="check-import"]', '[data-field="import-file"]']) {
@@ -4075,7 +4076,7 @@ rule("strong undo: its own block below the import, apart from Backup, sharing no
     const undo = region(root, "strong-undo");
     ctx.assert.ok(card.contains(undo), "inside the Strong card");
     ctx.assert.equal(undo.querySelector('[data-region="backup-heading"], [data-action="check-import"]'), null);
-    ctx.assert.ok(undo.compareDocumentPosition(region(root, "backup-heading")) & Node.DOCUMENT_POSITION_FOLLOWING, "Backup comes after it");
+    ctx.assert.ok(undo.compareDocumentPosition(region(root, "backup-heading")) & Node.DOCUMENT_POSITION_PRECEDING, "Backup comes before it");
     ctx.assert.ok(field(root, "strong-file").compareDocumentPosition(undo) & Node.DOCUMENT_POSITION_FOLLOWING, "below the import");
     ctx.assert.ok(undo.classList.contains("confirm"), "the danger outline");
     const names = (el, attr) => [...el.querySelectorAll(`[${attr}]`)].map((x) => x.getAttribute(attr));
