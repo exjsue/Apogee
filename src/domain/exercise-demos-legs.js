@@ -1082,7 +1082,7 @@ LEG_DEMOS["apogee-two-arm-kettlebell-swing"] = {
     // the toes bent back in the stretch, pointed into the plate at the end of the push; the sled rides on the balls of the feet
     rest: { ...press.rest, foot: { at: PRESS.ankle(0.8, 0.19), turn: 12, pitch: -143 }, knee: [0.1, 0.6, -0.3] },
     far: { foot: { at: PRESS.ankle(0.84, 0.19), turn: 12, pitch: -112 } },
-    equipment: press.equipment.map((part) => (part.on === "feet" ? { ...part, toes: { shift: -0.087, axis: [0, Math.SQRT1_2, Math.SQRT1_2] } } : part)),
+    equipment: linearLegPress(PRESS, { calf: true }).map((part) => (part.on === "feet" ? { ...part, toes: { shift: -0.057, axis: [0, Math.SQRT1_2, Math.SQRT1_2] } } : part)),
     lowers: false,
     time: { out: 1.2, back: 1.8 },
     steps: [

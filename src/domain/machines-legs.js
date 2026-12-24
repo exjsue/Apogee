@@ -70,7 +70,8 @@ export function lyingLegCurl({ pivot = [0.62, -0.46], side = -1, stackZ = 1.36 }
 // reclined back pad and seat low at the bottom, a carriage that slides up the rails with a foot plate and plate horns at each
 // side. `g` is the demo's slope: `on(s, side, off)` a point s along the rails, `off` below them; `along(s, off)` along the back
 // pad; `hip`; `far` and `sled`: how far the foot plate is at the rest pose (ankle, and the plate beyond it).
-export function linearLegPress(g) {
+// `calf`: set up for a calf press. The plate's lower edge is at the balls of the feet, so the heels hang off it.
+export function linearLegPress(g, { calf = false } = {}) {
   const { on, along, hip, far, sled } = g, S = far + sled, feet = { on: "feet" };
   const railX = 0.37, railOff = 0.24, top = 1.4;
   const up = (s, x, off, y) => [x, y, on(s, x, off)[2]]; // straight down to the floor from a point on the slope
@@ -93,10 +94,11 @@ export function linearLegPress(g) {
     ...pair({ shape: "tube", radius: 0.02, ends: [[0.31, hip[1] + 0.12, hip[2] + 0.2], [0.31, hip[1] + 0.12, hip[2] + 0.42]], colour: "steel" }),
     ...pair({ shape: "tube", radius: 0.02, ends: [[0.31, hip[1] + 0.12, hip[2] + 0.2], [0.3, hip[1] - 0.04, hip[2] + 0.1]], colour: "trim" }),
     // the carriage: the foot plate with its lip, two beams down the rails, the cross bar between them, and a horn each side
-    { shape: "box", size: [0.78, 0.8, 0.05], at: on(S, 0, 0.1), pitch: -45, round: 0.03, colour: "shell", ...feet },
-    { shape: "box", size: [0.7, 0.05, 0.05], at: on(S, 0, 0.1 - 0.0).map((v, i) => (i === 1 ? v - 0.34 : i === 2 ? v + 0.0 : v)), pitch: -45, round: 0.02, colour: "trim", ...feet },
+    { shape: "box", size: [0.78, calf ? 0.4 : 0.8, 0.05], at: on(S, 0, calf ? -0.29 : 0.1), pitch: -45, round: calf ? 0.015 : 0.03, colour: "shell", ...feet },
+    // the lip under the heels (none for a calf press)
+    ...(calf ? [] : [{ shape: "box", size: [0.7, 0.05, 0.05], at: on(S, 0, 0.1 - 0.0).map((v, i) => (i === 1 ? v - 0.34 : i === 2 ? v + 0.0 : v)), pitch: -45, round: 0.02, colour: "trim", ...feet }]),
     ...pair({ shape: "tube", radius: 0.04, ends: [on(S + 0.05, 0.33, railOff - 0.02), on(S + 0.62, 0.33, railOff - 0.02)], colour: "alloy", ...feet }),
-    ...pair({ shape: "tube", radius: 0.03, ends: [on(S, 0.3, 0.1), on(S + 0.05, 0.33, railOff - 0.02)], colour: "alloy", ...feet }),
+    ...pair({ shape: "tube", radius: 0.03, ends: [on(S, 0.3, calf ? -0.14 : 0.1), on(S + 0.05, 0.33, railOff - 0.02)], colour: "alloy", ...feet }),
     { shape: "box", size: [0.8, 0.08, 0.08], at: on(S + 0.4, 0, railOff - 0.02), pitch: -45, round: 0.025, colour: "alloy", ...feet },
     ...pair({ shape: "tube", radius: 0.03, length: 0.34, at: [0.5, ...on(S + 0.4, 0, railOff - 0.02).slice(1)], colour: "steel", ...feet }),
     ...pair({ shape: "tube", radius: 0.025, length: 0.34, at: [0.5, ...on(S + 0.12, 0, 0.18).slice(1)], colour: "steel", ...feet }),
@@ -175,7 +177,8 @@ export function hipMachine({ pads, padY = 0.62, padZ = 0.3, footX, footY = 0.05,
 export function standingCalf() {
   const carry = { on: "chest" };
   return [
-    { shape: "box", size: [0.7, 0.09, 0.28], at: [0, 0.045, 0.11], round: 0.035, colour: "shell" },
+    // the platform's top is where the balls of the feet are, and its near edge just behind them: the heels hang off it
+    { shape: "box", size: [0.7, 0.112, 0.18], at: [0, 0.056, 0.16], round: 0.015, colour: "shell" },
     { shape: "box", size: [0.7, 0.05, 0.05], at: [0, 0.11, 0.24], round: 0.02, colour: "trim" },
     ...footFrame({ back: -1.0, front: 0.3, across: 0.8, colour: "shell" }),
     ...stackTower({ at: [0, -1.05] }),
@@ -195,8 +198,8 @@ export function seatedCalf() {
   return [
     cushion([0.46, 0.12, 0.46], [0, 0.4, -0.3], { round: 0.05, role: "seat" }),
     { shape: "box", size: [0.18, 0.34, 0.3], at: [0, 0.24, -0.3], round: 0.06, colour: "shell" },
-    { shape: "box", size: [0.6, 0.08, 0.24], at: [0, 0.04, 0.52], round: 0.035, colour: "shell" },
-    { shape: "box", size: [0.6, 0.05, 0.05], at: [0, 0.09, 0.62], round: 0.02, colour: "trim" },
+    { shape: "box", size: [0.6, 0.112, 0.18], at: [0, 0.056, 0.61], round: 0.015, colour: "shell" }, // under the balls of the feet only
+    { shape: "box", size: [0.6, 0.05, 0.05], at: [0, 0.11, 0.71], round: 0.02, colour: "trim" },
     ...footFrame({ back: -0.8, front: 0.62, across: 0.8, colour: "shell" }),
     ...pair({ shape: "box", size: [0.08, 0.08, 1.42], at: [0.34, 0.04, -0.09], round: 0.025, colour: "shell" }),
     ...pair({ shape: "tube", radius: 0.04, ends: [[0.3, 0.06, -0.3], [0.3, 0.46, -0.3]], colour: "shell" }),

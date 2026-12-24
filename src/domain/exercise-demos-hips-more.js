@@ -926,7 +926,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
   // (machines-legs.js) are drawn only for the machine demos.
   const bothAt = (part) => [part, { ...part, at: [-part.at[0], part.at[1], part.at[2]] }];
   const PLAIN_STANDING = [
-    { shape: "box", size: [0.6, 0.12, 0.3], at: [0, 0.06, 0.08], colour: "frame" },
+    { shape: "box", size: [0.6, 0.112, 0.18], at: [0, 0.056, 0.16], colour: "frame" },
     ...bothAt({ shape: "box", size: [0.14, 0.08, 0.34], at: [0.2, 1.52, -0.05], on: "chest", colour: "pad" }),
     ...bothAt({ shape: "box", size: [0.06, 1.1, 0.06], at: [0.4, 0.8, -0.05], on: "chest", colour: "frame" }),
     { shape: "box", size: [0.9, 0.06, 0.06], at: [0, 1.38, -0.05], on: "chest", colour: "frame" },
@@ -934,7 +934,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
   ];
   const PLAIN_SEATED = [
     { shape: "box", size: [0.5, 0.06, 0.4], at: [0, 0.46, -0.3], colour: "pad" },
-    { shape: "box", size: [0.5, 0.12, 0.3], at: [0, 0.06, 0.45], colour: "frame" },
+    { shape: "box", size: [0.5, 0.112, 0.18], at: [0, 0.056, 0.61], colour: "frame" },
     { shape: "box", size: [0.4, 0.14, 0.4], at: [0, 0.75, 0.2], pitch: 0, colour: "pad" },
     ...bothAt({ shape: "box", size: [0.06, 0.5, 0.06], at: [0.22, 0.5, 0.35], colour: "frame" }),
     { shape: "box", size: [0.5, 0.05, 1.0], at: [0, 0.025, 0.1], colour: "frame" },
@@ -942,7 +942,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
   const SCR_PLAIN = { ...base["seed-standing-calf-raise"], equipment: PLAIN_STANDING }, SEAT_PLAIN = { ...base.Seated_Calf_Raise, equipment: PLAIN_SEATED };
 
   const GM1 = base.Good_Morning;
-  const STEP = { shape: "box", size: [0.6, 0.12, 0.3], at: [0, 0.06, 0.08], colour: "frame" };
+  const STEP = { shape: "box", size: [0.6, 0.112, 0.18], at: [0, 0.056, 0.16], colour: "frame" }; // only the balls of the feet are on it
   const CALF_STEPS = (setup) => [
     setup,
     "Lower your heels as far as they go, until you feel a stretch in your calves.",
@@ -1068,7 +1068,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     view: { yaw: -60, tilt: 6, centre: [0, 1.0, 0], width: 2.0, height: 2.4 },
     rest: { hand: { at: [0.22, 1.4, 0.08], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.5, -1, 0.3], foot: { at: [0.12, 0.17, -0.05] } },
     far: { hand: { at: [0.22, 1.5, 0.08], bar: [0, 0, 1], palm: [-1, 0, 0], free: true } },
-    equipment: () => [STEP, ...[1, -1].map((side) => ({ shape: "cable", radius: 0.013, from: [side * 0.12, 0.13, -0.05], side, offset: [0, 0, 0], colour: "frame" }))],
+    equipment: () => [STEP, ...[1, -1].map((side) => ({ shape: "cable", radius: 0.013, from: [side * 0.12, 0.105, 0.09], side, offset: [0, 0, 0], colour: "frame" }))],
     steps: CALF_STEPS("Stand with the balls of your feet on a step and your heels hanging off it, with the middle of a resistance band under the balls of your feet. Hold the ends at your shoulders, with your knees straight but not locked."),
   });
   // bent over, hands on a bench, a belt with plates on the hips
@@ -1079,7 +1079,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     },
     far: { pelvis: { at: [0, 1.08, -0.35], pitch: 84 }, neck: -12, head: -6, foot: { at: [0.12, 0.27, -0.305] } },
     equipment: () => [
-      { shape: "box", size: [0.7, 0.12, 0.3], at: [0, 0.06, -0.3], colour: "frame" },
+      { shape: "box", size: [0.7, 0.112, 0.18], at: [0, 0.056, -0.14], colour: "frame" },
       { shape: "box", size: [0.5, 0.9, 0.4], at: [0, 0.45, 0.32], colour: "pad" },
       { shape: "tube", radius: 0.2, length: 0.05, at: [0.2, 0.9, 0.0], on: "pelvis", colour: "iron" },
       { shape: "tube", radius: 0.2, length: 0.05, at: [-0.2, 0.9, 0.0], on: "pelvis", colour: "iron" },
