@@ -513,7 +513,7 @@
 
 * { box-sizing: border-box; }
 
-html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; scroll-padding: 64px 0 calc(var(--tab-bar) + 16px + env(safe-area-inset-bottom, 0px)); } /* clear of the title row and the tab bar */
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; scroll-padding: 64px 0 calc(var(--tab-bar) + 16px + env(safe-area-inset-bottom, 0px)); } /* clear of the title row and the tab bar */
 
 body {
   margin: 0;
@@ -538,7 +538,14 @@ p { margin: 8px 0; }
 ol, ul { margin: 0; padding: 0; list-style: none; }
 
 .muted { color: var(--muted); }
-.loading { padding-top: 24px; }
+/* Shown only when opening takes a while, so an ordinary launch does not flash it. */
+.loading { padding-top: 24px; animation: loading-late 1ms linear 700ms backwards; }
+@keyframes loading-late { from { visibility: hidden; } }
+
+/* As in an app, a long press does not select labels and buttons or bring up the callout. Text being typed stays
+   selectable, and so does an error message, to copy into a report. */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, .error { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
@@ -767,7 +774,9 @@ textarea { min-height: 120px; font-family: ui-monospace, Menlo, Consolas, monosp
 /* Placeholders (a set's ghost among them) in the muted colour, checked for 4.5:1 on the page colour
    that fields use; opacity 1 because Firefox fades placeholders by default. */
 input::placeholder { color: var(--muted); opacity: 1; }
-input[type="file"] { padding: 8px; }
+/* A file field is a quiet button like the rest, not the browser's own box. */
+input[type="file"] { padding: 0; border: 0; background: none; color: var(--muted); font-size: 0.875rem; }
+input[type="file"]::file-selector-button { min-height: 44px; margin-right: 12px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface-raised); color: var(--text); font: inherit; font-size: 1rem; }
 /* iPhone Safari gives a date field its own width and centres its text */
 input[type="date"] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; min-height: 44px; text-align: left; }
 input[type="date"]::-webkit-date-and-time-value { margin: 0; text-align: left; }

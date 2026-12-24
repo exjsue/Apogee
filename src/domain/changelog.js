@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.116",
+    date: "2026-12-24",
+    lines: [
+      "Holding a finger on a button or label no longer selects its text, and a double tap no longer zooms.",
+      "Choosing a file has a proper button, and the word Loading no longer flashes as the app opens.",
+    ],
+  },
+  {
     version: "0.115",
     date: "2026-12-23",
     lines: ["Calf raise demos: the balls of the feet now rest on the platform, with the heels hanging off it."],
