@@ -919,10 +919,6 @@ button.entry-toggle[aria-expanded="true"]::after { transform: translateY(2px) ro
   border-bottom: 1px solid var(--line);
 }
 .sets li:last-child { border-bottom: 0; }
-/* History edit: one set per line, wrapping on a narrow phone. */
-.sets li.past-set { flex-wrap: wrap; justify-content: flex-start; }
-.past-set input[type="text"] { width: 5.5em; }
-.past-set select { width: auto; }
 .inline-confirm { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 
 .confirm {
@@ -2205,7 +2201,7 @@ button.discard-button { flex: none; display: grid; place-items: center; width: 4
 #app:has(> #view > :is(.is-turning, [data-from])) { overflow-x: clip; }
 .is-turning.is-over { min-height: 100vh; background: var(--bg); box-shadow: calc(var(--gutter) * -1) 0 var(--bg), var(--gutter) 0 var(--bg); }
 #view > .is-turning.is-over { position: relative; z-index: 1; }
-.is-flowing:not(button, .notice, .error, .confirm, .superset, .workout .entry, .workout .entry *, .past-superset, .past-superset *) { background: var(--bg) !important; transition: none; } /* whatever it is at rest: what it slides over must not show */
+.is-flowing:not(button, .notice, .error, .confirm, .superset, .workout .entry, .workout .entry *, .past-superset, .past-superset *, .edit-page .past-card, .edit-page .past-card *) { background: var(--bg) !important; transition: none; } /* whatever it is at rest: what it slides over must not show */
 :is([data-page], [aria-label="Settings"]) > .is-flowing, [aria-label="Settings"] .fold-body > .is-flowing { box-shadow: 0 16px var(--bg); } /* the gap under it too */
 .pick-list--rows > .is-flowing { position: relative; z-index: 1; background: var(--sheet) !important; } /* the sheet has its own ground */
 .ghost-fold { z-index: -1; } /* under the parts that close over it */
@@ -2338,8 +2334,33 @@ section.card:is([data-region="templates"], .was-templates) { margin-top: 28px; p
 .edit-bar button.pill-button::before { background: var(--accent); }
 .edit-bar > .confirm, .edit-bar > .error { margin: 4px 0 8px; }
 
-/* Editing a workout: lines between the exercises here too, no boxes. */
-.edit-page > .card { margin: 16px 0 0; padding-inline: 0; border: 0; border-top: 1px solid var(--divider); border-radius: 0; background: none; }
+/* Editing a workout: cards and set lines like the New tab's. */
+.edit-page .past-card { margin: 14px 0 0; padding: 0; border: 0; border-radius: 18px; background: var(--surface-raised); overflow: hidden; }
+.edit-page .past-field { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px; }
+.edit-page .past-field + .past-field { border-top: 1px solid var(--divider); }
+.edit-page .past-field input { flex: 1; width: auto; min-width: 0; padding: 0; border: 0; background: none; color: var(--text-secondary); text-align: right; }
+.edit-page .past-field input[type="date"]::-webkit-date-and-time-value { text-align: right; }
+.edit-page .past-fields textarea.past-note { margin: 0; padding: 12px 16px; border: 0; border-top: 1px solid var(--divider); border-radius: 0; background: none; }
+.edit-page .entry.past-card > h3 { margin: 0; padding: 16px 16px 6px; font-size: 1.1875rem; font-weight: 600; overflow-wrap: anywhere; }
+.edit-page .entry.past-card > p { padding: 0 16px; }
+.edit-page .entry.past-card textarea.past-note { margin: 0; padding: 4px 16px; border: 0; background: none; min-height: 36px; font-size: 1rem; }
+.edit-page .sets li.past-set { display: block; padding: 0; border: 0; background: var(--surface-raised); }
+.edit-page .past-set .set-main { grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr) auto; padding-right: 12px; background: var(--surface-raised); }
+.past-num { display: grid; place-items: center; min-height: 44px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.past-num > span { min-width: 28px; line-height: 28px; border-radius: 9px; text-align: center; }
+.past-set[data-warmup] .past-num > span { background: var(--warmup-bg); color: var(--warmup-text); }
+.past-num:has(:focus-visible) > span { outline: 3px solid var(--focus); }
+.past-cell { display: flex; align-items: center; justify-content: center; gap: 2px; min-width: 0; }
+.edit-page .past-set input.past-input { width: 3.9em; min-width: 0; min-height: 44px; padding: 0 2px; border: 0; border-radius: 12px; background: none; font-size: min(1.1875rem, 5.4vw); font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; caret-color: transparent; }
+.edit-page .past-set input.past-input.is-typed { background: var(--surface-active); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.edit-page .past-set input.past-input.is-typed.is-fresh { background: color-mix(in srgb, var(--accent) 24%, var(--surface-active)); }
+.edit-page .past-set select.past-unit { width: auto; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--muted); font-size: 0.95rem; -webkit-appearance: none; appearance: none; }
+.edit-page .past-set .past-cell .cell-unit { font-size: 0.95rem; }
+.edit-page .past-set select.past-rir { width: auto; min-height: 44px; padding: 0 8px; border: 8px solid transparent; border-radius: 17px; background: var(--surface-active) padding-box; color: var(--muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; text-align: center; -webkit-appearance: none; appearance: none; }
+.edit-page .past-set select.past-rir.is-set { color: var(--text); }
+.edit-page .past-card > button.add-set { width: 100%; min-height: 52px; border: 0; border-top: 1px solid var(--divider); border-radius: 0; background: none; font-weight: 600; }
+.edit-page .past-add { padding: 12px 16px; }
+.edit-page .past-add h3 { margin: 0 0 8px; }
 
 /* Settings: sections under lines; a folded one is a single row. */
 .view[aria-label="Settings"] .card:not(.warning) { margin: 0; padding: 16px 0; border: 0; border-top: 1px solid var(--divider); border-radius: 0; background: none; }

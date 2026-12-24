@@ -9,6 +9,8 @@ import { bestSet } from "../domain/best-set.js";
 import { supersetUnits, supersetGroups } from "../domain/superset.js";
 import { flowing, flowKeys, isStill, showError, clearsError } from "./motion.js";
 import { svgIcon } from "./svg-icon.js";
+import { openInputPad, syncInputPad, closePad } from "./number-pad.js";
+import { swipeRows, slideOff } from "./swipe-row.js";
 
 // editing: null, or { original, draft, start, error, leaving } while a finished workout is edited (Back sets it to null).
 // start is the draft as it was opened, to tell whether anything changed; leaving: the question about unsaved changes is open.
@@ -98,70 +100,132 @@ function editView(ctx) {
       question,
       editing.error ? h("p", { class: "error", role: "alert", "data-region": "past-edit-error" }, editing.error) : null,
     ),
-    h("label", { class: "field" }, h("span", {}, "Name (optional)"), h("input", {
-      type: "text", "data-field": "past-name", value: draft.name, maxlength: NAME_MAX_LENGTH, autocomplete: "off",
-      onInput: (event) => { draft.name = event.target.value; },
-    })),
-    h("label", { class: "field" }, h("span", {}, "Date"), h("input", {
-      type: "date", "data-field": "past-date", value: draft.date, max: localDate(new Date().toISOString()),
-      onInput: (event) => { draft.date = event.target.value; },
-    })),
+    h(
+      "div",
+      { class: "past-card past-fields" },
+      h("label", { class: "past-field" }, h("span", {}, "Name"), h("input", {
+        type: "text", "data-field": "past-name", value: draft.name, placeholder: "Optional", maxlength: NAME_MAX_LENGTH, autocomplete: "off",
+        onInput: (event) => { draft.name = event.target.value; },
+      })),
+      h("label", { class: "past-field" }, h("span", {}, "Date"), h("input", {
+        type: "date", "data-field": "past-date", value: draft.date, max: localDate(new Date().toISOString()),
+        onInput: (event) => { draft.date = event.target.value; },
+      })),
+      noteArea("Workout note", "past-note", draft),
+    ),
   );
-  view.append(noteArea("Workout note", "past-note", draft));
+
+  // Each set is a line like the New tab's: tap a number for the number pad, the set's number for warm-up, swipe to delete.
+  const rows = new Map(); // the set's line -> what the pad and the swipe need
+  const rootOf = () => view.closest("#view").parentElement;
+  const setLine = (entry, set, number, setIndex) => {
+    const name = number === null ? "warm-up set" : `set ${number}`;
+    const key = draftKey(set);
+    const remove = async (line) => {
+      closePad();
+      await slideOff(line);
+      const at = entry.sets.indexOf(set);
+      if (at < 0) return;
+      entry.sets.splice(at, 1);
+      return redraw();
+    };
+    const toggleWarmup = (isWarmup) => { set.isWarmup = isWarmup; return redraw(); }; // renumbers the sets
+    const about = (field) => () => ({
+      name: number === null ? "Warm-up set" : `Set ${number}`, isWarmup: set.isWarmup, unit: set.unit,
+      // Next goes on to the reps, and from the reps back to a weight that is still empty.
+      next: field === "weight" ? inputs.reps : set.weight === "" ? inputs.weight : null,
+      toggleWarmup: () => toggleWarmup(!set.isWarmup),
+      remove: () => remove(line),
+    });
+    const numberField = (field, label) => {
+      const open = () => openInputPad(rootOf(), inputs[field], field, about(field));
+      return h("input", {
+        class: "past-input", type: "text", inputmode: "none", autocomplete: "off", "aria-label": label, placeholder: "\u2013",
+        "data-field": `past-${field}`, "data-pad": "", "data-pad-key": `${key}:${field}`, value: set[field],
+        onInput: (event) => { set[field] = event.target.value; },
+        onFocus: open,
+        onClick: open,
+      });
+    };
+    const inputs = { weight: numberField("weight", "Weight"), reps: numberField("reps", "Reps") };
+    const line = h(
+      "li",
+      { class: "past-set set-row", "data-flow": `past-set:${key}`, "data-warmup": set.isWarmup ? "true" : null },
+      h(
+        "div",
+        { class: "set-swipe" },
+        button(h("span", {}, "Delete"), {
+          class: "set-delete",
+          "data-action": "past-delete-set",
+          "aria-label": `Delete ${name} of ${entry.exerciseName}`,
+          onClick: () => { entry.sets.splice(setIndex, 1); closePad(); return redraw(); },
+        }),
+        h(
+          "div",
+          { class: "set-main" },
+          h("label", { class: "past-num" }, h("input", {
+            type: "checkbox", class: "visually-hidden", "data-field": "past-warmup", checked: set.isWarmup,
+            "aria-label": `Warm-up, ${name} of ${entry.exerciseName}`,
+            onChange: (event) => toggleWarmup(event.target.checked),
+          }), h("span", { "aria-hidden": "true" }, number === null ? "W" : String(number))),
+          h(
+            "div",
+            { class: "past-cell" },
+            inputs.weight,
+            h(
+              "select",
+              { class: "past-unit", "aria-label": "Unit", "data-field": "past-unit", onChange: (event) => { set.unit = event.target.value; } },
+              WEIGHT_UNITS.map((unit) => h("option", { value: unit, selected: unit === set.unit }, unit)),
+            ),
+          ),
+          h("div", { class: "past-cell" }, inputs.reps, h("span", { class: "cell-unit" }, "reps")),
+          // RIR, optional; an imported RPE is kept as it is and not shown here.
+          h(
+            "select",
+            {
+              class: `past-rir${set.rir === "" || set.rir === undefined ? "" : " is-set"}`, "aria-label": "Reps in reserve", "data-field": "past-rir",
+              onChange: (event) => { set.rir = event.target.value; event.target.classList.toggle("is-set", set.rir !== ""); },
+            },
+            h("option", { value: "", selected: set.rir === "" || set.rir === undefined }, "RIR"),
+            RIR_CHOICES.map(([value, label]) => h("option", { value: String(value), selected: String(value) === set.rir }, `RIR ${label}`)),
+          ),
+        ),
+      ),
+    );
+    rows.set(line, { remove: () => remove(line), inputs, about, key });
+    return line;
+  };
+
   draft.entries.forEach((entry, entryIndex) => {
     const numbers = setNumbers(entry.sets);
     view.append(h(
       "div",
-      { class: "card entry", "data-exercise-id": entry.exerciseId, "data-entry-index": entryIndex, "data-flow": `past:${entry.exerciseId}` },
+      { class: "card entry past-card", "data-exercise-id": entry.exerciseId, "data-entry-index": entryIndex, "data-flow": `past:${entry.exerciseId}` },
       exerciseHeading(entry.exerciseName, entry.markCustom),
       entry.sets.length === 0 ? h("p", { class: "muted" }, "No sets: this exercise is removed on Save.") : null,
       noteArea(`Note on ${entry.exerciseName}`, "past-entry-note", entry),
-      h("ol", { class: "sets" }, entry.sets.map((set, setIndex) => h(
-        "li",
-        { class: "past-set", "data-flow": `past-set:${draftKey(set)}`, "data-warmup": set.isWarmup ? "true" : null },
-        h("span", { class: "set-text" }, setMark(numbers[setIndex])),
-        h("input", {
-          type: "text", inputmode: "numeric", autocomplete: "off", "aria-label": "Reps", placeholder: "reps", "data-field": "past-reps", value: set.reps,
-          onInput: (event) => { set.reps = event.target.value; },
-        }),
-        h("input", {
-          type: "text", inputmode: "decimal", autocomplete: "off", "aria-label": "Weight", placeholder: "weight", "data-field": "past-weight", value: set.weight,
-          onInput: (event) => { set.weight = event.target.value; },
-        }),
-        h(
-          "select",
-          { "aria-label": "Unit", "data-field": "past-unit", onChange: (event) => { set.unit = event.target.value; } },
-          WEIGHT_UNITS.map((unit) => h("option", { value: unit, selected: unit === set.unit }, unit)),
-        ),
-        // RIR, optional; an imported RPE is kept as it is and not shown here.
-        h(
-          "select",
-          { "aria-label": "Reps in reserve", "data-field": "past-rir", onChange: (event) => { set.rir = event.target.value; } },
-          h("option", { value: "", selected: set.rir === "" || set.rir === undefined }, "RIR"),
-          RIR_CHOICES.map(([value, label]) => h("option", { value: String(value), selected: String(value) === set.rir }, `${label} RIR`)),
-        ),
-        h("label", { class: "check" }, h("input", {
-          type: "checkbox", "data-field": "past-warmup", checked: set.isWarmup,
-          onChange: (event) => { set.isWarmup = event.target.checked; return redraw(); }, // renumbers the sets
-        }), "Warm-up"),
-        button("Delete", {
-          class: "small danger-outline",
-          "data-action": "past-delete-set",
-          "aria-label": `Delete ${numbers[setIndex] === null ? "warm-up set" : `set ${numbers[setIndex]}`} of ${entry.exerciseName}`,
-          onClick: () => { entry.sets.splice(setIndex, 1); return redraw(); },
-        }),
-      ))),
+      h("ol", { class: "sets" }, entry.sets.map((set, setIndex) => setLine(entry, set, numbers[setIndex], setIndex))),
       button("Add set", {
-        class: "small",
+        class: "add-set",
         "data-action": "past-add-set",
         "data-flow": `past-add:${entry.exerciseId}`,
         onClick: () => {
+          closePad();
           entry.sets.push(blankSet(entry.sets.at(-1)?.unit ?? ctx.unit));
           ctx.state.focus = `[data-entry-index="${entryIndex}"] li:last-child [data-field="past-reps"]`;
           return redraw();
         },
       }),
     ));
+  });
+  ctx.afterAttach(() => {
+    swipeRows(view, { onStart: () => closePad(), onDelete: (line) => rows.get(line)?.remove() });
+    syncInputPad(rootOf(), (padKey) => {
+      for (const { inputs, about, key } of rows.values()) {
+        for (const field of ["weight", "reps"]) if (padKey === `${key}:${field}`) return { input: inputs[field], about: about(field) };
+      }
+      return null;
+    });
   });
 
   // Add exercise: a search box whose matches are redrawn in place, so typing keeps focus. Picking an exercise
@@ -186,7 +250,7 @@ function editView(ctx) {
       }))));
     },
   });
-  view.append(h("div", { class: "card" }, h("h3", {}, "Add exercise"), search, results));
+  view.append(h("div", { class: "card past-card past-add" }, h("h3", {}, "Add exercise"), search, results));
 
   flowKeys(view, "edit");
   return view;

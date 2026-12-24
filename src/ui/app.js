@@ -90,6 +90,13 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
   };
   view.addEventListener("focusin", markTyping);
   view.addEventListener("focusout", markTyping);
+  // A title or note is saved when its field is left. Switching to another app does not leave it, and the phone may
+  // close the app while it is away, so what is typed is saved as the app goes to the background.
+  document.addEventListener("visibilitychange", () => {
+    const field = document.activeElement;
+    if (document.visibilityState !== "hidden" || field === null || !view.contains(field)) return;
+    if (field.matches(".title-input, .note-input") && field.value !== field.dataset.saved) field.dispatchEvent(new Event("change"));
+  });
 
   // The bell, top right: opens the inbox. Its dot says something is waiting there: solid for a notice (a new version, the
   // backup reminder), quieter for What's new notes not read yet.

@@ -4,9 +4,24 @@
 
 export const CHANGELOG = [
   {
-    version: "0.117",
+    version: "0.119",
     date: "2026-12-24",
     lines: ["Trends now moves like the rest of the app: it slides in from the Figure, a muscle's page slides over the list, and changing 3, 6 or 12 months eases the charts in.", "Changing the theme now fades to the new colours."],
+  },
+  {
+    version: "0.118",
+    date: "2026-12-24",
+    lines: [
+      "Editing a past workout now works like logging one: tap a number for the number pad, tap the set number for warm-up, and swipe a set to delete it.",
+    ],
+  },
+  {
+    version: "0.117",
+    date: "2026-12-24",
+    lines: [
+      "Fixed: the trash button on the number pad could do nothing after you had typed a number.",
+      "A title or note you are still typing is now saved when you switch to another app.",
+    ],
   },
   {
     version: "0.116",
