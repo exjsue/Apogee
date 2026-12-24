@@ -7394,6 +7394,41 @@ rule("history detail: the three dots are an enabled, focusable button; real Ente
   }, { prepare: finishedWorkouts([[["5", "100"], ["3", "110"]]]) });
 });
 
+// A finger from (x, y) to (x + across, y + down) on the page.
+function swipe(target, x, across, down = 0) {
+  for (const [type, at, y] of [["touchstart", x, 300], ["touchend", x + across, 300 + down]]) {
+    const touch = { clientX: at, clientY: y };
+    const event = new Event(type, { bubbles: true });
+    Object.defineProperty(event, "touches", { value: type === "touchend" ? [] : [touch] });
+    Object.defineProperty(event, "changedTouches", { value: [touch] });
+    target.dispatchEvent(event);
+  }
+}
+
+rule("back: the open tab tapped again, and a swipe from the left edge, go one screen back; a changed edit asks first; a swipe from mid-screen or down the edge does nothing", async (ctx) => {
+  await withApp(ctx, async ({ root, adapter }) => {
+    await openWorkout(root, 0);
+    const before = await rawCounts(adapter);
+    swipe($(root, ".view"), 180, 150);
+    swipe($(root, ".view"), 8, 80, 200);
+    await nap(50);
+    ctx.assert.ok(action(root, "back-to-history"), "still in the workout");
+    swipe($(root, ".view"), 8, 150);
+    await waitFor(() => region(root, "history-list"), "the list after a swipe");
+    click(action(root, "open-workout"));
+    await waitFor(() => action(root, "back-to-history"), "the workout again");
+    click($(root, '[data-action="tab"][data-tab="history"]'));
+    await waitFor(() => region(root, "history-list"), "the list after the tab");
+    click(action(root, "open-workout"));
+    click(await workoutMenu(root, "edit-workout"));
+    setValue(await waitFor(() => field(root, "past-name"), "the editor"), "Changed");
+    swipe($(root, ".view"), 8, 150);
+    await waitFor(() => action(root, "keep-past-edit"), "the question");
+    ctx.assert.equal(field(root, "past-name").value, "Changed", "nothing lost");
+    ctx.assert.deepEqual(await rawCounts(adapter), before);
+  }, { prepare: finishedWorkouts([[["5", "100"]]]), width: 390 });
+});
+
 // ---- button.small: the 44 px touch target, on the screens that draw one ----
 
 rule("styles: every small button drawn is at least 44 px high (the inbox and its backup reminder, a template's row and its rename form, a workout's detail, Settings with a hidden exercise)", async (ctx) => {
