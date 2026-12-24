@@ -12,6 +12,8 @@ import { CATALOG } from "../src/catalog/catalog.js";
 import { RIG_POINTS, RIG_DEFLATED_BASE64, SHAPES_DEFLATED_BASE64 } from "../assets/body/body-rig.js";
 
 const STEPS = 60;
+// An Olympic lift does in a tenth of a second what others do in one, so it is looked at four times as often, against the same limits (John, 2026-12-24).
+const looksAt = (demo) => (demo.time.clock === undefined ? STEPS : 4 * STEPS);
 
 test("demos: each one belongs to a shown exercise that has muscles, and has written steps", () => {
   const known = new Map([...SEED_EXERCISES, ...CATALOG].map((exercise) => [exercise.id, exercise]));
@@ -26,6 +28,7 @@ test("demos: each one belongs to a shown exercise that has muscles, and has writ
 test("demos: hands and feet stay on their targets, limbs keep their length and nothing jumps", () => {
   for (const [id, demo] of Object.entries(DEMOS)) {
     let before = null;
+    const STEPS = looksAt(demo);
     for (let i = 0; i <= STEPS; i++) {
       const { bones, missed } = solvePose(demoPose(demo, i / STEPS));
       assert.ok(missed < 0.002, `${id}: a hand or foot is ${missed.toFixed(3)} from its target at ${i}/${STEPS}`);
@@ -585,6 +588,7 @@ test("demos: a way back of its own meets the way out at both ends, keeps hands a
       assert.ok(out.every((x, i) => Math.abs(x - back[i]) < 1e-6), `${id}: the ways do not meet at ${k}`);
     }
     let before = null;
+    const STEPS = looksAt(demo);
     for (let i = 0; i <= STEPS; i++) {
       const { bones, missed } = solvePose(demoPose(demo, i / STEPS, true));
       assert.ok(missed < 0.002, `${id}: a hand or foot is ${missed.toFixed(3)} from its target at ${i}/${STEPS} of the way back`);
@@ -864,5 +868,54 @@ test("demos: no wrist that holds something bends further than a person's, and no
         assert.ok(aslant < 30, `${id}: what the ${side} hand holds lies ${aslant.toFixed(0)} degrees aslant in it at ${i}/8`);
       }
     }
+  }
+});
+
+// The Olympic lifts, 2026-12-24. The bar went through the face on its way overhead, and nothing above would have seen it.
+const OLYMPIC = Object.entries(DEMOS).filter(([, { time }]) => time.clock !== undefined), WITH_BAR = OLYMPIC.filter(([, { equipment }]) => equipment.some(({ on }) => on === "hands"));
+
+test("demos: the bar of an Olympic lift goes round the head and stays in front of the legs", () => {
+  assert.ok(OLYMPIC.length >= 28 && WITH_BAR.length >= 24, `${OLYMPIC.length} lifts, ${WITH_BAR.length} with a bar`);
+  for (const [id, demo] of WITH_BAR) {
+    const total = demoSeconds(demo);
+    for (let t = 0; t < total; t += 1 / 60) {
+      const pose = demoPoseAt(demo, t, 0), { bones } = solvePose(pose), [, y, z] = pose.hand.at, [, headY, headZ] = add(rotate(bones.head.turn, [0, 0.1, 0]), bones.head.to);
+      assert.ok(Math.hypot(y - headY, z - headZ) > 0.125, `${id}: the bar is ${Math.hypot(y - headY, z - headZ).toFixed(3)} from the middle of the head after ${t.toFixed(2)} s`);
+      const [hip, knee, ankle] = ["thighSwing.l", "shin.l", "foot.l"].map((name) => bones[name].to), [from, to] = y < knee[1] ? [ankle, knee] : [knee, hip];
+      if (y > hip[1] || y < ankle[1] || pose.hand.at[2] < hip[2]) continue; // above the hips, the trunk is what it has to clear
+      const leg = from[2] + (to[2] - from[2]) * (y - from[1]) / (to[1] - from[1]);
+      assert.ok(z - leg > 0.055, `${id}: the bar is ${(z - leg).toFixed(3)} in front of the middle of the leg after ${t.toFixed(2)} s`);
+    }
+  }
+});
+
+// John, 2026-12-24: "The wrist kind of just snaps downwards, which is like super unrealistic."
+test("demos: the wrists of an Olympic lift never bend further than a front rack needs, and never snap", () => {
+  for (const [id, demo] of OLYMPIC) {
+    const total = demoSeconds(demo);
+    let before;
+    for (let t = 0; t < total; t += 1 / 60) {
+      const { bones } = solvePose(demoPoseAt(demo, t, 0)), fore = unit(sub(bones["hand.l"].to, bones["foreSwing.l"].to)), hand = rotate(bones["hand.l"].turn, HAND.along);
+      const bend = Math.acos(Math.max(-1, Math.min(1, dot(fore, hand)))) * 180 / Math.PI;
+      const { bend: from, most } = wristOf(bones["hand.l"].turn, fore); // a hand on a bar here is `placed`, so the test above passes it by
+      assert.ok(from < most + 8, `${id}: the wrist bends ${from.toFixed(0)} degrees after ${t.toFixed(2)} s, ${most.toFixed(0)} is the most`);
+      assert.ok(bend < 80, `${id}: the wrist bends ${bend.toFixed(0)} degrees after ${t.toFixed(2)} s`);
+      if (before !== undefined) assert.ok(Math.abs(bend - before) < 12, `${id}: the wrist bends ${Math.abs(bend - before).toFixed(0)} degrees in a sixtieth of a second after ${t.toFixed(2)} s`);
+      before = bend;
+    }
+  }
+});
+
+// John, 2026-12-24, on a picture of the catch: "Fix the wrists". They were bent forward over the bar, inside every limit above.
+test("demos: with the bar on the shoulders the hands lie back, palms up and elbows in front", () => {
+  const caught = WITH_BAR.filter(([id]) => /Clean/.test(id)), racked = [...caught.map(([id, { time }]) => [id, time.out]), ...["Split_Jerk", "Squat_Jerk", "Jerk_Balance", "Jerk_Dip_Squat"].map((id) => [id, 0])];
+  assert.ok(caught.length >= 10, `${caught.length} cleans`);
+  for (const [id, at] of racked) {
+    if (["Clean_and_Jerk", "Clean_and_Press"].includes(id)) continue; // their way out ends overhead
+    const { bones } = solvePose(demoPoseAt(DEMOS[id], at, 0)), { turn } = bones["hand.l"], palm = rotate(turn, HAND.palm), arm = unit(sub(bones["foreSwing.l"].to, bones["armSwing.l"].to));
+    const { along, straight } = wristOf(turn, unit(sub(bones["hand.l"].to, bones["foreSwing.l"].to)));
+    assert.ok(dot(sub(along, straight), palm) < 0, `${id}: the wrist bends forward`);
+    assert.ok(palm[1] > 0.5, `${id}: the palm does not face up`);
+    assert.ok(arm[2] > 0.6, `${id}: the elbow is not in front`);
   }
 });
