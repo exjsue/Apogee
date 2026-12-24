@@ -4,9 +4,14 @@
 
 export const CHANGELOG = [
   {
-    version: "0.127",
+    version: "0.128",
     date: "2026-12-24",
     lines: ["Swipe from the left edge to go back, or tap the tab you are on to return to its first screen or the top."],
+  },
+  {
+    version: "0.127",
+    date: "2026-12-24",
+    lines: ["Import from Strong is hidden for now while it gets more work. Workouts you already imported are unchanged."],
   },
   {
     version: "0.126",
