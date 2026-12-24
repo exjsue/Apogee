@@ -9,14 +9,13 @@ import { bestSet } from "../domain/best-set.js";
 import { supersetUnits, supersetGroups } from "../domain/superset.js";
 import { flowing, flowKeys, isStill, showError, clearsError } from "./motion.js";
 import { svgIcon } from "./svg-icon.js";
+import { openSheet, sheetGroup, sheetRow, sheetButton } from "./action-sheet.js";
 import { openInputPad, syncInputPad, closePad } from "./number-pad.js";
 import { swipeRows, slideOff } from "./swipe-row.js";
 
 // editing: null, or { original, draft, start, error, leaving } while a finished workout is edited (Back sets it to null).
 // start is the draft as it was opened, to tell whether anything changed; leaving: the question about unsaved changes is open.
-// expanded: the "<workout id>:<exercise id>" of every exercise card in the detail whose sets are open (cards start
-// collapsed; a redraw, such as opening the delete question, keeps what was opened).
-export const freshHistoryState = () => ({ detailId: null, confirmDelete: false, savingTemplate: false, editing: null, notice: null, error: null, expanded: new Set(), listScroll: 0, scrollTo: null });
+export const freshHistoryState = () => ({ detailId: null, savingTemplate: false, editing: null, notice: null, error: null, listScroll: 0, scrollTo: null });
 
 // Where the page is scrolled to once the next drawing is in it: the top of a workout that opens, and the row it was opened
 // from on the way back.
@@ -266,21 +265,11 @@ function noteArea(label, field, target) {
   return input;
 }
 
-// "Save as template" on a finished workout: a button, then a form asking for the name. The name rule and the
+// "Save as template" on a finished workout, from its menu: a form asking for the name. The name rule and the
 // "nothing countable" refusal live in the logger; their message is shown here and the typed name is kept.
 function templateSection(ctx, workout) {
   const history = ctx.state.history;
-  const saveButton = '[data-action="save-template"]';
-  if (!history.savingTemplate) {
-    return button("Save as template", {
-      "data-action": "save-template",
-      onClick: () => {
-        history.savingTemplate = true;
-        ctx.state.focus = '[data-field="template-name"]';
-        return ctx.rerender();
-      },
-    });
-  }
+  const saveButton = '[data-action="workout-menu"]';
   const name = h("input", { type: "text", "data-field": "template-name", "data-saved": "", autocomplete: "off" });
   const error = h("p", { class: "error", role: "alert", hidden: true, "data-region": "template-error" });
   clearsError(name, error);
@@ -327,59 +316,77 @@ function templateSection(ctx, workout) {
   );
 }
 
-// The Delete workout button, in the detail's top bar, right-aligned. It opens the question drawn by deleteSection at the
-// bottom of the detail, and is not drawn while that question is open (as before, the question took its place).
-function deleteButton(ctx) {
+// The workout's menu, behind the three dots: Edit, Save as template and Delete, which turns the sheet into its question.
+function openWorkoutMenu(ctx, root, workout) {
   const history = ctx.state.history;
-  if (history.confirmDelete) return null;
-  return button("Delete", {
-    class: "danger-outline delete-workout",
-    "data-action": "delete-workout",
-    "aria-label": "Delete workout", // the visible word is short so the top bar fits one row on a phone
-    onClick: () => {
-      history.confirmDelete = true;
-      return ctx.rerender();
-    },
+  const title = workout.name ?? formatDayPart(workout.startedAt);
+  let sheet = null;
+  const askDelete = () => {
+    sheet = openSheet({
+      root, region: "confirm-delete", title: "Delete workout?", focus: '[data-action="cancel-delete-workout"]',
+      content: [
+        h("p", {}, `Delete this workout and its ${formatCount(workout.loggedSetCount, "set")}? This cannot be undone. `
+          + "If you are not sure, export your data first (Settings, Backup)."),
+        sheetButton("Delete workout", { class: "sheet-button--danger", "data-action": "confirm-delete-workout", onClick: async () => {
+          sheet.close({ focus: false });
+          try {
+            await ctx.services.logger.deleteFinishedWorkout(workout.id);
+            history.scrollTo = 0; // the notice is at the top
+            history.detailId = null;
+            history.notice = "Workout deleted.";
+          } catch (error) {
+            history.error = error.message;
+          }
+          await ctx.rerender();
+        } }),
+        sheetButton("Cancel", { "data-action": "cancel-delete-workout", onClick: () => sheet.close() }),
+      ],
+    });
+  };
+  const edit = () => {
+    sheet.close({ focus: false });
+    const draft = draftFromWorkout(workout);
+    history.editing = { original: workout, draft, start: JSON.stringify(draft), error: null, leaving: false };
+    history.scrollTo = 0;
+    ctx.state.focus = '[data-field="past-date"]';
+    return ctx.rerender();
+  };
+  const saveAsTemplate = () => {
+    sheet.close({ focus: false });
+    history.savingTemplate = true;
+    history.notice = null;
+    ctx.state.focus = '[data-field="template-name"]';
+    return ctx.rerender();
+  };
+  sheet = openSheet({
+    root, region: "workout-menu", title,
+    content: [
+      // A workout still in progress has no Edit or template: it is changed on the New tab.
+      workout.endedAt ? sheetGroup(
+        sheetRow("pencil", "Edit workout", { "data-action": "edit-workout", onClick: edit }),
+        sheetRow("copy", "Save as template", { "data-action": "save-template", onClick: saveAsTemplate }),
+      ) : null,
+      sheetGroup(sheetRow("trash", "Delete workout", { class: "sheet-row--danger", "data-action": "delete-workout", onClick: askDelete })),
+    ],
   });
 }
 
-// The delete question, at the bottom of the detail; nothing while it has not been asked.
-function deleteSection(ctx, workout) {
-  const history = ctx.state.history;
-  if (!history.confirmDelete) return null;
-  return h(
-    "div",
-    { class: "confirm", role: "alertdialog", "aria-label": "Confirm delete", "data-region": "confirm-delete", "data-enter": "confirm-delete" },
-    h(
-      "p",
-      {},
-      `Delete this workout and its ${formatCount(workout.loggedSetCount, "set")}? This cannot be undone. `
-      + "If you are not sure, export your data first (Settings, Backup).",
-    ),
-    button("Delete workout", {
-      class: "danger",
-      "data-action": "confirm-delete-workout",
-      onClick: async () => {
-        try {
-          await ctx.services.logger.deleteFinishedWorkout(workout.id);
-          history.scrollTo = 0; // the notice is at the top
-          history.detailId = null;
-          history.notice = "Workout deleted.";
-        } catch (error) {
-          history.error = error.message;
-        }
-        history.confirmDelete = false;
-        await ctx.rerender();
-      },
-    }),
-    button("Cancel", {
-      "data-action": "cancel-delete-workout",
-      onClick: () => {
-        history.confirmDelete = false;
-        return ctx.rerender();
-      },
-    }),
-  );
+// "Monday afternoon": the title of a workout nobody named.
+function formatDayPart(iso) {
+  const date = new Date(iso);
+  const hour = date.getHours();
+  const part = hour >= 4 && hour < 12 ? "morning" : hour >= 12 && hour < 17 ? "afternoon" : hour >= 17 && hour < 22 ? "evening" : "night";
+  return `${new Intl.DateTimeFormat(undefined, { weekday: "long" }).format(date)} ${part}`;
+}
+
+// "Dec 21 · 17 min · 9 sets": the year only when it is not this one, the length only when the times make sense.
+function factsLine(workout) {
+  const started = new Date(workout.startedAt);
+  const year = started.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" };
+  const minutes = Math.round((Date.parse(workout.endedAt) - started.getTime()) / 60000);
+  const length = !Number.isFinite(minutes) || minutes < 1 ? null : minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  return [new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", ...year }).format(started), length, formatCount(workout.loggedSetCount, "set")]
+    .filter(Boolean).join(" \u00b7 ");
 }
 
 // A stored set with a unit the app does not know shows as stored ("100 st") instead of breaking the whole detail.
@@ -395,85 +402,51 @@ function finishedLine(workout) {
   return h("p", { class: "muted" }, `Finished ${formatDateTime(workout.endedAt)}`);
 }
 
-// One exercise of a finished workout: a card whose header holds the name, the Records line, a PR pill when a set of it was
-// a record, and a button that opens the sets. Collapsed, a line gives the best set; the set list stays in the page
-// (hidden) so it is always there to read and to test. Opening is done in place and remembered in history.expanded.
-function entryCard(ctx, workout, entry, index, rec, prSets) {
-  const history = ctx.state.history;
+// One exercise of a finished workout: its name, a gold PR badge when a set of it was a record, the Records line, and a
+// line for each set like the New tab's. A set's text reads "1. 8 reps · 100 kg"; the grid draws the weight first.
+const prBadge = (region, said, props = {}) => h("span", { class: "pr-badge", "data-region": region, ...props },
+  h("span", { "aria-hidden": "true" }, region === "pr" ? "\u2605" : "\u2605 PR"), h("span", { class: "visually-hidden" }, said));
+
+function setText(ctx, set, number) {
+  const weight = weightText(set, ctx.unit);
+  const line = formatSetLine(set, weight);
+  const split = line.indexOf(" \u00b7 ");
+  const [amount, load] = split < 0 ? [line, null] : [line.slice(0, split), line.slice(split + 3)];
+  const effort = Number.isInteger(set.rir) ? `RIR ${RIR_CHOICES[Math.min(set.rir, RIR_CHOICES.length - 1)][1]}` : formatEffort(set);
+  return h(
+    "span",
+    { class: "set-text" },
+    h("span", { class: "past-line-num" }, setMark(number)),
+    " ",
+    h("span", { class: "past-line-reps" }, amount),
+    load === null ? null : [h("span", { class: "visually-hidden" }, " \u00b7 "), h("span", { class: "past-line-weight" }, load)],
+    effort === null ? null : [h("span", { class: "visually-hidden" }, " \u00b7 "), h("span", { class: "past-line-effort" }, effort)],
+  );
+}
+
+function entryCard(ctx, workout, entry, rec, prSets) {
   const numbers = setNumbers(entry.sets);
   const mine = rec?.records[entry.exerciseId] ?? {};
   const parts = [["weight", "Heaviest"], ["e1rm", "Est. 1RM"], ["reps", "Most reps"]]
     .filter(([type]) => mine[type])
     .map(([type, label]) => (type === "reps" ? `${label} ${mine.reps.value}` : `${label} ${mine[type].value} ${rec.unit}`));
-  const key = `${workout.id}:${entry.exerciseId}`;
-  const open = history.expanded.has(key);
-  const best = bestSet(entry.sets, ctx.unit);
-  const summary = best === null ? null : h(
-    "p",
-    { class: "muted best-set", "data-region": "best-set", "data-flow": `best:${key}`, hidden: open },
-    `Best set: ${formatSetLine(best.set, weightText(best.set, ctx.unit))}`,
-  );
-  const sets = h(
-    "div",
-    { class: "entry-sets", id: `entry-sets-${index}`, hidden: !open, "data-fold": `sets:${key}` },
-    h(
-      "ol",
-      { class: "sets" },
-      entry.sets.map((set, setIndex) => h(
-        "li",
-        { "data-warmup": isWarmupSet(set) ? "true" : null },
-        h(
-          "span",
-          { class: "set-text" },
-          setMark(numbers[setIndex]),
-          ` ${formatSetLine(set, weightText(set, ctx.unit))}`,
-          formatEffort(set) === null ? null : ` · ${formatEffort(set)}`,
-        ),
-        !isWarmupSet(set) && prSets.has(set.id)
-          ? h("span", { class: "pr-label", "data-region": "pr", "data-enter": `pr:${set.id}` }, h("span", { "aria-hidden": "true" }, "PR"), h("span", { class: "visually-hidden" }, "personal record"))
-          : null,
-      )),
-    ),
-  );
-  const toggle = button(null, {
-    class: "entry-toggle",
-    "aria-expanded": String(open),
-    "aria-controls": sets.id,
-    "aria-label": `${entry.exerciseName} sets`,
-    onClick: () => {
-      const opening = toggle.getAttribute("aria-expanded") !== "true";
-      toggle.setAttribute("aria-expanded", String(opening));
-      flowing(toggle, () => {
-        sets.hidden = !opening;
-        if (summary) summary.hidden = opening;
-      });
-      if (opening) history.expanded.add(key);
-      else history.expanded.delete(key);
-    },
-  });
-  // The sets' own PR labels are hidden while collapsed, so the header says whether any set of this exercise was a record.
   const hasPr = entry.sets.some((set) => !isWarmupSet(set) && prSets.has(set.id));
   return h(
     "div",
     { class: "card entry entry-card", "data-enter": `detail:${workout.id}:${entry.exerciseId}` },
-    // The header: name, Records line and Best set line. The toggle button's ::before covers all of it (the button is not
-    // positioned, so the cover is placed against this div), and so a tap anywhere here opens or closes the card. The
-    // set list is outside it, so a tap in the sets does nothing.
     h(
       "div",
       { class: "entry-header" },
-      h(
-        "div",
-        { class: "entry-top" },
-        exerciseHeading(entry.exerciseName, entry.markCustom),
-        hasPr ? h("span", { class: "pr-label", "data-region": "pr-summary" }, h("span", { "aria-hidden": "true" }, "PR"), h("span", { class: "visually-hidden" }, "includes a personal record")) : null,
-        toggle,
-      ),
-      parts.length ? h("p", { class: "muted", "data-region": "records", "data-enter": `records:${workout.id}:${entry.exerciseId}` }, `Records: ${parts.join(" · ")}`) : null,
+      h("div", { class: "entry-top" }, exerciseHeading(entry.exerciseName, entry.markCustom), hasPr ? prBadge("pr-summary", "includes a personal record") : null),
+      parts.length ? h("p", { class: "muted", "data-region": "records", "data-enter": `records:${workout.id}:${entry.exerciseId}` }, `Records: ${parts.join(" \u00b7 ")}`) : null,
       entry.notes ? h("p", { class: "muted entry-note", "data-region": "entry-note" }, entry.notes) : null,
-      summary,
     ),
-    sets,
+    h("ol", { class: "sets" }, entry.sets.map((set, setIndex) => h(
+      "li",
+      { "data-warmup": isWarmupSet(set) ? "true" : null },
+      setText(ctx, set, numbers[setIndex]),
+      !isWarmupSet(set) && prSets.has(set.id) ? prBadge("pr", "personal record", { "data-enter": `pr:${set.id}` }) : null,
+    ))),
   );
 }
 
@@ -482,64 +455,51 @@ async function detail(ctx, id) {
   const workout = await ctx.services.logger.getWorkoutDetail(id);
   if (workout === null) {
     history.detailId = null;
-    history.confirmDelete = false;
     history.savingTemplate = false;
     history.editing = null;
     return null;
   }
   if (history.editing !== null && history.editing.original.id === id) return editView(ctx);
-  // A workout still in progress has no Edit button: it is changed on the New tab.
-  const edit = workout.endedAt && !history.savingTemplate ? button("Edit", {
-    "data-action": "edit-workout",
-    onClick: () => {
-      const draft = draftFromWorkout(workout);
-      history.editing = { original: workout, draft, start: JSON.stringify(draft), error: null, leaving: false };
-      history.confirmDelete = false;
-      history.scrollTo = 0;
-      ctx.state.focus = '[data-field="past-date"]';
-      return ctx.rerender();
-    },
-  }) : null;
   // Records are read once per detail open. A failure only drops the Records lines and PR labels.
   let rec = null;
   try { rec = await ctx.services.logger.getRecords(); } catch { rec = null; }
   // "PR" means the set was a record when done; volume never marks.
   const prSets = new Set((rec?.history ?? []).filter((e) => e.type !== "volume").map((e) => e.setId));
-  // Top row: Back, and Save as template when finished. While the form is open it is drawn under this row instead.
-  const template = workout.endedAt ? templateSection(ctx, workout) : null;
   const view = h(
     "section",
-    { class: "view", "aria-label": "Workout detail", "data-flows": "", "data-page": "detail", "data-depth": "1" },
+    { class: "view past-page", "aria-label": "Workout detail", "data-flows": "", "data-page": "detail", "data-depth": "1" },
     h(
       "div",
-      { class: "actions detail-bar" },
-      button("Back", {
-        class: "small back-button",
+      { class: "detail-bar" },
+      button(svgIcon("back", { size: 20 }), {
+        class: "detail-round",
         "data-action": "back-to-history",
+        "aria-label": "Back",
         onClick: () => {
           history.scrollTo = history.listScroll;
           history.detailId = null;
-          history.confirmDelete = false;
           history.savingTemplate = false;
           history.editing = null;
           return ctx.rerender();
         },
       }),
-      edit,
-      history.savingTemplate ? null : template,
-      deleteButton(ctx),
+      history.savingTemplate ? null : button(svgIcon("dots", { size: 24, class: "icon--bold" }), {
+        class: "detail-round",
+        "data-action": "workout-menu",
+        "aria-label": "Workout options",
+        "aria-haspopup": "dialog",
+        onClick: (event) => openWorkoutMenu(ctx, event.currentTarget.closest("#view").parentElement, workout),
+      }),
     ),
-    history.savingTemplate ? template : null,
-    workout.name === undefined
-      ? h("h2", {}, formatDateTime(workout.startedAt))
-      : [h("h2", { class: "workout-name" }, workout.name), h("p", { class: "muted", "data-region": "workout-date" }, formatDateTime(workout.startedAt))],
-    workout.endedAt ? finishedLine(workout) : null,
+    history.savingTemplate ? templateSection(ctx, workout) : null,
+    h("h2", { class: workout.name === undefined ? "past-title" : "past-title workout-name" }, workout.name ?? formatDayPart(workout.startedAt)),
+    h("p", { class: "muted", "data-region": "workout-date" }, factsLine(workout)),
     workout.notes ? h("p", { class: "entry-note", "data-region": "workout-note" }, workout.notes) : null,
   );
   const numbered = workout.entries.map((entry, index) => ({ entry, index }));
   const groups = supersetGroups(numbered, ({ entry }) => entry.supersetGroup);
   for (const unit of supersetUnits(numbered, (item) => groups.get(item))) {
-    const cards = unit.map(({ entry, index }) => entryCard(ctx, workout, entry, index, rec, prSets));
+    const cards = unit.map(({ entry }) => entryCard(ctx, workout, entry, rec, prSets));
     if (unit.length < 2) view.append(...cards);
     else {
       const group = h("div", { class: "past-superset", role: "group", "aria-label": "Superset", "data-region": "past-superset" },
@@ -552,12 +512,6 @@ async function detail(ctx, id) {
     view.append(h("p", { class: "muted", "data-region": "records-ignored" }, `${formatCount(rec.ignored, "set")} ${rec.ignored === 1 ? "was" : "were"} left out of records: missing exercise or unit`));
   }
   flowKeys(view.querySelector(".detail-bar"), "detail-bar");
-  const question = deleteSection(ctx, workout);
-  if (question !== null) { // append(null) would write the word "null"
-    view.append(question);
-    // It is under the last exercise, and the button that asks it is at the top.
-    ctx.afterAttach(() => { if (question.dataset.anim === "in") question.scrollIntoView({ block: "nearest", behavior: isStill(question) ? "auto" : "smooth" }); });
-  }
   return view;
 }
 
@@ -598,8 +552,7 @@ async function list(ctx) {
             history.listScroll = scroller(view).scrollTop;
             history.scrollTo = 0;
             history.detailId = workout.id;
-            history.confirmDelete = false;
-            history.savingTemplate = false;
+                    history.savingTemplate = false;
             history.editing = null;
             return ctx.rerender();
           },
