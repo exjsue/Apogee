@@ -568,14 +568,15 @@ input, textarea, .error { -webkit-user-select: text; user-select: text; -webkit-
 
 /* header, units, tabs */
 
-.top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 0 2px;
-}
-/* The bell that opens the inbox. A 44 px target whose negative margins keep the header as tall as the title alone, so
-   nothing below it moves. Its dot: solid for a notice, quieter for unread What's new notes. */
+/* No title row of the app's own: the name is for screen readers only, and the bell sits level with the page's title. */
+#app { position: relative; }
+.top { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px); right: calc(var(--gutter) + env(safe-area-inset-right, 0px)); z-index: 1; }
+.top h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* A page with a bar of its own buttons at the top has no bell over it. */
+#app:has(.detail-bar, .edit-bar, .trend-back) > .top { visibility: hidden; }
+.view > h2:first-child, .view > .page-title, .body-head { padding-right: 48px; }
+#view .view > :is(h2:first-child, .page-title) { margin-top: 12px; }
+/* The bell that opens the inbox, a 44 px target. Its dot: solid for a notice, quieter for unread What's new notes. */
 .top .bell {
   position: relative;
   display: inline-flex;
@@ -583,7 +584,7 @@ input, textarea, .error { -webkit-user-select: text; user-select: text; -webkit-
   justify-content: center;
   width: 44px;
   height: 44px;
-  margin: -15px -10px -15px 0;
+  margin: 0 -10px 0 0;
   padding: 0;
   border: 0;
   border-radius: var(--radius-pill);
@@ -958,12 +959,8 @@ button.choose-empty::after {
 .started-line > span:first-child { min-width: 0; }
 .started-count { white-space: nowrap; min-width: 9ch; }
 
-/* A workout's bar, at the top of the screen while the exercises scroll under it. The app's own title row gives its place to
-   it: only the bell stays, beside the workout's title. */
-#app:has(.workout-bar) { position: relative; }
-#app:has(.workout-bar) > .top { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 60px); right: calc(var(--gutter) + env(safe-area-inset-right, 0px)); z-index: 1; padding: 0; }
-#app:has(.workout-bar) > .top h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-#app:has(.workout-bar) > .top .bell { margin: 0 -10px 0 0; }
+/* A workout's bar, at the top of the screen while the exercises scroll under it: the bell stays beside the workout's title. */
+#app:has(.workout-bar) > .top { top: calc(env(safe-area-inset-top, 0px) + 60px); }
 .workout-bar {
   position: sticky;
   top: 0;
@@ -2092,6 +2089,7 @@ button.pad-key.is-hit { filter: brightness(1.45); }
 
 /* A message with Undo, over the tab bar (src/ui/toast.js). */
 .toast { position: fixed; right: 16px; bottom: calc(var(--tab-bar) + 12px + env(safe-area-inset-bottom, 0px)); left: 16px; z-index: 3; display: flex; align-items: center; gap: 8px; max-width: 38rem; min-height: 52px; margin: 0 auto; padding: 4px 6px 4px 18px; border-radius: 16px; background: var(--menu); box-shadow: 0 8px 30px var(--shadow-deep); }
+.toast.notice { margin: 0 auto; border: 0; border-radius: 16px; padding: 14px 18px; background: var(--menu); color: var(--text); }
 .toast > span { flex: 1; min-width: 0; padding: 8px 0; overflow-wrap: anywhere; }
 .toast button { min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--accent); font-weight: 600; }
 
@@ -2237,7 +2235,7 @@ section.card:is([data-region="templates"], .was-templates) { margin-top: 28px; p
 .template-row > button { grid-row: 1 / span 2; }
 .template-row > :is([data-action="start-template"], .was-start-template) { grid-column: 2; min-width: 72px; border-color: transparent; background: var(--surface-active); font-weight: 600; }
 .template-row > button.menu-button { grid-column: 3; }
-.template-row > :is(.template-menu, .name-form, .confirm) { grid-column: 1 / -1; margin-top: 8px; }
+.template-row > :is(.name-form, .confirm) { grid-column: 1 / -1; margin-top: 8px; }
 .card.empty-state { padding: 20px 0 8px; }
 
 /* Lists of rows: a line between rows, no boxes. */
