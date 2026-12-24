@@ -4,13 +4,18 @@
 
 export const CHANGELOG = [
   {
-    version: "0.120",
+    version: "0.121",
     date: "2026-12-24",
     lines: [
       "Exercise demos: kettlebells look and hang like real ones, and exercise balls are round.",
       "Hands that were turned the wrong way round are corrected in about 75 demos, and nobody sinks into the floor in floor presses, planks and similar exercises.",
       "Kettlebell cleans and snatches, skull crushers, pullovers, Nordic curls and shoulder taps move more smoothly.",
     ],
+  },
+  {
+    version: "0.120",
+    date: "2026-12-24",
+    lines: ["History opens faster when you have a lot of workouts."],
   },
   {
     version: "0.119",
