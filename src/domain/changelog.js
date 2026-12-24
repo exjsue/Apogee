@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.122",
+    date: "2026-12-24",
+    lines: [
+      "A past workout has a cleaner screen: its title and length at the top, every set showing, gold PR badges and RIR labels.",
+      "Edit, Save as template and Delete are now under the three dots.",
+    ],
+  },
+  {
     version: "0.121",
     date: "2026-12-24",
     lines: [

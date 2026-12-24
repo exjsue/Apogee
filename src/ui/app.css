@@ -837,66 +837,15 @@ body:is(.sheet-open, .demo-open) { overflow: hidden; }
 .history-list--rows button.pick:active { background: var(--surface-raised); } /* pressed: a slightly raised surface */
 .history-list--rows .pick-name { font-weight: 500; }
 .history-list--rows .pick-meta { font-size: 0.8125rem; color: var(--text-secondary); }
-/* The History detail. The top bar's buttons are pills at the 44px touch size; Back has a small CSS chevron (no text). */
-.detail-bar { gap: 6px; }
-.detail-bar button { min-height: 44px; padding: 8px 12px; font-size: 0.9375rem; border-radius: var(--radius-pill); }
-/* Delete is set apart at the right end of the bar (on the last row when the bar wraps). */
-.detail-bar .delete-workout { margin-left: auto; }
-.detail-bar .back-button::before {
-  content: "";
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-right: 8px;
-  border-left: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: translateY(-1px) rotate(45deg);
-}
+/* The History detail: a round Back and a round menu, the workout's title and facts, then a card for each exercise. */
+.detail-bar { display: flex; justify-content: space-between; margin: 4px 0 0; }
+.detail-bar button.detail-round { display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--surface-active); color: var(--text); }
+.past-page h2.past-title { margin: 14px 0 2px; font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .entry-top { display: flex; align-items: center; gap: 8px; }
 .entry-top h3 { flex: 1 1 auto; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .entry-top .pr-label { flex: none; margin-left: 0; }
-.entry .entry-sets { margin-top: 4px; }
-/* The History detail's exercise cards, tighter than other cards: less padding, and less between the name, the Records
-   line and the Best set line (about a third less height collapsed). */
-.card.entry-card { padding-top: 9px; padding-bottom: 8px; }
-.entry-header { position: relative; } /* the toggle's ::before is placed against this */
 .entry-header > p { margin: 5px 0 0; font-size: 0.875rem; }
-/* The open/close button holds a chevron drawn by a border: down when closed, up when open. It is 44px wide and high,
-   its height pulled back by negative margins so it does not set the height of the name row. It is not positioned, so
-   its ::before is placed against .entry-header and covers the name, Records and Best set lines: a tap there toggles. */
-button.entry-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 44px;
-  margin: -10px 0;
-  padding: 0;
-  border-color: transparent;
-  background: transparent;
-}
-button.entry-toggle::before {
-  content: "";
-  position: absolute;
-  inset: -9px -16px 0 -16px; /* up and out over the card's padding; ends at the header's bottom, above the sets */
-  z-index: 1; /* above the Records line even while its fade-in runs (an animated element is painted as its own layer) */
-}
-button.entry-toggle::after {
-  content: "";
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-right: 2px solid var(--muted);
-  border-bottom: 2px solid var(--muted);
-  transform: translateY(-2px) rotate(45deg);
-}
-button.entry-toggle[aria-expanded="true"]::after { transform: translateY(2px) rotate(-135deg); }
-/* No press dip or press colour on the toggle: a transform would make the button the box its ::before is placed against
-   while it is pressed, shrinking the tap area under the finger. */
-.card.entry button.entry-toggle:not(:disabled):active { transform: none; background: transparent; }
-/* The press shows on the card instead: its surface rises while the toggle (or its ::before, the whole header) is pressed.
-   Colour only, nothing that moves or resizes, so the tap area stays put. Without :has support there is no press colour. */
-.card.entry-card:has(button.entry-toggle:active) { background: var(--surface-raised); }
+.pr-badge { flex: none; padding: 3px 10px; border-radius: var(--radius-pill); background: #ffd66b; color: #1c1503; font-size: 0.8125rem; font-weight: 700; }
 .history-list--rows button.pick::after {
   content: "";
   position: absolute;
@@ -2201,7 +2150,7 @@ button.discard-button { flex: none; display: grid; place-items: center; width: 4
 #app:has(> #view > :is(.is-turning, [data-from])) { overflow-x: clip; }
 .is-turning.is-over { min-height: 100vh; background: var(--bg); box-shadow: calc(var(--gutter) * -1) 0 var(--bg), var(--gutter) 0 var(--bg); }
 #view > .is-turning.is-over { position: relative; z-index: 1; }
-.is-flowing:not(button, .notice, .error, .confirm, .superset, .workout .entry, .workout .entry *, .past-superset, .past-superset *, .edit-page .past-card, .edit-page .past-card *) { background: var(--bg) !important; transition: none; } /* whatever it is at rest: what it slides over must not show */
+.is-flowing:not(button, .notice, .error, .confirm, .superset, .workout .entry, .workout .entry *, .past-superset, .past-superset *, .edit-page .past-card, .edit-page .past-card *, .past-page .card.entry-card, .past-page .card.entry-card *) { background: var(--bg) !important; transition: none; } /* whatever it is at rest: what it slides over must not show */
 :is([data-page], [aria-label="Settings"]) > .is-flowing, [aria-label="Settings"] .fold-body > .is-flowing { box-shadow: 0 16px var(--bg); } /* the gap under it too */
 .pick-list--rows > .is-flowing { position: relative; z-index: 1; background: var(--sheet) !important; } /* the sheet has its own ground */
 .ghost-fold { z-index: -1; } /* under the parts that close over it */
@@ -2309,21 +2258,21 @@ section.card:is([data-region="templates"], .was-templates) { margin-top: 28px; p
 .history-list--rows .pick-meta { grid-column: 2; grid-row: 2; }
 .history-time { grid-column: 3; grid-row: 1 / span 2; font-size: 0.8125rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 
-/* One workout: the exercises are separated by lines too. */
-.card.entry-card { margin: 0; border: 0; border-top: 1px solid var(--divider); border-radius: 0; background: none; padding-inline: 0; }
-.detail-bar { margin: 4px 0 0; }
-.detail-bar button { padding: 8px 11px; border-color: transparent; background: var(--surface-active); font-size: 0.875rem; }
-.detail-bar .delete-workout { background: none; }
-.entry-card h3 { font-size: 1.0625rem; }
-.entry-card .sets li { min-height: 40px; border-color: var(--divider); }
-.card.entry-card + .card.entry-card { margin-top: 4px; }
-.past-superset { margin: 14px -10px 8px; padding: 10px 10px 4px; border-radius: 14px; background: var(--surface-raised); }
-.past-superset-name { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--accent); font-size: 0.875rem; font-weight: 600; }
-.past-superset > .past-superset-name + .card.entry-card { border-top: 0; }
-.past-superset > .card.is-flowing { background: var(--surface-raised); }
+/* One workout: a card for each exercise, a line for each set (number, weight, reps, RIR). */
+.past-page .card.entry-card { margin: 14px 0 0; padding: 0; border: 0; border-radius: 18px; background: var(--surface-raised); overflow: hidden; }
+.past-page .entry-header { padding: 14px 16px 10px; }
+.past-page .entry-card h3 { font-size: 1.1875rem; }
+.past-page .entry-card .sets li { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 12px 4px 16px; border: 0; border-top: 1px solid var(--divider); }
+.past-page .set-text { flex: 1; display: grid; grid-template-columns: 28px 6.5rem minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: 1.0625rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.past-line-num { grid-column: 1; grid-row: 1; }
+.past-line-weight { grid-column: 2; grid-row: 1; }
+.past-line-reps { grid-column: 3; grid-row: 1; }
+.past-line-effort { grid-column: 4; grid-row: 1; justify-self: end; padding: 4px 8px; border-radius: 9px; background: var(--surface-active); color: var(--text-secondary); font-size: 0.8125rem; white-space: nowrap; }
+.past-page .entry-card li .pr-badge { padding: 2px 7px; }
+.past-superset { margin: 14px -8px 0; padding: 10px 8px 8px; border-radius: 22px; border: 1px solid var(--divider); }
+.past-superset-name { display: flex; align-items: center; gap: 8px; margin: 0 0 0 8px; color: var(--accent); font-size: 0.875rem; font-weight: 600; }
+.past-superset > .past-superset-name + .card.entry-card { margin-top: 10px; }
 .view > .muted { margin-top: 4px; margin-bottom: 0; }
-.detail-bar ~ .card.entry-card:not(.card.entry-card ~ .card.entry-card) { margin-top: 16px; }
-.pr-label { padding: 1px 8px; border-color: var(--text-secondary); color: var(--text); }
 
 /* The editor's bar: back, the title, Save. */
 .edit-bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 2; margin: 0 calc(var(--gutter) * -1); padding: 0 var(--gutter) 4px; background: var(--bg); }
