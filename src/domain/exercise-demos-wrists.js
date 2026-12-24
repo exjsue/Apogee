@@ -2,7 +2,8 @@
 // or hands that hung in the air next to the handles of their machine. body-rig.js stops a wrist where a person's stops (`WRIST`); this puts the
 // handle and the hand where the wrist is close to straight. Pure: changes the hands, the elbows and the handles, never the movement of the body.
 
-import { add, sub, scale, unit, dot, length } from "./body-rig.js";
+import { add, sub, scale, unit, dot, length, rotate, trunkOf } from "./body-rig.js";
+import { FRONT_RACK } from "./exercise-demos-olympic.js";
 import { whenOpened } from "./when-opened.js";
 
 const UP = [0, 1, 0], IN = [-1, 0, 0], DOWN = [0, -1, 0];
@@ -57,9 +58,9 @@ const TABLE = {
   // A dumbbell across the thigh, held from above.
   "Dumbbell_Seated_One-Leg_Calf_Raise": { hand: OVER }, "apogee-dumbbell-seated-calf-raise": { hand: OVER },
   Runners_Stretch: { hand: OVER },
-  // Bars and dumbbells on the front of the shoulders: the elbows in front, not over the head.
+  // Bars and dumbbells on the front of the shoulders: the elbows in front, not over the head. Under a bar the hands lie back, as after a clean.
   ...Object.fromEntries(["Front_Barbell_Squat", "Front_Barbell_Squat_To_A_Bench", "Front_Squat_Clean_Grip", "apogee-paused-front-squat", "apogee-front-rack-barbell-lunge", "apogee-smith-machine-front-squat"]
-    .map((id) => [id, { hand: { bar: IN, palm: [0, 0.87, 0.5] }, wide: 0.38, elbow: [0.3, -0.2, 1] }])),
+    .map((id) => [id, { rack: true }])),
   "apogee-dumbbell-front-squat": { hand: { bar: [0, 0, -1], palm: IN, free: false }, lift: [0.08, 0.16, 0], elbow: [0.3, -0.5, 1] },
   Band_Good_Morning: { hand: { at: [0.28, 1.5, 0.25], bar: [0, 0, -1], palm: IN, free: false }, elbow: [0.3, -1, 0.5] },
   // Hands that hold a foot or a head, prop the body up on its side or cup a dumbbell overhead: placed to the degree already.
@@ -106,5 +107,18 @@ const corrected = (demo, { hand, elbow, other, otherElbow, handle, was, wide, li
     ...(still === undefined ? {} : { equipment: demo.equipment.map((part) => (part.on === "hand" ? { ...part, still } : part)) }) };
 };
 
+// The bar on the front of the shoulders in the place, and with the hands, of the Olympic lifts. A bar on rails keeps its own path; the hands still turn with the ribcage.
+const racked = (demo) => {
+  const { hand, ...arms } = FRONT_RACK, fixed = demo.rest.hand.frame === "chest";
+  const poseOf = (pose) => {
+    if (fixed) return pose.hand === undefined ? pose : { ...pose, ...arms, hand: { ...hand, frame: "chest" } };
+    const { turn } = trunkOf(pose).chest, way = (v) => rotate(turn, v);
+    return { ...pose, ...arms, elbow: way(arms.elbow), hand: { ...hand, at: [hand.at[0], ...pose.hand.at.slice(1)], bar: way(hand.bar), palm: way(hand.palm) } };
+  };
+  const steps = (list) => list.map(([at, pose]) => [at, poseOf(pose)]), whole = (pose) => ({ ...demo.rest, ...pose });
+  return { ...demo, rest: poseOf(demo.rest), far: fixed ? poseOf(demo.far) : poseOf(whole(demo.far)), through: steps(demo.through), back: steps(demo.back),
+    equipment: demo.equipment.map((part) => (part.on === "chest" ? { ...part, at: [part.at[0], hand.at[1], hand.at[2]] } : part)) };
+};
+
 // The demos of `built` with those hands corrected.
-export const wristDemos = (built) => whenOpened(TABLE, (id, how) => corrected(built[id], how));
+export const wristDemos = (built) => whenOpened(TABLE, (id, how) => (how.rack ? racked(built[id]) : corrected(built[id], how)));

@@ -908,7 +908,8 @@ test("demos: the wrists of an Olympic lift never bend further than a front rack 
 
 // John, 2026-12-24, on a picture of the catch: "Fix the wrists". They were bent forward over the bar, inside every limit above.
 test("demos: with the bar on the shoulders the hands lie back, palms up and elbows in front", () => {
-  const caught = WITH_BAR.filter(([id]) => /Clean/.test(id)), racked = [...caught.map(([id, { time }]) => [id, time.out]), ...["Split_Jerk", "Squat_Jerk", "Jerk_Balance", "Jerk_Dip_Squat"].map((id) => [id, 0])];
+  const caught = WITH_BAR.filter(([id]) => /Clean/.test(id)), racked = [...caught.map(([id, { time }]) => [id, time.out]), ...["Split_Jerk", "Squat_Jerk", "Jerk_Balance", "Jerk_Dip_Squat"].map((id) => [id, 0]),
+    ...["Front_Barbell_Squat", "Front_Barbell_Squat_To_A_Bench", "Front_Squat_Clean_Grip", "apogee-paused-front-squat", "apogee-front-rack-barbell-lunge", "apogee-smith-machine-front-squat"].flatMap((id) => [[id, 0], [id, DEMOS[id].time.out]])];
   assert.ok(caught.length >= 10, `${caught.length} cleans`);
   for (const [id, at] of racked) {
     if (["Clean_and_Jerk", "Clean_and_Press"].includes(id)) continue; // their way out ends overhead
