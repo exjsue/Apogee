@@ -469,6 +469,26 @@ export function createStore(adapter) {
     return records;
   }
 
+  // The same sets with what an exercise's own page also shows (effort and time), and the workouts' names and the notes
+  // written under an exercise: { sets, workouts: Map of id -> { name }, notes: Map of "workoutId exerciseId" -> text }.
+  async function listExerciseHistory() {
+    const { workouts, entries, sets } = await adapter.transaction(["workouts", "entries", "sets"], "readonly", async (tx) => ({
+      workouts: await tx.getAll("workouts"),
+      entries: await tx.getAll("entries"),
+      sets: await tx.getAll("sets"),
+    }));
+    const finished = new Map(workouts.filter(({ endedAt }) => endedAt !== null && endedAt !== undefined).map(({ id, name }) => [id, { name }]));
+    const entryById = new Map(entries.map((entry) => [entry.id, entry]));
+    const notes = new Map(entries.filter(({ notes: text }) => text !== undefined && text !== null && text !== "").map((entry) => [`${entry.workoutId} ${entry.exerciseId}`, entry.notes]));
+    const records = [];
+    for (const { id, entryId, order, reps, weightValue, weightUnit, isWarmup, completedAt, rir, rpe, durationSeconds } of sets) {
+      const entry = entryById.get(entryId);
+      if (entry === undefined || !finished.has(entry.workoutId)) continue;
+      records.push({ id, workoutId: entry.workoutId, exerciseId: entry.exerciseId, order, reps, weightValue, weightUnit, isWarmup, completedAt, rir, rpe, durationSeconds });
+    }
+    return { sets: records, workouts: finished, notes };
+  }
+
   // All exercises, alphabetical by name. Every tap on the New tab needs them, and reading and sorting 1,500 takes longer
   // than the rest of the tap, so the list is kept in memory until the adapter says the exercises may have changed (an
   // adapter that cannot say is read every time). `fresh` reads them again in any case. The list is shared: do not change it.
@@ -698,6 +718,7 @@ export function createStore(adapter) {
     listWorkouts,
     listWorkoutSummaries,
     listFinishedSetRecords,
+    listExerciseHistory,
     latestEntryNotes,
     listLastUsed,
     getWorkoutWithDetails,

@@ -1246,6 +1246,13 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     return { ...trends, targets: await store.getMuscleTargets() };
   }
 
+  // Everything the Exercises tab and an exercise's sheet are worked out from (src/domain/exercise-report.js), in one go,
+  // so that opening an exercise reads nothing again. Read only.
+  async function getExerciseHistory() {
+    const [history, exercises, unit] = await Promise.all([store.listExerciseHistory(), store.listExercises(), store.getPreferredUnit()]);
+    return { ...history, exercises, unit, now: nowDate().getTime() };
+  }
+
   // Personal records from the sets of finished workouts, in the preferred unit (src/domain/strength.js). Read only:
   // weights are converted for comparing, never written back. Two reads, not one transaction.
   async function getRecords() {
@@ -1307,6 +1314,7 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     getMuscleStatus,
     getTrends,
     getRecords,
+    getExerciseHistory,
     deleteFinishedWorkout,
     getWorkoutDetail: detailWithNames,
     saveWorkoutEdit,
