@@ -174,9 +174,9 @@
 - Rule (John, 2026-12-21): before drawing a machine, look up photos of real ones and lay it out like them (where the frame, pivots, pads and handles are).
 - [x] Compared the plate-loaded machines with Hammer Strength photos (0.34): incline press and iso-lateral row (also the horizontal-grip row, the same machine with its other handles) matched; the iso-lateral low row hangs from a frame in front, now rebuilt; the high row's hands moved closer together.
 - Rule (John, 2026-12-21): the figure moves like a person, not a stiff doll, and does exactly what its steps say. For every new demo, compare each step with the figure at the start, quarter points and end, from the front, side and above.
-- [x] (0.122) The demo's sheet gets tabs, as in Strong (About, History, Charts, Records): the demo and steps, this exercise's past sets, its estimated 1RM graph (now only in the Body tab) and its records.
-- [x] (0.122) A fifth tab, Exercises, lists the exercises John does and the whole library, each opening that same sheet.
-- [ ] Verify on iPhone (0.122): the Exercises tab opens fast, the list scrolls and searches smoothly, a finger on a chart reads it without scrolling the sheet, and "How to do it" still plays.
+- [x] (0.123) The demo's sheet gets tabs, as in Strong (About, History, Charts, Records): the demo and steps, this exercise's past sets, its estimated 1RM graph (now only in the Body tab) and its records.
+- [x] (0.123) A fifth tab, Exercises, lists the exercises John does and the whole library, each opening that same sheet.
+- [ ] Verify on iPhone (0.123): the Exercises tab opens fast, the list scrolls and searches smoothly, a finger on a chart reads it without scrolling the sheet, and "How to do it" still plays.
 
 ## Body feature (added 2026-10-25; the Body tab shows the last 7 days from real workouts, step 4)
 - [ ] 1. Read-only check of the exercise catalog's muscle ids against the diagram's regions.
