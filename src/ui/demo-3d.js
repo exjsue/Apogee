@@ -314,11 +314,11 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
     }
   }
   // Where a hand holds something and which way that runs, in the world. A hand that is placed on the head or the ribs (`frame`) turns with
-  // them, so there it is read from the bones.
-  const gripOf = (bones, hand, side) => {
+  // them, so there it is read from the bones. So is the way of a thing that only that hand holds: it turns with the wrist (`still`: it does not).
+  const gripOf = (bones, hand, side, turns = false) => {
     const flip = ([a, b, c]) => [a * side, b, c];
-    if (hand.frame === undefined) return { at: flip(hand.at), bar: unit(flip(hand.bar)) };
     const { turn, from, to } = bones[side === 1 ? "hand.l" : "hand.r"];
+    if (hand.frame === undefined) return { at: flip(hand.at), bar: unit(turns ? rotate(turn, flip(HAND.thumbward)) : flip(hand.bar)) };
     return { at: add(rotate(turn, sub(flip(GRIP), from)), to), bar: unit(rotate(turn, flip(HAND.thumbward))) };
   };
   // `rope: true` on a tube held in the hand: the rope's strand from the end of the cable to that hand's grip, so both hands hold one rope.
@@ -333,7 +333,7 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
       return mesh;
     });
     movers.push((bones, pose) => [[strands[0], 1, pose.hand], [strands[1], -1, pose.other?.hand ?? pose.hand]].forEach(([mesh, side, hand]) => {
-      const { at, bar } = gripOf(bones, hand, side);
+      const { at, bar } = gripOf(bones, hand, side, true);
       const end = cable?.over !== undefined ? onHead(bones.head, cable.over) : cable === undefined || !cable.held ? [0, pose.hand.at[1], pose.hand.at[2]] : heldAt(bones);
       const join = add(end, cable?.offset ?? [0, 0, 0]);
       const half = (part.length ?? 0.2) / 2, near = [-half, half].map((k) => add(at, scale(bar, k + (part.offset?.[0] ?? 0)))).sort((a, b) => length(sub(a, join)) - length(sub(b, join)))[0];
@@ -459,7 +459,7 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
       if (part.only === "l") other.visible = false;
       if (part.only === "r") mesh.visible = false;
       movers.push((bones, pose) => [[mesh, 1, pose.hand], [other, -1, pose.other?.hand ?? pose.hand]].forEach(([one, side, hand]) => {
-        const flip = ([a, b, c]) => [a * side, b, c], { at, bar } = gripOf(bones, hand, side);
+        const flip = ([a, b, c]) => [a * side, b, c], { at, bar } = gripOf(bones, hand, side, part.still !== true);
         // Across what is held, as near to upward as it goes; what stands exactly upright has no "upward" across it, so forward then.
         const aim = Math.abs(bar[1]) > 0.999999 ? [0, 0, 1] : [0, 1, 0], up = unit(sub(aim, scale(bar, dot(aim, bar))));
         const where = add(add(at, scale(bar, offset[0])), part.shift === undefined ? [0, 0, 0] : flip(part.shift));

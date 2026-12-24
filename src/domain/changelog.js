@@ -4,6 +4,11 @@
 
 export const CHANGELOG = [
   {
+    version: "0.131",
+    date: "2026-12-24",
+    lines: ["In the 3D demos, wrists no longer bend further than a real one, and hands hold the handles of the machines properly."],
+  },
+  {
     version: "0.130",
     date: "2026-12-24",
     lines: [
