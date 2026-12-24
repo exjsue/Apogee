@@ -14,7 +14,7 @@ import { CATALOG, CATALOG_VERSION } from "../src/catalog/catalog.js";
 import { createCatalogStore } from "../src/storage/catalog-store.js";
 import { STRONG_ALIASES } from "../src/importers/strong-aliases.js";
 import { catalogEntryToRecord } from "../src/domain/builtin.js";
-import { parseCsv, parseDuration, parseStrongCsv, buildStrongPlan, sha256Hex, STRONG_HEADER } from "../src/importers/strong.js";
+import { parseCsv, parseDuration, parseStrongCsv, buildStrongPlan, sha256Hex, STRONG_HEADER, STRONG_HEADER_WITH_NOTES } from "../src/importers/strong.js";
 import { matchStrongNames, strongNameCounts, renderReview, reorderEquipment, tableKey, MAX_SUGGESTIONS } from "../src/importers/strong-match.js";
 import { STRONG_MUSCLES } from "../src/importers/strong-muscles.js";
 import { applyStrongPlan, readImportContext, samePlan } from "../src/importers/strong-apply.js";
@@ -116,6 +116,66 @@ test("strong: every bad row is reported together, not one at a time", async () =
   const { plan } = await planFor(withRows(...Object.values(BAD_ROWS)), adapter);
   assert.deepEqual(plan.errors.map((e) => e.line), Object.keys(BAD_ROWS).map((_, i) => NEXT_LINE + i));
   assert.equal(plan.ok, false);
+});
+
+// ---- the 12-column file (Strong with notes and rest timers included); every row here is made up
+
+const noted = (...rows) => `${STRONG_HEADER_WITH_NOTES.join(",")}\n${rows.join("\n")}\n`;
+const NOTED = noted(
+  '2025-04-01 10:00:00,"Test day",50m,"Squat (Barbell)",W,45.0,5.0,0,0.0,"belt, from  set 2","slept badly",',
+  '2025-04-01 10:00:00,"Test day",50m,"Squat (Barbell)",Rest Timer,0,0.0,0,90.0,,,',
+  '2025-04-01 10:00:00,"Test day",50m,"Squat (Barbell)",1,135.0,5.0,0,0.0,,,8',
+  '2025-04-01 10:00:00,"Test day",50m,"Squat (Barbell)",Rest Timer,0,0.0,0,90.0,,,',
+  '2025-04-01 10:00:00,"Test day",50m,"Plank",1,0,0.0,0,60.0,"",,',
+  '2025-04-01 10:00:00,"Test day",50m,"Squat (Barbell)",2,95.0,8.0,0,0.0,"second round",,',
+);
+
+test("strong: the 12-column file reads its notes, and a rest timer row is never a set", async () => {
+  const { adapter } = await freshStore();
+  const { parsed, plan } = await planFor(NOTED, adapter);
+  assert.deepEqual([parsed.fatal, parsed.errors, parsed.warnings, parsed.restTimers], [null, [], [], 2]);
+  assert.equal(plan.ok, true, JSON.stringify(plan.errors));
+  const setsOf = (position) => plan.records.sets.filter((s) => s.entryId === plan.records.entries[position].id).map((s) => [s.isWarmup, s.weightValue, s.reps ?? s.durationSeconds, s.rpe]);
+  assert.deepEqual(setsOf(0), [[true, 45, 5, undefined], [false, 135, 5, 8], [false, 95, 8, undefined]]);
+  assert.deepEqual(setsOf(1), [[false, 0, 60, undefined]]);
+  assert.equal(plan.records.workouts[0].notes, "slept badly");
+  assert.deepEqual(plan.records.entries.map((e) => e.notes), ["belt, from set 2 / second round", ""]);
+  assert.equal(plan.report.notes, 2);
+  assert.match(plan.report.dropped.fieldsNotStored.join(" "), /Rest timers \(2 rows\)/);
+  await applyStrongPlan(adapter, plan);
+  const text = await exportOf(adapter);
+  assert.ok(text.includes("belt, from set 2 / second round") && text.includes("slept badly"));
+});
+
+test("strong: the same workouts get the same ids with and without notes, so the other export adds nothing", async () => {
+  const { adapter } = await freshStore();
+  const { plan } = await planFor(NOTED, adapter);
+  await applyStrongPlan(adapter, plan);
+  const plain = `${STRONG_HEADER.join(",")}\n2025-04-01 10:00:00,"Test day",50m,"Squat (Barbell)",1,135.0,5.0,0,0.0,8\n`;
+  assert.deepEqual((await planFor(plain, adapter)).plan.report.workouts, { total: 1, new: 0, alreadyImported: 1, withErrors: 0, emptyAfterSkips: 0 });
+});
+
+test("strong: a note or workout name that is too long is cut with a warning naming the line, never refused or cut silently", async () => {
+  const { adapter } = await freshStore();
+  const { plan } = await planFor(noted(`2025-04-01 10:00:00,"${"n".repeat(90)}",50m,"Plank",1,0,0.0,0,60.0,"${"\u{1F4AA}".repeat(501)}","${"w".repeat(501)}",`), adapter);
+  assert.equal(plan.ok, true, JSON.stringify(plan.errors));
+  assert.deepEqual(plan.warnings.map((w) => w.line), [2, 2, 2]);
+  const [workout] = plan.records.workouts;
+  assert.deepEqual([[...workout.name].length, workout.notes.length, [...plan.records.entries[0].notes].length], [80, 500, 500]);
+  await applyStrongPlan(adapter, plan);
+});
+
+test("strong: an impossible workout length or year is an error on its line, not a failure while writing", async () => {
+  const row = (date, duration) => `${date} 10:00:00,"X",${duration},"Plank",1,0,0.0,0,60.0,,,`;
+  const parsed = parseStrongCsv(noted(row("2025-04-01", "1000h"), row("2025-04-02", "1000h 1m"), row("2025-04-03", "100000000h"), row("0001-04-01", "1h")));
+  assert.deepEqual(parsed.errors.map((e) => e.line), [3, 4, 5]);
+  assert.match(parsed.errors[1].message, /longer than 1000 hours/);
+});
+
+test("strong: a file that is not readable says whether it looks like a Strong export", () => {
+  const other = '"Workout #";"Date";"Workout Name";"Duration (sec)";"Exercise Name";"Set Order";"Weight (kg)"\n';
+  assert.match(parseStrongCsv(other).fatal, /looks like a Strong export/);
+  assert.match(parseStrongCsv("name,amount\nmilk,2\n").fatal, /not a Strong export/);
 });
 
 // ---- the plan
@@ -453,6 +513,14 @@ test("strong muscle table: every id is a real muscle, every key is in its stored
   }
 });
 
+test("strong match: the same words in another order or punctuation match (rule c), unless two exercises have them", () => {
+  const stored = [ex("1", "Pull-Up", ["lats"]), ex("2", "Incline Dumbbell Bench Press", ["chest"]), ex("3", "One-Arm Dumbbell Press", ["front_delts"]), ex("4", "Weighted Pull-Up", ["lats"])];
+  const results = matchStrongNames(names("Pull Up", "Pullups", "Incline Bench Press (Dumbbell)", "Single Arm Dumbell Press"), stored);
+  assert.deepEqual(results.map((r) => [r.status, r.rule, r.target?.id]), [["auto", "c", "1"], ["auto", "c", "1"], ["auto", "c", "2"], ["auto", "c", "3"]]);
+  const [twice] = matchStrongNames(names("Pull Up"), [...stored, ex("5", "Up Pull", ["lats"])]);
+  assert.equal(twice.status, "suggested");
+});
+
 // ---- aliases
 
 const ALIAS_NAMES = [
@@ -560,6 +628,7 @@ test("strong: the real export, when APOGEE_STRONG_FILE is set", { skip: !process
   for (const r of results) mapping.set(nameKey(r.name), r.status === "auto" ? { kind: "existing", exerciseId: r.target.id } : chest());
   const plan = await buildStrongPlan({ parsed, unit: "lb", mapping, existing });
   assert.equal(plan.ok, true, `${plan.errors.length} errors`);
+  assert.equal(plan.report.notes > 0, rows.some((r) => r.note !== "" || r.workoutNote !== ""));
   assert.equal(plan.report.sets, rows.length); // no row is dropped or merged away
   assert.equal(plan.report.workouts.new, parsed.workouts.length);
   const marker = (m) => rows.filter((r) => r.marker === m).length;
