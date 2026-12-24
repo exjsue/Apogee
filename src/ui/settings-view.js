@@ -13,7 +13,7 @@ import { THEMES, currentTheme, setTheme, trueBlack, setTrueBlack } from "./theme
 import { STREAK_GOAL } from "../domain/streak.js";
 
 // Shown at the bottom of Settings. Change it with each release, to match the tag.
-export const APP_VERSION = "0.123";
+export const APP_VERSION = "0.124";
 
 const HEADING = '[data-region="hidden-exercises-heading"]';
 
@@ -194,6 +194,24 @@ async function streakSection(ctx) {
   ), h("p", {}, `${chosen} days`));
 }
 
+// Where feedback goes. A plain mailto link: the app sends nothing itself; the person's email app shows the whole message
+// and they choose whether to send it.
+const FEEDBACK_ADDRESS = "feedback@apogeelift.com";
+
+function feedbackRow() {
+  return h(
+    "div",
+    { class: "card feedback-row", "data-region": "feedback" },
+    h("p", { class: "muted" }, "This opens your email app, so we'll see your address. We only use it to reply."),
+    h(
+      "a",
+      { href: `mailto:${FEEDBACK_ADDRESS}?subject=Apogee%20feedback`, "data-action": "send-feedback" },
+      h("span", {}, "Send feedback"),
+      h("span", { class: "feedback-address" }, FEEDBACK_ADDRESS),
+    ),
+  );
+}
+
 // One group of the list: its label, its rows in one rounded box, and a line under it where a row needs explaining.
 function group(name, label, rows, { above = [], note = null } = {}) {
   const box = h("div", { class: "settings-box" }, rows);
@@ -275,7 +293,7 @@ export async function renderSettingsView(ctx) {
     ], { note: "The unit sets how weights are shown. Weights are stored as you entered them and never change." }),
     group("look", "Look", themeSection(ctx)),
     group("data", "Your data", [backupRow, backup?.restore, strongSection, hiddenSection], { above: backup !== null && !backup.about ? backup.messages : [] }),
-    backup === null ? null : group("about", "About", [backup.storage, backup.offline], { above: backup.about ? backup.messages : [] }),
+    group("about", "About", [feedbackRow(), backup?.storage, backup?.offline], { above: backup?.about ? backup.messages : [] }),
     h("p", { class: "muted", "data-region": "app-version" }, `Apogee ${APP_VERSION}`),
     h("p", { class: "muted settings-note" }, "Your data stays on this phone."),
   );
