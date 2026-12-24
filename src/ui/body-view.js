@@ -772,7 +772,7 @@ export async function renderBodyView(ctx) {
   svg?.addEventListener("click", tapDiagram);
 
   const notes = [
-    h("p", { class: "body-note", "data-region": "body-note" }, `Last ${WINDOW_DAYS} days. All completed sets count; effort is not tracked yet. Secondary muscles count half.`),
+    h("p", { class: "body-note", "data-region": "body-note" }, `Last ${WINDOW_DAYS} days. Every completed set counts, and secondary muscles count half.`),
     status.hasHistory ? null : h("p", { class: "body-note", "data-region": "body-empty" }, `No sets logged in the last ${NEGLECTED_WEEKS} weeks.`),
   ];
   // 3D: the stage right under the heading, so it fits the screen; the credit and the notes below it.
