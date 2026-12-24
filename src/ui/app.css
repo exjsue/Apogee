@@ -1304,8 +1304,9 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 .segments { --places: 2; }
 .segments--short { max-width: 176px; }
 .segments.segments--wide { max-width: none; margin-bottom: 12px; }
-/* The Body heading with the Figure / Trends switch beside it, one row so the 3D stage keeps its room. */
-.body-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+/* The Body heading with the Figure / Trends switch beside it, one row so the 3D stage keeps its room. The top margin
+   keeps the switch clear of the header's bell, which reaches below the header. */
+.body-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; margin-bottom: 8px; }
 .body-head h2 { margin-bottom: 0; }
 .body-head .segments { flex: 0 1 200px; max-width: 200px; }
 .segments[data-knob="trend-range"] { --places: 3; }
