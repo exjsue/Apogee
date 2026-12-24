@@ -244,11 +244,11 @@ const goToTab = async (root, tab, timeoutMs) => {
 
 // ---- tests ----
 
-rule("ui: the app mounts with the log screen and four tabs; the unit toggle is only in Settings", async (ctx) => {
+rule("ui: the app mounts with the log screen and five tabs; the unit toggle is only in Settings", async (ctx) => {
   await withApp(ctx, async ({ root }) => {
     ctx.assert.ok(root.textContent.includes("Apogee"));
     ctx.assert.ok(await waitFor(() => action(root, "choose-exercise"), "the Choose exercise button"));
-    ctx.assert.deepEqual([...root.querySelectorAll('[data-action="tab"]')].map((b) => b.dataset.tab), ["log", "history", "body", "settings"]);
+    ctx.assert.deepEqual([...root.querySelectorAll('[data-action="tab"]')].map((b) => b.dataset.tab), ["log", "history", "exercises", "body", "settings"]);
     ctx.assert.equal(root.querySelectorAll('[data-action="set-unit"]').length, 0); // not in the header, not on Log
     ctx.assert.ok(root.textContent.includes("No workout in progress"));
     await goToTab(root, "settings");
@@ -4306,12 +4306,12 @@ rule("reminder: Go to Backup opens Settings and focuses the Backup heading, from
 
 // ---- the tab bar: icons only, the active one lit by data-active ----
 
-rule("tabs: four equal icon buttons with names for screen readers, only the active one is lit, and tapping the active tab changes nothing", async (ctx) => {
+rule("tabs: five equal icon buttons with names for screen readers, only the active one is lit, and tapping the active tab changes nothing", async (ctx) => {
   await withApp(ctx, async ({ root, frame }) => {
     const win = frame.contentWindow;
     const nav = $(root, "nav.tabs");
     const tabs = [...nav.querySelectorAll('[data-action="tab"]')];
-    ctx.assert.deepEqual(tabs.map((tab) => tab.textContent), ["New", "History", "Body", "Settings"], "the names are still in the buttons");
+    ctx.assert.deepEqual(tabs.map((tab) => tab.textContent), ["New", "History", "Exercises", "Body", "Settings"], "the names are still in the buttons");
     for (const tab of tabs) {
       ctx.assert.ok(tab.querySelector("svg").getBoundingClientRect().width >= 20, `${tab.textContent}: an icon`);
       ctx.assert.ok(tab.querySelector("span").getBoundingClientRect().width <= 1, `${tab.textContent}: the name is not drawn`);
@@ -4320,19 +4320,19 @@ rule("tabs: four equal icon buttons with names for screen readers, only the acti
     const gap = parseFloat(win.getComputedStyle(nav).columnGap);
     const widths = tabs.map((tab) => tab.getBoundingClientRect().width);
     ctx.assert.ok(Math.max(...widths) - Math.min(...widths) <= 1, "equal tabs");
-    ctx.assert.ok(Math.abs(widths.reduce((a, b) => a + b, 0) + 3 * gap - nav.getBoundingClientRect().width) <= 1, "four tabs and three gaps fill the nav");
+    ctx.assert.ok(Math.abs(widths.reduce((a, b) => a + b, 0) + 4 * gap - nav.getBoundingClientRect().width) <= 1, "five tabs and four gaps fill the nav");
     ctx.assert.ok(Math.abs(nav.getBoundingClientRect().bottom - win.innerHeight) <= 1, "at the bottom of the screen");
     const check = async (active) => {
       await Promise.allSettled(nav.getAnimations({ subtree: true }).map((a) => a.finished));
       ctx.assert.equal(nav.dataset.active, active, `data-active after going to ${active}`);
       const colors = new Map(tabs.map((tab) => [tab.dataset.tab, win.getComputedStyle(tab).color]));
       const grey = new Set([...colors].filter(([id]) => id !== active).map(([, color]) => color));
-      ctx.assert.equal(grey.size, 1, `${active}: the other three share one colour`);
+      ctx.assert.equal(grey.size, 1, `${active}: the other four share one colour`);
       ctx.assert.ok(!grey.has(colors.get(active)), `${active}: its icon is lit`);
       ctx.assert.deepEqual(tabs.filter((tab) => tab.getAttribute("aria-current") === "page").map((tab) => tab.dataset.tab), [active]);
     };
     await check("log");
-    for (const tab of ["history", "body", "settings", "log"]) {
+    for (const tab of ["history", "exercises", "body", "settings", "log"]) {
       await goToTab(root, tab);
       await check(tab);
     }
@@ -7725,4 +7725,59 @@ rule("ui: a note still being typed is saved when the app goes to the background"
     }
     await waitForStored(async () => (await services.logger.getSession()).note === "left shoulder felt tight", "the note to be stored");
   });
+});
+
+// ---- the Exercises tab ----
+
+rule("exercises tab: lists only what finished workouts hold; an exercise's sheet shows its insight, sets, charts and records, reads only, and gives focus back", async (ctx) => {
+  const HIDDEN = "own-hidden";
+  const prepare = async (store) => {
+    await store.saveExercise(createExercise({ id: HIDDEN, name: "Own press", primaryMuscles: ["chest"], secondaryMuscles: [], equipmentTags: ["other"], isCustom: true }));
+    const save = (id, days, exerciseId, weights, ended = true) => {
+      const at = new Date(Date.now() - days * 24 * HOUR).toISOString();
+      return store.saveWorkoutWithDetails({ id, startedAt: at, endedAt: ended ? at : null, name: `Day ${id}` }, [{ id: `e-${id}`, workoutId: id, exerciseId, order: 0, notes: `note ${id}` }],
+        weights.map((weightValue, order) => ({ id: `s-${id}-${order}`, entryId: `e-${id}`, order, reps: 8, weightValue, weightUnit: "kg", isWarmup: order === 0, completedAt: at, rir: 2 })));
+    };
+    await save("w1", 15, BENCH, [40, 80, 80]);
+    await save("w2", 8, BENCH, [40, 82.5, 82.5]);
+    await save("w3", 1, BENCH, [40, 85, 85]);
+    await save("w4", 2, HIDDEN, [20, 50]);
+    await store.removeCustomExercise(HIDDEN); // used, so it is hidden, not deleted
+    await save("w5", 0, "seed-barbell-squat", [60, 100], false);
+  };
+  await withApp(ctx, async ({ root, adapter, frame }) => {
+    const doc = frame.contentDocument;
+    const rows = () => [...root.querySelectorAll('[data-action="open-exercise"]')].map((row) => row.dataset.exerciseId);
+    const counts = JSON.stringify(await rawCounts(adapter));
+    await goToTab(root, "exercises");
+    await waitFor(() => rows().length === 2, "the done exercises");
+    ctx.assert.deepEqual(rows(), [BENCH, HIDDEN], "latest first; a hidden own exercise keeps its history; an unfinished workout does not count");
+    setValue(field(root, "exercise-search"), "bench");
+    await waitFor(() => rows().length === 1, "the search");
+    click($(root, '[data-show="all"]'));
+    await waitFor(() => rows().length > 1 && !rows().includes(HIDDEN), "the library");
+    click($(root, '[data-show="done"]'));
+    await waitFor(() => rows().length === 1, "the done ones again");
+    click($(root, `[data-action="open-exercise"][data-exercise-id="${BENCH}"]`));
+    const sheet = await waitFor(() => doc.querySelector('[data-region="demo-sheet"]'), "the sheet");
+    ctx.assert.equal(root.inert, true);
+    await waitFor(() => region(sheet, "exercise-insight").textContent.startsWith("New best:"), "the insight");
+    ctx.assert.deepEqual([...sheet.querySelectorAll('[data-pane="charts"] [data-chart]')].map((chart) => chart.dataset.chart), ["e1rm", "weight", "volume", "sets"], "no drop-off chart when none was lost");
+    const chart = sheet.querySelector('[data-chart="weight"]'), box = chart.querySelector(".trend-chart").getBoundingClientRect();
+    const said = () => region(chart, "chart-value").textContent;
+    const last = said();
+    chart.querySelector("svg").dispatchEvent(new PointerEvent("pointerdown", { clientX: box.left + 3, clientY: box.top + 5, bubbles: true }));
+    ctx.assert.ok(said() !== last && said().includes("80 kg"), `the first session under the finger: ${said()}`);
+    click(sheet.querySelector('[data-pane-name="history"]'));
+    ctx.assert.deepEqual([...sheet.querySelectorAll('[data-region="exercise-session"]')].map((one) => one.querySelector(".ex-note").textContent), ["note w3", "note w2", "note w1"]);
+    ctx.assert.equal(sheet.querySelectorAll('[data-pane="history"] [data-region="pr"]').length, 3, "a record in each session, on one set");
+    click(sheet.querySelector('[data-pane-name="records"]'));
+    ctx.assert.ok(region(sheet, "bests").textContent.includes("85 kg × 8"));
+    sheet.querySelector('[data-action="demo-close"]').dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    await waitFor(() => doc.querySelector('[data-region="demo-sheet"]') === null, "the sheet to go");
+    ctx.assert.equal(root.inert, false);
+    ctx.assert.equal(doc.activeElement?.dataset.exerciseId, BENCH);
+    ctx.assert.equal(JSON.stringify(await rawCounts(adapter)), counts, "nothing is stored");
+    ctx.assert.equal(errorText(root), "");
+  }, { width: 390, height: 800, prepare });
 });

@@ -1,6 +1,6 @@
 // The inbox, opened by the bell at the top of the screen: notices that wait for the person (a new version to reload into,
 // the backup reminder), then What's new, a few lines per version (src/domain/changelog.js). It is a page of its own, not a
-// tab: the tab bar keeps its four tabs, and Back returns to the tab it was opened from.
+// tab: the tab bar keeps its five tabs, and Back returns to the tab it was opened from.
 // The notices are made and kept up to date by src/ui/app.js (they change without a redraw); this view only places them.
 // Which version's notes were last read is a display preference kept in localStorage, not IndexedDB, and not in backups.
 // Nothing here is sent anywhere.
