@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.112",
+    date: "2026-12-23",
+    lines: [
+      "New: Trends, at the top of the Body tab. See each muscle's weekly sets over 3, 6 or 12 months and whether its main lifts went up.",
+      "Tap a muscle, then drag across a chart to compare its sets and estimated 1RM week by week.",
+    ],
+  },
+  {
     version: "0.111",
     date: "2026-12-23",
     lines: [
