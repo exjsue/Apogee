@@ -66,7 +66,7 @@ export function syncPad(ctx, rows, act) {
 export const padIsOpen = () => pad !== null;
 
 function drawPad() {
-  const { row, field, element, act } = pad;
+  const { row, field, element } = pad;
   const step = steps(field, row.unit);
   const key = (name, label, { class: css = "", ...props } = {}) => button(label, { class: `pad-key ${css}`.trim(), "data-key": name, ...props });
   const digit = (name) => key(name, name);
@@ -74,9 +74,9 @@ function drawPad() {
   element.replaceChildren(
     h("div", { class: "pad-head" },
       h("strong", {}, row.name),
-      button("Warm-up", { class: "pad-chip", "data-action": "pad-warmup", "aria-pressed": String(row.isWarmup), onClick: () => act.toggleWarmup(pad.row) }),
+      button("Warm-up", { class: "pad-chip", "data-action": "pad-warmup", "aria-pressed": String(row.isWarmup), onClick: () => pad.act.toggleWarmup(pad.row) }),
       button(svgIcon("trash", { size: 21 }), { class: "pad-icon", "data-action": "pad-delete", "aria-label": `Delete ${row.name.toLowerCase()}`, onClick: () => {
-        const { row: gone } = pad;
+        const { row: gone, act } = pad; // as they are now: the act of an earlier drawing looks for the row where it no longer is
         closePad({ save: false });
         act.remove(gone);
       } }),

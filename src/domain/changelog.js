@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.117",
+    date: "2026-12-24",
+    lines: [
+      "Fixed: the trash button on the number pad could do nothing after you had typed a number.",
+      "A title or note you are still typing is now saved when you switch to another app.",
+    ],
+  },
+  {
     version: "0.116",
     date: "2026-12-24",
     lines: [
