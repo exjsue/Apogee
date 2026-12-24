@@ -939,7 +939,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     ...bothAt({ shape: "box", size: [0.06, 0.5, 0.06], at: [0.22, 0.5, 0.35], colour: "frame" }),
     { shape: "box", size: [0.5, 0.05, 1.0], at: [0, 0.025, 0.1], colour: "frame" },
   ];
-  const SCR_PLAIN = { ...base["seed-standing-calf-raise"], equipment: PLAIN_STANDING }, SEAT_PLAIN = { ...base.Seated_Calf_Raise, equipment: PLAIN_SEATED, far: { ...base.Seated_Calf_Raise.far, pelvis: { at: [0, 0.68, -0.3], pitch: 0 } } };
+  const SCR_PLAIN = { ...base["seed-standing-calf-raise"], equipment: PLAIN_STANDING }, SEAT_PLAIN = { ...base.Seated_Calf_Raise, equipment: PLAIN_SEATED };
 
   const GM1 = base.Good_Morning;
   const STEP = { shape: "box", size: [0.6, 0.12, 0.3], at: [0, 0.06, 0.08], colour: "frame" };
@@ -963,7 +963,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
   const hooked = { other: { foot: { at: [-0.12, 0.5, -0.38], turn: 8 }, knee: [-0.1, -1, 0.2] } };
   demos["apogee-smith-machine-single-leg-calf-raise"] = vary(demos.Smith_Machine_Calf_Raise, {
     rest: { ...hooked, foot: { at: [0.0, 0.17, -0.05] } },
-    far: { foot: { at: [0.0, 0.27, -0.05] }, pelvis: { at: [0.0, 1.18, -0.04] } },
+    far: { foot: { at: [0.0, 0.27, -0.005] }, pelvis: { at: [0.0, 1.18, -0.04] } },
     steps: CALF_STEPS("Set the Smith machine bar at shoulder height and rest it on your upper back, not on your neck, with the ball of one foot on a step or a plate, your heel hanging off it, and your other foot hooked behind it."),
   });
   demos["apogee-bodyweight-calf-raise"] = vary(SCR_PLAIN, {
@@ -973,7 +973,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
   });
   demos["apogee-single-leg-calf-raise"] = vary(demos["apogee-bodyweight-calf-raise"], {
     rest: { ...hooked, foot: { at: [0.0, 0.17, -0.05] } },
-    far: { foot: { at: [0.0, 0.27, -0.05] } },
+    far: { foot: { at: [0.0, 0.27, -0.005] } },
     steps: CALF_STEPS("Stand on one foot, with the ball of it on a step and your heel hanging off it, your other foot hooked behind it, and your knee straight but not locked. Rest your fingertips on a rail or a wall for balance."),
   });
   demos.Standing_Dumbbell_Calf_Raise = vary(SCR_PLAIN, {
@@ -994,12 +994,13 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
   });
   demos["apogee-one-leg-standing-calf-raise-machine"] = vary(SCR, {
     rest: { ...hooked, foot: { at: [0.0, 0.17, -0.05] } },
-    far: { foot: { at: [0.0, 0.27, -0.05] } },
+    far: { foot: { at: [0.0, 0.27, -0.005] } },
     steps: CALF_STEPS("Stand with the shoulder pads on your shoulders and the ball of one foot on the platform, your heel hanging off it, and your other foot hooked behind it, with your knee straight but not locked."),
   });
   // seated
   demos.Barbell_Seated_Calf_Raise = vary(SEAT_PLAIN, {
     rest: { hand: { at: [0.3, 0.74, 0.12], bar: [-1, 0, 0], palm: [0, -1, 0], free: true }, elbow: [0.3, -1, 0] },
+    far: { hand: { at: [0.3, 0.815, 0.12], bar: [-1, 0, 0], palm: [0, -1, 0], free: true } },
     equipment: (equipment) => [...equipment.filter((part) => part.size === undefined || part.at[1] < 0.7), ...longBar.map((part) => ({ ...part }))],
     steps: CALF_STEPS("Sit on a bench with the balls of your feet on a step or a plate, your heels hanging off it, and a bar across your lower thighs, just above your knees, with a pad under it. Hold the bar with both hands."),
   });
@@ -1013,17 +1014,18 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
   });
   demos["apogee-dumbbell-seated-calf-raise"] = vary(SEAT_PLAIN, {
     rest: { hand: { at: [0.2, 0.72, 0.1], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.3, -1, 0] },
+    far: { hand: { at: [0.2, 0.795, 0.1], bar: [0, 0, 1], palm: [-1, 0, 0], free: true } },
     equipment: (equipment) => [...equipment.filter((part) => part.size === undefined || part.at[1] < 0.7), ...dumbbell],
     steps: CALF_STEPS("Sit on a bench with the balls of your feet on a step or a plate and your heels hanging off it. Rest a dumbbell on each lower thigh, just above your knees, and hold them there."),
   });
   demos["Dumbbell_Seated_One-Leg_Calf_Raise"] = vary(demos["apogee-dumbbell-seated-calf-raise"], {
     rest: { foot: { at: [0.12, 0.17, 0.4] }, other: { foot: { at: [-0.12, 0.3, 0.3], turn: 8 }, knee: [-0.1, 1, 0.3] } },
-    far: { foot: { at: [0.12, 0.27, 0.4] }, other: { foot: { at: [-0.12, 0.4, 0.3], turn: 8 }, knee: [-0.1, 1, 0.3] } },
+    far: { foot: { at: [0.12, 0.27, 0.445] }, other: { foot: { at: [-0.12, 0.4, 0.3], turn: 8 }, knee: [-0.1, 1, 0.3] } },
     steps: CALF_STEPS("Sit on a bench with the ball of one foot on a step or a plate and your heel hanging off it, your other foot lifted off the floor, and a dumbbell on the thigh of the working leg, just above your knee. Hold it there."),
   });
   demos["apogee-one-leg-seated-calf-raise"] = vary(SEAT, {
     rest: { foot: { at: [0.12, 0.17, 0.4] }, other: { foot: { at: [-0.12, 0.3, 0.3], turn: 8 }, knee: [-0.1, 1, 0.3] } },
-    far: { foot: { at: [0.12, 0.27, 0.4] }, other: { foot: { at: [-0.12, 0.4, 0.3], turn: 8 }, knee: [-0.1, 1, 0.3] } },
+    far: { foot: { at: [0.12, 0.27, 0.445] }, other: { foot: { at: [-0.12, 0.4, 0.3], turn: 8 }, knee: [-0.1, 1, 0.3] } },
     steps: CALF_STEPS("Sit with the ball of one foot on the platform, your heel hanging off it, your other foot lifted off the floor, and the pad on the thigh of the working leg, just above your knee."),
   });
   // the leg press: calves on one leg, and the 45 degree sled
@@ -1075,7 +1077,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
       pelvis: { at: [0, 0.98, -0.35], pitch: 84 }, neck: -12, head: -6,
       hand: { at: [0.25, 0.95, 0.3], bar: [1, 0, 0], palm: [0, -1, 0], free: true }, elbow: [0.5, -1, 0], foot: { at: [0.12, 0.17, -0.35] },
     },
-    far: { pelvis: { at: [0, 1.08, -0.35], pitch: 84 }, neck: -12, head: -6 },
+    far: { pelvis: { at: [0, 1.08, -0.35], pitch: 84 }, neck: -12, head: -6, foot: { at: [0.12, 0.27, -0.305] } },
     equipment: () => [
       { shape: "box", size: [0.7, 0.12, 0.3], at: [0, 0.06, -0.3], colour: "frame" },
       { shape: "box", size: [0.5, 0.9, 0.4], at: [0, 0.45, 0.32], colour: "pad" },
@@ -1086,7 +1088,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     warning: "Keep your back flat, and use a belt and a bench that hold firm. Ask for a spotter when it is heavy.",
   });
   demos["apogee-kettlebell-tibialis-raise"] = tibialisWith(
-    [{ shape: "box", size: [0.14, 0.14, 0.14], at: [0.12, 0.08, 0.03], on: "feet", colour: "iron" }, { shape: "tube", radius: 0.012, length: 0.15, at: [0.12, 0.17, 0.03], on: "feet", colour: "iron" }],
+    [{ shape: "box", size: [0.14, 0.14, 0.14], at: [0.12, 0.08, 0.03], on: "feet", toes: { shift: 0, axis: [0, 1, 0] }, colour: "iron" }, { shape: "tube", radius: 0.012, length: 0.15, at: [0.12, 0.17, 0.03], on: "feet", toes: { shift: 0, axis: [0, 1, 0] }, colour: "iron" }],
     [
       "Stand with your back against a wall and walk your feet forward about a foot, with your knees slightly bent. Hang a kettlebell from your toes by its handle, over the front of your foot, or hold a light one on top of your foot.",
       "Keep your heels on the floor and pull your toes up towards your shins as high as you can, lifting the bell, feeling the muscle at the front of your lower leg.",
