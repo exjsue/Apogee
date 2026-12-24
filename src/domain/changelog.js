@@ -4,6 +4,17 @@
 
 export const CHANGELOG = [
   {
+    version: "0.129",
+    date: "2026-12-24",
+    lines: [
+      "Import from Strong is back, with a new screen: Settings, Import from Strong.",
+      "It reads the file Strong writes today, notes included, and matches far more exercises by itself.",
+      "RPE from Strong is saved as RIR, so it counts in your charts.",
+      "Rows Apogee can't store, like a run with a distance, are left out and listed.",
+      "Undo takes an import out again: right away, or later with the same file.",
+    ],
+  },
+  {
     version: "0.128",
     date: "2026-12-24",
     lines: ["Swipe from the left edge to go back, or tap the tab you are on to return to its first screen or the top."],

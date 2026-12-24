@@ -3874,19 +3874,28 @@ rule("strong import: Back keeps the choices; another file starts them again", as
   });
 });
 
-rule("strong import: a file with a different header is refused as a whole; a row it can't store stops the import", async (ctx) => {
+rule("strong import: a file with a different header is refused as a whole; a row it can't store is listed and left out", async (ctx) => {
   await withApp(ctx, async ({ root, services }) => {
     const before = await exportText(services);
     await openStrong(root);
     await pickStrongFile(root, STRONG_CSV.replace("Workout Name", "Routine"));
     ctx.assert.ok(region(root, "strong-error").textContent.startsWith("This file can't be imported. The header is not the 10 Strong columns (Date, Workout Name,"));
     ctx.assert.equal(region(root, "strong-names"), null);
+    ctx.assert.equal(await exportText(services), before);
     await pickStrongFile(root, STRONG_CSV.replace("5.0,0,0.0", "5.0,3,0.0"));
     await chooseMuscles(root);
     await chooseStrongUnit(root);
-    ctx.assert.ok(/Line 2: Distance is not 0/.test(region(root, "strong-errors").textContent));
-    ctx.assert.ok(importButton(root).disabled);
-    ctx.assert.equal(await exportText(services), before);
+    ctx.assert.ok(/^1 row will be left out/.test(region(root, "strong-skipped").textContent));
+    click(action(root, "strong-skipped"));
+    const sheet = await openStrongSheet(root, "strong-skipped-sheet");
+    ctx.assert.ok(/Barbell Overhead Press.*2025-02-01, line 2: it has a distance/.test(sheet.textContent), sheet.textContent);
+    click(sheet.querySelector('[data-action="close-sheet"]'));
+    await noStrongSheet(root);
+    click(importButton(root));
+    await waitFor(() => region(root, "strong-written"), "the result");
+    ctx.assert.ok(/^4 sets/.test(region(root, "strong-written").textContent));
+    ctx.assert.ok(/^1 row was left out/.test(region(root, "strong-skipped").textContent));
+    ctx.assert.equal((await exportData(services)).sets.length, JSON.parse(before).data.sets.length + 4);
   });
 });
 

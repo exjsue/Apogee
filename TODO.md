@@ -243,7 +243,7 @@
 
 ## Deferred
 
-- [ ] Polish Import from Strong, then show it again (hidden since 0.127, 2026-12-24): set SHOW_STRONG_IMPORT in src/ui/main.js to true and add a What's new line. Its Undo is hidden with it. The Strong import items elsewhere in this file still apply.
+- [x] (Done 2026-12-24, 0.129.) Polish Import from Strong, then show it again (hidden since 0.127, 2026-12-24): set SHOW_STRONG_IMPORT in src/ui/main.js to true and add a What's new line. Its Undo is hidden with it. The Strong import items elsewhere in this file still apply.
 - [ ] Trends: split chest (upper), triceps (long head) and forearms (flexors, extensors). Previewed in the trends mockup; needs exercise library tags
 - [ ] Optional app fix, aria-current (added 2026-10-24): in renderNow (src/ui/app.js) only set aria-current for the tab whose content was drawn, by capturing state.tab at the start of renderNow. Today an older render in flight can mark the new tab current while the previous tab's content is on screen (briefly; it corrects itself on the next draw). The tests now wait for the content instead (DECISIONS.md, 2026-10-24). Revisit at the VoiceOver pass.
 - [x] [A] Focus hand-back (src/ui/app.js renderNow), added 2026-10-24: untested case where the newer render has already finished when the older one hands the request back; the request is left in state.focus for a later render. Possible fix: track whether a newer render is still in flight and drop the request if not; needs a test.
@@ -285,9 +285,10 @@
 - [ ] sessionsOf in top-set.js names whichever of two identical sets it meets first; the values are identical, so it is cosmetic only; code left alone (added 2026-10-31).
 - [x] Strong importer: step 1 committed (data layer, matching, muscle table, apply module, memory-adapter tests). Step 2: the review screen (commit 2) and the write path (commit 3: Confirm, re-plan-and-compare gate) are built. Undo: data layer committed; the undo screen ("Undo a Strong import", inside the Strong card) is built. (Added 2026-10-31.)
 - [ ] Strong import: other Strong layouts are refused with a clear message: semicolons with "Weight (kg)" and "Duration (sec)" (reported for Strong 6.2.4), and files with a "Weight Unit" column. Each needs a real sample file before it is read (added 2026-12-24).
-- [ ] Strong import: the new screen is not tried on an iPhone yet. Before it comes back: choose the file from Files, the search with the keyboard up, Import with a real file, Undo (added 2026-12-24).
-- [ ] Strong import: when it comes back, turn on SHOW_STRONG_IMPORT (src/ui/main.js) and add the version and its What's new entry (added 2026-12-24).
-- [ ] Strong import: one row Apogee cannot store (a distance, a set with no reps and no time) blocks the whole file; decide whether to leave out that row and say so (added 2026-12-24).
+- [ ] Strong import: the new screen is not tried on an iPhone yet: choose the file from Files, the search with the keyboard up, Import with a real file, Undo (added 2026-12-24).
+- [x] (Done 2026-12-24, 0.129.) Strong import: when it comes back, turn on SHOW_STRONG_IMPORT (src/ui/main.js) and add the version and its What's new entry (added 2026-12-24).
+- [x] Strong import: one row Apogee cannot store (a distance, a set with no reps and no time) blocks the whole file; decide whether to leave out that row and say so (added 2026-12-24). Done 2026-12-24: such rows are left out and listed.
+- [ ] Strong import: if Apogee ever stores a distance, a workout imported without those rows counts as already here (same id), and its undo compares against the rows it left out then; plan for both (added 2026-12-24).
 - [x] Strong import Confirm: two quick taps are untested. The busy flag ignores the second tap; if one did get through, its apply would hit an id clash and roll back, so no duplicate (added 2026-10-31). Done 2026-12-24: a browser test taps Import twice.
 - [x] Strong import: after an import the names match their new stored exercises by name (rule a), so the screen shows a new review that needs a hand choice for each name. It should say "already imported" instead (added 2026-10-31). Done 2026-12-24: the page says "Already imported" and offers Undo.
 - [ ] Strong import: a write that fails part-way in real IndexedDB is untested; only the memory adapter covers it, with an injected failure (added 2026-10-31).

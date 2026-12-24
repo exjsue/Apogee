@@ -15,7 +15,7 @@ import { WEIGHT_UNITS } from "../domain/model.js";
 import { nameKey } from "../domain/exercise-names.js";
 import { readExerciseUsage, raisePlanRevision } from "../storage/store.js";
 import {
-  parseStrongCsv, strongWorkoutId, strongExerciseId, strongWorkoutRecord, strongEntryRecord, strongEntryNote, strongSetRecord,
+  parseStrongCsv, strongWorkoutId, strongExerciseId, strongWorkoutRecord, strongEntryRecord, strongEntryNote, strongSetRecord, strongRowProblem,
 } from "./strong.js";
 
 // The search for a choice of names that explains a workout stops after this many steps: "could not verify", kept.
@@ -61,12 +61,7 @@ function explain(rows, entries, setsOf, unit, startedIso, budget, withRir) {
   const consume = (row, e, r) => {
     const j = used[e];
     if (j >= setsOf[e].length) return false;
-    let expected;
-    try {
-      expected = strongSetRecord(row, entries[e].id, j, unit, startedIso, { withRir });
-    } catch {
-      return false; // e.g. a weight the model refuses in this unit
-    }
+    const expected = strongSetRecord(row, entries[e].id, j, unit, startedIso, { withRir }); // a row the model refuses is not here
     if (!same(expected, setsOf[e][j])) return false;
     used[e] += 1;
     if (step(r + 1)) return true;
@@ -129,7 +124,7 @@ function matchWorkout(item, stored, entries, setsByEntry, maxSteps) {
     const all = setsOf.flat();
     const early = all.some((set) => set.rpe !== undefined && set.reps !== undefined) && all.every((set) => set.rir === undefined);
     for (const unit of WEIGHT_UNITS) {
-      const assigned = explain(item.workout.rows, ordered, setsOf, unit, startedIso, budget, !early);
+      const assigned = explain(item.workout.rows.filter((row) => strongRowProblem(row, unit) === null), ordered, setsOf, unit, startedIso, budget, !early);
       if (assigned !== null) {
         const names = new Map([...assigned].map(([key, e]) => [key, e === SKIP ? SKIP : ordered[e].exerciseId]));
         return {

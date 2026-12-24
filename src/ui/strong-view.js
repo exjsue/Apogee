@@ -110,7 +110,7 @@ export function renderStrongPage(ctx) {
         throw new Error("Nothing was added: something stored here changed while this page was open. The page is up to date again, so look it over and tap Import once more.");
       }
       try {
-        s.written = { ...await services.strongImport.apply(again), report: again.report };
+        s.written = { ...await services.strongImport.apply(again), skippedRows: again.skippedRows };
       } catch (error) {
         throw new Error(`Nothing was added. The import stopped and everything is as it was: ${error.message}.`);
       }
@@ -192,7 +192,7 @@ const lines = (region, items) => (items.length === 0 ? null : h("ul", { class: "
   items.length > MAX_LINES ? h("li", {}, `And ${count(items.length - MAX_LINES)} more.`) : null));
 
 function reviewPage(ctx, s, { change, importNow, choose, draw }) {
-  const { report, errors, warnings } = s.plan;
+  const { report, errors, skippedRows, warnings } = s.plan;
   const here = report.workouts.alreadyImported;
   const range = dateRange(s.parsed);
   const other = h("div", { class: "strong-other" }, filePicker("Choose another file", choose, { class: "strong-quiet", disabled: s.busy }));
@@ -201,7 +201,7 @@ function reviewPage(ctx, s, { change, importNow, choose, draw }) {
       ? `All ${formatCount(here, "workout")} in this file ${here === 1 ? "is" : "are"} already here, so there is nothing to add.`
       : `${formatCount(here, "workout")} in this file ${here === 1 ? "is" : "are"} already here and will stay as ${here === 1 ? "it is" : "they are"}. Only new ones are added.`),
     button("Undo the earlier import", { class: "wide", "data-action": "strong-undo", disabled: s.busy, onClick: ({ currentTarget }) => openUndo(ctx, s, currentTarget, draw) }));
-  if (report.workouts.new === 0 && here > 0 && errors.length === 0) return [title("Already imported"), errorOf(s), undo, other];
+  if (report.workouts.new === 0 && here > 0 && errors.length === 0) return [title("Already imported"), errorOf(s), undo, skippedCard(skippedRows, "can't be added"), other];
 
   const facts = [[report.workouts.new, "workout"], [report.sets, "set"], [report.notes, "note"]];
   const waiting = needs(s);
@@ -245,6 +245,7 @@ function reviewPage(ctx, s, { change, importNow, choose, draw }) {
     h("div", { class: "card", "data-region": "strong-facts" },
       h("div", { class: "strong-facts" }, facts.map(([value, what]) => h("span", {}, h("strong", {}, count(value)), h("small", {}, value === 1 ? what : `${what}s`)))),
       range === null ? null : h("p", { class: "muted" }, `${day(range.first)} to ${day(range.last)}. Nothing is added until you tap Import.`)),
+    skippedCard(skippedRows, "will be left out"),
     undo,
     h("h3", {}, "Pounds or kilograms?"),
     segments("strong-unit", "Weight unit in the file", WEIGHT_UNITS.map((unit) => button(unit, {
@@ -263,10 +264,27 @@ function reviewPage(ctx, s, { change, importNow, choose, draw }) {
     h("h3", {}, "Also good to know"),
     lines("strong-good", good),
     other,
-    h("div", { class: "strong-go" }, button(s.busy ? "Importing…" : blocked ? "This file can't be imported" : todo ?? `Import ${formatCount(report.workouts.new, "workout")}`, {
+    h("div", { class: "strong-go" }, button(s.busy ? "Importing…" : blocked ? "Nothing to import" : todo ?? `Import ${formatCount(report.workouts.new, "workout")}`, {
       class: "strong-main", "data-action": "strong-import", disabled: s.busy || blocked || todo !== null, onClick: importNow,
     })),
   ];
+}
+
+// The rows of the file that Apogee can't store: how many, and a sheet with every one of them.
+function skippedCard(rows, what) {
+  if (rows.length === 0) return null;
+  const one = rows.length === 1;
+  return h("div", { class: "card", "data-region": "strong-skipped" },
+    h("p", {}, `${formatCount(rows.length, "row")} ${one && what.startsWith("were") ? what.replace("were", "was") : what}, because Apogee can't store ${one ? "it" : "them"}. The rest of the file is not affected.`),
+    button(one ? "See which one" : "See which ones", {
+      class: "wide", "data-action": "strong-skipped",
+      onClick: ({ currentTarget }) => openSheet({
+        root: rootOf(currentTarget), region: "strong-skipped-sheet", title: "Rows left out",
+        content: h("ul", { class: "strong-names strong-skipped", "data-region": "strong-skipped-rows" }, rows.map((row) => h("li", {},
+          h("strong", {}, row.exercise === "" ? "No exercise name" : row.exercise),
+          h("small", {}, `${row.date.slice(0, 10)}, line ${row.line}: ${row.message}.${row.hasNote ? " Its note is left out too." : ""}`)))),
+      }),
+    }));
 }
 
 // ---- what one Strong name becomes
@@ -348,6 +366,7 @@ function donePage(ctx, s, draw) {
     h("div", { class: "strong-done" }, svgIcon("check", { size: 40 }), title(`${formatCount(workouts, "workout")} added`)),
     errorOf(s),
     h("p", { class: "strong-center", "data-region": "strong-written" }, `${count(written.sets)} ${written.sets === 1 ? "set" : "sets"}${written.exercises === 0 ? "" : ` and ${formatCount(written.exercises, "exercise")} of your own`}. ${workouts === 1 ? "It is" : "They are"} in History, and your charts and records already count ${workouts === 1 ? "it" : "them"}.`),
+    skippedCard(written.skippedRows, "were left out"),
     button("See them in History", {
       class: "strong-main", "data-action": "strong-to-history",
       onClick: () => {
@@ -382,7 +401,7 @@ function keptView({ workouts: w, exercises: x }) {
   const items = [
     ...w.edited.map((item) => `${label(item)}: ${item.reason}.`),
     ...w.unverified.map((item) => `${label(item)}: it could not be checked.`),
-    ...w.notChecked.map((item) => `${label(item)}: its rows in the file have a problem.`),
+    ...w.notChecked.map((item) => `${label(item)}: none of its rows can be stored.`),
     ...x.inUse.map((item) => `${item.name}: used by ${usageText(item.usage)}.`),
     ...x.renamed.map((item) => `${item.name}: renamed since, it was "${item.fileName}".`),
   ];

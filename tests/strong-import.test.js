@@ -101,21 +101,38 @@ test("strong: durations 1h 31m, 57m and 2h; any other form is an error, never 0"
 });
 
 for (const [what, row] of Object.entries(BAD_ROWS)) {
-  test(`strong: ${what} blocks the write and names the line`, async () => {
+  test(`strong: ${what} is left out and listed with its line; the rest is written`, async () => {
     const { adapter } = await freshStore();
     const { parsed, plan } = await planFor(withRows(row), adapter);
     assert.deepEqual(parsed.errors.map((e) => e.line), [NEXT_LINE]);
-    assert.equal(plan.ok, false);
+    assert.deepEqual(plan.skippedRows.map((r) => [r.line, r.date, r.exercise]), [[NEXT_LINE, "2025-03-01 10:00:00", "Squat (Barbell)"]]);
+    assert.equal(plan.ok, true);
     assert.equal(plan.report.workouts.withErrors, 1);
-    await assert.rejects(applyStrongPlan(adapter, plan), /errors/);
+    const { plan: without } = await planFor(FIXTURE, adapter);
+    assert.deepEqual(plan.records, without.records);
   });
 }
 
 test("strong: every bad row is reported together, not one at a time", async () => {
   const { adapter } = await freshStore();
   const { plan } = await planFor(withRows(...Object.values(BAD_ROWS)), adapter);
-  assert.deepEqual(plan.errors.map((e) => e.line), Object.keys(BAD_ROWS).map((_, i) => NEXT_LINE + i));
-  assert.equal(plan.ok, false);
+  assert.deepEqual(plan.skippedRows.map((e) => e.line), Object.keys(BAD_ROWS).map((_, i) => NEXT_LINE + i));
+  assert.deepEqual(plan.errors, []);
+});
+
+test("strong: only the row is left out, not its workout; a workout note on it is kept, and a weight below 0 counts too", async () => {
+  const { adapter } = await freshStore();
+  const row = (name, weight, reps, distance, seconds, notes = '"",""') => `2025-04-01 10:00:00,"Test day",50m,"${name}",1,${weight},${reps},${distance},${seconds},${notes},`;
+  const text = noted(row("Run", 0, 0, 3.1, 1800, '"easy pace","slept badly"'), row("Squat (Barbell)", 135, 5, 0, 0), row("Dip Assisted", -40, 8, 0, 0), row("Plank", 0, 0, 0, 60));
+  const { plan } = await planFor(text, adapter);
+  assert.equal(plan.ok, true, JSON.stringify(plan.errors));
+  assert.deepEqual(plan.skippedRows.map((r) => [r.line, r.exercise, r.hasNote]), [[2, "Run", true], [4, "Dip Assisted", false]]);
+  assert.match(plan.skippedRows[0].message, /distance/);
+  assert.deepEqual(plan.records.exercises.map((e) => e.name), ["Squat (Barbell)", "Plank"]);
+  assert.deepEqual([plan.records.workouts.length, plan.records.entries.length, plan.records.sets.length], [1, 2, 2]);
+  assert.equal(plan.records.workouts[0].notes, "slept badly");
+  await applyStrongPlan(adapter, plan);
+  assert.deepEqual((await planFor(text, adapter)).plan.skippedRows, [], "nothing left to say about a workout that is here");
 });
 
 // ---- the 12-column file (Strong with notes and rest timers included); every row here is made up
