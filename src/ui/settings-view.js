@@ -13,7 +13,7 @@ import { THEMES, currentTheme, setTheme, trueBlack, setTrueBlack } from "./theme
 import { STREAK_GOAL } from "../domain/streak.js";
 
 // Shown at the bottom of Settings. Change it with each release, to match the tag.
-export const APP_VERSION = "0.126";
+export const APP_VERSION = "0.127";
 
 const HEADING = '[data-region="hidden-exercises-heading"]';
 
@@ -117,18 +117,23 @@ async function hiddenExercisesSection(ctx) {
 function themeSection(ctx) {
   const chosen = currentTheme();
   const black = trueBlack();
-  const blackButtons = [["Off", false], ["On", true]].map(([label, on]) => button(label, {
-    "aria-pressed": String(on === black),
+  // A switch, as in iPhone settings: 44 px to tap, drawn smaller (app.css). data-knob slides it across the redraw.
+  const blackSwitch = button(h("span", { class: "knob", "aria-hidden": "true" }), {
+    class: "switch",
+    role: "switch",
+    "aria-checked": String(black),
+    "aria-label": "True black",
     "data-action": "set-true-black",
-    "data-on": String(on),
+    "data-knob": "black",
+    "data-at": black ? "1" : "0",
     onClick: async ({ currentTarget }) => {
       await crossfade(currentTarget, async () => {
-        setTrueBlack(on);
-        ctx.state.focus = `[data-action="set-true-black"][data-on="${on}"]`; // the view is rebuilt below
+        setTrueBlack(!black);
+        ctx.state.focus = '[data-action="set-true-black"]'; // the view is rebuilt below
         await ctx.rerender();
       });
     },
-  }));
+  });
   const rows = [];
   let group = null;
   for (const theme of THEMES) {
@@ -165,7 +170,7 @@ function themeSection(ctx) {
       "div",
       { class: "card setting-row", "aria-label": "True black", "data-region": "true-black" },
       h("h2", {}, "True black"),
-      segments("black", "True black", blackButtons, black ? 1 : 0),
+      blackSwitch,
     ),
   ];
 }
