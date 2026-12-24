@@ -397,3 +397,4 @@
 
 ## Seated and standing variations
 - [ ] Verify on iPhone (0.114): the new exercises, the standing Arnold Press and cable wrist curls.
+- [ ] Verify on iPhone (0.115): Machine Standing Calf Raise from the side, zoomed in, and a seated and a leg press calf raise.
