@@ -12,6 +12,7 @@
 import { flow, leaveTab, making, measureFlow, measureTab } from "./motion.js";
 import { h, button } from "./dom.js";
 import { renderLogView, freshLogState, releasePage } from "./workout-view.js";
+import { goBack, installBackSwipe } from "./back-gesture.js";
 import { rowIsOpen } from "./swipe-row.js";
 import { renderHistoryView, freshHistoryState } from "./history-view.js";
 import { freshBackupState } from "./backup-view.js";
@@ -77,7 +78,13 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
     class: "tab",
     "data-action": "tab",
     "data-tab": tab.id,
-    onClick: () => selectTab(tab.id),
+    // The open tab, tapped again: one screen back, or to the top when this is already its first one.
+    onClick: () => {
+      if (state.tab !== tab.id) return selectTab(tab.id);
+      if (goBack(view)) return undefined;
+      const still = view.ownerDocument.defaultView.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      return view.ownerDocument.scrollingElement.scrollTo({ top: 0, behavior: still ? "auto" : "smooth" });
+    },
   }));
   const tabBar = h("nav", { class: "tabs", "aria-label": "Sections", "data-active": state.tab }, tabButtons);
   const view = h("main", { id: "view", tabindex: "-1" });
@@ -90,6 +97,7 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
   };
   view.addEventListener("focusin", markTyping);
   view.addEventListener("focusout", markTyping);
+  installBackSwipe(view);
   // A title or note is saved when its field is left. Switching to another app does not leave it, and the phone may
   // close the app while it is away, so what is typed is saved as the app goes to the background.
   document.addEventListener("visibilitychange", () => {
