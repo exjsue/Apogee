@@ -7,7 +7,7 @@
 
 import { smooth } from "./smooth.js";
 import { whenOpened } from "./when-opened.js";
-import { add, sub, scale, dot, cross, unit, rotate, quatAxis, solvePose, trunkOf, BONES, HAND, JOINTS, LIMBS } from "./body-rig.js";
+import { add, sub, scale, dot, cross, unit, rotate, quatAxis, solvePose, trunkOf, mirrored as otherSide, BONES, HAND, JOINTS, LIMBS } from "./body-rig.js";
 import { hipsFor, frontOf } from "./exercise-demos-pulls.js";
 
 const RAD = Math.PI / 180;
@@ -58,7 +58,8 @@ const lineOf = (solved, x) => { // that line's own directions: the one that is 0
 };
 const swivelOf = (solved, x) => { const [none, quarter] = lineOf(solved, x), arm = sub(solved.bones["foreSwing.l"].to, solved.bones["armSwing.l"].to), angle = Math.atan2(dot(arm, quarter), dot(arm, none)) / RAD; return angle > 90 ? angle - 360 : angle; };
 // With `neutral` the palms face each other, and `round` turns the thumb from the front (0) up (90) and back (180).
-const held = (pose, round) => ({ ...pose, hand: { ...pose.hand, ...(pose.neutral ? { bar: [0, Math.sin(round * RAD), Math.cos(round * RAD)], palm: [-1, 0, 0] } : { bar: [-1, 0, 0], palm: palmAt(round) }) } });
+const held = (pose, round) => ({ ...pose, hand: { ...pose.hand, placed: true, ...(pose.neutral ? { bar: [0, Math.sin(round * RAD), Math.cos(round * RAD)], palm: [-1, 0, 0] } : { bar: aslant(pose.slant ?? 0), palm: palmAt(round) }) } });
+const aslant = (slant) => [-Math.cos(slant * RAD), Math.sin(slant * RAD), 0]; // a hand that is far out beside the shoulder lies across the bar a little
 const posed = ({ round, swivel, ...pose }) => {
   if (swivel === undefined) return pose; // a pose of another demo, which says where its elbow is
   const one = held(pose, round), [none, quarter] = lineOf(solvePose({ ...one, elbow: [1, 0, 0] }), pose.hand.at[0]);
@@ -109,7 +110,7 @@ const hanging = (x, rows, { z, x: _, ...grip } = {}) => { // `z`: the hands keep
 };
 
 // The bar on the front of the shoulders: it goes where the chest goes. `up`: 0 the elbows still under the bar, 1 up in front.
-const RACK = { at: [1.615, 0.085], round: 195, elbow: [0.1, -0.2, 1] }, UNDER = -100;
+const RACK = { at: [1.62, 0.07], round: 192, elbow: [0.1, -0.6, 1] }, UNDER = -100;
 const racked = (x, body, up = 1) => {
   const { chest } = trunkOf(body), way = (v) => rotate(chest.turn, v);
   const pose = { ...body, shrug: 0, protract: 14, hand: { at: add(way(sub([x, ...RACK.at], chest.from)), chest.to) } }, round = roundOf(way(palmAt(RACK.round)));
@@ -139,8 +140,8 @@ const TURN_BACK = arms({ swivel: [[0.25, -120], [0.45, -68], [0.75, -28]], round
 // The bar passes close to the face with the elbows high and out, then the hands turn over it.
 const TURN_OVER = arms({ swivel: [[0.3, -118], [0.55, -178], [0.8, -245]], round: [[0.3, 48], [0.6, 112]], forward: [0.18, [0.15, 0.6], [0.68, 1]], shrug: 20, chin: 10 });
 const TURN_DOWN = arms({ swivel: [[0.2, -245], [0.45, -178], [0.7, -118]], round: [[0.4, 112], [0.7, 48]], forward: [0.17, [0, 0.4], [0.45, 0.9]], shrug: 20, chin: 10 });
-const PUSH = arms({ swivel: [[0.35, -105], [0.7, -62]], forward: [0.12, [0, 0.35], [0.45, 0.95]], shrug: 12, chin: 16 });
-const PUSH_LOW = arms({ swivel: [[0.35, -105], [0.7, -62]], forward: [0.17, [0, 0.35], [0.5, 0.95]], shrug: 12, chin: 16 }); // the head is further forward over a squat
+const PUSH = arms({ swivel: [[0.35, -90], [0.7, -60]], forward: [0.15, [0, 0.35], [0.5, 0.95]], shrug: 12, chin: 18 });
+const PUSH_LOW = arms({ swivel: [[0.35, -84], [0.7, -57]], forward: [0.17, [0, 0.35], [0.5, 0.95]], shrug: 12, chin: 16 }); // the head is further forward over a squat
 const CATCH = arms({ swivel: [[0.3, -62], [0.65, -105]], forward: [0.1, [0.05, 0.6], [0.65, 1]], shrug: 12, chin: 16 });
 
 // A lift is a list of parts, { from, to, pose, change }: `pose` tells it from one moment to another, and what lies between two parts is joined and then
@@ -331,7 +332,7 @@ export const olympicDemos = (base, { longBar, dumbbell, smithRails }, { demoPose
   };
 
   // ---- from the upper back to overhead, straight into a squat ----
-  const TRAPS = [1.58, -0.163];
+  const TRAPS = [1.58, -0.163], SLANT = 14;
   const balance = ({ start: foot, dip, feet, ...more }) => {
     const stood = squatted(ABOVE, foot, 0, 1), rests = (drop, heels) => {
       const body = reaching(placed({ ...stood, shrug: 3, protract: -14, pelvis: { ...stood.pelvis, at: add(stood.pelvis.at, [0, -drop, -0.05 + 0.2 * drop]) } }, both(onToes(foot, heels)))), { chest } = trunkOf(body);
@@ -342,7 +343,9 @@ export const olympicDemos = (base, { longBar, dumbbell, smithRails }, { demoPose
     const out = [...drive, ...caught(0.72, "over", { depth: 1, change: arms({ shrug: 8, chin: -12 }), takes: 0.38, drop: 0.75, feet, start: onToes(foot, feet > 0 ? 18 : 0) })];
     const lowers = { from: 0.7, to: 1.3, pose: rows([[0.7, 0.05, 0], [0.84, 0.08, 0], [1.15, 0, 0], [1.3, 0, 0]]), change: arms({ shrug: 8, chin: -12 }) };
     const first = feet > 0 ? stepsIn("over", 0) : [{ from: 0, to: 0.15, pose: () => HOLD.over.at(squatted(ABOVE, WIDE, 0, 1)) }];
-    return demo(out, [...first, ...later([lowers], end(first) - 0.05)], { view: { ...HIGH, yaw: -60 }, ...more });
+    const { out: up, back, ...rest } = demo(out, [...first, ...later([lowers], end(first) - 0.05)], { view: { ...HIGH, yaw: -60 }, ...more });
+    const across = (pose) => ({ ...pose, slant: SLANT * (1 - step(0, 0.35, pose.hand.at[1] - trunkOf(pose).chest.to[1] - 0.28)) });
+    return { ...rest, out: (t) => across(up(t)), back: (t) => across(back(t)) };
   };
 
   // ---- from a short split into a long one ----
@@ -392,7 +395,12 @@ export const olympicDemos = (base, { longBar, dumbbell, smithRails }, { demoPose
     const { bones } = solvePose({ ...pose, upright }), side = (one) => ({ ...one, foot: { ...one.foot, pitch: one.foot.pitch ?? 0 } }), { hand: { at, bar, palm }, elbow } = pose.other;
     return { ...side(pose), elbow: unit(sub(bones["foreSwing.l"].to, bones["armSwing.l"].to)), other: side({ hand: { at, bar, palm }, elbow, grip: 0.5, foot: pose.other.foot ?? pose.foot, knee: pose.other.knee ?? pose.knee }) };
   };
-  const bell = (id, k, returns) => { const pose = plain(demoPose(base[id], k, returns)); return id === JERKED ? { ...pose, hand: { ...pose.hand, bar: scale(pose.hand.bar, -1) } } : pose; }; // the thumb behind (exercise-demos-thumbs.js)
+  // The hand beside the body hangs from a straight wrist (as exercise-demos-wrists.js, which comes later, has it in the swing and the clean).
+  const hung = (pose) => {
+    const other = { ...pose.other, elbow: [0.9, 0, -0.5] }, turn = otherSide(solvePose({ ...pose, other: { ...other, hand: { at: other.hand.at, bar: [0, 0, 1], palm: [-1, 0, 0], free: true } } }).bones["hand.r"]).turn;
+    return { ...pose, other: { ...other, hand: { at: other.hand.at, bar: rotate(turn, HAND.thumbward), palm: rotate(turn, HAND.palm) } } };
+  };
+  const bell = (id, k, returns) => { const pose = plain(id === JERKED ? demoPose(base[id], k, returns) : hung(demoPose(base[id], k, returns))); return id === JERKED ? { ...pose, hand: { ...pose.hand, bar: scale(pose.hand.bar, -1) } } : pose; }; // the thumb behind (exercise-demos-thumbs.js)
   // The arms of `pose` on another body: they go where its hips go.
   const armed = (pose) => (body) => { const by = sub(body.pelvis.at, pose.pelvis.at), to = ({ at, ...hand }) => ({ ...hand, at: add(at, by) }); return { ...pose, ...body, shrug: pose.shrug, protract: pose.protract, hand: to(pose.hand), other: { ...pose.other, ...body.other, hand: to(pose.other.hand) } }; };
   const kettlebell = [{ shape: "kettlebell", on: "hand", only: "l", colour: "iron" }], SIDEWAYS = { ...HIGH, yaw: -70 };

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import zlib from "node:zlib";
 import { DEMOS, demoPhase, demoPose, demoSeconds } from "../src/domain/exercise-demos.js";
 import { demoPoseAt } from "../src/domain/demo-motion.js";
-import { BONES, HAND, JOINTS, LIMBS, solvePose, writeBones, overheadOf, add, sub, dot, rotate, conjugate, length, unit } from "../src/domain/body-rig.js";
+import { BONES, JOINTS, LIMBS, solvePose, writeBones, overheadOf, add, sub, dot, rotate, conjugate, length, unit, mirrored, wristOf, HAND } from "../src/domain/body-rig.js";
 import { SEED_EXERCISES } from "../src/domain/seed.js";
 import { CATALOG } from "../src/catalog/catalog.js";
 import { RIG_POINTS, RIG_DEFLATED_BASE64, SHAPES_DEFLATED_BASE64 } from "../assets/body/body-rig.js";
@@ -847,6 +847,30 @@ test("demos: in a hanging leg raise the legs stay straight, and the body swings 
   }
 });
 
+// John, 2026-12-24: "The wrist kind of just snaps downwards". Hands were turned to what they held whatever the forearm did, up to 160 degrees.
+test("demos: no wrist that holds something bends further than a person's, and no fixed handle lies across the fist", () => {
+  // Hands that hold a foot or a head, or lie on the floor, are placed by themselves (`placed`); cupped under a bar end or a dumbbell's plate, or
+  // resting on a pad, nothing runs through the fist.
+  const cupped = ["apogee-landmine-bulgarian-split-squat",
+    "apogee-landmine-reverse-lunge", "apogee-landmine-squat", "apogee-overhead-walking-lunge", "Calf_Stretch_Elbows_Against_Wall", "Iliotibial_Tract-SMR", "Peroneals-SMR"];
+  for (const [id, demo] of Object.entries(DEMOS)) {
+    const fixed = !cupped.includes(id) && !demo.equipment.some(({ on }) => on === "hand" || on === "hands" || on === "held" || on === "grip");
+    for (let i = 0; i <= 8; i++) {
+      const pose = demoPoseAt(demo, demo.time.out * i / 8, 0), { bones } = solvePose(pose);
+      for (const side of ["l", "r"]) {
+        const own = side === "r" && pose.other !== undefined ? { ...pose, ...pose.other } : pose;
+        if ((own.grip ?? 1) <= 0.45 || own.hand.placed) continue;
+        const [hand, fore] = [bones[`hand.${side}`], bones[`foreSwing.${side}`]].map((bone) => (side === "r" ? mirrored(bone) : bone));
+        const { bend, most } = wristOf(hand.turn, unit(sub(hand.to, fore.to)));
+        assert.ok(bend < most + 8, `${id}: the ${side} wrist bends ${bend.toFixed(0)} degrees at ${i}/8, ${most.toFixed(0)} is the most`);
+        if (!fixed || own.hand.frame !== undefined) continue;
+        const aslant = Math.acos(Math.min(1, dot(rotate(hand.turn, HAND.thumbward), unit(own.hand.bar)))) * 180 / Math.PI;
+        assert.ok(aslant < 30, `${id}: what the ${side} hand holds lies ${aslant.toFixed(0)} degrees aslant in it at ${i}/8`);
+      }
+    }
+  }
+});
+
 // The Olympic lifts, 2026-12-24. The bar went through the face on its way overhead, and nothing above would have seen it.
 const OLYMPIC = Object.entries(DEMOS).filter(([, { time }]) => time.clock !== undefined), WITH_BAR = OLYMPIC.filter(([, { equipment }]) => equipment.some(({ on }) => on === "hands"));
 
@@ -873,6 +897,8 @@ test("demos: the wrists of an Olympic lift never bend further than a front rack 
     for (let t = 0; t < total; t += 1 / 60) {
       const { bones } = solvePose(demoPoseAt(demo, t, 0)), fore = unit(sub(bones["hand.l"].to, bones["foreSwing.l"].to)), hand = rotate(bones["hand.l"].turn, HAND.along);
       const bend = Math.acos(Math.max(-1, Math.min(1, dot(fore, hand)))) * 180 / Math.PI;
+      const { bend: from, most } = wristOf(bones["hand.l"].turn, fore); // a hand on a bar here is `placed`, so the test above passes it by
+      assert.ok(from < most + 8, `${id}: the wrist bends ${from.toFixed(0)} degrees after ${t.toFixed(2)} s, ${most.toFixed(0)} is the most`);
       assert.ok(bend < 80, `${id}: the wrist bends ${bend.toFixed(0)} degrees after ${t.toFixed(2)} s`);
       if (before !== undefined) assert.ok(Math.abs(bend - before) < 12, `${id}: the wrist bends ${Math.abs(bend - before).toFixed(0)} degrees in a sixtieth of a second after ${t.toFixed(2)} s`);
       before = bend;

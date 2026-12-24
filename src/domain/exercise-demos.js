@@ -82,6 +82,7 @@ import { olympicDemos } from "./exercise-demos-olympic.js";
 import { thrustDemos, bridgeDemos } from "./exercise-demos-thrusts.js";
 import { layered } from "./when-opened.js";
 import { thumbDemos } from "./exercise-demos-thumbs.js";
+import { wristDemos } from "./exercise-demos-wrists.js";
 import { pullDemos } from "./exercise-demos-pulls.js";
 import { shoulderMoreDemos } from "./exercise-demos-shoulders-more.js";
 import { squatsMoreDemos } from "./exercise-demos-squats-more.js";
@@ -1347,4 +1348,5 @@ const REDRAWN = { ...BUILT, ...redrawnMachines(BUILT) };
 const MOVING = layered(REDRAWN, pullDemos(BUILT), squatDemos(BUILT), lungeDemos(BUILT), raiseDemos(REDRAWN, demoPose), flyDemos(REDRAWN, demoPose), pullUpDemos(BUILT, demoPose), rowDemos(BUILT, demoPose), thrustDemos(BUILT), bridgeDemos(BUILT),
   pressDemos(BUILT, demoPose, squatDemos(BUILT)), hangDemos(BUILT),
   olympicDemos(BUILT, { longBar, dumbbell, smithRails }, { demoPose, demoPhase, holdOf }, squatDemos(BUILT)));
-export const DEMOS = Object.freeze(layered(MOVING, thumbDemos(MOVING)));
+const THUMBED = layered(MOVING, thumbDemos(MOVING));
+export const DEMOS = Object.freeze(layered(THUMBED, wristDemos(THUMBED)));
