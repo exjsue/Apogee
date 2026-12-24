@@ -6,6 +6,13 @@
 let svgNamespace = null;
 const namespace = () => svgNamespace ??= new DOMParser().parseFromString("<svg></svg>", "text/html").body.firstChild.namespaceURI;
 
+// A bare SVG element with its attributes, for the charts built by script.
+export function svgElement(tag, attributes) {
+  const element = document.createElementNS(namespace(), tag);
+  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, String(value));
+  return element;
+}
+
 // One path per shape, on a 24 x 24 grid.
 const SHAPES = {
   dumbbell: "M6 7v10M3.5 9.5v5M18 7v10M20.5 9.5v5M6 12h12",

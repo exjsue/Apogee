@@ -23,6 +23,7 @@ import { applyWorkoutEdit } from "../domain/workout-edit.js";
 import { computeMuscleLoad } from "../domain/muscle-load.js";
 import { buildMuscleDetails } from "../domain/muscle-detail.js";
 import { buildTopSets, e1rmSeries, TOP_SET_DAYS } from "../domain/top-set.js";
+import { buildTrends } from "../domain/trends.js";
 import { computeBodyStatus, WINDOW_DAYS, NEGLECTED_WEEKS } from "../domain/body-status.js";
 import { prHistory, personalRecords } from "../domain/strength.js";
 import { SESSION_CONFLICT } from "../storage/schema.js";
@@ -1227,6 +1228,24 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     return { ...computeBodyStatus({ recent, longer, targets }), targets, details: muscleDetails };
   }
 
+  // What the Body tab's Trends view shows (src/domain/trends.js), with each muscle's target. Read only. The finished
+  // sets come in one read; an unfinished workout's sets are read too, so the last 7 days are the figure's.
+  async function getTrends() {
+    const sets = await store.listFinishedSetRecords();
+    const openSets = [];
+    for (const workout of await store.listWorkouts()) {
+      if (workout.endedAt !== null && workout.endedAt !== undefined) continue;
+      const found = await store.getWorkoutWithDetails(workout.id);
+      for (const entry of found?.entries ?? []) {
+        for (const set of entry.sets) openSets.push({ ...set, workoutId: workout.id, exerciseId: entry.exerciseId });
+      }
+    }
+    const { EXERCISE_INFO } = await import("../catalog/exercise-info.js");
+    const noCredit = Object.keys(EXERCISE_INFO).filter((id) => EXERCISE_INFO[id].count === false);
+    const trends = buildTrends({ sets, openSets, exercises: await store.listExercises(), unit: await store.getPreferredUnit(), now: nowDate().getTime(), noCredit });
+    return { ...trends, targets: await store.getMuscleTargets() };
+  }
+
   // Personal records from the sets of finished workouts, in the preferred unit (src/domain/strength.js). Read only:
   // weights are converted for comparing, never written back. Two reads, not one transaction.
   async function getRecords() {
@@ -1286,6 +1305,7 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     getHistory,
     getMonth,
     getMuscleStatus,
+    getTrends,
     getRecords,
     deleteFinishedWorkout,
     getWorkoutDetail: detailWithNames,

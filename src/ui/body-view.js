@@ -24,6 +24,8 @@
 import { h, button } from "./dom.js";
 import { renderBodyDiagram, intensityLines, markSelected } from "./body-diagram.js";
 import { svgIcon } from "./svg-icon.js";
+import { segments } from "./fold.js";
+import { freshTrendsState, renderTrends } from "./trends-view.js";
 import { fadeAway, pictureOf, play, showError, slideKnob, MS, OUT, STAGGER_MS } from "./motion.js";
 import { BODY_REGIONS } from "./body-regions.js";
 import { resolveTap } from "./body-hit.js";
@@ -33,9 +35,30 @@ import { targetFields } from "../domain/muscle-detail.js";
 import { localDate } from "../domain/workout-edit.js";
 import { formatCount } from "../domain/format.js";
 
-export const freshBodyState = () => ({ view: "front", status: null, reuse: false, selected: null, exercise: null, dropOutside: null, flat: false });
+export const freshBodyState = () => ({ view: "front", status: null, reuse: false, selected: null, exercise: null, dropOutside: null, flat: false, tab: "figure", trends: freshTrendsState() });
 
 const VIEW_LABELS = { front: "Front", back: "Back" };
+const BODY_TABS = [["figure", "Figure"], ["trends", "Trends"]];
+
+// The heading, and beside it the switch between the figure and the trends over time (src/ui/trends-view.js).
+function bodyTabs(ctx) {
+  const body = ctx.state.body;
+  const buttons = BODY_TABS.map(([tab, label]) => button(label, {
+    "aria-pressed": String(tab === body.tab),
+    "data-action": "body-tab",
+    "data-tab-name": tab,
+    onClick: async () => {
+      if (tab === body.tab && !(tab === "trends" && body.trends.muscle !== null)) return;
+      body.tab = tab;
+      body.trends.muscle = null;
+      body.selected = null;
+      ctx.state.focus = `[data-action="body-tab"][data-tab-name="${tab}"]`; // the view is rebuilt below
+      await ctx.rerender();
+    },
+  }));
+  const control = segments("body-tab", "Body views", buttons, BODY_TABS.findIndex(([tab]) => tab === body.tab));
+  return h("div", { class: "body-head" }, h("h2", {}, "Body"), control);
+}
 
 // What a tap or a click counts as "inside": it does not close the panel.
 const INSIDE = ".body-diagram, .body-3d, .muscle-panel, .body-list, .view-toggle";
@@ -438,6 +461,12 @@ function panelFor(detail, body, onClose, save) {
 export async function renderBodyView(ctx) {
   const { state, services } = ctx;
   const body = state.body;
+  if (body.tab === "trends") {
+    if (body.dropOutside !== null) body.dropOutside();
+    body.dropOutside = null;
+    body.reuse = false;
+    return h("section", { class: "view", "aria-label": "Body" }, bodyTabs(ctx), await renderTrends(ctx));
+  }
   const current = body.view;
   const load3d = body.flat ? null : ctx.body3d ?? null;
   let viewer = null; // the 3D viewer, once loaded and attached to this drawing
@@ -496,7 +525,7 @@ export async function renderBodyView(ctx) {
     return h(
       "section",
       { class: "view", "aria-label": "Body" },
-      [h("h2", {}, "Body"), toggle],
+      [bodyTabs(ctx), toggle],
       h("p", { class: "error", role: "alert", "data-region": "body-error" }, `The muscle diagram could not be shown: ${problem.message}`),
     );
   }
@@ -735,8 +764,8 @@ export async function renderBodyView(ctx) {
     "section",
     { class: "view", "aria-label": "Body" },
     stage !== null
-      ? [h("h2", {}, "Body"), stage, h("p", { class: "body-credit", "data-region": "body-credit" }, h("a", { href: "./assets/body/body-alloy-LICENSE.txt", target: "_blank", rel: "noopener" }, CREDIT)), notes]
-      : [h("h2", {}, "Body"), toggle, notes, svg === null ? h("p", { class: "muted" }, "The diagram could not be drawn here. The list below has the same information.") : svg, slot],
+      ? [bodyTabs(ctx), stage, h("p", { class: "body-credit", "data-region": "body-credit" }, h("a", { href: "./assets/body/body-alloy-LICENSE.txt", target: "_blank", rel: "noopener" }, CREDIT)), notes]
+      : [bodyTabs(ctx), toggle, notes, svg === null ? h("p", { class: "muted" }, "The diagram could not be drawn here. The list below has the same information.") : svg, slot],
     list,
   );
 

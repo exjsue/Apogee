@@ -1303,6 +1303,12 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 .knob { position: absolute; z-index: -1; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / var(--places)); border-radius: 9px; background: var(--knob); }
 .segments { --places: 2; }
 .segments--short { max-width: 176px; }
+.segments.segments--wide { max-width: none; margin-bottom: 12px; }
+/* The Body heading with the Figure / Trends switch beside it, one row so the 3D stage keeps its room. */
+.body-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.body-head h2 { margin-bottom: 0; }
+.body-head .segments { flex: 0 1 200px; max-width: 200px; }
+.segments[data-knob="trend-range"] { --places: 3; }
 [data-at=""] > .knob { opacity: 0; }
 [data-at="1"] > .knob { transform: translateX(100%); }
 [data-at="2"] > .knob { transform: translateX(200%); }
@@ -1414,7 +1420,7 @@ fieldset.chips { min-width: 0; margin: 0; padding: 0; border: 0; }
   --sheet-w: clamp(178px, calc(35.4% + 73.2px), 320px);
   --focus-ease: cubic-bezier(0.22, 1, 0.36, 1);
   position: relative;
-  height: min(577px, max(360px, calc(100svh - 150px)));
+  height: min(577px, max(360px, calc(100svh - 180px)));
   border-radius: 14px;
   overflow: hidden;
   background: radial-gradient(ellipse 76% 64% at 52% 34%, var(--stage-hi) 0%, var(--stage-mid) 63%, var(--stage-lo) 100%);
@@ -1497,6 +1503,48 @@ fieldset.chips { min-width: 0; margin: 0; padding: 0; border: 0; }
 .body-credit, .body-credit ~ .body-note { margin: 6px 0 0; font-size: 0.6875rem; line-height: 1.35; color: var(--muted); text-align: center; }
 .body-credit { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .body-credit a { color: var(--muted); }
+
+/* The Trends view (src/ui/trends-view.js): the muscle list, then one muscle's charts. */
+.trend-cols, button.trend-row { display: grid; grid-template-columns: minmax(0, 1fr) 92px 56px; gap: 10px; align-items: center; }
+.trend-head { padding: 0 17px 6px; font-size: 0.6875rem; color: var(--muted); }
+.trend-head span:last-child { text-align: right; }
+.card.trend-list { padding-top: 0; padding-bottom: 0; }
+.trend-list li + li { border-top: 1px solid var(--divider); }
+button.trend-row { width: 100%; min-height: 60px; padding: 8px 0; border: 0; border-radius: 0; background: none; text-align: left; }
+.trend-name, .trend-sub { display: block; }
+.trend-muscle { display: block; font-weight: 600; }
+.trend-sub { font-size: 0.75rem; font-weight: 400; color: var(--muted); }
+.trend-now { text-align: right; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.trend-dot { display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; vertical-align: 2px; }
+/* the figure's three status colours, the same in every theme */
+.trend-dot.is-below { background: #467ed0; }
+.trend-dot.is-within { background: #22b6a0; }
+.trend-dot.is-above { background: #a55e88; }
+.trend-mini, .trend-bars, .trend-line { display: block; width: 100%; overflow: visible; }
+.trend-mini { height: 30px; }
+.trend-bars { height: 110px; }
+.trend-line { height: 46px; }
+.trend-mini .bar { fill: var(--line-strong); }
+.trend-bars .bar { fill: var(--muted); }
+.trend-bars .bar.is-picked { fill: var(--accent); }
+.trend-bars .band { fill: var(--wash-faint); }
+.trend-line polyline { fill: none; stroke: var(--text); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.trend-line .cursor { fill: none; stroke: var(--line-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.trend-line .dot { fill: none; stroke: var(--accent); stroke-width: 8; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.trend-chart { margin-top: 8px; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.trend-axis { display: flex; justify-content: space-between; margin-top: 4px; font-size: 0.6875rem; color: var(--muted); }
+button.trend-back { display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-secondary); font-size: 0.875rem; }
+h2.trend-title { font-size: 1.625rem; letter-spacing: -0.02em; margin-bottom: 10px; }
+.trend-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.trend-tiles .tile { display: flex; flex-direction: column; gap: 2px; padding: 9px; border-radius: var(--radius); background: var(--surface-raised); }
+.trend-tiles .tile-value { font-size: 1.25rem; font-weight: 600; white-space: nowrap; }
+.trend-tiles .tile-label { font-size: 0.6875rem; line-height: 1.25; color: var(--muted); }
+.trend-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.trend-card-head h3 { min-width: 0; margin: 0; font-size: 0.875rem; overflow-wrap: anywhere; }
+.trend-note { font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+.trend-percent { font-weight: 600; font-size: 0.875rem; }
+.trend-lift { padding-top: 10px; margin-top: 10px; border-top: 1px solid var(--divider); }
+.trend-foot { margin: 8px 2px; font-size: 0.75rem; color: var(--muted); }
 
 /* The panel under the diagram: a block in the normal flow, not a modal, so it never covers or moves the diagram. */
 .muscle-slot { margin-top: 12px; }
