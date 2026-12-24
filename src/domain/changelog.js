@@ -4,6 +4,11 @@
 
 export const CHANGELOG = [
   {
+    version: "0.119",
+    date: "2026-12-24",
+    lines: ["Trends now moves like the rest of the app: it slides in from the Figure, a muscle's page slides over the list, and changing 3, 6 or 12 months eases the charts in.", "Changing the theme now fades to the new colours."],
+  },
+  {
     version: "0.118",
     date: "2026-12-24",
     lines: [
