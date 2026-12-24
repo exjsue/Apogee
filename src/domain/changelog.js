@@ -4,6 +4,11 @@
 
 export const CHANGELOG = [
   {
+    version: "0.126",
+    date: "2026-12-24",
+    lines: ["Import from Strong is hidden for now while it gets more work. Workouts you already imported are unchanged."],
+  },
+  {
     version: "0.125",
     date: "2026-12-24",
     lines: [

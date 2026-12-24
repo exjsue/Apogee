@@ -243,6 +243,7 @@
 
 ## Deferred
 
+- [ ] Polish Import from Strong, then show it again (hidden since 0.126, 2026-12-24): set SHOW_STRONG_IMPORT in src/ui/main.js to true and add a What's new line. Its Undo is hidden with it. The Strong import items elsewhere in this file still apply.
 - [ ] Trends: split chest (upper), triceps (long head) and forearms (flexors, extensors). Previewed in the trends mockup; needs exercise library tags
 - [ ] Optional app fix, aria-current (added 2026-10-24): in renderNow (src/ui/app.js) only set aria-current for the tab whose content was drawn, by capturing state.tab at the start of renderNow. Today an older render in flight can mark the new tab current while the previous tab's content is on screen (briefly; it corrects itself on the next draw). The tests now wait for the content instead (DECISIONS.md, 2026-10-24). Revisit at the VoiceOver pass.
 - [x] [A] Focus hand-back (src/ui/app.js renderNow), added 2026-10-24: untested case where the newer render has already finished when the older one hands the request back; the request is left in state.focus for a later render. Possible fix: track whether a newer render is still in flight and drop the request if not; needs a test.
