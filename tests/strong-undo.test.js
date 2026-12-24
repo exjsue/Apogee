@@ -187,6 +187,40 @@ test("strong undo: imported notes are undone byte for byte; a note changed since
   assert.equal(await exportOf(adapter), before);
 });
 
+test("strong undo: an import from before RPE became RIR is undone too; a RIR taken off by hand keeps its workout", async () => {
+  const { adapter } = await storeWithExisting();
+  const before = await exportOf(adapter);
+  const plan = await importFile(adapter);
+  const withRir = plan.records.sets.filter((set) => set.rir !== undefined);
+  assert.ok(new Set(withRir.map((set) => set.entryId.split("-")[0])).size >= 2, "the sample has a RIR in two workouts");
+  const bare = ({ rir, ...set }) => set;
+  // One workout without its RIR, while another still has it: someone took it off.
+  const [workoutId] = withRir[0].entryId.split("-");
+  for (const set of withRir.filter((set) => set.entryId.startsWith(workoutId))) await write(adapter, "sets", bare(set));
+  const edited = await undo(adapter);
+  assert.deepEqual(ids(edited.report.workouts.edited), [workoutId]);
+  assert.equal(edited.report.workouts.toDelete.length, 3);
+  // None of them has one: that is how the importer wrote them before.
+  for (const set of withRir) await write(adapter, "sets", bare(set));
+  const early = await undo(adapter);
+  assert.equal(early.report.workouts.toDelete.length, 4);
+  await early.apply();
+  assert.equal(await exportOf(adapter), before);
+});
+
+test("strong undo: a workout imported without the rows Apogee can't store is undone byte for byte", async () => {
+  const { adapter } = await storeWithExisting();
+  const before = await exportOf(adapter);
+  const row = (name, weight, reps, distance) => `2025-05-05 10:00:00,"Mixed",30m,"${name}",1,${weight},${reps},${distance},0,`;
+  const text = [FIXTURE.split(/\r?\n/)[0], row("Run", 0, 0, 3.1), row("Squat (Barbell)", 100, 5, 0), row("Squat (Barbell)", 100, 5, 2), row("Squat (Barbell)", -10, 5, 0), row("Curl (Dumbbell)", 20, 8, 0)].join("\n");
+  const plan = await importFile(adapter, { text });
+  assert.deepEqual([plan.skippedRows.length, plan.records.sets.length], [3, 2]);
+  const { report, apply } = await undo(adapter, text);
+  assert.equal(report.workouts.toDelete.length, 1);
+  await apply();
+  assert.equal(await exportOf(adapter), before);
+});
+
 test("strong undo: a second run deletes nothing", async () => {
   const { adapter } = await storeWithExisting();
   await importFile(adapter);

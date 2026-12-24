@@ -14,7 +14,7 @@
 // workout. A note or workout name longer than Apogee stores is cut, with a warning that names the line.
 
 import {
-  WEIGHT_UNITS, RPE_MIN, RPE_MAX, SET_TYPES, MAX_DURATION_SECONDS, NAME_MAX_LENGTH, NOTES_MAX_LENGTH,
+  WEIGHT_UNITS, RPE_MIN, RPE_MAX, RIR_MAX, SET_TYPES, MAX_DURATION_SECONDS, NAME_MAX_LENGTH, NOTES_MAX_LENGTH,
   createExercise, createWorkout, createWorkoutEntry, createWorkSet,
 } from "../domain/model.js";
 import { nameKey, requireFreeName } from "../domain/exercise-names.js";
@@ -109,11 +109,11 @@ function localTime(text) {
   return { date };
 }
 
-// One data record -> { row } or { errors: [message] }. Everything wrong with the row is reported, not just the first.
+// One data record -> { row } or { errors: [message], note, workoutNote }. Everything wrong with the row is reported, not just the first.
 // `layout` is the file's header, one of LAYOUTS. A rest timer row gives { restTimer: true, hasNote }.
 function parseRow({ line, fields }, layout) {
   if (fields.length !== layout.length) {
-    return { errors: [`the row has ${fields.length} columns, expected ${layout.length}`] };
+    return { errors: [`the row has ${fields.length} columns, expected ${layout.length}`], note: "", workoutNote: "" };
   }
   const cell = (name) => (fields[layout.indexOf(name)] ?? "").trim();
   const [dateText, durationText, exerciseText, marker] = [cell("Date"), cell("Duration"), cell("Exercise Name"), cell("Set Order")];
@@ -141,10 +141,10 @@ function parseRow({ line, fields }, layout) {
   if (reps !== null && !Number.isInteger(reps)) errors.push("Reps is not a whole number");
   if (seconds !== null && !Number.isInteger(seconds)) errors.push("Seconds is not a whole number");
   if (seconds !== null && seconds > MAX_DURATION_SECONDS) errors.push(`Seconds is above ${MAX_DURATION_SECONDS}`);
-  if (distance !== null && distance !== 0) errors.push("Distance is not 0 (Apogee stores no distance)");
+  if (distance !== null && distance !== 0) errors.push("it has a distance, which Apogee can't store");
   if (reps !== null && seconds !== null) {
-    if (reps === 0 && seconds === 0) errors.push("Reps and Seconds are both 0");
-    if (reps > 0 && seconds > 0) errors.push("Reps and Seconds are both above 0 (not a plain set or a timed set)");
+    if (reps === 0 && seconds === 0) errors.push("it has no reps and no time");
+    if (reps > 0 && seconds > 0) errors.push("it has both reps and a time, and Apogee stores one of them");
   }
   let rpe = null;
   if (rpeText !== "") {
@@ -154,7 +154,7 @@ function parseRow({ line, fields }, layout) {
       rpe = null;
     }
   }
-  if (errors.length > 0) return { errors };
+  if (errors.length > 0) return { errors, note, workoutNote };
   return {
     row: {
       line, dateText, nameText: fields[1], durationSeconds, exercise, marker, weight, reps, seconds, rpe,
@@ -177,9 +177,11 @@ function headerProblem(header) {
 // The whole file -> { fatal, errors, warnings, workouts, restTimers }.
 //   restTimers how many rest timer rows were left out
 //   fatal      a message when the file is refused as a whole (different header, unclosed quote, no header), else null
-//   errors     [{ line, message }], collected, never thrown one by one; any error blocks the write
-//   workouts   [{ key, dateText, nameText, durationSeconds, startedAt, hasError, rows }] in order of first appearance;
-//              a workout is the rows that share Date and Workout Name
+//   errors     [{ line, message, key, date, exercise, hasNote }]: rows that cannot be stored, collected, never thrown one
+//              by one. They are left out and listed (buildStrongPlan's skippedRows); the rest of the file is still read
+//   workouts   [{ key, dateText, nameText, durationSeconds, startedAt, hasError, rows, workoutNotes }] in order of first
+//              appearance; a workout is the rows that share Date and Workout Name. hasError: none of its rows can be
+//              stored, so rows is empty. workoutNotes: also from the rows left out, as the note may be on one of them
 export function parseStrongCsv(text) {
   const empty = { fatal: null, errors: [], warnings: [], workouts: [], restTimers: 0 };
   const { records, error } = parseCsv(text);
@@ -197,7 +199,7 @@ export function parseStrongCsv(text) {
     const key = `${dateText}|${nameText}`;
     if (!byKey.has(key)) {
       byKey.set(key, {
-        key, dateText, nameText, durationSeconds: row?.durationSeconds ?? null, startedAt: row?.startedAt ?? null, hasError: false, rows: [],
+        key, dateText, nameText, durationSeconds: row?.durationSeconds ?? null, startedAt: row?.startedAt ?? null, hasError: false, rows: [], workoutNotes: [],
       });
     }
     return byKey.get(key);
@@ -209,22 +211,28 @@ export function parseStrongCsv(text) {
       if (result.hasNote) warnings.push({ line: record.line, message: "a note on a rest timer row is left out" });
       continue;
     }
+    const leaveOut = (workout, messages, note) => {
+      const [date, exercise] = [workout.dateText, normalizeName(record.fields[layout.indexOf("Exercise Name")] ?? "")];
+      for (const message of messages) errors.push({ line: record.line, message, key: workout.key, date, exercise, hasNote: note !== "" });
+    };
     if (result.errors) {
-      for (const message of result.errors) errors.push({ line: record.line, message });
-      workoutOf(record, null).hasError = true;
+      const workout = workoutOf(record, null);
+      workout.workoutNotes.push(result.workoutNote);
+      leaveOut(workout, result.errors, result.note);
       continue;
     }
     const { row } = result;
     const workout = workoutOf(record, row);
+    workout.workoutNotes.push(row.workoutNote);
     if (workout.startedAt === null) { workout.startedAt = row.startedAt; workout.durationSeconds = row.durationSeconds; }
     if (row.durationSeconds !== workout.durationSeconds) {
-      errors.push({ line: row.line, message: "this workout's rows do not all have the same Duration" });
-      workout.hasError = true;
+      leaveOut(workout, ["its Duration is not the same as in the workout's other rows"], row.note);
       continue;
     }
     if (row.warning && workout.rows.length === 0) warnings.push({ line: row.line, message: row.warning });
     workout.rows.push(row);
   }
+  for (const workout of byKey.values()) workout.hasError = workout.rows.length === 0;
   return { fatal: null, errors, warnings, workouts: [...byKey.values()], restTimers };
 }
 
@@ -238,7 +246,7 @@ function joinNotes(texts) {
   return { text, isCut: text !== full };
 }
 export const strongEntryNote = (rows) => joinNotes(rows.map((row) => row.note));
-const strongWorkoutNote = (rows) => joinNotes(rows.map((row) => row.workoutNote));
+const strongWorkoutNote = (workout) => joinNotes(workout.workoutNotes);
 
 // SHA-256 as hex. There is no fallback: where crypto.subtle is missing (a page that is not HTTPS or localhost, where
 // the app cannot make its record ids either) the import is refused rather than given ids that would not repeat.
@@ -258,7 +266,7 @@ export function strongWorkoutRecord(id, workout) {
   const name = cut(normalizeName(workout.nameText), NAME_MAX_LENGTH);
   return createWorkout({
     id, startedAt: workout.startedAt, endedAt: new Date(workout.startedAt.getTime() + workout.durationSeconds * 1000),
-    notes: strongWorkoutNote(workout.rows).text, ...(name === "" ? {} : { name }),
+    notes: strongWorkoutNote(workout).text, ...(name === "" ? {} : { name }),
   });
 }
 
@@ -267,15 +275,32 @@ export const strongEntryRecord = (workoutId, position, exerciseId, notes = "") =
   id: `${workoutId}-e${position}`, workoutId, exerciseId, order: position, supersetGroup: null, notes,
 });
 
-// `order` is the set's place in its entry; completedAt is the workout's start (ISO).
-export function strongSetRecord(row, entryId, order, unit, completedAt) {
+// Reps in reserve from Strong's RPE: 10 minus it. A half goes to the harder whole number (8.5 is 1), and 5 stands for
+// "5 or more". Charts read rir only, so without it an imported set's effort would not count.
+const rirFromRpe = (rpe) => Math.min(RIR_MAX, Math.floor(10 - rpe));
+
+// `order` is the set's place in its entry; completedAt is the workout's start (ISO). The RPE is stored as it was given,
+// and as a rir on a set with reps. `withRir: false` builds the set as imports before 2026-12-24 wrote it, for the undo.
+export function strongSetRecord(row, entryId, order, unit, completedAt, { withRir = true } = {}) {
   return createWorkSet({
     id: `${entryId}-s${order}`, entryId, order,
     ...(row.seconds > 0 ? { durationSeconds: row.seconds } : { reps: row.reps }),
     weightValue: row.weight, weightUnit: unit, isWarmup: row.marker === "W", completedAt,
     ...(row.rpe === null ? {} : { rpe: row.rpe }),
+    ...(row.rpe === null || row.seconds > 0 || !withRir ? {} : { rir: rirFromRpe(row.rpe) }),
     ...(row.marker === "F" ? { setType: SET_TYPES[0] } : row.marker === "D" ? { setType: SET_TYPES[1] } : {}),
   });
+}
+
+// Why a row cannot be a set in this unit (a weight below 0 or above the model's limit), or null. Such a row is left out
+// and listed, like the ones parseStrongCsv leaves out; the undo leaves out the same ones.
+export function strongRowProblem(row, unit) {
+  try {
+    strongSetRecord(row, "check", 0, unit, "2000-01-01T00:00:00.000Z");
+    return null;
+  } catch (error) {
+    return error.message;
+  }
 }
 
 // `mapping` is a Map from nameKey(normalized Strong name) to one of
@@ -285,14 +310,22 @@ export function strongSetRecord(row, entryId, order, unit, completedAt) {
 // `existing` is { exercises: [stored exercises], workoutIds: Set | array }. Every name used by a workout that would be
 // written must have a mapping.
 //
-// Returns { ok, unit, errors, warnings, report, records, requiredExerciseIds }. records
+// skippedRows: [{ line, date, exercise, message, hasNote }], one per row left out, in file order, of the workouts that are
+// not already stored. They do not make ok false.
+//
+// Returns { ok, unit, errors, skippedRows, warnings, report, records, requiredExerciseIds }. records
 // { exercises, workouts, entries, sets } are built through the model's create functions; they are what strong-apply
 // writes, and report counts exactly those. ok is false when there is any error: nothing may be written then.
 export async function buildStrongPlan({ parsed, unit, mapping, existing }) {
   if (!WEIGHT_UNITS.includes(unit)) {
     throw new Error('A weight unit ("lb" or "kg") must be chosen: the file has none and none is assumed');
   }
-  const errors = parsed.errors.map((e) => ({ ...e }));
+  const errors = [];
+  const leftOut = new Map(); // line -> the row left out
+  const leaveOut = ({ line, date, exercise, message, hasNote }) => {
+    const known = leftOut.get(line);
+    leftOut.set(line, known === undefined ? { line, date, exercise, message, hasNote } : { ...known, message: `${known.message}; ${message}` });
+  };
   const records = { exercises: [], workouts: [], entries: [], sets: [] };
   const report = {
     unit,
@@ -301,13 +334,13 @@ export async function buildStrongPlan({ parsed, unit, mapping, existing }) {
     bodyweight: 0, // weight 0 and not a timed set
     customExercises: 0, merges: [], firstStart: null, lastStart: null,
     dropped: { skippedSets: 0, skippedExercises: 0, fieldsNotStored: [
-      "Distance (the file must have 0 everywhere)", "Set Order label (row order is used)",
+      "Distance (a row with one is left out)", "Set Order label (row order is used)",
       ...(parsed.restTimers > 0 ? [`Rest timers (${parsed.restTimers} rows)`] : []),
     ] },
   };
   if (parsed.fatal) {
     errors.push({ line: 1, message: parsed.fatal });
-    return { ok: false, unit, errors, warnings: [], report, records, requiredExerciseIds: [] };
+    return { ok: false, unit, errors, skippedRows: [], warnings: [], report, records, requiredExerciseIds: [] };
   }
   const existingIds = new Set((existing?.workoutIds ?? []));
   const exercises = existing?.exercises ?? [];
@@ -363,6 +396,7 @@ export async function buildStrongPlan({ parsed, unit, mapping, existing }) {
   for (const workout of parsed.workouts) {
     const id = await strongWorkoutId(workout.dateText, workout.nameText);
     if (existingIds.has(id)) { report.workouts.alreadyImported += 1; continue; }
+    for (const error of parsed.errors) if (error.key === workout.key) leaveOut(error);
     if (workout.hasError) { report.workouts.withErrors += 1; continue; }
     const before = errors.length;
     const startedIso = workout.startedAt.toISOString();
@@ -372,10 +406,17 @@ export async function buildStrongPlan({ parsed, unit, mapping, existing }) {
     const entryOf = new Map(); // exerciseId -> { record, blocks, reasons, lastNumber }
     let previous = null; // exerciseId of the previous kept row
     let skipped = 0;
+    let unfit = 0;
     for (const row of workout.rows) {
       const resolved = await resolve(row);
       if (resolved === null) continue;
       if (resolved.skip) { skipped += 1; continue; }
+      const problem = strongRowProblem(row, unit);
+      if (problem !== null) {
+        unfit += 1;
+        leaveOut({ line: row.line, date: workout.dateText, exercise: row.exercise, message: problem, hasNote: row.note !== "" });
+        continue;
+      }
       usedExerciseKeys.add(nameKey(row.exercise));
       let entry = entryOf.get(resolved.exerciseId);
       const number = /^\d+$/.test(row.marker) ? Number(row.marker) : null;
@@ -412,12 +453,12 @@ export async function buildStrongPlan({ parsed, unit, mapping, existing }) {
     } catch (e) { errors.push({ line: workout.rows[0].line, message: e.message }); }
     if (errors.length > before || workoutRecord === null) { report.workouts.withErrors += 1; continue; }
     report.dropped.skippedSets += skipped;
-    if (sets.length === 0) { report.workouts.emptyAfterSkips += 1; continue; }
+    if (sets.length === 0) { report.workouts[unfit > 0 ? "withErrors" : "emptyAfterSkips"] += 1; continue; }
     report.workouts.new += 1;
     records.workouts.push(workoutRecord);
     const firstLine = workout.rows[0].line;
     if ([...normalizeName(workout.nameText)].length > NAME_MAX_LENGTH) warnings.push({ line: firstLine, message: `the workout name is cut to ${NAME_MAX_LENGTH} characters` });
-    if (strongWorkoutNote(workout.rows).isCut) warnings.push({ line: firstLine, message: `the workout note is cut to ${NOTES_MAX_LENGTH} characters` });
+    if (strongWorkoutNote(workout).isCut) warnings.push({ line: firstLine, message: `the workout note is cut to ${NOTES_MAX_LENGTH} characters` });
     if (workoutRecord.notes !== "") report.notes += 1;
     for (const [position, entry] of entries.entries()) {
       const note = strongEntryNote(entry.rows);
@@ -451,6 +492,6 @@ export async function buildStrongPlan({ parsed, unit, mapping, existing }) {
     report.lastStart = show(starts.at(-1));
   }
   return {
-    ok: errors.length === 0, unit, errors, warnings, report, records, requiredExerciseIds: [...required],
+    ok: errors.length === 0, unit, errors, skippedRows: [...leftOut.values()].sort((a, b) => a.line - b.line), warnings, report, records, requiredExerciseIds: [...required],
   };
 }

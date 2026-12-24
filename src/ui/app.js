@@ -198,6 +198,7 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
         "data-action": "reminder-backup",
         onClick: () => {
           state.focus = '[data-region="backup-heading"]'; // the Backup section is in Settings
+          if (state.strong) state.strong.open = false; // its page would be drawn in place of the Settings list
           (state.openSections ??= new Set()).add("backup"); // and opened, not just scrolled to (fold.js)
           return selectTab("settings");
         },
@@ -316,6 +317,7 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
       body3d,
       unit: state.unit,
       rerender: render,
+      selectTab,
       isCurrent: () => mine === latest, // false once a newer render has started; a picker's late read checks it
       askPickerFocus, // for the next render's picker; null cancels any request not used yet
       // This render's picker focus request, once: the selector, or null if there is none or a newer render has started.
@@ -334,6 +336,7 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
         state.log = freshLogState();
         state.history = freshHistoryState();
         state.exercises = freshExercisesState();
+        state.strong = null; // its choices point at exercises that may be gone
         askPickerFocus(null); // the fresh log state had no focus request either
         // A file with settings replaced the kg/lb unit, which is read once at start; the targets are read on each use.
         state.unit = await services.logger.getPreferredUnit();

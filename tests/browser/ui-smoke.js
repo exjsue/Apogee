@@ -3685,7 +3685,7 @@ rule("settings: the Backup section sits below the Weight unit card; there is no 
   });
 });
 
-// ---- the Strong import (Settings), up to the dry run ----
+// ---- the Strong import (a page of Settings) ----
 
 // Inline, not fetched: the test page's policy (connect-src 'none') blocks fetch. One workout, one set per name:
 // a rule-a match (Barbell Overhead Press), a rule-b match (Bench Press (Barbell)), an alias whose target is a seed,
@@ -3698,219 +3698,151 @@ const STRONG_CSV = [
   '2025-02-01 09:00:00,"Strong test",30m,"Hip Abductor (Machine)",1,90.0,12.0,0,0.0,',
   '2025-02-01 09:00:00,"Strong test",30m,"Zzz Unknown Thing",1,20.0,8.0,0,0.0,8',
 ].join("\n");
-const STRONG_NAMES = ["Barbell Overhead Press", "Bench Press (Barbell)", "Triceps Pushdown (Cable - Straight Bar)", "Hip Abductor (Machine)", "Zzz Unknown Thing"];
 
+async function openStrong(root) {
+  await goToTab(root, "settings");
+  click(await waitFor(() => action(root, "open-strong"), "the Import from Strong row"));
+  await waitFor(() => region(root, "strong-title"), "the import page");
+}
+// Hands the file to the page's own field, as the phone's file chooser does, and waits for the review or a refusal.
 async function pickStrongFile(root, text = STRONG_CSV) {
   const input = await waitFor(() => field(root, "strong-file"), "the Strong file input");
   const files = new DataTransfer();
   files.items.add(new File([text], "strong.csv", { type: "text/csv" }));
   input.files = files.files;
   input.dispatchEvent(new Event("change", { bubbles: true }));
-  await waitFor(() => region(root, "strong-names"), "the Strong names");
+  await waitFor(() => !input.isConnected && (region(root, "strong-error") || !/^Import/.test(region(root, "strong-title")?.textContent ?? "Import")), "the file to be read");
 }
-const strongRow = (root, name) => $(root, `[data-region="strong-names"] li[data-name="${name}"]`);
-const strongChoice = (root, name, value) => strongRow(root, name).querySelector(`[data-action="strong-choice"][value="${value}"]`);
-const rowAction = (root, name, act) => strongRow(root, name).querySelector(`[data-action="${act}"]`);
+const strongName = (root, name) => $(root, `[data-action="strong-name"][data-field="${CSS.escape(nameKey(name))}"]`);
+const openStrongSheet = (root, name = "strong-pick") => waitFor(() => $(root, `[data-region="${name}"]:not(.is-leaving)`), `the sheet ${name}`);
+const noStrongSheet = (root) => waitFor(() => $(root, ".sheet:not(.is-leaving)") === null, "the sheet to close");
+const strongUnit = (root, unit) => $(root, `[data-action="strong-unit"][data-unit="${unit}"]`);
+const importButton = (root) => action(root, "strong-import");
 
-// The helper, a hand pick for the name with no suggestion, the rule-a match and lb: everything the dry run needs.
-async function readyStrongChoices(root) {
-  click(action(root, "strong-fill-muscles"));
-  await waitFor(() => /Triceps/.test(strongRow(root, STRONG_NAMES[2]).querySelector('[data-region="strong-muscles"]').textContent), "the filled muscles");
-  click(rowAction(root, "Zzz Unknown Thing", "strong-choose-muscles"));
-  click(await waitFor(() => $(root, '[data-region="strong-picker"] input[value="biceps"]'), "the muscle picker"));
+async function chooseStrongUnit(root, unit = "lb") {
+  click(strongUnit(root, unit));
+  await waitFor(() => strongUnit(root, unit).getAttribute("aria-pressed") === "true", unit);
+}
+// The one name with no suggestion becomes an exercise of the user's own that works the biceps.
+async function chooseMuscles(root) {
+  click(strongName(root, "Zzz Unknown Thing"));
+  await openStrongSheet(root);
+  click(action(root, "strong-own"));
+  const sheet = await openStrongSheet(root, "strong-muscles");
+  click(sheet.querySelector('input[value="biceps"]'));
   click(action(root, "strong-muscles-done"));
-  await waitFor(() => /Muscles: Biceps/.test(rowAction(root, "Zzz Unknown Thing", "strong-choose-muscles")?.parentElement.textContent ?? ""), "the picked muscle");
-  click(strongChoice(root, "Barbell Overhead Press", "existing:seed-overhead-press"));
-  await waitFor(() => strongChoice(root, "Barbell Overhead Press", "existing:seed-overhead-press").checked, "the rule-a choice");
-  click($(root, '[data-action="strong-unit"][data-unit="lb"]'));
-  await waitFor(() => $(root, '[data-action="strong-unit"][data-unit="lb"]').getAttribute("aria-pressed") === "true", "lb");
+  await noStrongSheet(root);
+}
+async function readyStrong(root, text = STRONG_CSV) {
+  await openStrong(root);
+  await pickStrongFile(root, text);
+  await chooseMuscles(root);
+  await chooseStrongUnit(root);
+  await waitFor(() => importButton(root).disabled === false, "Import to be ready");
 }
 
-rule("strong import: its own section in Settings, apart from Backup's replace-everything import, with no Confirm before a dry run", async (ctx) => {
+const STRONG_NOW = new Date("2026-01-01T00:00:00.000Z");
+const exportText = (services) => services.backup.exportToText({ now: STRONG_NOW });
+const exportData = async (services) => JSON.parse(await exportText(services)).data;
+const sizes = (data) => Object.fromEntries(["exercises", "workouts", "entries", "sets"].map((name) => [name, data[name].length]));
+
+rule("strong import: a page of its own in Settings, apart from Backup's replace-everything import; Back returns to Settings", async (ctx) => {
   await withApp(ctx, async ({ root }) => {
     await goToTab(root, "settings");
-    const section = await waitFor(() => region(root, "strong-import"), "the Strong section");
-    await waitFor(() => action(root, "check-import"), "the Backup section");
-    ctx.assert.ok(section.compareDocumentPosition(region(root, "backup-heading")) & Node.DOCUMENT_POSITION_PRECEDING, "Backup comes before it");
-    ctx.assert.ok(!section.contains(region(root, "backup-heading")), "in a row of its own");
-    ctx.assert.ok(/never replaces or changes anything already stored/.test(section.textContent));
-    ctx.assert.ok(section.classList.contains("strong-import") && !section.classList.contains("warning"));
+    const row = await waitFor(() => region(root, "strong-row"), "the row");
+    ctx.assert.ok(region(root, "backup-heading").compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING, "below Backup");
+    await openStrong(root);
     for (const css of ['[data-field="confirm-replace"]', '[data-action="confirm-import"]', '[data-action="check-import"]', '[data-field="import-file"]']) {
-      ctx.assert.equal(section.querySelector(css), null, css);
+      ctx.assert.equal($(root, css), null, css);
     }
-    ctx.assert.equal(root.querySelectorAll('[data-action="check-import"]').length, 1);
-    await pickStrongFile(root);
-    ctx.assert.equal(root.querySelector('[data-action="strong-confirm"]'), null, "Confirm appears only after a dry run with no errors");
+    ctx.assert.ok(/added to what you already have here/.test($(root, "#view").textContent));
+    ctx.assert.equal(importButton(root), null, "no Import before a file was read");
+    click(action(root, "strong-back"));
+    await waitFor(() => action(root, "check-import"), "Settings again");
   });
 });
 
 rule("strong import: no weight unit is chosen for you, and nothing can run until one is", async (ctx) => {
   await withApp(ctx, async ({ root }) => {
-    await goToTab(root, "settings");
+    await openStrong(root);
     await pickStrongFile(root);
-    const units = [...root.querySelectorAll('[data-action="strong-unit"]')];
-    ctx.assert.deepEqual(units.map((b) => b.dataset.unit).sort(), ["kg", "lb"]);
-    ctx.assert.deepEqual(units.map((b) => b.getAttribute("aria-pressed")), ["false", "false"]);
-    ctx.assert.ok(action(root, "strong-dry-run").disabled);
-    ctx.assert.ok(/Choose lb or kg\./.test(region(root, "strong-blockers").textContent));
-    await readyStrongChoices(root);
-    ctx.assert.equal(action(root, "strong-dry-run").disabled, false);
-    ctx.assert.equal(region(root, "strong-blockers"), null);
+    await chooseMuscles(root);
+    ctx.assert.equal($(root, '[data-action="strong-unit"][aria-pressed="true"]'), null);
+    ctx.assert.ok(importButton(root).disabled);
+    ctx.assert.equal(importButton(root).textContent, "Choose lb or kg first");
+    await chooseStrongUnit(root, "kg");
+    ctx.assert.equal(region(root, "strong-heaviest").textContent, "Your heaviest Barbell Overhead Press comes in as 95 kg. Right?");
+    ctx.assert.equal(importButton(root).disabled, false);
   });
 });
 
-rule("strong import: every name starts on Create custom, a rule-a name starts with no choice, and nothing is accepted in bulk", async (ctx) => {
+rule("strong import: known names start on their exercise, the rest on one of your own, and a name without muscles must be chosen", async (ctx) => {
   await withApp(ctx, async ({ root }) => {
-    await goToTab(root, "settings");
+    await openStrong(root);
     await pickStrongFile(root);
-    ctx.assert.deepEqual([...root.querySelectorAll('[data-region="strong-names"] > li')].map((li) => li.dataset.name), STRONG_NAMES);
-    for (const name of STRONG_NAMES.slice(1)) {
-      ctx.assert.ok(strongChoice(root, name, "custom").checked, name);
-      ctx.assert.equal(strongRow(root, name).querySelectorAll('[data-action="strong-choice"]:checked').length, 1, name);
-    }
-    const ruleA = strongRow(root, "Barbell Overhead Press");
-    ctx.assert.equal(ruleA.querySelectorAll('[data-action="strong-choice"]:checked').length, 0);
-    ctx.assert.ok(strongChoice(root, "Barbell Overhead Press", "custom").disabled);
-    ctx.assert.ok(/a stored exercise already has this name/.test(ruleA.querySelector('[data-region="strong-rule-a"]').textContent));
-    ctx.assert.ok(/Barbell Overhead Press/.test(ruleA.querySelector('[data-region="strong-match"]').textContent) && /Front delts/.test(ruleA.textContent));
-    // The only control that acts on many names fills muscles; none picks an exercise.
-    const actions = new Set([...region(root, "strong-import").querySelectorAll("[data-action]")].map((el) => el.dataset.action));
-    ctx.assert.deepEqual([...actions].sort(), ["strong-choice", "strong-choose-muscles", "strong-dry-run", "strong-fill-muscles", "strong-unit", "strong-use-suggested"]);
-    ctx.assert.equal(/accept all/i.test(region(root, "strong-import").textContent), false);
-
-    click(action(root, "strong-fill-muscles"));
-    await waitFor(() => /Abductors/.test(strongRow(root, "Hip Abductor (Machine)").querySelector('[data-region="strong-muscles"]').textContent), "the helper");
-    const musclesOf = (name) => strongRow(root, name).querySelector('[data-region="strong-muscles"]').textContent;
-    ctx.assert.equal(musclesOf("Triceps Pushdown (Cable - Straight Bar)"), "Muscles: Triceps");
-    ctx.assert.equal(musclesOf("Bench Press (Barbell)"), "Muscles: Chest");
-    ctx.assert.equal(musclesOf("Zzz Unknown Thing"), "Muscles: none chosen yet"); // no suggestion: only a hand pick
-    for (const name of STRONG_NAMES.slice(1)) ctx.assert.ok(strongChoice(root, name, "custom").checked, `${name} is still a custom exercise`);
-    ctx.assert.ok(action(root, "strong-fill-muscles").disabled);
-    ctx.assert.ok(/1 name needs a choice\. 1 custom exercise needs muscles\./.test(region(root, "strong-blockers").textContent));
-    ctx.assert.ok(action(root, "strong-dry-run").disabled);
+    await chooseStrongUnit(root);
+    ctx.assert.deepEqual([...root.querySelectorAll('[data-region="strong-names"] [data-action="strong-name"]')].map((el) => el.querySelector("strong").textContent), ["Zzz Unknown Thing", "Hip Abductor (Machine)"], "only these ask for a look");
+    ctx.assert.ok(/your own exercise, needs its muscles.*Choose/.test(strongName(root, "Zzz Unknown Thing").textContent));
+    ctx.assert.ok(/your own exercise \(Abductors\).*Check/.test(strongName(root, "Hip Abductor (Machine)").textContent));
+    ctx.assert.ok(importButton(root).disabled);
+    ctx.assert.equal(importButton(root).textContent, "1 exercise needs a choice");
+    click(action(root, "strong-matched"));
+    const sheet = await openStrongSheet(root, "strong-matched");
+    ctx.assert.deepEqual([...sheet.querySelectorAll("small")].map((el) => el.textContent), ["1 set → Barbell Overhead Press", "1 set → Barbell Bench Press", "1 set → Triceps Pushdown"]);
   });
 });
 
-rule("strong import: the dry run reports the plan and writes nothing", async (ctx) => {
+rule("strong import: nothing is written before Import, it writes what the page said, and the same file again adds nothing", async (ctx) => {
   await withApp(ctx, async ({ root, services }) => {
-    const now = new Date("2026-01-01T00:00:00.000Z");
-    const before = await services.backup.exportToText({ now });
-    await goToTab(root, "settings");
-    await pickStrongFile(root);
-    await readyStrongChoices(root);
-    click(action(root, "strong-dry-run"));
-    await waitFor(() => region(root, "strong-report"), "the dry run");
-    ctx.assert.equal(region(root, "strong-report-status").textContent, "No errors. Nothing has been written.");
-    const counts = region(root, "strong-counts").textContent;
-    ctx.assert.ok(counts.includes("Would add 1 workout, 5 exercise entries and 5 sets, weights in lb."), counts);
-    ctx.assert.ok(counts.includes("New custom exercises: 4."), counts);
-    ctx.assert.ok(counts.includes("First workout: 2025-02-01 09:00:00"), counts);
-    ctx.assert.equal(await services.backup.exportToText({ now }), before);
-    // A changed choice makes the dry run out of date.
-    click(strongChoice(root, "Hip Abductor (Machine)", "skip"));
-    await waitFor(() => region(root, "strong-report") === null, "the old dry run to go");
-  });
-});
-
-rule("strong import: an alias is shown first with its muscles and is not selected", async (ctx) => {
-  await withApp(ctx, async ({ root }) => {
-    await goToTab(root, "settings");
-    await pickStrongFile(root);
-    const name = "Triceps Pushdown (Cable - Straight Bar)";
-    const row = strongRow(root, name);
-    ctx.assert.ok(/Most likely "Triceps Pushdown" \(Triceps\), a known Strong name\./.test(row.querySelector('[data-region="strong-match"]').textContent));
-    const radios = [...row.querySelectorAll('[data-action="strong-choice"]')];
-    ctx.assert.deepEqual(radios.map((r) => r.value), ["custom", "existing:seed-triceps-pushdown", "skip"]);
-    ctx.assert.equal(radios[1].checked, false);
-    ctx.assert.ok(radios[0].checked);
-    ctx.assert.ok(/Use suggested muscles \(Triceps\)/.test(rowAction(root, name, "strong-use-suggested").textContent));
-  });
-});
-
-// ---- the Strong import: Confirm (commit 3)
-
-const STRONG_NOW = new Date("2026-01-01T00:00:00.000Z");
-const exportData = async (services) => JSON.parse(await services.backup.exportToText({ now: STRONG_NOW })).data;
-const sizes = (data) => Object.fromEntries(["exercises", "workouts", "entries", "sets"].map((name) => [name, data[name].length]));
-
-async function strongDryRun(root) {
-  click(action(root, "strong-dry-run"));
-  return waitFor(() => region(root, "strong-report"), "the dry run");
-}
-async function tickAndConfirm(root) {
-  click(field(root, "strong-confirm-check"));
-  await waitFor(() => action(root, "strong-confirm")?.disabled === false, "Confirm to be enabled");
-  click(action(root, "strong-confirm"));
-}
-
-rule("strong confirm: disabled until ticked, below the Backup reminder; writes exactly the dry run; a second import adds 0", async (ctx) => {
-  await withApp(ctx, async ({ root, services }) => {
-    const before = sizes(await exportData(services));
-    await goToTab(root, "settings");
-    await pickStrongFile(root);
-    await readyStrongChoices(root);
-    await strongDryRun(root);
-    ctx.assert.equal(/not available yet/.test(region(root, "strong-import").textContent), false);
-    const confirm = action(root, "strong-confirm");
-    ctx.assert.ok(confirm.disabled, "not ticked yet");
-    ctx.assert.equal(field(root, "strong-confirm-check").checked, false);
-    ctx.assert.equal(field(root, "strong-confirm-check").parentElement.textContent, "This adds 1 workout to this device");
-    const reminder = region(root, "strong-backup-first");
-    ctx.assert.ok(reminder.textContent.startsWith("Export a Backup first. If the result is wrong, restoring a Backup is the only way back until Undo exists."));
-    ctx.assert.ok(region(root, "strong-report").compareDocumentPosition(reminder) & Node.DOCUMENT_POSITION_FOLLOWING, "below the report");
-    ctx.assert.ok(reminder.compareDocumentPosition(confirm) & Node.DOCUMENT_POSITION_FOLLOWING, "the reminder is above Confirm");
-    click(action(root, "strong-to-backup"));
-    await waitFor(() => document.activeElement === region(root, "backup-heading"), "focus on the Backup heading");
-    ctx.assert.deepEqual(sizes(await exportData(services)), before, "nothing written before Confirm");
-
-    await tickAndConfirm(root);
+    const before = await exportData(services);
+    await readyStrong(root);
+    ctx.assert.equal(region(root, "strong-facts").querySelector(".strong-facts").textContent, "1workout5sets0notes");
+    ctx.assert.equal(importButton(root).textContent, "Import 1 workout");
+    ctx.assert.deepEqual(await exportData(services), before, "nothing written before Import");
+    click(importButton(root));
     const written = await waitFor(() => region(root, "strong-written"), "the result");
-    ctx.assert.equal(written.textContent, "Added 1 workout, 5 exercise entries, 5 sets and 4 custom exercises. Re-importing the same file adds nothing.");
-    const after = sizes(await exportData(services));
-    // The dry run said 1 workout, 5 entries, 5 sets, 4 custom exercises.
-    ctx.assert.deepEqual(after, { exercises: before.exercises + 4, workouts: before.workouts + 1, entries: before.entries + 5, sets: before.sets + 5 });
-    ctx.assert.equal(region(root, "strong-report"), null, "the plan is cleared");
-    ctx.assert.equal(action(root, "strong-confirm"), null);
-    ctx.assert.equal(region(root, "strong-file-name").textContent, "File: strong.csv", "the file name stays");
-    ctx.assert.equal($(root, '[data-action="strong-unit"][aria-pressed="true"]'), null, "the unit is cleared");
-    ctx.assert.equal(region(root, "strong-error"), null);
+    ctx.assert.ok(written.textContent.startsWith("5 sets and 2 exercises of your own."), written.textContent);
+    const after = await exportData(services);
+    ctx.assert.deepEqual(sizes(after), { exercises: before.exercises.length + 2, workouts: before.workouts.length + 1, entries: before.entries.length + 5, sets: before.sets.length + 5 });
+    ctx.assert.deepEqual(after.exercises.filter((e) => before.exercises.some((b) => b.id === e.id)), before.exercises, "the stored exercises are unchanged");
+    const rated = after.sets.filter((set) => set.rpe !== undefined);
+    ctx.assert.deepEqual(rated.map((set) => [set.weightValue, set.rpe, set.rir]), [[20, 8, 2]]);
 
-    // Again: every name now matches by name a stored exercise, so each is picked by hand.
-    const exported = await services.backup.exportToText({ now: STRONG_NOW });
-    for (const name of STRONG_NAMES) {
-      ctx.assert.equal(strongRow(root, name).querySelectorAll('[data-action="strong-choice"]:checked').length, 0, `${name} starts with no choice`);
-      click(strongRow(root, name).querySelector('[data-action="strong-choice"][value^="existing:"]'));
-      await waitFor(() => strongRow(root, name).querySelector('[data-action="strong-choice"][value^="existing:"]').checked, name);
-    }
-    click($(root, '[data-action="strong-unit"][data-unit="lb"]'));
-    await waitFor(() => action(root, "strong-dry-run")?.disabled === false, "the dry run to be ready");
-    await strongDryRun(root);
-    const counts = region(root, "strong-counts").textContent;
-    ctx.assert.ok(counts.includes("Workouts in the file: 1. New: 0. Already imported: 1."), counts);
-    ctx.assert.equal(field(root, "strong-confirm-check").parentElement.textContent, "This adds 0 workouts to this device");
-    await tickAndConfirm(root);
-    await waitFor(() => /^Added 0 workouts, 0 exercise entries, 0 sets and 0 custom exercises\./.test(region(root, "strong-written")?.textContent ?? ""), "the second result");
-    ctx.assert.equal(await services.backup.exportToText({ now: STRONG_NOW }), exported, "the second import changed nothing");
+    const exported = await exportText(services);
+    click(action(root, "strong-back"));
+    await openStrong(root);
+    await pickStrongFile(root);
+    ctx.assert.equal(region(root, "strong-title").textContent, "Already imported");
+    ctx.assert.equal(importButton(root), null, "nothing to import");
+    ctx.assert.equal(await exportText(services), exported);
   });
 });
 
-rule("strong confirm: an id that is already stored (real IndexedDB) shows the error and leaves the export byte-identical", async (ctx) => {
+rule("strong import: two quick taps on Import write once", async (ctx) => {
+  await withApp(ctx, async ({ root, services }) => {
+    const before = (await exportData(services)).workouts.length;
+    await readyStrong(root);
+    const twice = importButton(root);
+    click(twice);
+    click(twice);
+    await waitFor(() => region(root, "strong-written"), "the result");
+    ctx.assert.equal(region(root, "strong-error"), null);
+    ctx.assert.equal((await exportData(services)).workouts.length, before + 1);
+  });
+});
+
+rule("strong import: an id that is already stored (real IndexedDB) shows the error and leaves the export byte-identical", async (ctx) => {
   const workoutId = await strongWorkoutId("2025-02-01 09:00:00", "Strong test");
   await withApp(ctx, async ({ root, services }) => {
-    await goToTab(root, "settings");
-    await pickStrongFile(root);
-    await readyStrongChoices(root);
-    await strongDryRun(root);
-    const before = await services.backup.exportToText({ now: STRONG_NOW });
-    await tickAndConfirm(root);
+    await readyStrong(root);
+    const before = await exportText(services);
+    click(importButton(root));
     const error = await waitFor(() => region(root, "strong-error"), "the error");
-    ctx.assert.ok(/same id already exists/.test(error.textContent), error.textContent);
-    ctx.assert.ok(error.textContent.endsWith("Nothing was written: the import is one transaction, and it was rolled back."), error.textContent);
+    ctx.assert.ok(/^Nothing was added\..*same id already exists/.test(error.textContent), error.textContent);
     ctx.assert.equal(region(root, "strong-written"), null);
-    ctx.assert.equal(region(root, "strong-report"), null);
-    ctx.assert.equal(await services.backup.exportToText({ now: STRONG_NOW }), before);
+    ctx.assert.equal(await exportText(services), before);
   }, {
-    // An entry with the id the plan gives the workout's first entry; the dry run reads only workout ids, so it is unseen.
+    // An entry with the id the plan gives the workout's first entry; the page reads only workout ids, so it is unseen.
     prepare: (store) => store.saveWorkoutWithDetails(
       { id: "w-clash", startedAt: "2024-12-01T10:00:00.000Z", endedAt: "2024-12-01T11:00:00.000Z" },
       [{ id: `${workoutId}-e0`, workoutId: "w-clash", exerciseId: BENCH, order: 0 }],
@@ -3919,153 +3851,112 @@ rule("strong confirm: an id that is already stored (real IndexedDB) shows the er
   });
 });
 
-rule("strong confirm: a plan that changed since the dry run is refused, the report is cleared and nothing is written", async (ctx) => {
+rule("strong import: something stored since the page was drawn stops the import, and the page shows the new state", async (ctx) => {
   const workoutId = await strongWorkoutId("2025-02-01 09:00:00", "Strong test");
   await withApp(ctx, async ({ root, store, services }) => {
-    await goToTab(root, "settings");
-    await pickStrongFile(root);
-    await readyStrongChoices(root);
-    await strongDryRun(root);
+    await readyStrong(root);
     // Meanwhile (another tab) the same workout is stored.
     await store.saveWorkoutWithDetails(
       { id: workoutId, startedAt: "2024-12-01T10:00:00.000Z", endedAt: "2024-12-01T11:00:00.000Z" },
       [{ id: "e-other", workoutId, exerciseId: BENCH, order: 0 }],
       [{ id: "s-other", entryId: "e-other", order: 0, reps: 5, weightValue: 50, weightUnit: "kg", completedAt: "2024-12-01T10:30:00.000Z" }],
     );
-    const before = await services.backup.exportToText({ now: STRONG_NOW });
-    await tickAndConfirm(root);
+    const before = await exportText(services);
+    click(importButton(root));
     const error = await waitFor(() => region(root, "strong-error"), "the refusal");
-    ctx.assert.ok(/^Nothing was written: what is stored changed since the dry run/.test(error.textContent), error.textContent);
-    ctx.assert.equal(region(root, "strong-report"), null);
-    ctx.assert.equal(action(root, "strong-confirm"), null);
-    ctx.assert.equal(await services.backup.exportToText({ now: STRONG_NOW }), before);
+    ctx.assert.ok(/^Nothing was added: something stored here changed/.test(error.textContent), error.textContent);
+    ctx.assert.equal(region(root, "strong-title").textContent, "Already imported");
+    ctx.assert.equal(await exportText(services), before);
   });
 });
 
-rule("strong confirm: changing the unit or the file clears the dry run and the tick", async (ctx) => {
+rule("strong import: Back keeps the choices; another file starts them again", async (ctx) => {
   await withApp(ctx, async ({ root }) => {
-    await goToTab(root, "settings");
-    await pickStrongFile(root);
-    await readyStrongChoices(root);
-    await strongDryRun(root);
-    click(field(root, "strong-confirm-check"));
-    await waitFor(() => action(root, "strong-confirm")?.disabled === false, "the tick");
-    click($(root, '[data-action="strong-unit"][data-unit="kg"]'));
-    await waitFor(() => region(root, "strong-report") === null && action(root, "strong-confirm") === null, "the unit change to clear it");
-    await strongDryRun(root);
-    ctx.assert.equal(field(root, "strong-confirm-check").checked, false, "the tick does not come back");
-    ctx.assert.ok(action(root, "strong-confirm").disabled);
-    await pickStrongFile(root); // the old names are still on screen until the redraw, so wait for the report to go
-    await waitFor(() => region(root, "strong-report") === null && action(root, "strong-confirm") === null, "the new file to clear it");
+    await readyStrong(root);
+    click(action(root, "strong-back"));
+    await openStrong(root);
+    ctx.assert.equal(importButton(root).disabled, false, "the choices are still there");
+    await pickStrongFile(root, STRONG_CSV_TWO);
     ctx.assert.equal($(root, '[data-action="strong-unit"][aria-pressed="true"]'), null);
+    ctx.assert.ok(importButton(root).disabled);
+    ctx.assert.ok(/needs its muscles/.test(strongName(root, "Zzz Unknown Thing").textContent));
   });
 });
 
-rule("strong confirm: after the dry run the only new controls are the Backup link, the tick and Confirm; no bulk pick", async (ctx) => {
-  await withApp(ctx, async ({ root }) => {
-    await goToTab(root, "settings");
-    await pickStrongFile(root);
-    await readyStrongChoices(root);
-    const choicesBefore = [...root.querySelectorAll('[data-action="strong-choice"]')].map((r) => r.checked);
-    await strongDryRun(root);
-    const actions = new Set([...region(root, "strong-import").querySelectorAll("[data-action]")].map((el) => el.dataset.action));
-    ctx.assert.deepEqual([...actions].sort(), ["strong-choice", "strong-choose-muscles", "strong-confirm", "strong-dry-run", "strong-fill-muscles", "strong-to-backup", "strong-unit"]); // the helper has used every suggestion
-    const importFields = [...region(root, "strong-import").querySelectorAll("[data-field]")].filter((el) => !el.closest('[data-region="strong-undo"]')); // the undo block has its own test
-    ctx.assert.deepEqual(importFields.map((el) => el.dataset.field), ["strong-file", "strong-confirm-check"]);
-    click(field(root, "strong-confirm-check"));
-    await waitFor(() => action(root, "strong-confirm")?.disabled === false, "the tick");
-    ctx.assert.deepEqual([...root.querySelectorAll('[data-action="strong-choice"]')].map((r) => r.checked), choicesBefore, "the tick picks nothing");
-  });
-});
-
-rule("strong import: Use suggested muscles fills one row only; Cancel in the picker keeps the muscles as they were", async (ctx) => {
-  await withApp(ctx, async ({ root }) => {
-    await goToTab(root, "settings");
-    await pickStrongFile(root);
-    const name = "Triceps Pushdown (Cable - Straight Bar)";
-    const musclesOf = (n) => strongRow(root, n).querySelector('[data-region="strong-muscles"]').textContent;
-    click(rowAction(root, name, "strong-use-suggested"));
-    await waitFor(() => musclesOf(name) === "Muscles: Triceps", "the row's suggested muscles");
-    ctx.assert.equal(rowAction(root, name, "strong-use-suggested"), null, "the button goes once they are used");
-    ctx.assert.equal(musclesOf("Hip Abductor (Machine)"), "Muscles: none chosen yet");
-    ctx.assert.equal(musclesOf("Bench Press (Barbell)"), "Muscles: none chosen yet");
-    ctx.assert.ok(strongChoice(root, name, "custom").checked);
-
-    click(rowAction(root, "Zzz Unknown Thing", "strong-choose-muscles"));
-    click(await waitFor(() => $(root, '[data-region="strong-picker"] input[value="biceps"]'), "the muscle picker"));
-    click(action(root, "strong-muscles-cancel"));
-    await waitFor(() => region(root, "strong-picker") === null, "the picker to close");
-    ctx.assert.equal(musclesOf("Zzz Unknown Thing"), "Muscles: none chosen yet");
-    click(rowAction(root, "Zzz Unknown Thing", "strong-choose-muscles"));
-    const reopened = await waitFor(() => $(root, '[data-region="strong-picker"] input[value="biceps"]'), "the picker again");
-    ctx.assert.equal(reopened.checked, false, "the cancelled tick is gone");
-  });
-});
-
-rule("strong import: a file with a different header is refused as a whole", async (ctx) => {
-  await withApp(ctx, async ({ root }) => {
-    await goToTab(root, "settings");
-    const input = await waitFor(() => field(root, "strong-file"), "the Strong file input");
-    const files = new DataTransfer();
-    files.items.add(new File([STRONG_CSV.replace("Workout Name", "Routine")], "other.csv", { type: "text/csv" }));
-    input.files = files.files;
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-    const error = await waitFor(() => region(root, "strong-error"), "the refusal");
-    ctx.assert.ok(error.textContent.startsWith("The file cannot be imported: The header is not the 10 Strong columns (Date, Workout Name,"), error.textContent);
-    ctx.assert.equal(region(root, "strong-file-name").textContent, "File: other.csv");
-    ctx.assert.equal(region(root, "strong-names"), null);
-    ctx.assert.equal(action(root, "strong-dry-run"), null);
-  });
-});
-
-rule("strong import: a rule-b name can use the stored exercise; Confirm writes it there and makes no custom for it", async (ctx) => {
+rule("strong import: a file with a different header is refused as a whole; a row it can't store is listed and left out", async (ctx) => {
   await withApp(ctx, async ({ root, services }) => {
-    const before = await exportData(services);
-    await goToTab(root, "settings");
-    await pickStrongFile(root);
-    const name = "Bench Press (Barbell)";
-    ctx.assert.ok(/with the equipment written first/.test(strongRow(root, name).querySelector('[data-region="strong-match"]').textContent));
-    click(strongChoice(root, name, `existing:${BENCH}`));
-    await waitFor(() => strongChoice(root, name, `existing:${BENCH}`).checked, "the stored exercise");
-    await readyStrongChoices(root);
-    ctx.assert.ok(strongChoice(root, name, `existing:${BENCH}`).checked, "the helper left the pick alone");
-    await strongDryRun(root);
-    ctx.assert.ok(region(root, "strong-counts").textContent.includes("New custom exercises: 3."));
-    await tickAndConfirm(root);
-    await waitFor(() => /^Added 1 workout, 5 exercise entries, 5 sets and 3 custom exercises\./.test(region(root, "strong-written")?.textContent ?? ""), "the result");
-    const after = await exportData(services);
-    ctx.assert.equal(after.exercises.length, before.exercises.length + 3);
-    ctx.assert.equal(after.exercises.some((e) => e.name === name), false, "no custom exercise with the Strong name");
-    const workoutId = await strongWorkoutId("2025-02-01 09:00:00", "Strong test");
-    ctx.assert.deepEqual(after.entries.filter((e) => e.workoutId === workoutId).map((e) => e.exerciseId).filter((id) => id === BENCH), [BENCH]);
-    ctx.assert.deepEqual(after.exercises.find((e) => e.id === BENCH), before.exercises.find((e) => e.id === BENCH), "the stored exercise is unchanged");
+    const before = await exportText(services);
+    await openStrong(root);
+    await pickStrongFile(root, STRONG_CSV.replace("Workout Name", "Routine"));
+    ctx.assert.ok(region(root, "strong-error").textContent.startsWith("This file can't be imported. The header is not the 10 Strong columns (Date, Workout Name,"));
+    ctx.assert.equal(region(root, "strong-names"), null);
+    ctx.assert.equal(await exportText(services), before);
+    await pickStrongFile(root, STRONG_CSV.replace("5.0,0,0.0", "5.0,3,0.0"));
+    await chooseMuscles(root);
+    await chooseStrongUnit(root);
+    ctx.assert.ok(/^1 row will be left out/.test(region(root, "strong-skipped").textContent));
+    click(action(root, "strong-skipped"));
+    const sheet = await openStrongSheet(root, "strong-skipped-sheet");
+    ctx.assert.ok(/Barbell Overhead Press.*2025-02-01, line 2: it has a distance/.test(sheet.textContent), sheet.textContent);
+    click(sheet.querySelector('[data-action="close-sheet"]'));
+    await noStrongSheet(root);
+    click(importButton(root));
+    await waitFor(() => region(root, "strong-written"), "the result");
+    ctx.assert.ok(/^4 sets/.test(region(root, "strong-written").textContent));
+    ctx.assert.ok(/^1 row was left out/.test(region(root, "strong-skipped").textContent));
+    ctx.assert.equal((await exportData(services)).sets.length, JSON.parse(before).data.sets.length + 4);
   });
 });
 
-// ---- Undo a Strong import (the screen)
+rule("strong import: a match can be changed to another exercise and a name left out, and Import writes it so", async (ctx) => {
+  await withApp(ctx, async ({ root, services }) => {
+    await readyStrong(root);
+    click(action(root, "strong-matched"));
+    const sheet = await openStrongSheet(root, "strong-matched");
+    click(strongName(sheet, "Triceps Pushdown (Cable - Straight Bar)"));
+    await openStrongSheet(root);
+    click(action(root, "strong-search"));
+    const search = await waitFor(() => field(root, "strong-search"), "the search");
+    search.value = "back squat";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    click(await waitFor(() => $(root, '[data-region="strong-found"] [data-exercise-id="seed-barbell-squat"]'), "the squat"));
+    const again = await openStrongSheet(root, "strong-matched"); // back to the list it came from
+    ctx.assert.ok(/Barbell Back Squat/.test(strongName(again, "Triceps Pushdown (Cable - Straight Bar)").textContent));
+    click(again.querySelector('[data-action="close-sheet"]'));
+    await noStrongSheet(root);
+    click(strongName(root, "Zzz Unknown Thing"));
+    await openStrongSheet(root);
+    click(action(root, "strong-skip"));
+    await noStrongSheet(root);
+    ctx.assert.ok(/1 set of 1 exercise you left out will not be added/.test(region(root, "strong-good").textContent));
+    click(importButton(root));
+    await waitFor(() => region(root, "strong-written"), "the result");
+    const { entries, exercises } = await exportData(services);
+    const id = await strongWorkoutId(...FIRST_WORKOUT);
+    ctx.assert.deepEqual(entries.filter((e) => e.workoutId === id).sort((a, b) => a.order - b.order).map((e) => e.exerciseId),
+      ["seed-overhead-press", BENCH, "seed-barbell-squat", await strongExerciseId(nameKey("Hip Abductor (Machine)"))]);
+    ctx.assert.equal(exercises.some((e) => e.name === "Zzz Unknown Thing"), false);
+  });
+});
+
+// ---- Undo a Strong import
 
 // STRONG_CSV plus a second workout that uses only one of its names.
 const STRONG_CSV_TWO = `${STRONG_CSV}\n2025-02-08 09:00:00,"Strong test 2",30m,"Zzz Unknown Thing",1,25.0,8.0,0,0.0,`;
 const FIRST_WORKOUT = ["2025-02-01 09:00:00", "Strong test"];
 
 async function importViaUi(root, text = STRONG_CSV) {
-  await pickStrongFile(root, text);
-  await readyStrongChoices(root);
-  await strongDryRun(root);
-  await tickAndConfirm(root);
+  await readyStrong(root, text);
+  click(importButton(root));
   await waitFor(() => region(root, "strong-written"), "the import result");
 }
-async function pickUndoFile(root, text = STRONG_CSV, name = "strong.csv") {
-  const input = await waitFor(() => field(root, "strong-undo-file"), "the undo file input");
-  const files = new DataTransfer();
-  files.items.add(new File([text], name, { type: "text/csv" }));
-  input.files = files.files;
-  input.dispatchEvent(new Event("change", { bubbles: true }));
-  await waitFor(() => region(root, "strong-undo-file-name")?.textContent === `File: ${name}` && (action(root, "strong-undo-check") || region(root, "strong-undo-error")), "the undo file");
+async function askUndo(root) {
+  click(action(root, "strong-undo"));
+  return openStrongSheet(root, "strong-undo-sheet");
 }
-async function undoCheck(root) {
-  click(action(root, "strong-undo-check"));
-  return waitFor(() => region(root, "strong-undo-report"), "the undo report");
+async function confirmUndo(root) {
+  click(action(root, "strong-undo-confirm"));
+  return (await waitFor(() => region(root, "strong-notice") ?? region(root, "strong-error"), "the undo result")).textContent;
 }
 // One more rep on the first set of the first entry of a stored workout.
 async function addRep(adapter, workoutId) {
@@ -4075,186 +3966,92 @@ async function addRep(adapter, workoutId) {
   });
 }
 
-rule("strong undo: its own block below the import, apart from Backup, sharing no action or region name with the import", async (ctx) => {
-  await withApp(ctx, async ({ root }) => {
-    await goToTab(root, "settings");
-    await importViaUi(root);
-    await pickUndoFile(root);
-    await undoCheck(root);
-    const card = region(root, "strong-import");
-    const undo = region(root, "strong-undo");
-    ctx.assert.ok(card.contains(undo), "inside the Strong card");
-    ctx.assert.equal(undo.querySelector('[data-region="backup-heading"], [data-action="check-import"]'), null);
-    ctx.assert.ok(undo.compareDocumentPosition(region(root, "backup-heading")) & Node.DOCUMENT_POSITION_PRECEDING, "Backup comes before it");
-    ctx.assert.ok(field(root, "strong-file").compareDocumentPosition(undo) & Node.DOCUMENT_POSITION_FOLLOWING, "below the import");
-    ctx.assert.ok(undo.classList.contains("confirm"), "the danger outline");
-    const names = (el, attr) => [...el.querySelectorAll(`[${attr}]`)].map((x) => x.getAttribute(attr));
-    const inside = ["data-action", "data-region", "data-field"].flatMap((attr) => names(undo, attr));
-    ctx.assert.ok(inside.length > 10);
-    for (const name of inside) ctx.assert.ok(name.startsWith("strong-undo-"), name);
-    const outside = ["data-action", "data-region", "data-field"].flatMap((attr) => [...card.querySelectorAll(`[${attr}]`)]
-      .filter((el) => !undo.contains(el)).map((el) => el.getAttribute(attr)));
-    for (const name of outside) ctx.assert.equal(name.startsWith("strong-undo"), false, name);
-  });
-});
-
-rule("strong undo: the check writes nothing; Confirm sits below the Backup reminder, needs the tick, and gives back the export from before the import", async (ctx) => {
+rule("strong undo: asking writes nothing, Keep them leaves everything, and Remove them gives back the export from before the import", async (ctx) => {
   await withApp(ctx, async ({ root, services }) => {
-    const beforeImport = await services.backup.exportToText({ now: STRONG_NOW });
-    await goToTab(root, "settings");
+    const beforeImport = await exportText(services);
     await importViaUi(root);
-    const imported = await services.backup.exportToText({ now: STRONG_NOW });
+    const imported = await exportText(services);
     ctx.assert.ok(imported !== beforeImport, "the import wrote something");
-    await pickUndoFile(root);
-    ctx.assert.equal(action(root, "strong-undo-confirm"), null, "no Confirm before a check");
-    const report = await undoCheck(root);
-    await waitFor(() => document.activeElement === region(root, "strong-undo-report-heading"), "focus on the report heading");
-    ctx.assert.equal(await services.backup.exportToText({ now: STRONG_NOW }), imported, "the check wrote nothing");
-    ctx.assert.ok(/Workouts to delete: 1 \(5 exercise entries, 5 sets\)\./.test(report.textContent), report.textContent);
-    ctx.assert.ok(/2025-02-01 09:00:00, Strong test: 5 exercise entries, 5 sets, in lb; names with no stored sets: 0/.test(region(root, "strong-undo-delete").textContent));
-    ctx.assert.equal(region(root, "strong-undo-exercises").querySelectorAll("li").length, 4);
-    ctx.assert.ok(report.textContent.includes("Templates, settings and every other workout and exercise are not touched."));
-    const confirm = action(root, "strong-undo-confirm");
-    const reminder = region(root, "strong-undo-backup-first");
-    ctx.assert.ok(confirm.disabled && confirm.classList.contains("danger"));
-    ctx.assert.ok(reminder.textContent.startsWith("Export a Backup first."));
-    ctx.assert.ok(report.compareDocumentPosition(reminder) & Node.DOCUMENT_POSITION_FOLLOWING, "below the report");
-    ctx.assert.ok(reminder.compareDocumentPosition(confirm) & Node.DOCUMENT_POSITION_FOLLOWING, "the reminder is above Confirm");
-    ctx.assert.equal(field(root, "strong-undo-confirm-check").parentElement.textContent, "I understand 1 workout and 4 custom exercises will be deleted for good");
-    click(action(root, "strong-undo-to-backup"));
-    await waitFor(() => document.activeElement === region(root, "backup-heading"), "focus on the Backup heading");
-
-    click(field(root, "strong-undo-confirm-check"));
-    await waitFor(() => action(root, "strong-undo-confirm")?.disabled === false, "Confirm to be enabled");
-    click(action(root, "strong-undo-confirm"));
-    const done = await waitFor(() => region(root, "strong-undo-done"), "the undo result");
-    ctx.assert.equal(done.textContent, "Deleted 1 workout, 4 custom exercises. Kept: 0 edited, 0 in use, 0 renamed.");
-    await waitFor(() => document.activeElement === region(root, "strong-undo-heading"), "focus on the undo heading");
-    ctx.assert.equal(region(root, "strong-undo-report"), null);
-    ctx.assert.equal(action(root, "strong-undo-confirm"), null);
-    ctx.assert.equal(await services.backup.exportToText({ now: STRONG_NOW }), beforeImport, "byte-identical to before the import");
+    const sheet = await askUndo(root);
+    ctx.assert.ok(/^Removes 1 workout and the 2 exercises of your own made for it\./.test(region(root, "strong-undo-what").textContent), sheet.textContent);
+    ctx.assert.equal(region(root, "strong-undo-kept"), null);
+    click(action(root, "strong-undo-cancel"));
+    await noStrongSheet(root);
+    ctx.assert.equal(await exportText(services), imported, "nothing deleted yet");
+    await askUndo(root);
+    ctx.assert.equal(await confirmUndo(root), "1 workout removed.");
+    ctx.assert.equal(await exportText(services), beforeImport, "byte-identical to before the import");
   });
 });
 
-rule("strong undo: with nothing to delete there is no Confirm", async (ctx) => {
-  await withApp(ctx, async ({ root, services }) => {
-    const before = await services.backup.exportToText({ now: STRONG_NOW });
-    await goToTab(root, "settings");
-    await pickUndoFile(root);
-    const report = await undoCheck(root);
-    ctx.assert.ok(/Workouts to delete: 0 /.test(report.textContent) && /Not found on this device: 1\./.test(report.textContent), report.textContent);
-    ctx.assert.equal(region(root, "strong-undo-confirm"), null);
-    ctx.assert.equal(action(root, "strong-undo-confirm"), null);
-    ctx.assert.equal(await services.backup.exportToText({ now: STRONG_NOW }), before);
-  });
-});
-
-rule("strong undo: an edited workout is kept and listed with its reason; the other is deleted", async (ctx) => {
+rule("strong undo: later, from the same file: an edited workout is kept with its reason, the other is deleted", async (ctx) => {
   await withApp(ctx, async ({ root, adapter, services }) => {
-    await goToTab(root, "settings");
     await importViaUi(root, STRONG_CSV_TWO);
     const first = await strongWorkoutId(...FIRST_WORKOUT);
     await addRep(adapter, first);
-    await pickUndoFile(root, STRONG_CSV_TWO);
-    await undoCheck(root);
-    ctx.assert.equal(region(root, "strong-undo-edited").textContent, "2025-02-01 09:00:00, Strong test: its sets differ from the file");
-    ctx.assert.equal(region(root, "strong-undo-delete").querySelectorAll("li").length, 1);
-    ctx.assert.ok(/2025-02-08 09:00:00, Strong test 2/.test(region(root, "strong-undo-delete").textContent));
-    ctx.assert.equal(region(root, "strong-undo-time-zone"), null);
-    click(field(root, "strong-undo-confirm-check"));
-    await waitFor(() => action(root, "strong-undo-confirm")?.disabled === false, "Confirm to be enabled");
-    click(action(root, "strong-undo-confirm"));
-    await waitFor(() => /^Deleted 1 workout, 0 custom exercises\. Kept: 1 edited, 4 in use, 0 renamed\.$/.test(region(root, "strong-undo-done")?.textContent ?? ""), "the undo result");
-    const data = await exportData(services);
-    ctx.assert.ok(data.workouts.some((w) => w.id === first), "the edited workout is kept");
+    click(action(root, "strong-back"));
+    await openStrong(root);
+    await pickStrongFile(root, STRONG_CSV_TWO);
+    await askUndo(root);
+    ctx.assert.ok(/^Removes 1 workout\./.test(region(root, "strong-undo-what").textContent));
+    ctx.assert.ok(/2025-02-01, Strong test: its sets differ from the file\./.test(region(root, "strong-undo-kept").textContent));
+    ctx.assert.equal(region(root, "strong-undo-zone"), null);
+    ctx.assert.equal(await confirmUndo(root), "1 workout removed. 1 changed workout stayed.");
     const second = await strongWorkoutId("2025-02-08 09:00:00", "Strong test 2");
-    ctx.assert.equal(data.workouts.some((w) => w.id === second), false, "the other is deleted");
+    const ids = (await exportData(services)).workouts.map((w) => w.id);
+    ctx.assert.deepEqual([ids.includes(first), ids.includes(second)], [true, false]);
   });
 });
 
 rule("strong undo: a custom exercise used by a template is kept and listed", async (ctx) => {
   await withApp(ctx, async ({ root, store, services }) => {
-    await goToTab(root, "settings");
     await importViaUi(root);
-    const bench = await strongExerciseId(nameKey("Bench Press (Barbell)"));
-    await store.saveTemplate({ name: "Push", exercises: [{ exerciseId: bench, setCount: 3 }] });
-    await pickUndoFile(root);
-    await undoCheck(root);
-    ctx.assert.equal(region(root, "strong-undo-in-use").textContent, "Bench Press (Barbell) (used by 1 template)");
-    ctx.assert.equal(region(root, "strong-undo-exercises").querySelectorAll("li").length, 3);
-    click(field(root, "strong-undo-confirm-check"));
-    await waitFor(() => action(root, "strong-undo-confirm")?.disabled === false, "Confirm to be enabled");
-    click(action(root, "strong-undo-confirm"));
-    await waitFor(() => /^Deleted 1 workout, 3 custom exercises\. Kept: 0 edited, 1 in use, 0 renamed\.$/.test(region(root, "strong-undo-done")?.textContent ?? ""), "the undo result");
+    const own = await strongExerciseId(nameKey("Zzz Unknown Thing"));
+    await store.saveTemplate({ name: "Arms", exercises: [{ exerciseId: own, setCount: 3 }] });
+    await askUndo(root);
+    ctx.assert.equal(region(root, "strong-undo-kept").textContent, "Zzz Unknown Thing: used by 1 template.");
+    await confirmUndo(root);
     const data = await exportData(services);
-    ctx.assert.ok(data.exercises.some((e) => e.id === bench), "the template's exercise is kept");
+    ctx.assert.ok(data.exercises.some((e) => e.id === own), "the template's exercise is kept");
+    ctx.assert.equal(data.exercises.some((e) => e.name === "Hip Abductor (Machine)"), false, "the unused one is deleted");
     ctx.assert.equal(data.templates.length, 1);
   });
 });
 
-rule("strong undo: data changed between the check and Confirm is refused, the report is cleared and nothing is deleted", async (ctx) => {
+rule("strong undo: data changed while the question is open refuses everything", async (ctx) => {
   await withApp(ctx, async ({ root, adapter, services }) => {
-    await goToTab(root, "settings");
     await importViaUi(root);
-    await pickUndoFile(root);
-    await undoCheck(root);
-    click(field(root, "strong-undo-confirm-check"));
-    await waitFor(() => action(root, "strong-undo-confirm")?.disabled === false, "Confirm to be enabled");
+    await askUndo(root);
     await addRep(adapter, await strongWorkoutId(...FIRST_WORKOUT)); // another tab edits the workout
-    const before = await services.backup.exportToText({ now: STRONG_NOW });
-    click(action(root, "strong-undo-confirm"));
-    const error = await waitFor(() => region(root, "strong-undo-error"), "the refusal");
-    ctx.assert.equal(error.textContent, "The data changed since the check; nothing was deleted. Check again.");
-    ctx.assert.equal(region(root, "strong-undo-report"), null);
-    ctx.assert.equal(region(root, "strong-undo-done"), null);
-    ctx.assert.equal(action(root, "strong-undo-confirm"), null);
-    ctx.assert.equal(await services.backup.exportToText({ now: STRONG_NOW }), before);
+    const before = await exportText(services);
+    ctx.assert.equal(await confirmUndo(root), "The data changed since the check; nothing was deleted. Check again.");
+    await noStrongSheet(root);
+    ctx.assert.equal(await exportText(services), before);
   });
 });
 
-rule("strong undo: a file that is not a Strong export is refused", async (ctx) => {
-  await withApp(ctx, async ({ root }) => {
-    await goToTab(root, "settings");
-    await pickUndoFile(root, STRONG_CSV.replace("Workout Name", "Routine"), "other.csv");
-    ctx.assert.ok(region(root, "strong-undo-error").textContent.startsWith("The file cannot be used: The header is not the 10 Strong columns"));
-    ctx.assert.equal(action(root, "strong-undo-check"), null);
-    ctx.assert.equal(region(root, "strong-undo-report"), null);
-  });
-});
-
-rule("strong undo: every workout edited in its date or time points to a time-zone change; a new check or file clears the tick and report", async (ctx) => {
+rule("strong undo: every workout changed in its date or time points to a time-zone change and offers no removal", async (ctx) => {
   await withApp(ctx, async ({ root, adapter }) => {
-    await goToTab(root, "settings");
     await importViaUi(root);
-    await pickUndoFile(root);
-    await undoCheck(root);
-    click(field(root, "strong-undo-confirm-check"));
-    await waitFor(() => field(root, "strong-undo-confirm-check")?.checked, "the tick");
-    await undoCheck(root); // a new check
-    await waitFor(() => field(root, "strong-undo-confirm-check")?.checked === false, "the tick to go");
-    ctx.assert.ok(action(root, "strong-undo-confirm").disabled);
     const id = await strongWorkoutId(...FIRST_WORKOUT);
     await adapter.transaction(["workouts"], "readwrite", async (tx) => {
       const w = await tx.get("workouts", id);
       const shift = (iso) => new Date(Date.parse(iso) + HOUR).toISOString();
       await tx.put("workouts", { ...w, startedAt: shift(w.startedAt), endedAt: shift(w.endedAt) });
     });
-    await pickUndoFile(root, STRONG_CSV, "again.csv"); // a new file clears the report
-    ctx.assert.equal(region(root, "strong-undo-report"), null);
-    await undoCheck(root);
-    ctx.assert.ok(/time zone/.test(region(root, "strong-undo-time-zone").textContent));
+    await askUndo(root);
+    ctx.assert.ok(/time zone/.test(region(root, "strong-undo-zone").textContent));
     ctx.assert.equal(action(root, "strong-undo-confirm"), null, "nothing would be deleted");
   });
 });
 
 for (const status of ["failed", "syncing"]) {
-  rule(`strong import: with the exercise library ${status}, the section does not start`, async (ctx) => {
+  rule(`strong import: with the exercise library ${status}, no file can be chosen`, async (ctx) => {
     await withApp(ctx, async ({ root }) => {
-      await goToTab(root, "settings");
-      const section = await waitFor(() => region(root, "strong-import"), "the Strong section");
-      ctx.assert.ok(region(root, "strong-library"));
+      await openStrong(root);
+      const text = region(root, "strong-library").textContent;
       ctx.assert.equal(field(root, "strong-file"), null);
-      ctx.assert.ok(status === "failed" ? /could not be loaded/.test(section.textContent) : /Loading the exercise library/.test(section.textContent));
+      ctx.assert.ok(status === "failed" ? /could not be loaded/.test(text) : /Loading the exercise library/.test(text));
     }, { catalog: { getStatus: () => status } });
   });
 }
@@ -4327,6 +4124,12 @@ rule("reminder: Go to Backup opens Settings and focuses the Backup heading, from
     await openInbox(root);
     click(await waitFor(() => action(root, "reminder-backup"), "the Go to Backup button again"));
     await waitFor(() => heading() && focused() === heading(), "focus back on the Backup heading");
+    // and with the Strong import's page open in its place
+    await openStrong(root);
+    ctx.assert.equal(heading(), null);
+    await openInbox(root);
+    click(await waitFor(() => action(root, "reminder-backup"), "the Go to Backup button a third time"));
+    await waitFor(() => heading() && focused() === heading(), "the Settings list with focus on the Backup heading");
   }, { prepare });
 });
 
