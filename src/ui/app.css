@@ -2323,6 +2323,9 @@ section.card:is([data-region="templates"], .was-templates) { margin-top: 28px; p
 .setting-row h2 { margin: 0; font-size: 1.0625rem; font-weight: 500; }
 .setting-row .segments { flex: 0 0 132px; }
 .settings-box .fold-body .card + .card { margin-top: 12px; }
+.feedback-row p { margin: 0; padding-top: 12px; font-size: 0.8125rem; }
+.feedback-row a { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 52px; color: var(--text); font-size: 1.0625rem; font-weight: 500; text-decoration: none; }
+.feedback-address { font-size: 0.8125rem; font-weight: 400; color: var(--text-secondary); }
 /* A row that slides is solid in the box's own colour, so what it passes over does not show through. */
 .view[aria-label="Settings"] .settings-box .is-flowing:not(button, .notice, .error, .confirm) { background: var(--surface-raised); box-shadow: none; }
 .section-divider { margin-top: 16px; padding-top: 20px; border-top-color: var(--divider); font-size: 1.1875rem; }

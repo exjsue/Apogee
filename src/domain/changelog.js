@@ -4,6 +4,11 @@
 
 export const CHANGELOG = [
   {
+    version: "0.124",
+    date: "2026-12-24",
+    lines: ["You can send feedback from Settings, under About. It opens your email app."],
+  },
+  {
     version: "0.123",
     date: "2026-12-24",
     lines: ["Settings is now a grouped list: Workout, Look, Your data and About."],
