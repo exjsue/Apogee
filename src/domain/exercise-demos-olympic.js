@@ -96,7 +96,7 @@ const hanging = (x, rows, { z, x: _, ...grip } = {}) => { // `z`: the hands keep
   const moments = rows.map(([t]) => t);
   return (t) => {
     const [y, knees, ahead, spine, heels, shrug] = through(moments, rows.map((row) => row.slice(1)), t);
-    const foot = onToes(HIPS, heels), knee = [0.12, 0, 1], hand = [x, y, z ?? 0.06], arm = x > 0.4 ? ARM - 0.02 : ARM;
+    const foot = onToes(HIPS, heels), knee = [0.12, 0, 1], hand = [x, y, z ?? 0.06], arm = z !== undefined ? ARM - 0.03 : x > WIDE_GRIP ? ARM - 0.02 : ARM;
     let hips;
     for (let round = 0; round < (z === undefined ? 10 : 1); round++) { // the bar stays against the legs, wherever those are
       hips = hipsFor({ hand, foot: foot.at, flex: knees, ahead: 0.045 + ahead - hand[2], trunk: { spine }, arm });
@@ -339,8 +339,8 @@ export const olympicDemos = (base, { longBar, dumbbell, smithRails }, { demoPose
     };
     const rows = (list) => (t) => rests(...through(list.map(([at]) => at), list.map((row) => row.slice(1)), t));
     const drive = [{ from: 0, to: 0.72, pose: rows(feet > 0 ? [[0, 0, 0], [0.08, 0, 0], [0.42, dip, 0], [0.48, dip, 0], [0.6, 0.03, 4], [0.72, -0.045, 18]] : [[0, 0, 0], [0.08, 0, 0], [0.42, dip, 0], [0.48, dip, 0], [0.6, 0.03, 0], [0.72, 0.005, 0]]) }];
-    const out = [...drive, ...caught(0.72, "over", { depth: 1, change: arms({ shrug: 8, chin: -4 }), takes: 0.38, drop: 0.75, feet, start: onToes(foot, feet > 0 ? 18 : 0) })];
-    const lowers = { from: 0.7, to: 1.3, pose: rows([[0.7, 0.05, 0], [0.84, 0.08, 0], [1.15, 0, 0], [1.3, 0, 0]]), change: arms({ shrug: 8, chin: -4 }) };
+    const out = [...drive, ...caught(0.72, "over", { depth: 1, change: arms({ shrug: 8, chin: -12 }), takes: 0.38, drop: 0.75, feet, start: onToes(foot, feet > 0 ? 18 : 0) })];
+    const lowers = { from: 0.7, to: 1.3, pose: rows([[0.7, 0.05, 0], [0.84, 0.08, 0], [1.15, 0, 0], [1.3, 0, 0]]), change: arms({ shrug: 8, chin: -12 }) };
     const first = feet > 0 ? stepsIn("over", 0) : [{ from: 0, to: 0.15, pose: () => HOLD.over.at(squatted(ABOVE, WIDE, 0, 1)) }];
     return demo(out, [...first, ...later([lowers], end(first) - 0.05)], { view: { ...HIGH, yaw: -60 }, ...more });
   };
@@ -359,8 +359,16 @@ export const olympicDemos = (base, { longBar, dumbbell, smithRails }, { demoPose
   const dipOnly = (more) => demo(dips(0, [[0, 0, 0], [0.1, 0, 0], [0.85, 0.2, 0], [0.95, 0.2, 0]]), dips(0, [[0, 0.2, 0], [0.08, 0.195, 0], [0.5, 0, 0], [0.65, 0, 0]]), { view: { ...HIGH, yaw: -60 }, ...more });
 
   // ---- on rails: the bar can't go around the body, so the body goes around the bar ----
-  const RAIL = 0.135;
-  const onRails = (pose) => { const by = RAIL - pose.hand.at[2]; return reaching({ ...pose, hand: { at: [pose.hand.at[0], pose.hand.at[1], RAIL] }, pelvis: { ...pose.pelvis, at: add(pose.pelvis.at, [0, 0, by]) } }); };
+  const RAIL = 0.12;
+  const onRails = (pose) => {
+    const [x, y, z] = pose.hand.at, moved = (by) => ({ ...pose, hand: { at: [x, y, RAIL] }, pelvis: { ...pose.pelvis, at: add(pose.pelvis.at, [0, 0, by]) } });
+    let by = RAIL - z;
+    for (let round = 0; round < 6; round++) { // the thighs stay behind it
+      const { pelvis } = trunkOf(moved(by)), hip = add(rotate(pelvis.turn, sub(JOINTS.hip, JOINTS.pelvis)), pelvis.to), over = frontOf(hip, pose.foot.at, pose.knee, y) + BAR + 0.006 - RAIL;
+      if (y < hip[1] && over > 0) by -= over;
+    }
+    return reaching(moved(by));
+  };
   const railed = (more) => {
     const { out, back, ...rest } = clean({ start: "hang", grip: { z: RAIL }, turn: TURN_ON_RAILS, ...more });
     return { ...rest, out: (t) => onRails(out(t)), back: (t) => onRails(back(t)), equipment: [...longBar, ...smithRails(RAIL)] };

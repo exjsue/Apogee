@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.131",
+    date: "2026-12-24",
+    lines: [
+      "The Olympic lifts now have a How to do it demo: 28 cleans, snatches, jerks and the drills for them.",
+      "The bar takes its real path, the elbows turn over close to the body, and the feet move out for the catch.",
+    ],
+  },
+  {
     version: "0.130",
     date: "2026-12-24",
     lines: [
