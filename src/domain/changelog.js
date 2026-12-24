@@ -4,6 +4,43 @@
 
 export const CHANGELOG = [
   {
+    version: "0.120",
+    date: "2026-12-24",
+    lines: [
+      "Exercise demos: kettlebells look and hang like real ones, and exercise balls are round.",
+      "Hands that were turned the wrong way round are corrected in about 75 demos, and nobody sinks into the floor in floor presses, planks and similar exercises.",
+      "Kettlebell cleans and snatches, skull crushers, pullovers, Nordic curls and shoulder taps move more smoothly.",
+    ],
+  },
+  {
+    version: "0.119",
+    date: "2026-12-24",
+    lines: ["Trends now moves like the rest of the app: it slides in from the Figure, a muscle's page slides over the list, and changing 3, 6 or 12 months eases the charts in.", "Changing the theme now fades to the new colours."],
+  },
+  {
+    version: "0.118",
+    date: "2026-12-24",
+    lines: [
+      "Editing a past workout now works like logging one: tap a number for the number pad, tap the set number for warm-up, and swipe a set to delete it.",
+    ],
+  },
+  {
+    version: "0.117",
+    date: "2026-12-24",
+    lines: [
+      "Fixed: the trash button on the number pad could do nothing after you had typed a number.",
+      "A title or note you are still typing is now saved when you switch to another app.",
+    ],
+  },
+  {
+    version: "0.116",
+    date: "2026-12-24",
+    lines: [
+      "Holding a finger on a button or label no longer selects its text, and a double tap no longer zooms.",
+      "Choosing a file has a proper button, and the word Loading no longer flashes as the app opens.",
+    ],
+  },
+  {
     version: "0.115",
     date: "2026-12-23",
     lines: ["Calf raise demos: the balls of the feet now rest on the platform, with the heels hanging off it."],

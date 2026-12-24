@@ -5,7 +5,7 @@
 
 import { h, button } from "./dom.js";
 import { fold, segments } from "./fold.js";
-import { flowKeys } from "./motion.js";
+import { crossfade, flowKeys } from "./motion.js";
 import { WEIGHT_UNITS } from "../domain/model.js";
 import { renderBackupView } from "./backup-view.js";
 import { renderStrongImport } from "./strong-view.js";
@@ -13,7 +13,7 @@ import { THEMES, currentTheme, setTheme, trueBlack, setTrueBlack } from "./theme
 import { STREAK_GOAL } from "../domain/streak.js";
 
 // Shown at the bottom of Settings. Change it with each release, to match the tag.
-export const APP_VERSION = "0.115";
+export const APP_VERSION = "0.120";
 
 const HEADING = '[data-region="hidden-exercises-heading"]';
 
@@ -121,10 +121,12 @@ function themeSection(ctx) {
     "aria-pressed": String(on === black),
     "data-action": "set-true-black",
     "data-on": String(on),
-    onClick: async () => {
-      setTrueBlack(on);
-      ctx.state.focus = `[data-action="set-true-black"][data-on="${on}"]`; // the view is rebuilt below
-      await ctx.rerender();
+    onClick: async ({ currentTarget }) => {
+      await crossfade(currentTarget, async () => {
+        setTrueBlack(on);
+        ctx.state.focus = `[data-action="set-true-black"][data-on="${on}"]`; // the view is rebuilt below
+        await ctx.rerender();
+      });
     },
   }));
   const rows = [];
@@ -142,10 +144,12 @@ function themeSection(ctx) {
       "aria-pressed": String(theme.id === chosen),
       "data-action": "set-theme",
       "data-theme-id": theme.id,
-      onClick: async () => {
-        setTheme(theme.id);
-        ctx.state.focus = `[data-action="set-theme"][data-theme-id="${theme.id}"]`; // the view is rebuilt below
-        await ctx.rerender();
+      onClick: async ({ currentTarget }) => {
+        await crossfade(currentTarget, async () => {
+          setTheme(theme.id);
+          ctx.state.focus = `[data-action="set-theme"][data-theme-id="${theme.id}"]`; // the view is rebuilt below
+          await ctx.rerender();
+        });
       },
     })));
   }
