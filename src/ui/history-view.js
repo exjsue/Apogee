@@ -564,7 +564,7 @@ export async function renderHistoryView(ctx) {
   // messages from the last action, shown once at the top
   const messages = [];
   if (history.notice) {
-    messages.push(h("p", { class: "notice", role: "status", "data-region": "notice", "data-enter": `notice:${history.notice}` }, history.notice));
+    messages.push(h("p", { class: "notice pop-note", role: "status", "data-region": "notice" }, history.notice));
     history.notice = null;
   }
   if (history.error) {

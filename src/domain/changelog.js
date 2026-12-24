@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.129",
+    date: "2026-12-24",
+    lines: [
+      "Messages like \"Workout saved.\" now pop up at the bottom and fade away.",
+      "A template's Rename and Delete slide up from the bottom, and the app's name no longer takes a line at the top of each screen.",
+    ],
+  },
+  {
     version: "0.128",
     date: "2026-12-24",
     lines: ["Swipe from the left edge to go back, or tap the tab you are on to return to its first screen or the top."],
