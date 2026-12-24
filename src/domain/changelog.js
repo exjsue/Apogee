@@ -4,6 +4,15 @@
 
 export const CHANGELOG = [
   {
+    version: "0.114",
+    date: "2026-12-23",
+    lines: [
+      "New exercises: Seated Cable Wrist Curl (Overhand), Standing EZ-Bar Overhead Extension and Seated Overhead Cable Triceps Extension (Rope).",
+      "Arnold Press and both Cable Wrist Curls now show the standing version. The ones named Seated show the seated one.",
+      "Smith Machine Seated Calf Raise now has a 3D demo.",
+    ],
+  },
+  {
     version: "0.113",
     date: "2026-12-23",
     lines: [

@@ -1004,6 +1004,14 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     equipment: (equipment) => [...equipment.filter((part) => part.size === undefined || part.at[1] < 0.7), ...longBar.map((part) => ({ ...part }))],
     steps: CALF_STEPS("Sit on a bench with the balls of your feet on a step or a plate, your heels hanging off it, and a bar across your lower thighs, just above your knees, with a pad under it. Hold the bar with both hands."),
   });
+  demos["apogee-smith-machine-seated-calf-raise"] = vary(demos.Barbell_Seated_Calf_Raise, {
+    // the bar rests on the lower thighs through a pad and rises with the knees; no knee pad or its posts
+    rest: { hand: { at: [0.3, 0.66, 0.02], bar: [-1, 0, 0], palm: [0, -1, 0], free: true }, foot: { at: [0.12, 0.17, 0.4], turn: 8, pitch: -22 } },
+    far: { pelvis: { at: [0, 0.58, -0.3], pitch: 0 }, hand: { at: [0.3, 0.735, 0.02], bar: [-1, 0, 0], palm: [0, -1, 0], free: true }, foot: { at: [0.12, 0.27, 0.45], turn: 8, pitch: 24 } },
+    equipment: (equipment) => [...equipment.filter((part) => part.size === undefined || part.size[1] !== 0.5),
+      { shape: "tube", radius: 0.035, length: 0.42, on: "hands", colour: "pad" }, ...smithRails(0.03)],
+    steps: CALF_STEPS("Sit on a bench in a Smith machine with the balls of your feet on a step or a plate and your heels hanging off it. Set the bar across your lower thighs, just above your knees, with a pad under it, and unhook it."),
+  });
   demos["apogee-dumbbell-seated-calf-raise"] = vary(SEAT_PLAIN, {
     rest: { hand: { at: [0.2, 0.72, 0.1], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.3, -1, 0] },
     far: { hand: { at: [0.2, 0.795, 0.1], bar: [0, 0, 1], palm: [-1, 0, 0], free: true } },
