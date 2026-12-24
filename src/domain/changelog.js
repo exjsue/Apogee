@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.113",
+    date: "2026-12-23",
+    lines: [
+      "Calf raise and tibialis raise demos: the feet now stay where they should and tip the right way.",
+    ],
+  },
+  {
     version: "0.112",
     date: "2026-12-23",
     lines: [

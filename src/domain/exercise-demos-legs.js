@@ -868,9 +868,9 @@ export const LEG_DEMOS = {
     rest: {
       pelvis: { at: [0, 1.08, -0.04], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
       hand: { at: [0.26, 1.2, 0.35], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.4, -1, 0],
-      foot: { at: [0.12, 0.17, -0.05], turn: 8, pitch: 15 }, knee: [0, 0, 1],
+      foot: { at: [0.12, 0.17, -0.05], turn: 8, pitch: -22 }, knee: [0, 0, 1],
     },
-    far: { pelvis: { at: [0, 1.18, -0.04], pitch: 0 }, foot: { at: [0.12, 0.27, -0.05], turn: 8, pitch: -22 } },
+    far: { pelvis: { at: [0, 1.18, -0.04], pitch: 0 }, foot: { at: [0.12, 0.27, -0.005], turn: 8, pitch: 24 } },
     lowers: false,
     stance: "standing", rides: true,
     effort: { neck: 0, head: 0 },
@@ -888,9 +888,9 @@ export const LEG_DEMOS = {
     rest: {
       pelvis: { at: [0, 0.58, -0.3], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 0, protract: 0,
       hand: { at: [0.17, 0.68, 0.0], bar: [-1, 0, 0], palm: [0, -1, 0], free: true }, elbow: [0.3, -1, 0],
-      foot: { at: [0.12, 0.17, 0.4], turn: 8, pitch: 15 }, knee: [0, 1, 0.3],
+      foot: { at: [0.12, 0.17, 0.4], turn: 8, pitch: -22 }, knee: [0, 1, 0.3],
     },
-    far: { foot: { at: [0.12, 0.27, 0.4], turn: 8, pitch: -22 } }, // the hips stay on the seat: the knees rise
+    far: { foot: { at: [0.12, 0.27, 0.445], turn: 8, pitch: 24 } }, // the hips stay on the seat: the knees rise
     lowers: false,
     stance: "seated", rides: true,
     effort: { neck: 0, head: 0 },
@@ -1027,7 +1027,7 @@ export const LEG_DEMOS = {
       hand: { at: [0.28, 0.8, -0.2], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.4, -1, -0.3],
       foot: { at: [0.12, 0.105, 0.02], turn: 6, pitch: 0 }, knee: [0.1, 0, 1],
     },
-    far: { foot: { at: [0.12, 0.105, 0.02], turn: 6, pitch: 30 } },
+    far: { foot: { at: [0.12, 0.105, 0.02], turn: 6, pitch: -30 } },
     lowers: false,
     stance: "standing", rides: true,
     effort: { neck: 0, head: 0 },
@@ -1079,8 +1079,10 @@ LEG_DEMOS["apogee-two-arm-kettlebell-swing"] = {
   const press = LEG_DEMOS["seed-leg-press"];
   LEG_DEMOS.Calf_Press_On_The_Leg_Press_Machine = {
     ...press,
-    rest: { ...press.rest, foot: { at: PRESS.ankle(0.8, 0.19), turn: 12, pitch: -115 }, knee: [0.1, 0.6, -0.3] },
-    far: { foot: { at: PRESS.ankle(0.84, 0.19), turn: 12, pitch: -155 } },
+    // the toes bent back in the stretch, pointed into the plate at the end of the push; the sled rides on the balls of the feet
+    rest: { ...press.rest, foot: { at: PRESS.ankle(0.8, 0.19), turn: 12, pitch: -143 }, knee: [0.1, 0.6, -0.3] },
+    far: { foot: { at: PRESS.ankle(0.84, 0.19), turn: 12, pitch: -112 } },
+    equipment: press.equipment.map((part) => (part.on === "feet" ? { ...part, toes: { shift: -0.087, axis: [0, Math.SQRT1_2, Math.SQRT1_2] } } : part)),
     lowers: false,
     time: { out: 1.2, back: 1.8 },
     steps: [
