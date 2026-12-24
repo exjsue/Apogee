@@ -4,6 +4,16 @@
 
 export const CHANGELOG = [
   {
+    version: "0.127",
+    date: "2026-12-24",
+    lines: ["Swipe from the left edge to go back, or tap the tab you are on to return to its first screen or the top."],
+  },
+  {
+    version: "0.126",
+    date: "2026-12-24",
+    lines: ["Settings has a slimmer kg/lb control, and True black is now a switch."],
+  },
+  {
     version: "0.125",
     date: "2026-12-24",
     lines: [
