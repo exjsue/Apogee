@@ -2,5 +2,5 @@
 // What the app needs to know about the catalog without loading it: its version and how many entries it has.
 // CATALOG_COUNT includes entries marked retired, because they stay stored.
 
-export const CATALOG_VERSION = 3;
-export const CATALOG_COUNT = 1496;
+export const CATALOG_VERSION = 4;
+export const CATALOG_COUNT = 1499;

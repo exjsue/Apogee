@@ -115,7 +115,7 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
     return { ...d, rest: { ...d.rest, hand: { ...d.rest.hand, at: seated ? [lowHand[0], lowHand[1] - UP, lowHand[2]] : lowHand, bar: [-1, 0, 0], palm: [0, 0, -1] } },
       through: [[0.5, { hand: { bar: [0, 0, 1], palm: [-1, 0, 0] } }]] };
   };
-  demos.Arnold_Dumbbell_Press = arnold(true);
+  demos.Arnold_Dumbbell_Press = arnold(false);
   demos["apogee-seated-arnold-press"] = arnold(true);
 
   // Barbell: seated (the back on a pad) or standing, hands a little wider than the shoulders.

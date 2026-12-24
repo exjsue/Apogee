@@ -395,3 +395,8 @@
 - The dumbbell and barbell seated calf raises still lift the hips off the bench; the machine ones no longer do.
 - [x] Weights, ropes and bands through the head (fixed in 0.96, 2026-12-23). What the head check still flags is intended contact: neck plates and straps, heads resting on pads, and a 2 cm graze of the strap in the face-down quad stretch and of the floor in the seated leg-grab stretch.
 - [x] A handle held exactly upright is now drawn (0.96, 2026-12-23; 63 demos by then).
+
+## Calf raise demos: feet leave the step (found 2026-12-23)
+- Every calf raise demo except Smith Machine Seated Calf Raise points the toes the wrong way (foot pitch 15 to -22), so the feet float at the top. Fix: toes up at the bottom, down at the top, as in that demo. The plain seated ones also lift the hips off the bench.
+
+- [ ] Verify on iPhone (0.113): the new exercises, the standing Arnold Press and cable wrist curls.
