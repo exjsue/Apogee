@@ -13,7 +13,7 @@ import { THEMES, currentTheme, setTheme, trueBlack, setTrueBlack } from "./theme
 import { STREAK_GOAL } from "../domain/streak.js";
 
 // Shown at the bottom of Settings. Change it with each release, to match the tag.
-export const APP_VERSION = "0.120";
+export const APP_VERSION = "0.121";
 
 const HEADING = '[data-region="hidden-exercises-heading"]';
 

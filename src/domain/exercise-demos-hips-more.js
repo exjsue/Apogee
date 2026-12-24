@@ -325,14 +325,10 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     ],
   });
   // kettlebell: the bell hangs from a handle that both hands hold in front of the thighs, and goes down between the feet
-  const bell = (y = -0.19) => [
-    { shape: "tube", radius: 0.017, length: 0.36, on: "hands", colour: "steel" },
-    ...[0.14, -0.14].map((x) => ({ shape: "tube", radius: 0.014, ends: [[x, 0, 0], [x, -0.11, 0]], on: "hands", colour: "iron" })),
-    { shape: "box", size: [0.2, 0.2, 0.2], at: [0, y, 0], on: "hands", colour: "iron" },
-  ];
+  const bell = () => [{ shape: "kettlebell", size: 1.25, on: "hands", colour: "iron" }];
   demos["apogee-kettlebell-deadlift"] = vary(CD, {
-    rest: { hand: { at: [0.15, 0.84, 0.1] } },
-    far: { pelvis: { at: [0, 0.54, -0.46], pitch: 60 }, hand: { at: [0.15, 0.36, 0.02] } },
+    rest: { hand: { at: [0.05, 0.84, 0.1] } },
+    far: { pelvis: { at: [0, 0.54, -0.46], pitch: 60 }, hand: { at: [0.05, 0.33, 0.02] } },
     equipment: () => bell(),
     steps: [
       "Stand with your feet about hip width apart and the kettlebell on the floor between them, a little in front of your toes. Bend down and take the handle with both hands.",
@@ -343,8 +339,8 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     warning: BACK_WARNING,
   });
   demos["apogee-kettlebell-sumo-deadlift"] = vary(SD, {
-    rest: { hand: { at: [0.15, 0.82, 0.05] } },
-    far: { pelvis: { at: [0, 0.5, -0.2], pitch: 40 }, hand: { at: [0.15, 0.34, 0.0] } },
+    rest: { hand: { at: [0.05, 0.82, 0.07] } },
+    far: { pelvis: { at: [0, 0.5, -0.2], pitch: 40 }, hand: { at: [0.05, 0.33, 0.0] } },
     equipment: () => bell(),
     steps: [
       "Stand with your feet wide, toes turned out about 30 to 45 degrees, and the kettlebell on the floor between them. Bend down and take the handle with both hands.",
@@ -354,8 +350,8 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     warning: BACK_WARNING,
   });
   demos["apogee-kettlebell-romanian-deadlift"] = vary(RDL, {
-    rest: { hand: { at: [0.15, 0.84, 0.1] } },
-    far: { hand: { at: [0.15, 0.5, 0.045] } },
+    rest: { hand: { at: [0.05, 0.84, 0.1] } },
+    far: { hand: { at: [0.05, 0.5, 0.045] } },
     equipment: () => [...bell(), { shape: "straps", colour: "strap" }],
     steps: [
       "Stand with your feet about hip width apart, holding the kettlebell by its handle with both hands in front of your thighs, with your knees slightly bent.",
@@ -441,7 +437,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     strapsRecommended: true,
   };
   demos["Kettlebell_One-Legged_Deadlift"] = {
-    ...hinge({ hand: [0.15, 0.84, 0.1], handFar: [0.15, 0.45, 0.17], equipment: bell(), rest: { hand: { at: [0.15, 0.84, 0.1], bar: [-1, 0, 0], palm: [0, 0, -1], free: true } } }),
+    ...hinge({ hand: [0.05, 0.84, 0.1], handFar: [0.05, 0.45, 0.17], equipment: bell(), rest: { hand: { at: [0.05, 0.84, 0.1], bar: [-1, 0, 0], palm: [0, 0, -1], free: true } } }),
     steps: SL_STEPS("holding a kettlebell by its handle with both hands in front of your thighs"),
     warning: SL_WARNING,
   };
@@ -869,9 +865,11 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
   // lying on a bench with a dumbbell held between the feet
   demos["apogee-dumbbell-leg-curl"] = vary(LLC, {
     equipment: () => [
-      ...LLC.equipment.slice(0, 6), ...LLC.equipment.slice(11),
-      { shape: "tube", radius: 0.016, length: 0.2, on: "feet", at: [0.0, 0.66, -0.9], colour: "steel" },
-      ...both({ shape: "tube", radius: 0.07, length: 0.08, at: [0.12, 0.66, -0.9], on: "feet", colour: "iron" }),
+      { shape: "box", size: [0.34, 0.07, 1.42], at: [0, 0.485, 0.31], colour: "pad" },
+      ...[0.85, -0.2].flatMap((z) => [{ shape: "box", size: [0.06, 0.42, 0.06], at: [0, 0.24, z], colour: "frame" }, { shape: "box", size: [0.46, 0.04, 0.07], at: [0, 0.02, z], colour: "frame" }]),
+      { shape: "box", size: [0.07, 0.05, 1.05], at: [0, 0.42, 0.32], colour: "frame" },
+      // the dumbbell stands on end between the feet and turns with the shins about the knees
+      ...[[0.016, -0.8, -1.04, "steel"], [0.07, -0.76, -0.84, "iron"], [0.07, -1.0, -1.08, "iron"]].map(([radius, a, b, colour]) => ({ shape: "tube", radius, ends: [[0, 0.7, a], [0, 0.7, b]], on: "lever", by: "foot", pivot: [0.62, -0.46], colour })),
     ],
     steps: [
       "Lie face down on a bench with your knees just past the end of it and a dumbbell held between your feet, standing on one end, with your feet squeezing the plates.",
@@ -881,8 +879,8 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
   });
   // heels in suspension straps, hips up: the straps slide the feet away and back
   demos["apogee-suspension-leg-curl"] = vary(BLB, {
-    rest: { pelvis: { at: [0, 0.5, -0.1], pitch: -118 }, neck: 20, head: 8, foot: { at: [0.12, 0.3, 0.78], turn: 12, pitch: 10 }, knee: [0.1, 1, 0.3] },
-    far: { foot: { at: [0.12, 0.3, 0.32], turn: 12, pitch: 10 } },
+    rest: { pelvis: { at: [0, 0.52, -0.1], pitch: -118 }, neck: 24, head: 8, hand: { at: [0.45, 0.001, -0.12], bar: [-1, 0, 0], palm: [0, -1, 0], free: undefined }, grip: 0, elbow: [1, 0.35, -0.4], foot: { at: [0.12, 0.3, 0.78], turn: 12, pitch: 10 }, knee: [0.1, 1, 0.3] },
+    far: { neck: 40, head: 12, foot: { at: [0.12, 0.3, 0.32], turn: 12, pitch: 10 } },
     lowers: false,
     time: { out: 1.6, back: 2.0 },
     equipment: () => [
@@ -1088,7 +1086,7 @@ export function hipsMoreDemos(base, { both, dumbbell, longBar, smithRails, tower
     warning: "Keep your back flat, and use a belt and a bench that hold firm. Ask for a spotter when it is heavy.",
   });
   demos["apogee-kettlebell-tibialis-raise"] = tibialisWith(
-    [{ shape: "box", size: [0.14, 0.14, 0.14], at: [0.12, 0.08, 0.03], on: "feet", toes: { shift: 0, axis: [0, 1, 0] }, colour: "iron" }, { shape: "tube", radius: 0.012, length: 0.15, at: [0.12, 0.17, 0.03], on: "feet", toes: { shift: 0, axis: [0, 1, 0] }, colour: "iron" }],
+    [{ shape: "kettlebell", size: 0.7, at: [0.12, 0.24, 0.06], on: "feet", toes: { shift: 0, axis: [0, 1, 0] }, colour: "iron" }],
     [
       "Stand with your back against a wall and walk your feet forward about a foot, with your knees slightly bent. Hang a kettlebell from your toes by its handle, over the front of your foot, or hold a light one on top of your foot.",
       "Keep your heels on the floor and pull your toes up towards your shins as high as you can, lifting the bell, feeling the muscle at the front of your lower leg.",

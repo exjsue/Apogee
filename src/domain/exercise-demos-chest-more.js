@@ -148,13 +148,13 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
   };
   // ---- on the floor ----
   const mat = { shape: "box", size: [1.0, 0.02, 2.4], at: [0, 0.01, -0.35], colour: "pad" };
-  const FLOOR_BODY = { ...BENCH_BODY, pelvis: { at: [0, 0.125, 0], pitch: -90 } };
+  const FLOOR_BODY = { ...BENCH_BODY, pelvis: { at: [0, 0.145, 0], pitch: -90 }, spine: 2, chest: 1, neck: 2, head: 0, protract: -4 }; // flat: the floor doesn't give way like a pad
   const floorRack = [
     ...both({ shape: "box", size: [0.06, 1.0, 0.06], at: [0.55, 0.5, -1.0], colour: "frame" }),
     ...both({ shape: "box", size: [0.06, 0.06, 0.2], at: [0.55, 0.66, -0.93], colour: "frame" }),
   ];
   const floorView = { ...barView, centre: [0, 0.4, -0.12], height: 1.5 };
-  const floorPress = (o) => barbellPress({ rest: 0.7, far: [0.39, -0.4], body: FLOOR_BODY, bench: [mat], rack: floorRack, view: floorView, ...o });
+  const floorPress = (o) => barbellPress({ x: 0.44, rest: 0.79, far: [0.43, -0.37], body: FLOOR_BODY, bench: [mat], rack: floorRack, view: floorView, ...o });
   const floorSetup = "Set the hooks of a rack so that you can lift the bar off them while lying on the floor. Lie with your eyes under the bar, your knees bent and your feet flat.";
   const floorLower = "Lower the bar slowly, with your elbows at about 45 to 60 degrees from your body, until your upper arms rest on the floor. Pause for a moment, without relaxing.";
   demos["apogee-close-grip-floor-press"] = floorPress({ x: 0.28, far: [0.39, -0.34], elbow: [0.5, -0.5, 1], via: [0, 0.05, 0.08], steps: [
@@ -345,8 +345,7 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
     "Touch lightly, without bouncing. Press up until your arms are straight. Turn the bar back onto its hooks when you are done.",
     "This grip works the upper chest and the triceps, but it loads your wrists. Use a lighter weight than for a normal press. The rails make it safer than with a free bar.",
   ] });
-  const smithFloorRest = { pelvis: { at: [0, 0.125, 0], pitch: -90 } };
-  demos["apogee-smith-machine-floor-press"] = smithFlatPress({ rest: 0.7, far: [0.39, -0.4], body: { ...BENCH_BODY, ...smithFloorRest }, bench: [mat], view: { ...barView, centre: [0, 0.9, -0.2], height: 2.5 }, steps: [
+  demos["apogee-smith-machine-floor-press"] = smithFlatPress({ rest: 0.765, far: [0.43, -0.4], body: FLOOR_BODY, bench: [mat], view: { ...barView, centre: [0, 0.9, -0.2], height: 2.5 }, steps: [
     `Place a mat on the floor so that the bar comes down on the lower part of your chest. Try this with the empty bar first. Set the safety stops so that the bar stops just above your chest. Lie with your knees bent and your feet flat.`,
     "Pull your shoulder blades back and down, and keep them there. Hold the bar a little wider than your shoulders and turn it to unhook it.",
     "Lower the bar slowly, with your elbows at about 45 to 60 degrees from your body, until your upper arms rest on the floor. Pause for a moment, without relaxing.",
@@ -500,12 +499,9 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
     ] });
 
   // ---- kettlebells: a weight with a handle, pressed lying on the floor or on a bench ----
-  const kettlebell = [
-    { shape: "tube", radius: 0.014, length: 0.13, on: "hand", colour: "steel" },
-    { shape: "tube", radius: 0.085, length: 0.12, on: "hand", colour: "iron" },
-  ];
-  const kbFlat = { rest: [0.215, 0.728, -0.5], far: [0.455, 0.41, -0.35] };
-  const kbFloor = (o) => ({ ...dbPress({ flat: kbFlat, body: FLOOR_BODY, bench: [mat], grip: NEUTRAL, x: [0.22, 0.4], elbow: [0.5, -0.3, 1], one: true, ...o, other: { hand: { at: [0.35, 0.02, -0.25], bar: [-1, 0, 0], palm: [0, -1, 0] }, elbow: [1, -0.5, 0], grip: 0, ...(o.other ?? {}) } }), view: floorView });
+  const kettlebell = [{ shape: "kettlebell", on: "hand", colour: "iron" }];
+  const kbFlat = { rest: [0.215, 0.79, -0.5], far: [0.455, 0.45, -0.35] };
+  const kbFloor = (o) => ({ ...dbPress({ flat: kbFlat, body: FLOOR_BODY, bench: [mat], grip: NEUTRAL, x: [0.22, 0.4], elbow: [0.5, -0.3, 1], one: true, ...o, other: { hand: { at: [0.42, 0.022, -0.02], bar: [-1, 0, 0], palm: [0, -1, 0] }, elbow: [1, 0.6, -0.3], grip: 0, ...(o.other ?? {}) } }), view: floorView });
   const kbOne = (part) => ({ ...part, only: "l" });
   const kbBody = (d, equipment = kettlebell.map(kbOne)) => ({ ...d, equipment: [...equipment, mat, ...d.equipment.filter((e) => e.colour === "pad" || e.colour === "frame")].filter((e, i, all) => all.indexOf(e) === i) });
   void kbBody;
@@ -1140,12 +1136,12 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
   const flyLight = "Use a lighter weight than for a press. The weight pulls your arms down and out, so your elbows and shoulders take much of the strain.";
   const flyWarning = "Stop before the stretch becomes painful in the front of your shoulders. If you fail a rep, bring your elbows in and press up like a press.";
   const lyingFly = ({ kind = "flat", gear = dumbbell, one = false, cable = false, twist = false, floor = false, steps, warning, view }) => {
-    const k = FLY[kind], dy = floor ? -0.5 : 0, sh = ([x, y, z]) => [x, y + dy, z];
-    const farAt = floor ? [0.913, 0.1, -0.49] : sh(k.far.at);
+    const k = FLY[kind], dy = floor ? -0.45 : 0, sh = ([x, y, z]) => [x, y + dy, z];
+    const farAt = floor ? [0.9, 0.225, -0.49] : sh(k.far.at);
     const idle = { hand: { at: [0.3, 0.42, -0.08], bar: [-1, 0, 0], palm: [0, -1, 0] }, elbow: [1, -0.6, 0], grip: 0.5, protract: 0 };
     const parts = (cable ? [handle] : gear).map((part) => (one ? { ...part, only: "l" } : part));
     return {
-      rest: { ...k.body, ...(floor ? { pelvis: FLOOR_BODY.pelvis } : {}), hand: { at: sh(k.rest.at), bar: k.rest.bar, palm: twist ? [-0.71, 0.61, 0.35] : k.rest.palm, free: true },
+      rest: { ...k.body, ...(floor ? FLOOR_BODY : {}), hand: { at: sh(k.rest.at), bar: k.rest.bar, palm: twist ? [-0.71, 0.61, 0.35] : k.rest.palm, free: true },
         elbow: k.rest.elbow, ...(one ? { other: idle } : {}) },
       far: { protract: -16, hand: { at: farAt, bar: k.far.bar, palm: k.far.palm }, elbow: k.far.elbow },
       arc: { hand: sh(k.arc) },
@@ -1357,9 +1353,10 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
   const PULL_BODY = { pelvis: { at: [0, 0.625, 0], pitch: -90 }, spine: -5, chest: -5, neck: 10, head: 4, shrug: -4, protract: -8,
     foot: { at: [0.23, 0.105, 0.4], turn: 14 }, knee: [0.25, 1, 0.3] };
   const PULL_BAR = { axis: [-1, 0, 0] };
-  const pullover = ({ body = PULL_BODY, x = 0.07, rest, far, arc, bar, palm = [-1, 0, 0], restPalm, farPalm, elbow = [1, 0, -0.3], bench = PULL_BENCH, equipment, steps, warning, view }) => ({
-    rest: { ...body, hand: { at: rest, bar, palm: restPalm ?? palm, free: true }, elbow },
-    far: { protract: -14, hand: { at: far, bar, palm: farPalm ?? palm }, elbow },
+  const pullover = ({ body = PULL_BODY, x = 0.07, rest, far, arc, bar, palm = [-1, 0, 0], restPalm, farPalm, elbow = [1, 0, -0.3], bench = PULL_BENCH, equipment, steps, warning, view, under = false }) => ({
+    // `under`: both palms press up against the top plate of one dumbbell; otherwise the hands hold a bar
+    rest: { ...body, hand: under ? { at: rest, bar: [-0.3, 0, -1], palm: [0, 1, 0] } : { at: rest, bar, palm: restPalm ?? palm, free: true }, elbow, ...(under ? { grip: 0.3 } : {}) },
+    far: { protract: -14, hand: under ? { at: far, bar: [-0.3, -1, 0], palm: [0, 0, -1] } : { at: far, bar, palm: farPalm ?? palm }, elbow },
     arc: { hand: arc },
     lowers: true,
     stance: "lying",
@@ -1373,14 +1370,14 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
   });
   const dbOnLever = { on: "lever", pivot: [0.5, -0.49] };
   const dbHeld = [
-    { shape: "tube", radius: 0.016, length: 0.11, at: [0, 1.12, -0.49], turn: 90, colour: "steel", ...dbOnLever },
-    { shape: "tube", radius: 0.07, length: 0.085, at: [0, 1.205, -0.49], turn: 90, colour: "iron", ...dbOnLever },
-    { shape: "tube", radius: 0.07, length: 0.085, at: [0, 1.04, -0.49], turn: 90, colour: "iron", ...dbOnLever },
+    { shape: "tube", radius: 0.016, length: 0.11, at: [0, 1.072, -0.49], turn: 90, colour: "steel", ...dbOnLever },
+    { shape: "tube", radius: 0.07, length: 0.085, at: [0, 1.157, -0.49], turn: 90, colour: "iron", ...dbOnLever },
+    { shape: "tube", radius: 0.07, length: 0.085, at: [0, 0.992, -0.49], turn: 90, colour: "iron", ...dbOnLever },
   ];
   const pDown = "Keep your ribs down and your lower back flat on the bench, and don't let your hips rise.";
   const pBlades = "Pull your shoulder blades back and down, and keep them there for the whole set.";
-  demos["Straight-Arm_Dumbbell_Pullover"] = pullover({ rest: [0.07, 1.135, -0.49], far: [0.07, 0.4435, -1.123], arc: [0.07, 0.5, -0.49],
-    bar: [0, 1, 0], palm: [-1, 0, 0], equipment: dbHeld, view: { yaw: -48, tilt: 14, centre: [0, 0.7, -0.45], width: 2.3, height: 1.9 }, steps: [
+  demos["Straight-Arm_Dumbbell_Pullover"] = pullover({ rest: [0.045, 1.087, -0.49], far: [0.045, 0.449, -1.075], arc: [0.045, 0.5, -0.49],
+    under: true, equipment: dbHeld, view: { yaw: -48, tilt: 14, centre: [0, 0.7, -0.45], width: 2.3, height: 1.9 }, steps: [
       "Lie on a flat bench with your head near its end and your feet flat on the floor. Hold one dumbbell upright with both hands under its top plate, over your chest.",
       `${pBlades} Keep your arms nearly straight, with only a slight bend in your elbows, and keep that the whole way.`,
       "Lower the dumbbell in an arc over your face and behind your head, until your arms are about level with your body and you feel a stretch along your sides and chest.",
@@ -1457,7 +1454,7 @@ export function chestMoreDemos({ both, dumbbell, longBar, inclineBench, smithRai
       equipment: [
         { shape: "tube", radius: 0.014, length: bar, on: "hands", colour: "steel", ...(one ? { only: "l" } : {}) },
         { shape: "cable", radius: band ? 0.012 : 0.006, from: [one ? 0.22 : 0, 2.24, 0.82], on: "hands", ...(one ? { side: 1 } : {}), colour: band ? strapColour : "steel" },
-        ...tower({ z: 1.2, height: 2.3, pulley: 2.24, reach: 0.38 }),
+        ...(band ? [{ shape: "box", size: [0.08, 2.4, 0.08], at: [0, 1.2, 0.87], colour: "frame" }, { shape: "box", size: [0.6, 0.05, 0.4], at: [0, 0.025, 0.95], colour: "frame" }] : tower({ z: 1.2, height: 2.3, pulley: 2.24, reach: 0.38 })),
         ...(kneel ? [kneelPadF] : []),
         { shape: "straps", colour: strapColour },
       ],

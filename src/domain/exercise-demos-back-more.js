@@ -1,5 +1,6 @@
 import { isoRowFrame, selectRowFrame } from "./machines-rows.js";
 import { frontPulldown, widePulldown, shrugMachine } from "./machines-overhead.js";
+import { GHD_BENCH } from "./demo-gear.js";
 // Demos for the rest of the back exercises: variations of pull-ups, pulldowns, shrugs, back extensions and rows (John's batch,
 // 2026-12-22). Each one is a parent demo (exercise-demos.js, exercise-demos-torso.js) with what defines the variation changed:
 // the grip width and direction, the handle, the bench, the load. exercise-demos.js hands in the demos built so far (`base`) and
@@ -358,10 +359,7 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
     ]),
   });
   demos["apogee-kettlebell-shrug"] = vary(DS, {
-    equipment: () => [
-      { shape: "tube", radius: 0.014, length: 0.13, on: "hand", colour: "steel" },
-      { shape: "tube", radius: 0.085, length: 0.12, at: [0, 0.0, 0], on: "hand", colour: "iron" },
-    ],
+    equipment: () => [{ shape: "kettlebell", on: "hand", colour: "iron" }],
     steps: shrugSteps("Stand with your feet about hip width apart and a kettlebell in each hand at your sides, held by the handles, palms facing your legs.", [SHRUG_NOTE]),
   });
   demos["apogee-seated-dumbbell-shrug"] = vary(DS, {
@@ -453,8 +451,7 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
     ],
   });
   demos["apogee-single-leg-45-degree-hip-extension"] = vary(BE, {
-    rest: { other: { foot: { at: [0.12, 1.55, -0.55], turn: 0, pitch: 45 }, knee: [0.1, 0.5, 1] } },
-    far: { other: { foot: { at: [0.12, 1.55, -0.55] } } },
+    rest: { other: { foot: { at: [0.17, 0.52, -0.77], turn: 0, pitch: 62 }, knee: [0.1, -0.7, 0.7] } },
     steps: [
       "Set the pad so it sits just below your hip bones, with your hips free to bend. Hook the heel of one foot under the rollers and hold the other leg straight out behind you, off the rollers.",
       "Cross your arms over your chest and hang forward from your hips, with your back flat and your head in line with your spine.",
@@ -464,7 +461,13 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
     ],
   });
   demos["apogee-ghd-hip-extension"] = vary(base.Glute_Ham_Raise, {
-    rest: { foot: { turn: 0 } },
+    // here the legs stay straight and level, the pad is under the thighs and the hips are the hinge
+    rest: { pelvis: { at: [0, 1.04, -0.01], pitch: 150 }, neck: -14, head: -8, knee: [0.1, -1, 0.3] },
+    far: { pelvis: { at: [0, 1.05, 0.008], pitch: 88 }, neck: 0, head: 0 },
+    arc: undefined,
+    time: { out: 1.8, back: 2.0 },
+    view: { yaw: -75, tilt: 8, centre: [0, 0.85, -0.05], width: 2.3, height: 1.9 },
+    equipment: () => GHD_BENCH(-0.2),
     steps: [
       "Set the foot plate so that your hips are just past the front edge of the thigh pad and free to bend, with your feet flat against the plate and your legs straight.",
       "Cross your arms over your chest and hang forward from your hips, with your back flat and your legs straight.",
@@ -577,15 +580,12 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
       "Lower slowly, under control, keeping your back flat. A bench this high is not a hyperextension bench: stop hanging lower than you can lift back from.",
     ],
   });
-  // on a stability ball: the ball under the hips, the feet wide on the floor behind. It is drawn as slices of a sphere.
-  const ball = (z, radius) => Array.from({ length: 7 }, (_, i) => {
-    const x = (i - 3) * 0.1, r = Math.sqrt(Math.max(radius * radius - x * x, 0.001));
-    return { shape: "tube", radius: r, length: 0.1, at: [x, radius, z], colour: "pad" };
-  });
+  // on a stability ball: the ball under the hips, the feet wide on the floor behind
+  const ball = (z, radius) => [{ shape: "ball", radius, at: [0, radius, z], colour: "frame" }];
   demos.Weighted_Ball_Hyperextension = vary(BE, {
     rest: {
       pelvis: { at: [0, 0.76, 0.02], pitch: 125 }, neck: -14, head: -8,
-      hand: { at: [0.12, 1.4, 0.3], bar: [1, 0, 0], palm: [0, 0, 1], free: true, frame: "chest" },
+      hand: { at: [0.12, 1.25, 0.26], bar: [0, 1, 0], palm: [-1, 0, 0], free: true, frame: "chest" }, other: undefined, elbow: [0.6, -1, 0.1],
       foot: { at: [0.2, 0.105, -0.6], turn: 12, pitch: 0 }, knee: [0.2, 0.3, 1],
     },
     far: { pelvis: { at: [0, 0.76, 0.02], pitch: 45 }, neck: 2, head: 1, foot: { at: [0.2, 0.105, -0.6], turn: 12, pitch: 0 } },
@@ -726,8 +726,7 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
   // ---- dumbbells and kettlebells, bent over with both hands ----
   const DB_EQUIP = [...dumbbell, { shape: "straps", colour: "strap" }];
   const KB_EQUIP = [
-    { shape: "tube", radius: 0.014, length: 0.13, on: "hand", colour: "steel" },
-    { shape: "tube", radius: 0.085, length: 0.12, on: "hand", colour: "iron" },
+    { shape: "kettlebell", on: "hand", hang: [0, -1, 0], colour: "iron" },
     { shape: "straps", colour: "strap" },
   ];
   const twoHand = ({ x = 0.27, y = 0.39, z = 0.09, bar, palm, restElbow = [0.6, 0.6, -0.7], farElbow, equipment = DB_EQUIP, pitch, farY = 0.84, farZ = -0.01, steps, warning = BENT_WARNING }) => vary(RB, {
@@ -981,7 +980,7 @@ export function backMoreDemos(base, { both, dumbbell, longBar, inclineBench, smi
     equipment: [
       ...vHandle, connect(0.075), { shape: "straps", colour: "strap" },
       { shape: "cable", radius: 0.008, from: [0, 0.8, 1.35], on: "hands", colour: "pad" },
-      { shape: "box", size: [0.3, 0.3, 0.1], at: [0, 0.5, 1.4], colour: "frame" },
+      { shape: "box", size: [0.08, 1.0, 0.08], at: [0, 0.5, 1.39], colour: "frame" }, // the post that the band is looped round
       ...SR_REST.filter((part) => part.shape === "box" && part.at[2] < 0.8 && part.colour !== "iron"),
     ],
     steps: seatedSteps("the handles of a resistance band that is anchored in front of you at about chest height, or looped round your feet", "Pull the handles to your lower ribs, moving your elbows past your body and squeezing your shoulder blades together.", ["A band pulls harder the further it stretches, so the end of the row is the hardest part."]),

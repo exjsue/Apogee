@@ -21,20 +21,23 @@ export function switchDemos(base, explosive) {
 
   // ---- alternating kettlebell cleans: a bell in each hand; one is at the rack while the other hangs, then they swap ----
   const CLEAN = explosive["Two-Arm_Kettlebell_Clean"];
-  const rack = { hand: { at: [0.32, 1.5, 0.22], bar: [0, 0, 1], palm: [-1, 0, 0] }, elbow: [0.5, -0.8, 0.3] };
-  const hung = { hand: { at: [0.2, 0.88, 0.1], bar: [0, 0, 1], palm: [-1, 0, 0] }, elbow: [0.2, -1, 0.1] };
+  const rack = { hand: { ...CLEAN.far.hand, free: true }, elbow: CLEAN.far.elbow };
+  const hung = { hand: { at: [0.2, 0.9, 0.1], bar: [0, 0, 1], palm: [-1, 0, 0], free: true }, elbow: [0.7, -0.3, -0.6] };
   const standing = { pelvis: { at: [0, 1.015, -0.03], pitch: 0 }, spine: 0, chest: 0, neck: 0, head: 0, shrug: 4, knee: [0.2, 0, 1], foot: { at: [0.22, 0.105, -0.05], turn: 18 } };
-  const hinged = (pitch, depth) => ({ ...CLEAN.rest, pelvis: { at: [0, 0.85 + (62 - pitch) * 0.004, -0.32 + (62 - pitch) * 0.0056], pitch }, hand: { at: [0.16, depth, -0.02], bar: [0, 0, 1], palm: [-1, 0, 0] }, elbow: [0.5, -1, 0], other: { hand: { at: [0.16, depth, -0.02], bar: [0, 0, 1], palm: [-1, 0, 0] }, elbow: [0.5, -1, 0] } });
+  const hinged = (pitch, depth) => ({ ...CLEAN.rest, pelvis: { at: [0, 0.85 + (62 - pitch) * 0.004, -0.32 + (62 - pitch) * 0.0056], pitch }, hand: { at: [0.16, depth, -0.02], bar: [0, 0, 1], palm: [-1, 0, 0] }, elbow: [0.7, -0.4, -0.6], other: { hand: { at: [0.16, depth, -0.02], bar: [0, 0, 1], palm: [-1, 0, 0] }, elbow: [0.7, -0.4, -0.6] } });
   const BELLS = CLEAN.equipment;
   const KB_WARN = "Keep the bells close to your body and your wrists straight when they land, and start light.";
-  // The cleaning arm follows the two-arm clean's own path (its poses at 0.66 and 0.4 of the way up), down from the rack to the
+  // The cleaning arm follows the two-arm clean's own path (its poses at 0.84, 0.66 and 0.4 of the way up), down from the rack to the
   // hinge in the first half and up again on the other side in the second; the other arm hangs and goes down with the hips.
-  const [up40, up66] = CLEAN.through.map(([, pose]) => pose);
-  const hangAt = (mid, k) => ({ hand: { at: [0.2 - 0.04 * k, 0.88 + (mid.hand.at[1] - 0.88) * k, 0.1 - 0.12 * k], bar: [0, 0, 1], palm: [-1, 0, 0] }, elbow: [0.2, -1, 0.1] });
+  const [up40, up66, up84] = CLEAN.through.map(([, pose]) => pose);
+  const hangAt = (mid, k) => ({ hand: { at: [0.2 - 0.04 * k, 0.9 + (mid.hand.at[1] - 0.9) * k + 0.02, 0.1 - 0.12 * k], bar: [0, 0, 1], palm: [-1, 0, 0] }, elbow: [0.7, -0.3, -0.6] });
+  const armOf = ({ hand, elbow }) => ({ hand, elbow });
   const swing = (mid) => [
-    ...[[0.3, up40, 0.8]].map(([at, pose, k]) => [at, { ...pose, other: hangAt(mid, k) }]),
+    [0.148, armOf(up84)], [0.29, armOf(up66)], // the hand turns over on its way down from the rack, as it does on the way up
+    ...[[0.41, up40, 0.8]].map(([at, pose, k]) => [at, { ...pose, other: hangAt(mid, k) }]),
     [0.5, mid],
-    ...[[0.7, up40, 0.8]].map(([at, pose, k]) => [at, { ...pose, ...hangAt(mid, k), other: { hand: pose.hand, elbow: pose.elbow } }]),
+    ...[[0.59, up40, 0.8]].map(([at, pose, k]) => [at, { ...pose, ...hangAt(mid, k), other: { hand: pose.hand, elbow: pose.elbow } }]),
+    [0.71, { other: armOf(up66) }], [0.852, { other: armOf(up84) }],
   ];
   const alternating = ({ mid, time, steps }) => ({
     ...CLEAN,
@@ -117,10 +120,7 @@ export function switchDemos(base, explosive) {
   });
 
   // ---- alternating renegade row: plank on two kettlebells; one bell is rowed to the ribs while the other hand holds the body up ----
-  const BELL_PAIR = explosive.Two_Arm_Row_Bells ?? [
-    { shape: "tube", radius: 0.014, length: 0.13, on: "hand", colour: "steel" },
-    { shape: "tube", radius: 0.095, length: 0.11, on: "hand", shift: [0.03, -0.14, -0.04], colour: "iron" },
-  ];
+  const BELL_PAIR = [{ shape: "kettlebell", on: "hand", hang: [0, -1, 0], colour: "iron" }];
   const plankOnBells = { pelvis: { at: [0, 0.48, 0.0], pitch: 68 }, spine: 0, chest: 0, neck: -6, head: -4, shrug: 0, protract: 6, grip: 0.5 };
   const onBell = { hand: { at: [0.3, 0.26, 0.48], bar: [0, 0, 1], palm: [-1, 0, 0] }, elbow: [0.6, 0.3, -1] };
   const rowed = { hand: { at: [0.28, 0.7, 0.2], bar: [0, 0, 1], palm: [-1, 0, 0] }, elbow: [0.4, 1, -0.5] };

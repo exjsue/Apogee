@@ -127,7 +127,7 @@ export const armDemos = ({ dumbbell, both, tower, inclineBench, smithRails, leve
     const elbow = elbowOf(LYING, [0, 1, -0.64]);
     const hand = forearm({ elbow, x, from, to, bar, palm });
     return {
-      rest: { ...LYING, hand: hand.rest, elbow: [0.1, 1, -0.4] },
+      rest: { ...LYING, hand: hand.rest, elbow: [0.1, 0.8, 0.8] },
       far: { hand: hand.far },
       arc: { hand: hand.arc }, roll: hand.roll,
       lowers: true, stance: "lying", rides: true, effort: LYING_EFFORT,

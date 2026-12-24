@@ -16,6 +16,7 @@
 
 import { smooth } from "./smooth.js";
 import { add, sub, rotate, quatAxis, solveLimb, trunkOf, JOINTS, LIMBS } from "./body-rig.js";
+import { BELL } from "./kettlebell.js";
 
 const RAD = Math.PI / 180;
 const ARM = 0.985 * (LIMBS.arm + LIMBS.fore) + 0.105; // from the shoulder to the middle of what a nearly straight arm holds
@@ -130,7 +131,7 @@ function deadlift(demo, { lifted = false, z, time, down, far, up }) {
   const over = (z ?? bottom.hand.at[2]) + (demo.equipment.some(({ on }) => on === undefined) && railed && z !== undefined ? 0.035 : 0); // what the shoulders are ahead of: the line over the feet, a little forward on rails, which stand in front of them
   // What hangs between the legs or in front of them: [how far under the hands, how thick]. Between wide legs only the handle counts.
   const between = demo.equipment.filter(({ on, at }) => on === "hands" && Math.abs(at?.[0] ?? 0) < 0.15), wide = bottom.foot.at[0] > 0.2;
-  const held = between.flatMap(({ radius, size, at }) => (size && !wide ? [-0.4, 0, 0.4].map((part) => [(at?.[1] ?? 0) + part * size[1], size[2] / 2 + 0.015]) : [[0, radius ?? size[2] / 2]]));
+  const held = between.flatMap(({ shape, radius, size, at }) => (shape === "kettlebell" ? (wide ? [[0, BELL.handle]] : [[0, BELL.handle], [-BELL.drop * size, BELL.ball * size]]) : size && !wide ?[-0.4, 0, 0.4].map((part) => [(at?.[1] ?? 0) + part * size[1], size[2] / 2 + 0.015]) : [[0, radius ?? size[2] / 2]]));
   const clear = (hip, y) => 0.004 + Math.max(...(held.length > 0 ? held : [[0, 0]]).map(([under, thick]) => frontOf(hip, foot, kneeWay, y + under) + thick)); // where the hands are when it just touches
   const freeKnee = (bar) => (swings && held.length > 1 ? 0.06 * Math.max(0, 1 - 3 * bar) : 0); // until the free leg goes back, its knee hangs a little in front
   const swings = bottom.foot.at[1] > 0.5; // on one leg: the other one goes back in line with the trunk

@@ -35,6 +35,11 @@
 // "pelvis" with `hangs: [x, y, z]` hangs straight down from that point of the hips (a plate on a dip belt). Nothing named: it stands still. { shape: "straps" } is a pair of lifting straps, on the wrists and
 // round the bar: John wants them on the back exercises that are held by a bar or handle. What is in the hands, straps too,
 // can be for one hand alone: `only: "l"` or "r".
+// Two more shapes: { shape: "ball", radius } is an exercise ball, with `dome: height` half of one with a flat side; { shape: "kettlebell", size }
+// (size 1 is about 16 kg) hangs from the hand by its handle (src/domain/kettlebell.js), or the way `hang` points it.
+// Hands: `bar` runs towards the thumb. A hand hanging with its palm in has the thumb in front ([0, 0, 1]); the same hand overhead has it behind
+// ([0, 0, -1]). Written the other way round, the forearm is rolled half a turn too far. exercise-demos-thumbs.js corrects the demos that had this.
+// `grip: 0` is an open palm that leans on something for the whole repetition (a test checks it); a palm that also lifts has 0.01.
 //
 // Form: each exercise is researched before its demo is built, and shows the best form found, with John's own choice first
 // where sources differ. The findings and their sources are in the Hypertrophy Evidence Reference, "Exercise form".
@@ -75,6 +80,7 @@ import { hangDemos } from "./exercise-demos-hangs.js";
 import { pressDemos } from "./exercise-demos-presses.js";
 import { thrustDemos, bridgeDemos } from "./exercise-demos-thrusts.js";
 import { layered } from "./when-opened.js";
+import { thumbDemos } from "./exercise-demos-thumbs.js";
 import { pullDemos } from "./exercise-demos-pulls.js";
 import { shoulderMoreDemos } from "./exercise-demos-shoulders-more.js";
 import { squatsMoreDemos } from "./exercise-demos-squats-more.js";
@@ -1331,5 +1337,6 @@ export function demoPose(demo, k, returns = false) {
 
 // All demos. Down here because the raises and flies are laid over what demoPose makes of them, which needs everything above.
 const REDRAWN = { ...BUILT, ...redrawnMachines(BUILT) };
-export const DEMOS = Object.freeze(layered(REDRAWN, pullDemos(BUILT), squatDemos(BUILT), lungeDemos(BUILT), raiseDemos(REDRAWN, demoPose), flyDemos(REDRAWN, demoPose), pullUpDemos(BUILT, demoPose), rowDemos(BUILT, demoPose), thrustDemos(BUILT), bridgeDemos(BUILT),
-  pressDemos(BUILT, demoPose, squatDemos(BUILT)), hangDemos(BUILT)));
+const MOVING = layered(REDRAWN, pullDemos(BUILT), squatDemos(BUILT), lungeDemos(BUILT), raiseDemos(REDRAWN, demoPose), flyDemos(REDRAWN, demoPose), pullUpDemos(BUILT, demoPose), rowDemos(BUILT, demoPose), thrustDemos(BUILT), bridgeDemos(BUILT),
+  pressDemos(BUILT, demoPose, squatDemos(BUILT)), hangDemos(BUILT));
+export const DEMOS = Object.freeze(layered(MOVING, thumbDemos(MOVING)));

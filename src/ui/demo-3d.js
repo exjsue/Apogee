@@ -11,6 +11,7 @@ import { BONES, JOINTS, HAND, GRIP, solvePose, writeBones, overheadOf, onHead, r
 import { demoSeconds } from "../domain/exercise-demos.js";
 import { demoPoseAt } from "../domain/demo-motion.js";
 import { onUpperArm } from "../domain/machines-overhead.js";
+import { BELL, hangOf } from "../domain/kettlebell.js";
 
 const DEG = Math.PI / 180;
 const FOV = 28;
@@ -225,6 +226,47 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
     });
     return finish(positions, normals, index);
   };
+  // A round thing about the y axis: `profile` is a list of [radius, height, how far its normal points out, and up], from the bottom to the top.
+  const lathe = (profile, middle = 0) => {
+    const N = 36, positions = [], normals = [], index = [];
+    profile.forEach(([r, y, out, up], k) => {
+      for (let i = 0; i <= N; i++) {
+        const [c, s] = [Math.cos(i / N * 2 * Math.PI), Math.sin(i / N * 2 * Math.PI)];
+        positions.push(r * c, y + middle, r * s); normals.push(...unit([out * c, up, out * s]));
+        if (k > 0 && i < N) { const now = k * (N + 1) + i, was = now - N - 1; index.push(was, now, was + 1, was + 1, now, now + 1); }
+      }
+    });
+    return [positions, normals, index];
+  };
+  // An exercise ball, or with `dome` half of one: a flat side at y = 0 and that height above it.
+  const ballGeometry = (radius, dome) => {
+    const tall = dome ?? radius, profile = dome === undefined ? [] : [[0, 0, 0, -1], [radius, 0, 0, -1]];
+    for (let k = 0, from = dome === undefined ? -90 : 0; k <= 20; k++) {
+      const a = (from + (90 - from) * k / 20) * DEG;
+      profile.push([radius * Math.cos(a), tall * Math.sin(a), Math.cos(a) / radius, Math.sin(a) / tall]);
+    }
+    return finish(...lathe(profile));
+  };
+  // A kettlebell hanging down from the middle of its handle, which lies along x: a ball with a flat foot, and the handle bowed over it.
+  const kettlebellGeometry = (size) => {
+    const { ball, drop, base, handle, wide, high } = BELL, foot = Math.asin(-base / ball), profile = [[0, -base, 0, -1], [ball * Math.cos(foot), -base, 0, -1]];
+    for (let k = 0; k <= 20; k++) { const a = foot + (Math.PI / 2 - foot) * k / 20; profile.push([ball * Math.cos(a), ball * Math.sin(a), Math.cos(a), Math.sin(a)]); }
+    const [positions, normals, index] = lathe(profile, -drop), start = positions.length / 3;
+    const bow = Array.from({ length: 33 }, (_, k) => { // flat where the hand holds it, rounded at its corners, and into the ball
+      const a = (-22 + 224 * k / 32) * DEG, [c, s] = [Math.cos(a), Math.sin(a)];
+      return [wide * Math.sign(c) * Math.abs(c) ** 0.62, high * (Math.sign(s) * Math.abs(s) ** 0.62 - 1), 0];
+    });
+    const N = 14;
+    bow.forEach((point, k) => {
+      const along = unit(sub(bow[Math.min(k + 1, 32)], bow[Math.max(k - 1, 0)])), out = [along[1], -along[0], 0];
+      for (let i = 0; i <= N; i++) {
+        const [c, s] = [Math.cos(i / N * 2 * Math.PI), Math.sin(i / N * 2 * Math.PI)], normal = add(scale(out, c), [0, 0, s]);
+        positions.push(...add(point, scale(normal, handle))); normals.push(...normal);
+        if (k > 0 && i < N) { const now = start + k * (N + 1) + i, was = now - N - 1; index.push(was, was + 1, now, was + 1, now + 1, now); }
+      }
+    });
+    return finish(positions.map((v) => v * size), normals, index);
+  };
   // Lifting straps: a padded cuff round the wrist, webbing over the heel of the hand, and its turns round the bar. Made
   // on the resting body, then carried by the bones like the body itself.
   const strapPieces = () => {
@@ -271,6 +313,14 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
       });
     }
   }
+  // Where a hand holds something and which way that runs, in the world. A hand that is placed on the head or the ribs (`frame`) turns with
+  // them, so there it is read from the bones.
+  const gripOf = (bones, hand, side) => {
+    const flip = ([a, b, c]) => [a * side, b, c];
+    if (hand.frame === undefined) return { at: flip(hand.at), bar: unit(flip(hand.bar)) };
+    const { turn, from, to } = bones[side === 1 ? "hand.l" : "hand.r"];
+    return { at: add(rotate(turn, sub(flip(GRIP), from)), to), bar: unit(rotate(turn, flip(HAND.thumbward))) };
+  };
   // `rope: true` on a tube held in the hand: the rope's strand from the end of the cable to that hand's grip, so both hands hold one rope.
   // `over` on that cable: it ends at a point above the head (in the head's frame), where the two strands split and pass on either side of it.
   // The cable's end is found the way the cable finds it (the middle of both hands, or the point it was given); the strand joins the grip's near end.
@@ -283,7 +333,7 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
       return mesh;
     });
     movers.push((bones, pose) => [[strands[0], 1, pose.hand], [strands[1], -1, pose.other?.hand ?? pose.hand]].forEach(([mesh, side, hand]) => {
-      const flip = ([a, b, c]) => [a * side, b, c], at = flip(hand.at), bar = unit(flip(hand.bar));
+      const { at, bar } = gripOf(bones, hand, side);
       const end = cable?.over !== undefined ? onHead(bones.head, cable.over) : cable === undefined || !cable.held ? [0, pose.hand.at[1], pose.hand.at[2]] : heldAt(bones);
       const join = add(end, cable?.offset ?? [0, 0, 0]);
       const half = (part.length ?? 0.2) / 2, near = [-half, half].map((k) => add(at, scale(bar, k + (part.offset?.[0] ?? 0)))).sort((a, b) => length(sub(a, join)) - length(sub(b, join)))[0];
@@ -291,11 +341,40 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
       place(mesh, scale(way, length(line)), across, cross(way, across), add(near, scale(line, 0.5)));
     }));
   }
+  // A kettlebell held in the hands: `on: "hand"` one in each (or `only` in one), `on: "hands"` one held by both. In one hand it hangs
+  // as a real one does (src/domain/kettlebell.js); `hang` points its ball another way ([0, 1, 0]: bottoms up; "arms": in line with the arms, a swing).
+  function addKettlebell({ size = 1, on, only, hang, colour }) {
+    const make = () => {
+      const mesh = new THREE.Mesh(kettlebellGeometry(size), thingMaterial(COLOURS[colour]));
+      mesh.frustumCulled = false;
+      things.add(mesh);
+      return mesh;
+    };
+    const put = (mesh, grip, bar, way) => { const up = scale(unit(sub(way, scale(bar, dot(way, bar)))), -1); place(mesh, bar, up, cross(bar, up), grip); };
+    const shoulders = (bones) => scale(add(bones["armSwing.l"].to, bones["armSwing.r"].to), 0.5);
+    if (on === "hands") {
+      const mesh = make();
+      movers.push((bones) => { const grip = heldAt(bones); put(mesh, grip, [1, 0, 0], hang === "arms" ? sub(grip, shoulders(bones)) : hang ?? [0, -1, 0]); });
+      return;
+    }
+    for (const [side, flip] of [["l", 1], ["r", -1]]) {
+      if (only !== undefined && only !== side) continue;
+      const mesh = make(), mirrored = ([x, y, z]) => [x * flip, y, z];
+      movers.push((bones) => {
+        const { turn, from, to } = bones[`hand.${side}`], grip = add(rotate(turn, sub(mirrored(GRIP), from)), to);
+        const bar = unit(rotate(turn, mirrored(HAND.thumbward))), back = rotate(turn, scale(mirrored(HAND.palm), -1)), elbow = bones[`foreSwing.${side}`].to;
+        put(mesh, grip, bar, hang === "arms" ? sub(grip, bones[`armSwing.${side}`].to) : hang ?? hangOf({ grip, bar, back, elbow, wrist: to, size }));
+      });
+    }
+  }
   function addThing(part) {
     if (part.shape === "straps") return addStraps(part);
+    if (part.shape === "kettlebell" && (part.on === "hand" || part.on === "hands")) return addKettlebell(part);
     const { ends } = part, long = ends === undefined ? part.length ?? 1 : length(sub(ends[1], ends[0]));
     const make = () => {
-      const mesh = new THREE.Mesh(part.shape === "box" ? (part.round ? roundBoxGeometry(part.size, part.round) : boxGeometry(part.size)) : tubeGeometry(part.radius, long), thingMaterial(COLOURS[part.colour]));
+      const geometry = part.shape === "box" ? (part.round ? roundBoxGeometry(part.size, part.round) : boxGeometry(part.size))
+        : part.shape === "ball" ? ballGeometry(part.radius, part.dome) : part.shape === "kettlebell" ? kettlebellGeometry(part.size ?? 1) : tubeGeometry(part.radius, long);
+      const mesh = new THREE.Mesh(geometry, thingMaterial(COLOURS[part.colour]));
       mesh.frustumCulled = false;
       things.add(mesh);
       return mesh;
@@ -379,11 +458,11 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
       // `only: "l"` or "r": in one hand alone (the x > 0 or the x < 0 side; the pose's `other` is the x < 0 hand)
       if (part.only === "l") other.visible = false;
       if (part.only === "r") mesh.visible = false;
-      movers.push((_, pose) => [[mesh, 1, pose.hand], [other, -1, pose.other?.hand ?? pose.hand]].forEach(([one, side, hand]) => {
-        const flip = ([a, b, c]) => [a * side, b, c];
+      movers.push((bones, pose) => [[mesh, 1, pose.hand], [other, -1, pose.other?.hand ?? pose.hand]].forEach(([one, side, hand]) => {
+        const flip = ([a, b, c]) => [a * side, b, c], { at, bar } = gripOf(bones, hand, side);
         // Across what is held, as near to upward as it goes; what stands exactly upright has no "upward" across it, so forward then.
-        const bar = unit(flip(hand.bar)), aim = Math.abs(bar[1]) > 0.999999 ? [0, 0, 1] : [0, 1, 0], up = unit(sub(aim, scale(bar, dot(aim, bar))));
-        const where = add(add(flip(hand.at), scale(bar, offset[0])), part.shift === undefined ? [0, 0, 0] : flip(part.shift));
+        const aim = Math.abs(bar[1]) > 0.999999 ? [0, 0, 1] : [0, 1, 0], up = unit(sub(aim, scale(bar, dot(aim, bar))));
+        const where = add(add(at, scale(bar, offset[0])), part.shift === undefined ? [0, 0, 0] : flip(part.shift));
         // `across: true`: the long axis runs across the hand, from the thumb side to the palm side, instead of along what it holds (a plate hanging by its rim)
         if (part.across) place(one, cross(bar, up), up, scale(bar, -1), where);
         else place(one, bar, up, cross(bar, up), where);
@@ -399,7 +478,7 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
           return place(mesh, scale(way, length(line)), side, cross(way, side), add(to, scale(line, 0.5)));
         }
         const hand = part.by === "foot" ? (part.side === -1 ? pose.other?.foot ?? pose.foot : pose.foot) : part.side === -1 ? pose.other?.hand ?? pose.hand : pose.hand; // `by: "foot"`: a band that ends at a foot
-        const held = part.over !== undefined ? onHead(bones.head, part.over) : part.held ? heldAt(bones) : part.side === undefined ? [0, hand.at[1], hand.at[2]] : [part.side * hand.at[0], hand.at[1], hand.at[2]];
+        const held = part.over !== undefined ? onHead(bones.head, part.over) : part.held || (hand.frame !== undefined && part.side === undefined) ? heldAt(bones) : part.side === undefined ? [0, hand.at[1], hand.at[2]] : hand.frame !== undefined ? gripOf(bones, hand, part.side).at : [part.side * hand.at[0], hand.at[1], hand.at[2]];
         const from = part.from === "foot" ? pose.foot.at : part.from; // `from: "foot"`: a belt that starts at the foot
         const to = add(held, part.offset ?? [0, 0, 0]), start = part.start === undefined ? from : add(held, part.start);
         const line = sub(start, to), way = unit(line), side = unit(cross(way, Math.abs(way[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));

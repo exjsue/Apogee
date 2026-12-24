@@ -15,12 +15,12 @@ export function kneelingMoreDemos() {
     const PRONE = { pelvis: { at: [0, 0.188, 0], pitch: 90 }, spine: 0, chest: -4, neck: 4, head: 2, shrug: 0, protract: 0, foot: { at: [0.1, 0.225, -0.92], turn: 4, pitch: 70 }, knee: [0.1, -1, 0] };
     const T = hand(0.85, 0.075, 0.5, [0, 0, 1], [0, -1, 0], { faces: [0, -1, 0], grip: 0.2 });
     const FLAT = { foot: PRONE.foot, knee: PRONE.knee };
-    const across = { foot: { at: [-0.55, 0.12, -0.12], turn: 4, pitch: 60 }, knee: [0.1, -1, 0] };
+    const across = { foot: { at: [-0.42, 0.3, -0.3], turn: 4, pitch: 40 }, knee: [1, 0.5, -0.3] };
     demos.Iron_Crosses_stretch = stretch({
       stance: "lying", view: { yaw: -40, tilt: 25, centre: [0, 0.3, 0], width: 2.6, height: 1.5 }, equipment: [{ ...mat, size: [1.4, 0.02, 2.6] }],
       arms: [[0, [T, [0.5, 0.5, 0.2]], [T, [0.5, 0.5, 0.2]]], [1, [T, [0.5, 0.5, 0.2]], [T, [0.5, 0.5, 0.2]]]],
-      legs: [[0, { ...FLAT, other: FLAT }], [1, { ...across, other: FLAT }]],
-      rest: { ...PRONE }, far: {},
+      legs: [[0, { ...FLAT, other: FLAT }], [0.4, { foot: { at: [0.02, 0.42, -0.72], turn: 4, pitch: 60 }, knee: [1, -0.5, 0], other: FLAT }], [1, { ...across, other: FLAT }]],
+      rest: { ...PRONE, twist: { pelvis: [0, 0], spine: [0, 0], chest: [0, 0] } }, far: { pelvis: { at: [0, 0.21, 0], pitch: 90 }, twist: { pelvis: [0, 42], spine: [-18, 0], chest: [-20, 0] } }, // the hip rolls up and lets the leg come over
       time: { out: 1.2, back: 1.2, hold: 0.5 },
       steps: [
         "Lie face down with your arms straight out to your sides, palms pressed to the floor, and your legs straight.",
@@ -34,11 +34,7 @@ export function kneelingMoreDemos() {
   // ---- chest stretch on a stability ball: on all fours beside the ball, one elbow on top of it, the chest sinks towards the floor ----
   {
     const FOURS = { pelvis: { at: [0, 0.55, 0], pitch: 88 }, spine: 0, chest: 0, neck: -4, head: -2, shrug: 0, protract: 6, foot: { at: [0.12, 0.2, -0.41], turn: 0, pitch: 80 }, knee: [0.1, -1, 0.3] };
-    const ball = (centre, radius) => {
-      const [x, y, z] = centre, k = radius / 0.3;
-      return [[0, 0.3], [0.17, 0.12], [-0.17, 0.12], [0.26, 0.06], [-0.26, 0.06]].map(([dx, long]) => ({
-        shape: "tube", radius: Math.sqrt(Math.max(1e-4, radius * radius - (Math.abs(dx) * k) ** 2)) * 0.98, length: long * k, at: [x + dx * k, y, z], colour: "frame" }));
-    };
+    const ball = (centre, radius) => [{ shape: "ball", radius, at: centre, colour: "frame" }];
     const ON_BALL = hand(0.6, 0.64, 0.8, null, [0, -1, 0], { faces: [0, -1, 0], grip: 0.1 });
     demos.Chest_Stretch_on_Stability_Ball = stretch({
       stance: "plank", view: { yaw: -10, tilt: 14, centre: [0.3, 0.4, 0.2], width: 2.6, height: 1.5 }, equipment: [mat, ...ball([0.75, 0.3, 0.45], 0.3)],

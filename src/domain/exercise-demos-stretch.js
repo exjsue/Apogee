@@ -143,7 +143,7 @@ export const stretch = ({ arms, rest = {}, far = {}, ...d }) => {
   return {
     lowers: false, stance: "standing", effort: {}, equipment: [],
     ...Object.fromEntries(Object.entries(d).filter(([k]) => k !== "extraThrough" && k !== "legs" && k !== "time")),
-    time: { out: 2.2, back: 1.6, hold: 4, ...(d.time ?? {}) },
+    time: { out: 2.4, back: 2.4, hold: 4, ...(d.time ?? {}) },
     rest: merge(merge(STAND, rest), a.rest ?? {}), far: merge(far, a.far ?? {}),
     ...(a.through || d.extraThrough ? { through: [...(a.through ?? []), ...(d.extraThrough ?? [])].sort((x, y) => x[0] - y[0]) } : {}),
   };
@@ -175,7 +175,7 @@ export function stretchDemos() {
   });
   // head to the side; the hand on that side rests over the head (the x < 0 hand), the other arm hangs
   const OVER_HEAD = hand(-0.05, 1.95, 0.02, null, [-1, 0, 0], HD);
-  demos.Side_Neck_Stretch = stretch({
+  demos.Side_Neck_Stretch = stretch({ time: { back: 1.6 },
     arms: [[0, [hand(0.31, 0.87, 0.06), [0.4, 0, -1]], HANG_H],
       [0.4, [hand(0.31, 0.87, 0.06), [0.4, 0, -1]], [IN_FRONT_H, [0.7, -0.5, -0.2]]],
       [0.75, [hand(0.31, 0.87, 0.06), [0.4, 0, -1]], [hand(0.2, 1.75, 0.12, null, [-1, 0, 0], HD), [0.9, 0.2, 0.3]]],
@@ -255,7 +255,7 @@ export function stretchDemos() {
 
   // ---- chest and front of the shoulder ----
   const behindHeadElbows = [0.9, 0, -0.4];
-  demos.Behind_Head_Chest_Stretch = stretch({
+  demos.Behind_Head_Chest_Stretch = stretch({ time: { out: 2.2, back: 1.4 },
     arms: [[0, HANG_H, HANG_H], [0.3, [IN_FRONT_H, [0.7, -0.5, -0.2]], [IN_FRONT_H, [0.7, -0.5, -0.2]]],
       [0.65, [hand(0.3, 1.72, 0.1, null, [-1, 0, 0], HD), [0.8, 0.1, 0.5]], [hand(0.3, 1.72, 0.1, null, [-1, 0, 0], HD), [0.8, 0.1, 0.5]]],
       [1, [BEHIND_HEAD, behindHeadElbows], [BEHIND_HEAD, behindHeadElbows]]],
@@ -685,7 +685,7 @@ export function stretchDemos() {
   });
   // child's pose: sitting back on the heels, the arms reaching forward along the floor
   {
-    const kneeling = { pelvis: { at: [0, 0.3, -0.56], pitch: 70 }, spine: 8, chest: 10, neck: 10, head: 8, protract: 10, foot: { at: [0.11, 0.11, -0.62], turn: 0, pitch: 90 }, knee: [0.2, 0.2, 1] };
+    const kneeling = { pelvis: { at: [0, 0.35, -0.56], pitch: 74 }, spine: 8, chest: 10, neck: 10, head: 8, protract: 10, foot: { at: [0.11, 0.21, -0.62], turn: 0, pitch: 90 }, knee: [0.2, 0.2, 1] };
     demos.Childs_Pose = onFours({
       arms: [[0, [QUAD_HAND, [1, 0, -0.1]], [QUAD_HAND, [1, 0, -0.1]]], [0.55, [hand(0.2, 0.07, 0.55, null, [0, -1, 0], { faces: [0, -1, 0], grip: 0.01 }), [1, -0.1, -0.1]], [hand(0.2, 0.07, 0.55, null, [0, -1, 0], { faces: [0, -1, 0], grip: 0.01 }), [1, -0.1, -0.1]]], [1, [hand(0.2, 0.06, 0.46, null, [0, -1, 0], { faces: [0, -1, 0], grip: 0.01 }), [1, -0.2, -0.1]], [hand(0.2, 0.06, 0.46, null, [0, -1, 0], { faces: [0, -1, 0], grip: 0.01 }), [1, -0.2, -0.1]]]],
       rest: { ...QUAD },

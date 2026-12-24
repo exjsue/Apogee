@@ -317,13 +317,10 @@ export function squatsMoreDemos(base, { both, smithRails, landmine, tower }) {
     warning: "The bar is held only by your shoulders. If it starts to roll, lean forward and lower it onto the safety bars. Start with an empty bar.",
   });
 
-  const kettlebell = (x) => [
-    { shape: "tube", radius: 0.085, length: 0.14, at: [x, 1.62, 0.08], turn: 90, on: "chest", colour: "iron" },
-    { shape: "tube", radius: 0.012, length: 0.13, at: [x, 1.5, 0.12], on: "chest", colour: "steel" },
-  ];
   demos.Front_Squats_With_Two_Kettlebells = vary(FS, {
-    rest: { hand: { at: [0.18, 1.5, 0.14], bar: [1, 0, 0], palm: [0, 0, 1], frame: "chest" }, elbow: [0.1, -1, 0.3] },
-    equipment: [...kettlebell(0.18), ...kettlebell(-0.18)],
+    // the rack: hands under the chin, palms in, elbows down by the ribs, the bells on the outside of the forearms
+    rest: { hand: { at: [0.09, 1.5, 0.2], bar: [0.35, 0, -1], palm: [-1, 0, -0.35], frame: "chest", free: true }, elbow: [0.35, -1, 0.15] },
+    equipment: [{ shape: "kettlebell", on: "hand", colour: "iron" }],
     steps: [
       "Clean two kettlebells to the rack position: the handles in your fists at chest height, your elbows against your ribs and the bells resting on the front of your shoulders and forearms.",
       "Stand with your feet about shoulder width apart and your toes turned out a little.",
@@ -480,16 +477,13 @@ export function squatsMoreDemos(base, { both, smithRails, landmine, tower }) {
     ],
     warning: "The bar is over your head the whole time. If you lose balance, let it fall behind you and step away. Start with an empty bar, and don't go deeper than you can control.",
   });
-  const smallBell = [
-    { shape: "tube", radius: 0.012, length: 0.13, on: "hand", only: "l", colour: "steel" },
-    { shape: "tube", radius: 0.085, length: 0.14, at: [-0.14, 0, 0], on: "hand", only: "l", colour: "iron" },
-  ];
+  const smallBell = [{ shape: "kettlebell", on: "hand", only: "l", colour: "iron" }];
   demos["One-Arm_Overhead_Kettlebell_Squats"] = vary(BW, {
     rest: {
-      hand: { at: [0.12, 2.0, 0.0], bar: [0, 0, 1], palm: [-1, 0.4, 0], frame: undefined, free: undefined }, elbow: [0.3, 1, 0],
+      hand: { at: [0.26, 2.22, 0.04], bar: [0.5, 0, 1], palm: [-1, 0, 0.5], frame: undefined, free: true }, elbow: [0.3, 1, 0],
       other: { hand: { at: [-0.3, 1.4, 0.45], bar: [0, 0, 1], palm: [1, 0, 0], free: true }, elbow: [-0.5, -1, 0] },
     },
-    far: { hand: { at: [0.12, 1.28, -0.01], bar: [0, 0, 1], palm: [-1, 0.4, 0] }, other: { hand: { at: [-0.34, 1.0, 0.4], bar: [0, 0, 1], palm: [1, 0, 0], free: true }, elbow: [-0.5, -1, 0] } },
+    far: { hand: { at: [0.26, 1.51, 0.08] }, other: { hand: { at: [-0.34, 1.0, 0.4], bar: [0, 0, 1], palm: [1, 0, 0], free: true }, elbow: [-0.5, -1, 0] } },
     rides: true,
     equipment: smallBell,
     steps: [
