@@ -158,11 +158,13 @@ function filePicker(label, choose, props) {
 // ---- 1. choose the file
 
 function startPage(ctx, s, choose) {
+  const { notice } = s;
+  s.notice = null; // shown once
   // The names are matched against the whole exercise library, so it must be stored first.
   const library = ctx.services.catalog ? ctx.services.catalog.getStatus() : "ready";
   return [
     title("Import from Strong"),
-    s.notice === null ? null : h("p", { class: "notice", role: "status", "data-region": "strong-notice" }, s.notice),
+    notice === null ? null : h("p", { class: "notice pop-note", role: "status", "data-region": "strong-notice" }, notice),
     errorOf(s),
     h("p", {}, "Your workouts, sets, weights and notes, added to what you already have here. The file never leaves this phone."),
     h("ol", { class: "strong-steps" },

@@ -4,7 +4,7 @@
 
 export const CHANGELOG = [
   {
-    version: "0.129",
+    version: "0.130",
     date: "2026-12-24",
     lines: [
       "Import from Strong is back, with a new screen: Settings, Import from Strong.",
@@ -12,6 +12,14 @@ export const CHANGELOG = [
       "RPE from Strong is saved as RIR, so it counts in your charts.",
       "Rows Apogee can't store, like a run with a distance, are left out and listed.",
       "Undo takes an import out again: right away, or later with the same file.",
+    ],
+  },
+  {
+    version: "0.129",
+    date: "2026-12-24",
+    lines: [
+      "Messages like \"Workout saved.\" now pop up at the bottom and fade away.",
+      "A template's Rename and Delete slide up from the bottom, and the app's name no longer takes a line at the top of each screen.",
     ],
   },
   {

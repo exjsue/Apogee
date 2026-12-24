@@ -14,7 +14,7 @@ import { trapTab, pullToClose } from "./sheet.js";
 import { filterChip, filterMenu } from "./filter-chips.js";
 import { exerciseBlocks, startTicker, stopTicker, perform } from "./exercise-cards.js";
 import { showJoined } from "./workout-sheets.js";
-import { sheetFrame, sheetButton, closeSheetNow } from "./action-sheet.js";
+import { sheetFrame, sheetButton, sheetGroup, sheetRow, openSheet, closeSheetNow } from "./action-sheet.js";
 import { dropPad } from "./number-pad.js";
 import { hideToast } from "./toast.js";
 import { noteField } from "./note-field.js";
@@ -59,7 +59,6 @@ export const freshLogState = () => ({
   titleSave: null, // the save of a typed title, note or number still running; the next drawing waits for it
   confirmDeleteTemplateId: null,
   activeSetId: null, // the unchecked set last typed in (activeSetId in exercise-cards.js)
-  templateMenuId: null, // the template whose Rename and Delete are shown
   seen: null, // the rows of the last drawing, so only what changed animates
   seenRounds: null, // the same for the round in each superset's head
   timer: null, // the rest timer of the last drawing, for the sheet that changes it
@@ -476,7 +475,7 @@ function renameForm(ctx, template, label) {
   });
   const error = h("p", { class: "error", role: "alert", hidden: true, "data-region": "template-error" });
   clearsError(name, error);
-  const back = selectorFor("rename-template", template.id);
+  const back = selectorFor("template-menu", template.id);
   return h(
     "form",
     {
@@ -539,7 +538,7 @@ function deleteTemplateConfirm(ctx, template, isLast) {
       "data-action": "cancel-delete-template",
       onClick: () => {
         log.confirmDeleteTemplateId = null;
-        ctx.state.focus = selectorFor("delete-template", template.id);
+        ctx.state.focus = selectorFor("template-menu", template.id);
         return ctx.rerender();
       },
     }),
@@ -567,34 +566,31 @@ function templateItem(ctx, template, isLast) {
     flowKeys(item, `template-part:${template.id}`);
     return item;
   }
-  // Start beside the name; Rename and Delete behind the three-dot button, opened in place under the row.
-  const menuOpen = log.templateMenuId === template.id;
-  const menu = h(
-    "div",
-    { class: "actions template-menu", hidden: !menuOpen, "data-fold": `template-menu:${template.id}` },
-    button("Rename", {
-        class: "small",
-        "data-action": "rename-template",
-        "data-template-id": template.id,
-        "aria-label": `Rename ${label}`,
-        onClick: () => {
-          Object.assign(log, { templateMenuId: template.id, renamingTemplateId: template.id, confirmDeleteTemplateId: null });
-          ctx.state.focus = '[data-field="template-name"]';
-          return ctx.rerender();
-        },
-      }),
-    button("Delete", {
-        class: "danger-outline small",
-        "data-action": "delete-template",
-        "data-template-id": template.id,
-        "aria-label": `Delete ${label}`,
-        onClick: () => {
-          Object.assign(log, { templateMenuId: template.id, confirmDeleteTemplateId: template.id, renamingTemplateId: null });
-          ctx.state.focus = '[data-action="cancel-delete-template"]';
-          return ctx.rerender();
-        },
-      }),
-  );
+  // Start beside the name; Rename and Delete behind the three-dot button, in a sheet from the bottom.
+  const openMenu = (event) => {
+    let sheet = null;
+    const dots = event.currentTarget;
+    const pick = (state, focus) => () => {
+      sheet.close({ focus: false });
+      Object.assign(log, state);
+      ctx.state.focus = focus;
+      return ctx.rerender();
+    };
+    dots.focus({ preventScroll: true }); // a tap does not focus a button in Safari: closing the sheet gives it back
+    sheet = openSheet({
+      root: dots.closest("#view").parentElement, region: "template-actions", title: template.name,
+      content: [
+        sheetGroup(sheetRow("pencil", "Rename", {
+          "data-action": "rename-template", "data-template-id": template.id,
+          onClick: pick({ renamingTemplateId: template.id, confirmDeleteTemplateId: null }, '[data-field="template-name"]'),
+        })),
+        sheetGroup(sheetRow("trash", "Delete template", {
+          class: "sheet-row--danger", "data-action": "delete-template", "data-template-id": template.id,
+          onClick: pick({ confirmDeleteTemplateId: template.id, renamingTemplateId: null }, '[data-action="cancel-delete-template"]'),
+        })),
+      ],
+    });
+  };
   item.append(
     button("Start", {
       class: "small",
@@ -615,15 +611,9 @@ function templateItem(ctx, template, isLast) {
       "data-action": "template-menu",
       "data-template-id": template.id,
       "aria-label": `Options for ${label}`,
-      "aria-expanded": String(menuOpen),
-      onClick: (event) => {
-        const opening = log.templateMenuId !== template.id;
-        log.templateMenuId = opening ? template.id : null;
-        flowing(item, () => { for (const other of item.closest("ul").querySelectorAll(".template-menu")) other.hidden = other !== menu || !opening; });
-        for (const other of event.currentTarget.closest("ul").querySelectorAll('[data-action="template-menu"]')) other.setAttribute("aria-expanded", String(opening && other === event.currentTarget));
-      },
+      "aria-haspopup": "dialog",
+      onClick: openMenu,
     }),
-    menu,
   );
   flowKeys(item, `template-part:${template.id}`);
   return item;
@@ -1563,7 +1553,7 @@ export async function renderLogView(ctx) {
     const offer = log.restoreOffer; // after a hide: the exercise can come straight back
     lines.push(h(
       "p",
-      { class: "notice", role: "status", "data-region": "notice", "data-enter": `notice:${log.notice}` },
+      { class: "notice pop-note", role: "status", "data-region": "notice" },
       log.notice,
       offer === null ? null : [" ", button("Show it again", {
         class: "small",

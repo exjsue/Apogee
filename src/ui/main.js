@@ -23,7 +23,7 @@ import { prepareStrongUndo, checkStrongUndo, applyStrongUndo } from "../importer
 
 const root = document.getElementById("app");
 
-// Import from Strong and its Undo: false takes both out of Settings (they were hidden from 0.127 to 0.128, DECISIONS.md).
+// Import from Strong and its Undo: false takes both out of Settings (they were hidden from 0.127 to 0.129, DECISIONS.md).
 const SHOW_STRONG_IMPORT = true;
 
 // Android offers to install the app through this event, which can come before the database is open. It is kept for the

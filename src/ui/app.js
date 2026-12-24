@@ -13,6 +13,7 @@ import { flow, leaveTab, making, measureFlow, measureTab } from "./motion.js";
 import { h, button } from "./dom.js";
 import { renderLogView, freshLogState, releasePage } from "./workout-view.js";
 import { goBack, installBackSwipe } from "./back-gesture.js";
+import { showNote } from "./toast.js";
 import { rowIsOpen } from "./swipe-row.js";
 import { renderHistoryView, freshHistoryState } from "./history-view.js";
 import { freshBackupState } from "./backup-view.js";
@@ -380,7 +381,10 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
     const leaving = entering ? measureTab(view) : null;
     const scroller = view.ownerDocument.scrollingElement;
     if (drawnTab !== state.tab && drawnTab !== null) places.set(drawnTab, scroller.scrollTop); // each tab keeps its place
+    const note = [...content.querySelectorAll(".pop-note")].find((one) => one.closest(".sheet") === null); // floats over the tab bar instead of standing in the page; one in a sheet stays there
+    note?.remove();
     view.replaceChildren(content);
+    if (note) showNote(view.parentElement, note);
     if (drawnTab !== state.tab && drawnTab !== null) scroller.scrollTop = places.get(state.tab) ?? 0;
     drawnTab = state.tab;
     attached.forEach((callback) => callback());
