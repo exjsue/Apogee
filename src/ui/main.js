@@ -23,6 +23,10 @@ import { prepareStrongUndo, checkStrongUndo, applyStrongUndo } from "../importer
 
 const root = document.getElementById("app");
 
+// Import from Strong (and its Undo) is hidden until it has been polished (DECISIONS.md, 2026-12-24). The importer, its
+// screen and their tests stay; set this to true to show it again.
+const SHOW_STRONG_IMPORT = false;
+
 // Android offers to install the app through this event, which can come before the database is open. It is kept for the
 // first screen's own button; the browser's menu can install at any time.
 const install = { event: null, onInstalled: () => {} };
@@ -87,15 +91,18 @@ async function start() {
       persistence,
       offline,
       catalog,
+      // Left out while SHOW_STRONG_IMPORT is off; Settings then shows no Strong section.
       // The UI gets these calls, never the adapter. apply ADDS a plan's records in one transaction (strong-apply.js);
       // the undo calls are strong-undo.js (prepare hashes outside any transaction; undoApply deletes in one).
-      strongImport: {
-        readContext: () => readImportContext(adapter),
-        apply: (plan) => applyStrongPlan(adapter, plan),
-        prepare: (text) => prepareStrongUndo(text),
-        undoCheck: (prepared) => checkStrongUndo(adapter, prepared),
-        undoApply: (prepared, shown) => applyStrongUndo(adapter, prepared, shown),
-      },
+      ...(SHOW_STRONG_IMPORT ? {
+        strongImport: {
+          readContext: () => readImportContext(adapter),
+          apply: (plan) => applyStrongPlan(adapter, plan),
+          prepare: (text) => prepareStrongUndo(text),
+          undoCheck: (prepared) => checkStrongUndo(adapter, prepared),
+          undoApply: (prepared, shown) => applyStrongUndo(adapter, prepared, shown),
+        },
+      } : {}),
     });
     catalog.onChange(() => app.renderInBackground()); // the picker's note and list follow the library
     startAfterFirstPaint(() => catalog.ensureCurrent());
