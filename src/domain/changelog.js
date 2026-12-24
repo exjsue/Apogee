@@ -4,6 +4,11 @@
 
 export const CHANGELOG = [
   {
+    version: "0.126",
+    date: "2026-12-24",
+    lines: ["Settings has a slimmer kg/lb control, and True black is now a switch."],
+  },
+  {
     version: "0.125",
     date: "2026-12-24",
     lines: [
