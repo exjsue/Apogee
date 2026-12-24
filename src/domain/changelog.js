@@ -4,7 +4,7 @@
 
 export const CHANGELOG = [
   {
-    version: "0.123",
+    version: "0.125",
     date: "2026-12-24",
     lines: [
       "New Exercises tab: every exercise you've done, with a small trend line, and the whole library.",
@@ -12,6 +12,16 @@ export const CHANGELOG = [
       "Charts can count your RIR, show how many reps you lose between sets, and show what else changed when a lift stalls.",
       "\"You may be ready for more weight\" shows when your RIR or reps rise twice in a row at the same weight.",
     ],
+  },
+  {
+    version: "0.124",
+    date: "2026-12-24",
+    lines: ["You can send feedback from Settings, under About. It opens your email app."],
+  },
+  {
+    version: "0.123",
+    date: "2026-12-24",
+    lines: ["Settings is now a grouped list: Workout, Look, Your data and About."],
   },
   {
     version: "0.122",

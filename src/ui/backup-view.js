@@ -70,14 +70,16 @@ function settingsLine(settings) {
 export async function renderBackupView(ctx) {
   const b = ctx.state.backup;
   const { backup, downloadBlob, readFileAsText, persistence } = ctx.services;
-  const view = h("section", { class: "view", "aria-label": "Backup" });
-
+  // What the last action said. Settings shows it above the group the action was in: About for the offline copy.
+  const messages = [];
+  const about = b.about === true;
+  b.about = false;
   if (b.notice) {
-    view.append(h("p", { class: "notice", role: "status", "data-region": "notice", "data-enter": `notice:${b.notice}` }, b.notice));
+    messages.push(h("p", { class: "notice", role: "status", "data-region": "notice", "data-enter": `notice:${b.notice}` }, b.notice));
     b.notice = null;
   }
   if (b.error) {
-    view.append(h("p", { class: "error", role: "alert", "data-region": "view-error", "data-enter": `view-error:${b.error}` }, b.error));
+    messages.push(h("p", { class: "error", role: "alert", "data-region": "view-error", "data-enter": `view-error:${b.error}` }, b.error));
     b.error = null;
   }
 
@@ -107,7 +109,6 @@ export async function renderBackupView(ctx) {
   const exportCard = h(
     "section",
     { class: "card", "aria-label": "Export" },
-    h("h2", {}, "Export"),
     h(
       "p",
       { class: "warning-text", "data-region": "export-warning" },
@@ -191,7 +192,7 @@ export async function renderBackupView(ctx) {
     );
   }
   flowKeys(exportCard, "export");
-  view.append(exportCard);
+  const lastSaved = lastExportAt === null ? "Never" : new Date(lastExportAt).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
   // ---- import ----
   const previewRegion = h("div", { "data-region": "import-preview" });
@@ -286,10 +287,10 @@ export async function renderBackupView(ctx) {
     );
   }
 
-  view.append(fold(ctx, "import", h(
+  const restore = fold(ctx, "import", h(
     "section",
     { class: "card", "aria-label": "Import" },
-    h("h2", {}, "Import"),
+    h("h2", {}, "Restore a backup"),
     h("p", {}, "Importing replaces everything on this device with the contents of an export file. Nothing is merged."),
     h("label", { class: "field" }, h("span", {}, "Choose an export file"), fileInput),
     h("label", { class: "field" }, h("span", {}, "Or paste the export text"), textarea),
@@ -298,7 +299,7 @@ export async function renderBackupView(ctx) {
       onClick: () => check(textarea.value),
     }),
     previewRegion,
-  )));
+  ));
 
   // ---- storage ----
   // The status comes from the last check stored on this device (run on every launch).
@@ -330,11 +331,11 @@ export async function renderBackupView(ctx) {
       },
     }));
   }
-  view.append(fold(ctx, "storage", storageCard, storageCard.querySelector('[data-region="persist-status"]')));
+  const storage = fold(ctx, "storage", storageCard, storageCard.querySelector('[data-region="persist-status"]'));
 
   // ---- offline ----
-  if (ctx.services.offline) view.append(fold(ctx, "offline", await offlineCard(ctx)));
-  return view;
+  const offline = ctx.services.offline ? fold(ctx, "offline", await offlineCard(ctx)) : null;
+  return { messages, about, exportCard, lastSaved, restore, storage, offline };
 }
 
 // The Offline section: whether the app can start without a network, which
@@ -354,7 +355,7 @@ async function offlineCard(ctx) {
   const card = h(
     "section",
     { class: "card", "aria-label": "Offline" },
-    h("h2", {}, "Offline"),
+    h("h2", {}, "Offline copy"),
     h("p", { "data-region": "offline-status" }, summary),
     h(
       "p",
@@ -403,6 +404,7 @@ async function offlineCard(ctx) {
           b.error = error.message;
         }
         b.confirmReset = false;
+        b.about = true;
         await ctx.rerender();
       },
     }),
