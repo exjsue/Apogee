@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.133",
+    date: "2026-12-24",
+    lines: [
+      "In the front squat demos the hands now lie back under the bar with the elbows high, and the bar rests on the shoulders.",
+    ],
+  },
+  {
     version: "0.132",
     date: "2026-12-24",
     lines: [

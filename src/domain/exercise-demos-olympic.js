@@ -112,6 +112,8 @@ const hanging = (x, rows, { z, x: _, ...grip } = {}) => { // `z`: the hands keep
 
 // The bar on the front of the shoulders: it goes where the chest goes. The hands lie back under it, palms up, with the bar on the fingers. `up`: 0 the elbows still under the bar, 1 up in front.
 const RACK = { at: [1.655, 0.06], round: 272, low: 215, elbow: [0.1, 0.1, 1] }, UNDER = -100;
+// The same for a demo whose hands go with the ribcage (`frame: "chest"`), with the elbows all the way up.
+export const FRONT_RACK = { hand: { at: [0.33, ...RACK.at], bar: aslant(HOOKED), palm: palmAt(RACK.round), placed: true }, elbow: RACK.elbow, shrug: 0, protract: 24 };
 const racked = (x, body, up = 1) => {
   const { chest } = trunkOf(body), way = (v) => rotate(chest.turn, v);
   const pose = { ...body, shrug: 0, protract: 24, hand: { at: add(way(sub([x, ...RACK.at], chest.from)), chest.to) } }, lean = roundOf(way(palmAt(180))) - 180, high = RACK.round + lean;

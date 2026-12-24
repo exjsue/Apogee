@@ -36,7 +36,7 @@ const sampled = (rows) => Array.from({ length: SAMPLES - 1 }, (_, i) => (i + 1) 
 // `reach`: from the shoulder to what hangs from a straight arm. `out`: how far those hands are to the side, standing and at the bottom, `ahead`: and in front of the shoulders. `shank`: the lean of the shins at the bottom, degrees. `box`: the hips end where the box is, and how much of the balance the box takes over. `sink`: how much lower the hips go than the parent demo says.
 // `prop`: how far behind the feet the weight may be at the bottom, because the hands hold on to something.
 const BACK = { mass: 1.2, held: "chest", at: [1.58, -0.163], shank: 34 };
-const FRONT = { mass: 1, lead: 0.8, held: "chest", at: [1.55, 0.02], shank: 38 };
+const FRONT = { mass: 1, lead: 0.8, held: "chest", at: [1.655, 0.06], shank: 38 };
 const GOBLET = { mass: 0.3, lead: 0.5, held: "chest", at: [1.25, 0.2], shank: 37 };
 const BODY = { mass: 0, lead: 0.5, held: "chest", at: [1.55, 0.3], arms: [1.58, 0.28], shank: 36 };
 const SIDES = { mass: 0.5, lead: 0.7, held: "sides", shank: 35 };
@@ -50,7 +50,7 @@ const SQUATS = {
   "apogee-safety-bar-squat": { ...BACK, at: [1.5, -0.08], shank: 35 }, "apogee-hatfield-squat": { ...BACK, at: [1.5, -0.08], shank: 30, prop: 0.05, posts: true },
   Box_Squat: { ...BACK, ...BOX }, Speed_Box_Squat: { ...BACK, ...BOX }, Box_Squat_with_Bands: { ...BACK, ...BOX }, Box_Squat_with_Chains: { ...BACK, ...BOX }, Reverse_Band_Box_Squat: { ...BACK, ...BOX },
   Barbell_Squat_To_A_Bench: { ...BACK, ...BOX }, "apogee-safety-bar-box-squat": { ...BACK, ...BOX, at: [1.5, -0.08] },
-  Front_Barbell_Squat: FRONT, Front_Squat_Clean_Grip: FRONT, "apogee-paused-front-squat": FRONT, Frankenstein_Squat: FRONT, Front_Squats_With_Two_Kettlebells: { ...FRONT, mass: 0.5, at: [1.58, 0.1] },
+  Front_Barbell_Squat: FRONT, Front_Squat_Clean_Grip: FRONT, "apogee-paused-front-squat": FRONT, Frankenstein_Squat: { ...FRONT, at: [1.55, 0.02] }, Front_Squats_With_Two_Kettlebells: { ...FRONT, mass: 0.5, at: [1.58, 0.1] },
   "apogee-dumbbell-front-squat": { ...FRONT, mass: 0.5, at: [1.52, 0.1] }, Zercher_Squats: { ...FRONT, at: [1.17, 0.22], lead: 0.4, shank: 35, sink: -0.055 }, Front_Barbell_Squat_To_A_Bench: { ...FRONT, ...BOX, box: 0.07, shank: 24 },
   Goblet_Squat: GOBLET, "apogee-dumbbell-goblet-squat": GOBLET, "apogee-heel-elevated-goblet-squat": { ...GOBLET, shank: 42 }, "apogee-goblet-box-squat": { ...GOBLET, ...BOX, box: 0.04, shank: 32, sink: -0.025 },
   Bodyweight_Squat: BODY, Sit_Squats: { ...BODY, shank: 30 },
@@ -58,7 +58,7 @@ const SQUATS = {
   Overhead_Squat: { mass: 0.7, held: "over", lead: 0.4, shank: 38 },
   Smith_Machine_Squat: { ...RAILS, shank: 18 }, "apogee-smith-machine-squat-narrow-stance": { ...RAILS, shank: 18 }, "apogee-smith-machine-squat-feet-forward": { ...RAILS, shank: 8 },
   "apogee-smith-machine-sumo-squat": { ...RAILS, shank: 12 }, "apogee-smith-machine-box-squat": { ...RAILS, shank: 8 }, Chair_Squat: { ...RAILS, shank: 8 },
-  "apogee-smith-machine-front-squat": { ...RAILS, at: [1.55, 0.02], shank: 36 },
+  "apogee-smith-machine-front-squat": { ...RAILS, at: [1.655, 0.06], shank: 36 },
 };
 
 function squat(demo, { mass, held, at: load, arms, shank, box, posts, lead = 1, reach = 0.695, sink = 0, prop = 0, out = [0.4, 0.43], ahead = 0.02 }) {

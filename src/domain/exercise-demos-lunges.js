@@ -72,7 +72,7 @@ const UP = {
 
 // How a load is carried: `mass`, in body weights, and `held`, as in exercise-demos-squats.js.
 const BAR = { mass: 0.8, held: "chest", at: [1.58, -0.163] };
-const RACK = { mass: 0.7, held: "chest", at: [1.55, 0.02] };
+const RACK = { mass: 0.7, held: "chest", at: [1.655, 0.06] };
 const GOBLET = { mass: 0.3, upright: 0.6, held: "chest", at: [1.25, 0.2] };
 const BODY = { mass: 0, held: "chest", at: [1.3, 0] };
 const SIDES = { mass: 0.5, held: "sides" };
