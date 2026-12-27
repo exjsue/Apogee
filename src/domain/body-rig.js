@@ -9,6 +9,8 @@
 // A pose is described by where things must be, not by joint angles: where the hands hold, where the feet stand. The arms
 // and legs are then solved with two-bone inverse kinematics, so hands stay on a bar and feet on the floor at every moment.
 
+import { FINGERS, THUMB, HOLD, closeHand } from "./hand-grip.js";
+
 // ---- small vector and quaternion maths: arrays [x, y, z] and [x, y, z, w] ----
 export const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -59,8 +61,8 @@ const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b
 
 // ---- the skeleton, measured on the model ----
 export const CENTRE_BONES = Object.freeze(["pelvis", "spine", "chest", "neck", "head"]);
-export const SIDE_BONES = Object.freeze(["clavicle", "armSwing", "armTwist", "foreSwing", "foreTwist", "hand", "fingers1", "fingers2",
-  "thumb1", "thumb2", "thighSwing", "thighTwist", "shin", "foot"]);
+export const SIDE_BONES = Object.freeze(["clavicle", "armSwing", "armTwist", "foreSwing", "foreTwist", "hand",
+  ...["index", "middle", "ring", "little", "thumb"].flatMap((name) => [1, 2, 3].map((k) => `${name}${k}`)), "thighSwing", "thighTwist", "shin", "foot"]);
 export const BONES = Object.freeze([...CENTRE_BONES, ...SIDE_BONES.map((name) => `${name}.l`), ...SIDE_BONES.map((name) => `${name}.r`)]); // .l: x > 0
 
 export const JOINTS = Object.freeze({
@@ -84,13 +86,47 @@ export const HAND = (() => {
 })();
 // The middle of a held bar, at rest.
 export const GRIP = Object.freeze(add(add(J.knuckles, scale(HAND.palm, 0.03)), scale(HAND.along, 0.006)));
-// Closing the thumb: its first part goes round the near side of the bar, its second back over the fingers.
-const inHand = (along, thumbward, palm) => unit(add(add(scale(HAND.along, along), scale(HAND.thumbward, thumbward)), scale(HAND.palm, palm)));
-const THUMB = {
-  first: quatBetween(unit(sub(J.thumbMiddle, J.thumb)), inHand(0.3, -0.1, 0.95)),
-  second: quatBetween(unit(sub(J.thumbTip, J.thumbMiddle)), inHand(0.75, -0.6, 0.1)),
-};
-const partOf = (q, k) => { const angle = 2 * Math.acos(Math.min(1, q[3])); return quatAxis(unit(q.slice(0, 3)), angle * k * 180 / Math.PI); };
+// The hand's own space (src/domain/hand-grip.js) and the body's, for a direction.
+const fromHand = ([along, thumbward, palm]) => add(add(scale(HAND.along, along), scale(HAND.thumbward, thumbward)), scale(HAND.palm, palm));
+const toHand = (v) => [dot(v, HAND.along), dot(v, HAND.thumbward), dot(v, HAND.palm)];
+// The joints of the fingers and the thumb at rest, in the body's space.
+export const FINGER_JOINTS = Object.freeze(Object.fromEntries(Object.entries({ ...FINGERS, thumb: THUMB }).map(([name, joints]) => [name, joints.map((p) => add(GRIP, fromHand(p)))])));
+// How each piece of each finger turns in a hand that is closed round `hold`: for each finger three turns, each on top of the one before.
+const closedTurns = (hold) => Object.fromEntries(Object.entries(closeHand(hold)).map(([name, { joints }]) => {
+  const ahead = [1, 2, 3].map((k) => [unit(fromHand(sub(joints[k], joints[k - 1]))), unit(sub(FINGER_JOINTS[name][k], FINGER_JOINTS[name][k - 1]))]);
+  // The fingers bend about the line across the palm; the thumb turns the short way.
+  const whole = ahead.map(([to, rest]) => {
+    if (name === "thumb") return quatBetween(rest, to);
+    const inPalm = quatBetween(rest, HAND.along), [along, , palm] = toHand(to);
+    return quatMultiply(quatAxis(HAND.thumbward, -Math.atan2(palm, along) * 180 / Math.PI), inPalm);
+  });
+  return [name, whole.map((turn, k) => { const own = k === 0 ? turn : quatMultiply(conjugate(whole[k - 1]), turn); return own[3] < 0 ? own.map((v) => -v) : own; })];
+}));
+const CLOSED = closedTurns(HOLD);
+// The bones of the fingers of a hand (its bone for x > 0): `grip` 0 an open hand to 1 a closed one, `hold` what it closes round, in the hand's own space.
+export function fingerBones(hand, grip, hold) {
+  const turns = hold === undefined ? CLOSED : closedTurns(hold), bones = {};
+  for (const [name, joints] of Object.entries(FINGER_JOINTS)) {
+    let on = hand;
+    turns[name].forEach((turn, k) => { on = bones[`${name}${k + 1}`] = { turn: quatMultiply(on.turn, partOf(turn, grip)), from: joints[k], to: add(rotate(on.turn, sub(joints[k], on.from)), on.to) }; });
+  }
+  return bones;
+}
+// Closes the hands of a solved pose round what they really hold: `holds` gives for l and r a line in the world ({ at, way, radius }), or nothing.
+// Returns the same lines in the hands' own space.
+export function closeOn(bones, grips, holds) {
+  const inHand = {};
+  for (const side of ["l", "r"]) {
+    const line = holds[side];
+    if (line === undefined || grips[side] === 0) continue;
+    const flip = side === "r", hand = flip ? mirrored(bones["hand.r"]) : bones["hand.l"], back = conjugate(hand.turn), own = (v) => (flip ? mirrorPoint(v) : v);
+    const way = toHand(rotate(back, own(line.way))), at = toHand(sub(add(rotate(back, sub(own(line.at), hand.to)), hand.from), GRIP));
+    inHand[side] = { at, way: way[1] < 0 ? scale(way, -1) : way, radius: line.radius };
+    for (const [name, bone] of Object.entries(fingerBones(hand, grips[side], inHand[side]))) bones[`${name}.${side}`] = flip ? mirrored(bone) : bone;
+  }
+  return inHand;
+}
+const partOf = (q, k) => { if (k === 1) return q; const angle = 2 * Math.acos(Math.min(1, q[3])); return quatAxis(unit(q.slice(0, 3)), angle * k * 180 / Math.PI); };
 const LENGTHS = { arm: length(sub(J.elbow, J.shoulder)), fore: length(sub(J.wrist, J.elbow)), thigh: length(sub(J.knee, J.hip)), shin: length(sub(J.ankle, J.knee)) };
 export const LIMBS = Object.freeze(LENGTHS);
 const HINGE = { elbow: [-0.985, -0.1, 0.14], knee: [1, 0, 0] }; // which way each hinge turns when it bends
@@ -192,6 +228,7 @@ export const armSwingOf = (to) => quatMultiply(quatBetween(ARM_VIA, to), TO_VIA)
 //                                         (`elbow` then only decides when both would do)
 //   foot: { at, turn, pitch, lean }, knee the ankle, how far the toes turn out and point down (degrees), the knees' direction;
 //                                         lean: the foot on its side (90: its outer edge down, for x > 0), as in a side plank
+//   thick                                 the radius of a held bar that is thicker than most: the hand stays outside it
 //   grip                                  0 an open hand to 1 a closed one
 //   other                                 optional: the same names, for the side with x < 0 where it does something else
 //                                         (one-sided work, a lunge), written as if it were the side with x > 0
@@ -230,8 +267,9 @@ export function solvePose(whole, lift) {
     const shoulder = at("clavicle", J.shoulder);
     const bar = unit(toWorld.way(pose.hand.bar)), palm = unit(toWorld.way(pose.hand.palm));
     let handTurn = quatFrame(HAND.thumbward, HAND.palm, bar, palm);
+    const middle = pose.thick === undefined ? GRIP : add(GRIP, scale(HAND.palm, Math.max(0, pose.thick - HOLD.radius))); // a thick bar's middle is further from the palm
     const reachFor = (turn) => {
-      const wrist = add(toWorld.point(pose.hand.at), rotate(turn, sub(J.wrist, GRIP)));
+      const wrist = add(toWorld.point(pose.hand.at), rotate(turn, sub(J.wrist, middle)));
       const hint = toWorld.way(pose.elbow);
       const stacked = pose.upright === undefined ? hint : add(sub(add(wrist, [0, -pose.upright * LENGTHS.fore, 0]), shoulder), scale(unit(hint), 0.06));
       return solveLimb(shoulder, wrist, LENGTHS.arm, LENGTHS.fore, stacked);
@@ -264,12 +302,7 @@ export function solvePose(whole, lift) {
     set("foreTwist", quatMultiply(rolled, foreTurn), J.elbow, arm.middle);
     set("hand", handTurn, J.wrist, arm.end);
     const grip = pose.grip ?? 1;
-    const curl = quatAxis(scale(HAND.thumbward, -1), 1);
-    const curlBy = (degrees) => quatAxis(unit(curl.slice(0, 3)), degrees * grip);
-    set("fingers1", quatMultiply(handTurn, curlBy(68)), J.knuckles, at("hand", J.knuckles));
-    set("fingers2", quatMultiply(own.fingers1.turn, curlBy(100)), J.fingers, at("fingers1", J.fingers));
-    set("thumb1", quatMultiply(handTurn, partOf(THUMB.first, grip)), J.thumb, at("hand", J.thumb));
-    set("thumb2", quatMultiply(handTurn, partOf(THUMB.second, grip)), J.thumbMiddle, at("thumb1", J.thumbMiddle));
+    Object.assign(own, fingerBones(own.hand, grip));
 
     const hip = at("pelvis", J.hip);
     const flat = quatMultiply(quatAxis([0, 1, 0], pose.foot.turn ?? 0), bend(pose.foot.pitch ?? 0));
@@ -282,7 +315,7 @@ export function solvePose(whole, lift) {
     set("shin", quatFrame(shinRest, HINGE.knee, shin, leg.hinge), J.knee, leg.middle);
     set("foot", footTurn, J.ankle, leg.end);
     missed = Math.max(missed, arm.missed, leg.missed);
-    const wrist = add(toWorld.point(pose.hand.at), rotate(handTurn, sub(J.wrist, GRIP)));
+    const wrist = add(toWorld.point(pose.hand.at), rotate(handTurn, sub(J.wrist, middle)));
     lines[side] = [[shoulder, wrist], [hip, pose.foot.at]].map((line) => (flip ? line.map(mirrorPoint) : line));
 
     for (const [name, bone] of Object.entries(own)) {
@@ -295,8 +328,9 @@ export function solvePose(whole, lift) {
 // The bone each one's turn is compared with, so that both describe the same way round (q and -q are the same turn, but
 // what is between two of them is not).
 const NEAR = { spine: "pelvis", chest: "spine", neck: "chest", head: "neck", clavicle: "chest", armSwing: "clavicle", armTwist: "armSwing", foreSwing: "armTwist",
-  foreTwist: "foreSwing", hand: "foreTwist", fingers1: "hand", fingers2: "fingers1", thumb1: "hand", thumb2: "thumb1", thighSwing: "pelvis", thighTwist: "thighSwing",
-  shin: "thighTwist", foot: "shin" };
+  foreTwist: "foreSwing", hand: "foreTwist", thighSwing: "pelvis", thighTwist: "thighSwing",
+  shin: "thighTwist", foot: "shin",
+  ...Object.fromEntries(Object.keys(FINGER_JOINTS).flatMap((name) => [[`${name}1`, "hand"], [`${name}2`, `${name}1`], [`${name}3`, `${name}2`]])) };
 
 const dot4 = (a, b) => a.reduce((sum, x, k) => sum + x * b[k], 0);
 // The solved bones as dual quaternions for the drawing: 8 numbers per bone in the order of BONES (the turn, then the

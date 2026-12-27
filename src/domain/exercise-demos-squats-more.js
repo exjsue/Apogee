@@ -225,11 +225,11 @@ export function squatsMoreDemos(base, { both, smithRails, landmine, tower }) {
   const safetyBar = [
     { shape: "tube", radius: 0.02, length: 0.5, at: [0, 1.58, -0.163], on: "chest", colour: "steel" },
     ...bothEnds({ shape: "tube", radius: 0.02, ends: [[0.22, 1.58, -0.17], [0.4, 1.5, -0.1]], on: "chest", colour: "steel" }),
-    ...bothEnds({ shape: "tube", radius: 0.02, ends: [[0.4, 1.5, -0.1], [0.5, 1.4, 0.22]], on: "chest", colour: "steel" }),
+    ...bothEnds({ shape: "tube", radius: 0.02, ends: [[0.4, 1.5, -0.1], [0.525, 1.375, 0.3]], on: "chest", colour: "steel" }),
     ...both({ shape: "tube", radius: 0.2, length: 0.04, at: [0.55, 1.5, -0.1], on: "chest", colour: "iron" }),
     ...both({ shape: "tube", radius: 0.25, length: 0.05, at: [0.62, 1.5, -0.1], on: "chest", colour: "iron" }),
     ...both({ shape: "box", size: [0.12, 0.05, 0.06], at: [0.2, 1.56, -0.14], on: "chest", colour: "pad" }),
-    ...both({ shape: "tube", radius: 0.025, length: 0.3, at: [0.5, 1.4, 0.15], turn: 0, on: "chest", colour: "pad" }),
+    ...bothEnds({ shape: "tube", radius: 0.022, ends: [[0.469, 1.431, 0.12], [0.523, 1.377, 0.295]], on: "chest", colour: "pad" }), // the sleeve the hand holds
   ];
   const safetySteps = (extra = []) => [
     "Use a rack, with its safety bars just below your lowest point. Set the safety squat bar so that its yoke rests on your upper back and shoulders, with the padding on both sides of your neck.",
@@ -240,7 +240,7 @@ export function squatsMoreDemos(base, { both, smithRails, landmine, tower }) {
     ...extra,
   ];
   demos["apogee-safety-bar-squat"] = squat({
-    rest: { hand: { at: [0.5, 1.4, 0.22], bar: [0, 0, 1], palm: [0, -1, 0], frame: "chest" }, elbow: [0.4, -1, 0.1] },
+    rest: { hand: { at: [0.5, 1.4, 0.22], bar: [0.286, -0.286, 0.915], palm: [0, -1, 0], frame: "chest" }, elbow: [0.4, -1, 0.1] },
     far: { pelvis: { at: [0, 0.42, -0.24], pitch: 36 } },
     equipment: safetyBar,
     steps: safetySteps(),
