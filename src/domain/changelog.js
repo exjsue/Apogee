@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.135",
+    date: "2026-12-26",
+    lines: [
+      "Hands in all the How to do it demos: every finger now has its own three joints and closes around the bar or handle, instead of going through it.",
+      "In the front squat and clean demos the bar lies on the hands, not in them.",
+    ],
+  },
+  {
     version: "0.134",
     date: "2026-12-26",
     lines: [

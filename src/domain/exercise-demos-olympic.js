@@ -58,9 +58,10 @@ const lineOf = (solved, x) => { // that line's own directions: the one that is 0
 };
 const swivelOf = (solved, x) => { const [none, quarter] = lineOf(solved, x), arm = sub(solved.bones["foreSwing.l"].to, solved.bones["armSwing.l"].to), angle = Math.atan2(dot(arm, quarter), dot(arm, none)) / RAD; return angle > 90 ? angle - 360 : angle; };
 // With `neutral` the palms face each other, and `round` turns the thumb from the front (0) up (90) and back (180).
-const held = (pose, round) => ({ ...pose, hand: { ...pose.hand, placed: true, ...(pose.neutral ? { bar: [0, Math.sin(round * RAD), Math.cos(round * RAD)], palm: [-1, 0, 0] } : { bar: aslant(pose.slant ?? (pose.hand.at[0] > WIDE_GRIP ? 0 : HOOKED * step(120, 262, round))), palm: palmAt(round) }) } });
-const HOOKED = 30; // the same for one that lies back over the shoulder with the bar on its fingers
-const aslant = (slant) => [-Math.cos(slant * RAD), Math.sin(slant * RAD), 0]; // a hand that is far out beside the shoulder lies across the bar a little
+const held = (pose, round) => ({ ...pose, hand: { ...pose.hand, placed: true, ...(pose.neutral ? { bar: [0, Math.sin(round * RAD), Math.cos(round * RAD)], palm: [-1, 0, 0] } : { bar: aslant(pose.slant ?? (pose.hand.at[0] > WIDE_GRIP ? 0 : HOOKED * step(60, 200, round)), round), palm: palmAt(round) }) } });
+const HOOKED = 14; // the same for one that lies back over the shoulder with the bar on its fingers
+// A hand that is far out beside the shoulder lies across the bar a little: turned on its palm, so that the bar stays flat on it and does not go into it.
+const aslant = (slant, round) => { const [, y, z] = palmAt(round); return [-Math.cos(slant * RAD), Math.sin(slant * RAD) * z, -Math.sin(slant * RAD) * y]; };
 const posed = ({ round, swivel, ...pose }) => {
   if (swivel === undefined) return pose; // a pose of another demo, which says where its elbow is
   const one = held(pose, round), [none, quarter] = lineOf(solvePose({ ...one, elbow: [1, 0, 0] }), pose.hand.at[0]);
@@ -113,7 +114,7 @@ const hanging = (x, rows, { z, x: _, ...grip } = {}) => { // `z`: the hands keep
 // The bar on the front of the shoulders: it goes where the chest goes. The hands lie back under it, palms up, with the bar on the fingers. `up`: 0 the elbows still under the bar, 1 up in front.
 const RACK = { at: [1.655, 0.06], round: 272, low: 215, elbow: [0.38, 0.2, 1] }, UNDER = -100;
 // The same for a demo whose hands go with the ribcage (`frame: "chest"`), with the elbows all the way up.
-export const FRONT_RACK = { hand: { at: [0.31, ...RACK.at], bar: aslant(HOOKED), palm: palmAt(RACK.round), placed: true }, elbow: RACK.elbow, shrug: 0, protract: 24 };
+export const FRONT_RACK = { hand: { at: [0.31, ...RACK.at], bar: aslant(HOOKED, RACK.round), palm: palmAt(RACK.round), placed: true }, elbow: RACK.elbow, shrug: 0, protract: 24 };
 const racked = (x, body, up = 1) => {
   const { chest } = trunkOf(body), way = (v) => rotate(chest.turn, v);
   const pose = { ...body, shrug: 0, protract: 24, hand: { at: add(way(sub([x, ...RACK.at], chest.from)), chest.to) } }, lean = roundOf(way(palmAt(180))) - 180, high = RACK.round + lean;

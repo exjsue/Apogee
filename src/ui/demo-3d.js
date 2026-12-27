@@ -7,9 +7,10 @@
 // page and the page is shown. A drag turns and tilts, two fingers zoom and move, as in the Body tab.
 
 import { loadBodyFiles, fromBase64, muscleOfMesh, SILVER, CONTEXT, vec } from "./body-3d.js";
-import { BONES, JOINTS, HAND, GRIP, solvePose, writeBones, overheadOf, onHead, rotate, quatAxis, add, sub, scale, unit, length, dot, cross } from "../domain/body-rig.js";
+import { BONES, JOINTS, HAND, GRIP, solvePose, writeBones, closeOn, overheadOf, onHead, rotate, quatAxis, add, sub, scale, unit, length, dot, cross } from "../domain/body-rig.js";
 import { demoSeconds } from "../domain/exercise-demos.js";
 import { demoPoseAt } from "../domain/demo-motion.js";
+import { HOLD } from "../domain/hand-grip.js";
 import { onUpperArm } from "../domain/machines-overhead.js";
 import { BELL, hangOf } from "../domain/kettlebell.js";
 
@@ -289,11 +290,28 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
     geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(index), 1));
     return geometry;
   }
+  // What lies in each hand as it is drawn: the thickest bar, handle or rope that passes through the middle of its grip, as a line in the world. A bar
+  // that does not turn with the hand lies aslant in it, and the fingers close round it as it lies.
+  const THICKEST = 0.035, STRAPPED = 0.0205; // thicker is no handle; a bar with a lifting strap round it
+  const holdsOf = (bones) => Object.fromEntries(["l", "r"].map((side) => {
+    const { turn, from, to } = bones[`hand.${side}`], grip = add(rotate(turn, sub(side === "l" ? GRIP : [-GRIP[0], GRIP[1], GRIP[2]], from)), to);
+    const across = rotate(turn, side === "l" ? HAND.thumbward : [-HAND.thumbward[0], HAND.thumbward[1], HAND.thumbward[2]]);
+    let held;
+    for (const { matrix: { elements: m }, userData: { radius, half }, visible } of things.children) {
+      if (radius === undefined || !visible || radius > THICKEST || radius <= (held?.radius ?? 0)) continue;
+      const axis = [m[0], m[1], m[2]], size = length(axis), way = scale(axis, 1 / size), middle = [m[12], m[13], m[14]], along = dot(sub(grip, middle), way);
+      if (Math.abs(dot(way, across)) < 0.7) continue; // a cable or a machine's arm that ends at the hand: not what the fingers go round
+      if (Math.abs(along) <= half * size + 0.01 && length(sub(add(middle, scale(way, along)), grip)) < 0.012 + Math.max(0, radius - HOLD.radius)) held = { at: add(middle, scale(way, along)), way, radius };
+    }
+    if (held !== undefined && strapped[side]) held.radius = Math.max(held.radius, STRAPPED);
+    return [side, held];
+  }));
   // The middle between what both hands hold, where the hands really are (they may be placed on the turning ribcage).
   const heldAt = (bones) => scale(add(...["hand.l", "hand.r"].map((name) => {
     const { turn, from, to } = bones[name], point = name === "hand.l" ? GRIP : [-GRIP[0], GRIP[1], GRIP[2]];
     return add(rotate(turn, sub(point, from)), to);
   })), 0.5);
+  let strapped = { l: false, r: false }; // the hands with lifting straps
   let movers = []; // (bones, pose, k) => void, one per piece that moves
   const place = (mesh, x, y, z, origin) => { // x, y, z: where its own directions point
     mesh.matrixAutoUpdate = false;
@@ -301,6 +319,7 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
     mesh.matrixWorldNeedsUpdate = true;
   };
   function addStraps({ colour, only }) {
+    strapped = { l: only !== "r", r: only !== "l" };
     for (const [bone, rings] of strapPieces()) for (const [side, way] of [["l", 1], ["r", -1]]) {
       if (only !== undefined && only !== side) continue;
       const mesh = new THREE.Mesh(sweepGeometry(rings), thingMaterial(COLOURS[colour]));
@@ -375,6 +394,7 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
       const geometry = part.shape === "box" ? (part.round ? roundBoxGeometry(part.size, part.round) : boxGeometry(part.size))
         : part.shape === "ball" ? ballGeometry(part.radius, part.dome) : part.shape === "kettlebell" ? kettlebellGeometry(part.size ?? 1) : tubeGeometry(part.radius, long);
       const mesh = new THREE.Mesh(geometry, thingMaterial(COLOURS[part.colour]));
+      if ((part.shape ?? "tube") === "tube" || part.shape === "cable") mesh.userData = { radius: part.radius, half: long / 2 }; // what a hand can close round (`holdsOf`)
       mesh.frustumCulled = false;
       things.add(mesh);
       return mesh;
@@ -508,7 +528,7 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
   }
 
   const share = () => (seconds / demoSeconds(demo)) % 1; // of the repetition, 0 to 1
-  let scheduled = false, last = null, lost = false, missed = 0;
+  let scheduled = false, last = null, lost = false, missed = 0, inHand = {};
   const live = () => demo !== null && !lost && canvas.isConnected && canvas.ownerDocument.visibilityState !== "hidden";
   function wake() {
     if (scheduled || !live()) return;
@@ -531,9 +551,10 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
   function render() {
     const pose = demoPoseAt(demo, seconds, loose), solved = solvePose(pose);
     missed = solved.missed;
-    writeBones(solved, shared.bones.value);
     shared.overhead.value = overheadOf(solved);
     for (const move of movers) move(solved.bones, pose, demo.rest);
+    inHand = closeOn(solved.bones, { l: pose.grip ?? 1, r: pose.other?.grip ?? pose.grip ?? 1 }, holdsOf(solved.bones));
+    writeBones(solved, shared.bones.value);
     // The floor's shadow, from above, with the figure not turned: the floor turns with it.
     world.rotation.y = 0;
     floor.visible = false;
@@ -611,6 +632,7 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
     show(stage, next, { label, primary, secondary, play, onLost: lostHandler, onView: viewHandler, onTime: timeHandler, ground: behind = GROUND, sway: turning = 0 }) {
       for (const mesh of [...things.children]) { things.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); }
       movers = [];
+      strapped = { l: false, r: false };
       [demo, seconds, last, playing, loose] = [next, 0, null, play, 0];
       [ground, sway] = [behind, turning * DEG];
       [onLost, onView, onTime] = [lostHandler ?? (() => {}), () => {}, timeHandler ?? (() => {})];
@@ -638,13 +660,13 @@ function createViewer(THREE, parts, lookup, follow, overhead) {
       seconds = (Math.floor(seconds / total) + Math.max(0, Math.min(0.9999, to))) * total; // the end is not yet the next start
       wake();
     },
-    // For the tests and for looking at one moment: stops at `at` (0 to 1) of a repetition and draws it now.
+    // For the tests and for looking at one moment: stops at `at` (0 to 1) of a repetition and draws it now. Returns how far a hand or foot is from its place, and what each hand holds.
     drawAt(at, change = {}) {
       [playing, loose] = [false, 0];
       seconds = at * demoSeconds(demo);
       Object.assign(view, change);
       render();
-      return { missed };
+      return { missed, inHand };
     },
   };
 }

@@ -409,3 +409,5 @@
 - [ ] Verify on iPhone (0.114): the new exercises, the standing Arnold Press and cable wrist curls.
 - [ ] Verify on iPhone (0.131): wrists in Hip Adduction Machine, Leg Extension, Leg Press, Lying Leg Curl and Front Squat.
 - [ ] Verify on iPhone (0.115): Machine Standing Calf Raise from the side, zoomed in, and a seated and a leg press calf raise.
+- [ ] Verify on iPhone (0.135): hands in Barbell Front Squat, Pull-up, a dumbbell press and a cable fly, and that demos still play smoothly.
+- [ ] Hands left after 0.135: on four plate-loaded rows (iso-lateral T-bar, plate-loaded incline, chest-supported T-bar wide grip, lying T-bar) the lifting strap's turns lie aslant to the handle; hands that hold a plate, a ball or a box still close as round a bar.

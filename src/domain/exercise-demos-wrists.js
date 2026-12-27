@@ -4,7 +4,7 @@
 
 import { add, sub, scale, unit, dot, length, rotate, trunkOf } from "./body-rig.js";
 import { FRONT_RACK } from "./exercise-demos-olympic.js";
-import { whenOpened } from "./when-opened.js";
+import { layered, whenOpened } from "./when-opened.js";
 
 const UP = [0, 1, 0], IN = [-1, 0, 0], DOWN = [0, -1, 0];
 const OVER = { bar: IN, palm: DOWN, free: true }; // over a level bar that runs from side to side
@@ -120,5 +120,9 @@ const racked = (demo) => {
     equipment: demo.equipment.map((part) => (part.on === "chest" ? { ...part, at: [part.at[0], hand.at[1], hand.at[2]] } : part)) };
 };
 
+// Bars so thick that a hand placed as on a normal bar would be inside them, by their radius.
+const THICK_BARS = { Axle_Deadlift: 0.028, "apogee-fat-grip-barbell-curl": 0.035 };
+const thickened = (demo, thick) => ({ ...demo, rest: { ...demo.rest, thick } });
+
 // The demos of `built` with those hands corrected.
-export const wristDemos = (built) => whenOpened(TABLE, (id, how) => (how.rack ? racked(built[id]) : corrected(built[id], how)));
+export const wristDemos = (built) => layered(whenOpened(TABLE, (id, how) => (how.rack ? racked(built[id]) : corrected(built[id], how))), whenOpened(THICK_BARS, (id, thick) => thickened(built[id], thick)));

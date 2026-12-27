@@ -16,7 +16,7 @@ import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { parseGlb } from "../src/ui/body-3d.js";
 import { BODY_GLB_BASE64 } from "../assets/body/body-alloy-glb.js";
-import { BONES, JOINTS as J, OVERHEAD, sub, dot, cross, length, unit, add, scale, rotate, conjugate, mirrored, quatAxis, quatMultiply, armSwingOf,
+import { BONES, FINGER_JOINTS, JOINTS as J, OVERHEAD, sub, dot, cross, length, unit, add, scale, rotate, conjugate, mirrored, quatAxis, quatMultiply, armSwingOf,
   writeBones, blendTurn, skinPoint } from "../src/domain/body-rig.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -24,8 +24,9 @@ const OUT = path.join(ROOT, "assets", "body", "body-rig.js");
 const parts = parseGlb(new Uint8Array(Buffer.from(BODY_GLB_BASE64, "base64")));
 
 // Spread over these segments first; the arm, forearm and thigh are split in a still and a twisting bone afterwards.
+const DIGITS = Object.keys(FINGER_JOINTS);
 const CENTRE = ["pelvis", "spine", "chest", "neck", "head"];
-const SIDE = ["clavicle", "arm", "fore", "hand", "fingers1", "fingers2", "thumb1", "thumb2", "thigh", "shin", "foot"];
+const SIDE = ["clavicle", "arm", "fore", "hand", ...DIGITS.flatMap((name) => [1, 2, 3].map((k) => `${name}${k}`)), "thigh", "shin", "foot"];
 const SEGMENTS = [...CENTRE, ...SIDE.map((s) => `${s}.l`), ...SIDE.map((s) => `${s}.r`)];
 
 const along = (p, a, b) => dot(sub(p, a), sub(b, a)) / length(sub(b, a)) ** 2; // 0 at a, 1 at b
@@ -37,11 +38,11 @@ const LEG = new Set(["quads", "hamstrings", "adductors", "calves", "ctx_shins", 
 function segmentOf(id, p) {
   const [x, y] = p;
   if (id === "ctx_hands") {
-    const toThumb = Math.min(away(p, J.thumb, J.thumbMiddle), away(p, J.thumbMiddle, J.thumbTip));
-    const toFingers = away(p, J.knuckles, J.fingertips), index = away(p, [0.36, 0.85, 0.052], [0.372, 0.755, 0.077]);
-    if (toThumb < Math.min(toFingers, index, 0.022) && along(p, J.thumb, J.thumbMiddle) > 0.15) return along(p, J.thumbMiddle, J.thumbTip) > 0 ? "thumb2" : "thumb1";
-    if (along(p, J.fingers, J.fingertips) > 0) return "fingers2";
-    if (along(p, J.knuckles, J.fingers) > 0) return "fingers1";
+    const piece = (name) => { const at = FINGER_JOINTS[name]; return [3, 2].find((k) => along(p, at[k - 1], at[k]) > 0) ?? 1; };
+    const to = (name) => { const at = FINGER_JOINTS[name]; return Math.min(...[0, 1, 2].map((k) => away(p, at[k], at[k + 1]))); };
+    const [finger] = DIGITS.filter((name) => name !== "thumb").sort((a, b) => to(a) - to(b));
+    if (to("thumb") < Math.min(to(finger), 0.022) && along(p, FINGER_JOINTS.thumb[0], FINGER_JOINTS.thumb[1]) > 0.15) return `thumb${piece("thumb")}`;
+    if (along(p, FINGER_JOINTS[finger][0], FINGER_JOINTS[finger][1]) > 0) return `${finger}${piece(finger)}`;
     return along(p, J.wrist, J.knuckles) > 0 ? "hand" : "fore";
   }
   if (ARM.has(id) || (id === "ctx_joints" && y > 1)) {
@@ -142,7 +143,7 @@ const armsUp = ({ to, roll, rise }) => {
   const girdle = quatAxis([0, 0, 1], rise), shoulder = add(rotate(girdle, sub(J.shoulder, J.clavicle)), J.clavicle);
   const swing = quatMultiply(girdle, armSwingOf(to)), twist = quatMultiply(quatAxis(rotate(girdle, to), roll), swing);
   const own = { clavicle: { turn: girdle, from: J.clavicle, to: J.clavicle }, armSwing: { turn: swing, from: J.shoulder, to: shoulder } };
-  for (const name of ["armTwist", "foreSwing", "foreTwist", "hand", "fingers1", "fingers2", "thumb1", "thumb2"]) own[name] = { turn: twist, from: J.shoulder, to: shoulder };
+  for (const name of ["armTwist", "foreSwing", "foreTwist", "hand", ...DIGITS.flatMap((digit) => [1, 2, 3].map((k) => `${digit}${k}`))]) own[name] = { turn: twist, from: J.shoulder, to: shoulder };
   for (const [name, bone] of Object.entries(own)) { bones[`${name}.l`] = bone; bones[`${name}.r`] = mirrored(bone); }
   return writeBones({ bones });
 };
