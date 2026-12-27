@@ -920,3 +920,13 @@ test("demos: with the bar on the shoulders the hands lie back, palms up and elbo
     assert.ok(arm[2] > 0.6, `${id}: the elbow is not in front`);
   }
 });
+
+// John, 2026-12-26, on the barbell front squat from the front: "The elbows are inward too much."
+test("demos: in the front rack the elbows are not inside the shoulders", () => {
+  for (const id of ["Front_Barbell_Squat", "Front_Barbell_Squat_To_A_Bench", "Front_Squat_Clean_Grip", "apogee-paused-front-squat", "apogee-front-rack-barbell-lunge", "apogee-smith-machine-front-squat", "Clean", "Power_Clean"]) {
+    const at = /Clean$/.test(id) && !id.startsWith("Front") ? DEMOS[id].time.out : 0;
+    const { bones } = solvePose(demoPoseAt(DEMOS[id], at, 0));
+    const out = bones["foreSwing.l"].to[0] - bones["armSwing.l"].to[0];
+    assert.ok(out > 0, `${id}: the elbow is ${(-out * 100).toFixed(0)} cm inside the shoulder`);
+  }
+});
