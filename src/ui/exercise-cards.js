@@ -7,13 +7,14 @@ import { h, button, exerciseHeading } from "./dom.js";
 import { noteField } from "./note-field.js";
 import { svgIcon } from "./svg-icon.js";
 import { pulse, flowing, play, isStill, MS, OUT, SHEET } from "./motion.js";
-import { openPad, syncPad, closePad, isLong } from "./number-pad.js";
+import { isTimedRow } from "../domain/workout-plan.js";
+import { openPad, syncPad, closePad, isLong, timeParts } from "./number-pad.js";
 import { swipeRows, slideOff } from "./swipe-row.js";
 import { showToast } from "./toast.js";
 import { openExerciseMenu, openSupersetMenu, openRir, openRunningRest } from "./workout-sheets.js";
 import { supersetUnits, roundOf, roundWith, leavesRoundOpen, nextInSuperset } from "../domain/superset.js";
 import {
-  formatCount, formatSetWeightParts, formatWeight, parseDecimal, formatSetDuration, isTimedSet, formatEffort, formatDateTime, RIR_CHOICES,
+  formatCount, formatSetWeightParts, formatWeight, parseDecimal, formatSetDuration, isTimedSet, digitsFromSeconds, formatEffort, formatDateTime, RIR_CHOICES,
 } from "../domain/format.js";
 import { formatRest, isRunning, remainingSeconds, fractionRemaining } from "../domain/rest-timer.js";
 
@@ -105,10 +106,11 @@ function described(ctx, row) {
   const blank = row.kind !== "logged" && row.weight.trim() === "";
   return {
     ...row,
+    ...(isTimedSet(row) ? { time: String(row.durationSeconds) } : {}),
     unit: blank ? ctx.unit : row.unit,
     name: row.isWarmup ? "Warm-up set" : `Set ${row.number}`,
     orderLabel: orderLabel(ctx, row),
-    shownGhost: { weight: blank ? ghostWeightText(row.ghost, ctx.unit) : "", reps: row.kind === "logged" ? "" : row.ghost?.reps ?? "" },
+    shownGhost: { weight: blank ? ghostWeightText(row.ghost, ctx.unit) : "", reps: row.kind === "logged" ? "" : row.ghost?.reps ?? "", time: row.ghost?.time ?? "" },
   };
 }
 // "Set 2 · 155 lb × 8" where the sets are put in order.
@@ -119,9 +121,18 @@ function orderLabel(ctx, row) {
     return isTimedSet(row) ? `${name} · ${formatSetDuration(row.durationSeconds)}` : `${name} · ${text} × ${row.reps}`;
   }
   const weight = row.weight.trim() === "" ? ghostWeightText(row.ghost, ctx.unit) : row.weight;
+  if (isTimedRow(row)) {
+    const time = row.time.trim() || row.ghost?.time || "";
+    return time === "" ? name : `${name} · ${secondsText(time)}`;
+  }
   const reps = row.reps.trim() || row.ghost?.reps || "";
   return weight === "" || reps === "" ? name : `${name} · ${weight} ${row.weight.trim() === "" ? ctx.unit : row.unit} × ${reps}`;
 }
+
+// Seconds as a row holds them, as text: "45" -> "45 s", "90" -> "1:30".
+const secondsText = (seconds) => (/^\d+$/.test(seconds) ? formatSetDuration(Number(seconds)) : seconds);
+// The same as [number, unit] for its place in the row.
+const timeCell = (seconds) => (/^\d+$/.test(seconds) ? timeParts(digitsFromSeconds(Number(seconds))) : [seconds, "s"]);
 
 // The set number: a button that turns the set into a warm-up (a light-blue W) and back.
 function numberButton(act, row, swapped) {
@@ -136,15 +147,15 @@ function numberButton(act, row, swapped) {
   });
 }
 
-// The weight and the reps, each a button that is typed in where it stands. An unchecked set shows what it will be checked
+// The weight and the reps (or the time, in the same place), each a button that is typed in where it stands. An unchecked set shows what it will be checked
 // with: the typed number, else the suggested one in a quieter colour, which is only stored by checking the set.
 function valueCells(ctx, act, row, exerciseName) {
-  const cell = (field, number, unit, { ghost = false, note = null, said }) => {
-    const empty = number === "";
+  const cell = (field, number, unit, { ghost = false, note = null, said, bare = false }) => {
+    const empty = number === "" && !bare;
     const quiet = [h("b", {}, empty ? NONE : number), h("span", { class: "cell-unit" }, unit === "" ? "" : ` ${unit}`)];
     return button([h("span", { class: "cell-value" }, quiet), note === null ? null : h("span", { class: "cell-note" }, note)], {
-      class: `value-cell${ghost ? " is-ghost" : ""}${empty ? " is-empty" : ""}${isLong(field, number) ? " is-long" : ""}${unit === "" ? " is-word" : ""}`,
-      "data-action": "edit-value", "data-cell": field, "data-field": field, "data-set-id": row.id,
+      class: `value-cell${ghost ? " is-ghost" : ""}${empty ? " is-empty" : ""}${isLong(field, number) ? " is-long" : ""}${unit === "" && field === "weight" ? " is-word" : ""}`,
+      "data-action": "edit-value", "data-cell": field === "time" ? "reps" : field, "data-field": field, "data-set-id": row.id,
       "aria-label": `${said}, ${row.name.toLowerCase()} of ${exerciseName}`,
       onClick: (event) => {
         const item = event.currentTarget.closest("li.set-row");
@@ -155,17 +166,16 @@ function valueCells(ctx, act, row, exerciseName) {
   };
   if (row.kind === "logged") {
     const { text, entered } = formatSetWeightParts(row.weight, row.unit, ctx.unit);
-    if (isTimedSet(row)) {
-      // A timed set shows its time where reps go, and no "0 kg" at weight 0. There is no timed input yet: History's Edit changes it.
-      return [
-        h("span", { class: "value-cell", "data-cell": "weight" }, row.weight === 0 ? null : h("span", { class: "cell-value" }, text)),
-        h("span", { class: "value-cell", "data-cell": "reps" }, h("span", { class: "cell-value" }, formatSetDuration(row.durationSeconds))),
-      ];
-    }
     const [number, unit = ""] = text.split(" ");
     const note = entered === null ? null : `entered ${entered}`;
+    const weightCell = () => cell("weight", number, unit, { note, said: `Weight ${note === null ? text : `${text}, ${note}`}` });
+    if (isTimedSet(row)) {
+      // A timed set shows its time where reps go, and no "0 kg" at weight 0 (the place can still be tapped).
+      const time = cell("time", ...timeCell(String(row.durationSeconds)), { said: `Time ${formatSetDuration(row.durationSeconds)}` });
+      return [row.weight === 0 ? cell("weight", "", "", { bare: true, said: "No added weight" }) : weightCell(), time];
+    }
     return [
-      cell("weight", number, unit, { note, said: `Weight ${note === null ? text : `${text}, ${note}`}` }),
+      weightCell(),
       cell("reps", String(row.reps), "reps", { said: `${row.reps} reps` }),
     ];
   }
@@ -175,9 +185,15 @@ function valueCells(ctx, act, row, exerciseName) {
     const number = ghost ? suggested : typed;
     return cell(field, number, unit, { ghost, said: number === "" ? `${what}, empty` : `${what} ${number} ${unit}${ghost ? ", suggested, not logged yet" : ""}` });
   };
+  const plannedTime = () => {
+    const ghost = row.time.trim() === "";
+    const seconds = row.time.trim() || shownGhost.time;
+    const said = seconds === "" ? "Time, empty" : `Time ${secondsText(seconds)}${ghost ? ", suggested, not logged yet" : ""}`;
+    return cell("time", ...(seconds === "" ? ["", "s"] : timeCell(seconds)), { ghost, said });
+  };
   return [
     planned("weight", row.weight.trim(), shownGhost.weight, row.unit, "Weight"),
-    planned("reps", row.reps.trim(), shownGhost.reps, "reps", "Reps"),
+    isTimedRow(row) ? plannedTime() : planned("reps", row.reps.trim(), shownGhost.reps, "reps", "Reps"),
   ];
 }
 

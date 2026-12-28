@@ -1,4 +1,4 @@
-// The number pad: a weight or a rep count is typed straight into its row, on the app's own keys instead of the phone's
+// The number pad: a weight, a rep count or a time is typed straight into its row, on the app's own keys instead of the phone's
 // keyboard. It is in the app's root, outside the app's drawing, so a redraw leaves it and what was typed alone; every
 // drawing tells it about its row again (syncPad).
 //
@@ -7,30 +7,42 @@
 
 import { h, button } from "./dom.js";
 import { svgIcon } from "./svg-icon.js";
+import { MAX_DURATION_SECONDS } from "../domain/model.js";
+import { secondsFromDigits, digitsFromSeconds, clockFromDigits } from "../domain/format.js";
+import { isTimedRow } from "../domain/workout-plan.js";
 import { play, stopMotion, isStill, exitMs, MS, SHEET } from "./motion.js";
 
-const TYPED = { weight: /^\d{0,4}(\.\d{0,2})?$/, reps: /^\d{0,4}$/ };
+const TYPED = { weight: /^\d{0,4}(\.\d{0,2})?$/, reps: /^\d{0,4}$/, time: /^\d{0,6}$/ };
+const LONGEST = { weight: 5, reps: 3, time: 4 };
 const MINUS = "\u2212";
 
 // A number too long for its place at the normal size.
-export const isLong = (field, number) => /^\d/.test(number) && number.length > (field === "reps" ? 3 : 5);
+export const isLong = (field, number) => /^\d/.test(number) && number.length > LONGEST[field];
+
+// A time as its row shows it: "45" and "s", or "1:30" and no unit. While it is typed it is digits, which fill up from the
+// right: 130 is 1:30.
+export const timeParts = (digits) => (digits.length < 3 ? [digits, "s"] : [clockFromDigits(digits), ""]);
+const digitsOf = (seconds) => (/^\d+$/.test(seconds) ? digitsFromSeconds(Number(seconds)) : "");
 
 // It also types into a plain input (History's Edit): then `input` is set instead of a row, and each key writes the input
 // and fires its input event, so there is nothing to save when it is left.
 let pad = null; // { ctx, root, row, field, text, fresh, element, stop, act } or { root, input, about, field, fresh, element, stop }; text is null until something is typed
 
-const steps = (field, unit) => (field === "reps" ? 1 : unit === "kg" ? 2.5 : 5);
+const steps = (field, unit) => (field === "reps" ? 1 : field === "time" ? 5 : unit === "kg" ? 2.5 : 5);
 const cellOf = ({ root, row }, field) => root.querySelector(`[data-action="edit-value"][data-set-id="${CSS.escape(row.id)}"][data-field="${field}"]`);
 
 // The number before typing: a checked set's own, in the unit it was entered in; an unchecked one's typed number, else
-// the suggested one it shows.
+// the suggested one it shows. A time comes as digits.
 function numberOf(row, field) {
+  if (field === "time") return digitsOf(row.time.trim() || row.shownGhost.time);
   if (row.kind === "logged") return String(row[field]);
   return row[field].trim() || (field === "weight" ? row.shownGhost.weight : row.shownGhost.reps);
 }
+// What a plain input holds: its number, or the digits of its time.
+const inputText = (input, field) => (field === "time" ? input.value.replace(/\D/g, "").replace(/^0+/, "") : input.value.trim());
 
 // row: as exercise-cards.js draws it (set, or planned row) with `unit` (what a typed weight is in), `shownGhost` { weight,
-// reps } as shown, and `name` ("Set 2"). act: { toggleWarmup(row), remove(row) }.
+// reps, time } as shown, and `name` ("Set 2"). act: { toggleWarmup(row), remove(row) }.
 export function openPad(ctx, root, row, field, act) {
   if (pad !== null && pad.root === root && pad.input === null && pad.row.id === row.id && pad.field === field) return;
   const already = ready(root);
@@ -88,7 +100,8 @@ export function syncPad(ctx, rows, act) {
   if (pad === null) return;
   if (pad.input !== null) return dropPad();
   const row = rows.get(pad.row.id);
-  if (row === undefined || (row.kind === "logged" && row.durationSeconds !== undefined)) return dropPad({ save: false });
+  // The pad goes too when its row turned from reps into a time, or back.
+  if (row === undefined || (pad.field !== "weight" && (pad.field === "time") !== isTimedRow(row))) return dropPad({ save: false });
   const before = pad.row;
   Object.assign(pad, { ctx, row, act });
   if (before.isWarmup !== row.isWarmup || before.name !== row.name || before.unit !== row.unit) drawPad();
@@ -157,7 +170,9 @@ function mark() {
   cell.classList.add("is-typed");
   cell.classList.toggle("is-fresh", fresh);
   cell.classList.toggle("is-ghost", planned && (text === null ? row[field].trim() === "" : text === ""));
-  number.textContent = shown || "\u2013";
+  const [figure, timeUnit] = field === "time" && shown !== "" ? timeParts(shown) : [shown, "s"];
+  number.textContent = figure || "\u2013";
+  if (field === "time") unit.textContent = timeUnit === "" ? "" : ` ${timeUnit}`;
   cell.classList.toggle("is-long", isLong(field, number.textContent));
   // A checked set shown in the other unit is changed in the unit it was entered in, so nothing is rounded.
   if (field === "weight") unit.textContent = ` ${row.unit}`;
@@ -169,14 +184,17 @@ export function press(key) {
   if (key === "go") {
     const { next } = subject();
     if (next === null) closePad();
-    else if (input === null) openPad(pad.ctx, pad.root, row, "reps", pad.act);
+    else if (input === null) openPad(pad.ctx, pad.root, row, isTimedRow(row) ? "time" : "reps", pad.act);
     else next.focus({ preventScroll: true }); // its focus opens the pad on it
     return;
   }
-  let text = input !== null ? input.value.trim() : pad.text ?? numberOf(row, field);
+  let text = input !== null ? inputText(input, field) : pad.text ?? numberOf(row, field);
   if (key === "minus" || key === "plus") {
     const by = steps(field, subject().unit) * (key === "plus" ? 1 : -1);
-    text = String(Math.max((input !== null || row.kind === "logged") && field === "reps" ? 1 : 0, Math.round(((parseFloat(text) || 0) + by) * 100) / 100));
+    const least = (input !== null || row.kind === "logged") && field !== "weight" ? 1 : 0;
+    const now = field === "time" ? secondsFromDigits(text) : parseFloat(text) || 0;
+    const next = Math.max(least, Math.round((now + by) * 100) / 100);
+    text = field === "time" ? digitsOf(String(next)) : String(next);
   } else if (key === "back") text = pad.fresh ? "" : text.slice(0, -1);
   else {
     const kept = pad.fresh || (text === "0" && key !== ".") ? "" : text;
@@ -184,10 +202,10 @@ export function press(key) {
     text = key === "." && kept === "" ? "0." : kept + key;
     pad.fresh = false; // even when it is too long: the number is no longer replaced
   }
-  if (!TYPED[field].test(text)) return mark();
+  if (!TYPED[field].test(text) || (field === "time" && secondsFromDigits(text) > MAX_DURATION_SECONDS)) return mark();
   pad.fresh = false;
   if (input !== null) {
-    input.value = text;
+    input.value = field === "time" && text !== "" ? clockFromDigits(text) : text;
     input.dispatchEvent(new input.ownerDocument.defaultView.Event("input", { bubbles: true }));
   } else pad.text = text;
   mark();
@@ -205,12 +223,12 @@ function commit() {
   if (typed === null) return;
   const { log } = ctx.state;
   const { logger } = ctx.services;
-  const text = typed.replace(/\.$/, "");
+  const text = field === "time" && typed !== "" ? String(secondsFromDigits(typed)) : typed.replace(/\.$/, "");
   const logged = row.kind === "logged";
   if (text === String(row[field])) return void ctx.rerender();
-  if (logged && (text === "" || (field === "reps" && Number(text) === 0))) return void ctx.rerender(); // the stored number again
+  if (logged && (text === "" || (field !== "weight" && Number(text) === 0))) return void ctx.rerender(); // the stored number again
   const save = logged ? () => logger.editSet(row.id, { [field]: text })
-    : () => logger.updatePlannedSet(row.id, field === "weight" ? { weight: text, unit: row.unit } : { reps: text });
+    : () => logger.updatePlannedSet(row.id, field === "weight" ? { weight: text, unit: row.unit } : { [field]: text });
   const saving = Promise.resolve(log.titleSave).then(save).catch((error) => { log.error = error.message; })
     .finally(() => { if (log.titleSave === saving) log.titleSave = null; });
   log.titleSave = saving;
@@ -304,7 +322,7 @@ function listen() {
     const key = /^[\d.]$/.test(event.key) ? event.key : { Backspace: "back", ",": "." }[event.key];
     if (event.key === "Escape") closePad();
     else if (event.key === "Enter" && event.target.closest?.("button") === null) press("go");
-    else if (key !== undefined && !(key === "." && pad.field === "reps")) press(key);
+    else if (key !== undefined && !(key === "." && pad.field !== "weight")) press(key);
     else return;
     event.preventDefault();
   };

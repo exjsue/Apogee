@@ -7073,7 +7073,7 @@ const timedWorkout = (ago, finished) => async (store) => {
   );
 };
 
-rule("ui: a timed set shows its time where reps go, no 0 kg at weight 0, and no edit button on the Log tab; History and the unfinished-workout list show the time too", async (ctx) => {
+rule("ui: a timed set shows its time where reps go, no 0 kg at weight 0, and can be typed in on the Log tab; History and the unfinished-workout list show the time too", async (ctx) => {
   await withApp(ctx, async ({ root }) => {
     await waitFor(() => loggedRows(root).length === 3, "the three logged rows");
     const [normal, plank, timed] = loggedRows(root);
@@ -7083,8 +7083,7 @@ rule("ui: a timed set shows its time where reps go, no 0 kg at weight 0, and no 
     ctx.assert.equal(plank.querySelector('[data-cell="weight"]').textContent, "");
     ctx.assert.equal(timed.querySelector('[data-cell="reps"]').textContent, "1:15");
     ctx.assert.equal(timed.querySelector('[data-cell="weight"]').textContent, "10 kg");
-    ctx.assert.equal(plank.querySelector('[data-action="edit-value"]'), null);
-    ctx.assert.equal(timed.querySelector('[data-action="edit-value"]'), null);
+    for (const row of [plank, timed]) ctx.assert.deepEqual([...row.querySelectorAll('[data-action="edit-value"]')].map((cell) => cell.dataset.field), ["weight", "time"]);
     ctx.assert.ok(!root.textContent.includes("undefined"));
   }, { prepare: timedWorkout(10 * 60 * 1000, false) });
 
@@ -7101,6 +7100,54 @@ rule("ui: a timed set shows its time where reps go, no 0 kg at weight 0, and no 
     ctx.assert.deepEqual(lines, ["8 reps · 100 kg", "45 s", "1:15 · 10 kg"]);
     ctx.assert.ok(!root.textContent.includes("undefined"));
   }, { prepare: timedWorkout(14 * HOUR, false) });
+});
+
+// The keys, the switch and the History form are screens of their own, so they are clicked through once, down to what is stored.
+rule("ui: an exercise is switched to a time, typed on the pad (130 is 1:30) and checked; the next set suggests it; History's Edit changes it and turns it back into reps", async (ctx) => {
+  await withApp(ctx, async ({ root, adapter }) => {
+    const stored = async () => (await adapter.transaction(["sets"], "readonly", (tx) => tx.getAll("sets"))).map(({ reps, durationSeconds, weightValue }) => ({ reps, durationSeconds, weightValue }));
+    await pickExercise(root, "bench", BENCH);
+    const row = () => lastPlanned(root);
+    await waitFor(row, "the first row");
+    await exerciseMenu(root, BENCH, "switch-timed");
+    await waitFor(() => numberCell(row(), "time"), "a place for the time");
+    ctx.assert.equal(numberCell(row(), "reps"), null);
+    typeNumber(root, row(), "weight", "10");
+    padKey(root, "go");
+    for (const key of "130") padKey(root, key);
+    ctx.assert.equal(shownNumber(row(), "time"), "1:30");
+    padKey(root, "plus");
+    ctx.assert.equal(shownNumber(row(), "time"), "1:35");
+    click($(row(), '[data-action="toggle-set"]'));
+    await waitFor(() => loggedRows(root).length === 1, "the checked set");
+    ctx.assert.deepEqual(await stored(), [{ reps: undefined, durationSeconds: 95, weightValue: 10 }]);
+    click(action(root, "add-set"));
+    await waitFor(row, "the next row");
+    ctx.assert.deepEqual([shownNumber(row(), "time"), isSuggested(row(), "time")], ["1:35", true]);
+    typeNumber(root, loggedRows(root)[0], "time", "45"); // a checked set is typed in too
+    await closeNumberPad(root);
+    await waitForStored(async () => (await stored())[0].durationSeconds === 45, "the new time");
+    ctx.assert.deepEqual(await stored(), [{ reps: undefined, durationSeconds: 45, weightValue: 10 }]);
+  });
+  await withApp(ctx, async ({ root, adapter }) => {
+    const sets = async () => (await adapter.transaction(["sets"], "readonly", (tx) => tx.getAll("sets"))).filter((set) => set.entryId === "te").sort((a, b) => a.order - b.order).map(({ reps, durationSeconds }) => [reps, durationSeconds]);
+    await openWorkout(root, 0);
+    click(await workoutMenu(root, "edit-workout"));
+    await waitFor(() => pastSets(root).length === 3, "the editor");
+    const time = field(pastSets(root)[2], "past-time");
+    ctx.assert.equal(time.value, "1:15");
+    click(time);
+    for (const key of "200") padKey(root, key);
+    ctx.assert.equal(time.value, "2:00");
+    const kind = field(pastSets(root)[1], "past-kind");
+    kind.value = "reps";
+    kind.dispatchEvent(new Event("change", { bubbles: true }));
+    await waitFor(() => field(pastSets(root)[1], "past-reps"), "reps again");
+    ctx.assert.equal(field(pastSets(root)[1], "past-reps").value, "45");
+    click(action(root, "save-past-edit"));
+    await waitFor(() => action(root, "workout-menu"), "the saved workout");
+    ctx.assert.deepEqual(await sets(), [[8, undefined], [45, undefined], [undefined, 120]]);
+  }, { prepare: timedWorkout(24 * HOUR, true) });
 });
 
 // ---- the History detail: collapsible cards, the "Finished" line and the top bar ----

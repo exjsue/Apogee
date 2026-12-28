@@ -10,10 +10,12 @@ import { createBackup } from "../src/backup/backup.js";
 import { createWorkSet } from "../src/domain/model.js";
 import { personalRecords, prHistory } from "../src/domain/strength.js";
 import { sessionsOf } from "../src/domain/top-set.js";
-import { heaviestSet, ghostFor, buildExerciseBlocks } from "../src/domain/workout-plan.js";
+import { heaviestSet, heaviestTimedSet, normalizePlan, ghostFor, buildExerciseBlocks } from "../src/domain/workout-plan.js";
 import { templateFromWorkout } from "../src/domain/template.js";
-import { draftFromWorkout, applyWorkoutEdit, localDate } from "../src/domain/workout-edit.js";
-import { formatSetDuration, formatSetLine } from "../src/domain/format.js";
+import { CATALOG } from "../src/catalog/catalog.js";
+import { isTimedByDefault } from "../src/domain/timed-exercises.js";
+import { draftFromWorkout, applyWorkoutEdit, localDate, setDraftTimed } from "../src/domain/workout-edit.js";
+import { formatSetDuration, formatSetLine, secondsFromDigits, digitsFromSeconds, clockFromDigits } from "../src/domain/format.js";
 
 const NOW = "2026-10-31T12:00:00.000Z";
 const has = (record, key) => Object.prototype.hasOwnProperty.call(record, key);
@@ -201,6 +203,46 @@ test("timed sets edit draft: a timed set shows blank reps; saved blank it keeps 
   const blankNew = structuredClone(draft);
   blankNew.entries[0].sets.push({ id: null, reps: "", weight: "0", unit: "kg", isWarmup: false });
   assert.throws(() => applyWorkoutEdit(original, blankNew, { now }), /set 3: reps is required/);
+});
+
+test("timed sets edit draft: the time can be changed, 45 logged as reps can become 45 seconds and back, and a blank time is refused", () => {
+  const base = { entryId: "e", weightValue: 0, weightUnit: "kg", isWarmup: false, restSeconds: 60, completedAt: "2026-10-12T10:10:00.000Z" };
+  const original = {
+    workout: { id: "w", startedAt: "2026-10-12T10:00:00.000Z", endedAt: "2026-10-12T10:30:00.000Z", notes: "" },
+    entries: [{ id: "e", workoutId: "w", exerciseId: "x", order: 0, supersetGroup: null, notes: "" }],
+    sets: [{ id: "s1", order: 0, reps: 45, rir: 2, ...base }, { id: "s2", order: 1, durationSeconds: 60, ...base }],
+  };
+  const draft = draftFromWorkout({ ...original.workout, entries: [{ ...original.entries[0], exerciseName: "X", sets: original.sets }] });
+  const [one, two] = draft.entries[0].sets;
+  const save = () => applyWorkoutEdit(original, draft, { now: new Date("2026-10-20T00:00:00.000Z") }).sets;
+  two.time = "95";
+  assert.deepEqual(save(), [original.sets[0], { ...original.sets[1], durationSeconds: 95 }]);
+  setDraftTimed(one, true);
+  setDraftTimed(two, false);
+  assert.deepEqual(save(), [{ id: "s1", order: 0, durationSeconds: 45, ...base }, { id: "s2", order: 1, reps: 95, ...base }]);
+  one.time = "";
+  assert.throws(save, /X, set 1: time is required/);
+});
+
+// ---- typing a time, and what starts as one ----
+
+test("timed sets typing: digits fill up from the right, and seconds come back as the same digits", () => {
+  assert.deepEqual(["5", "45", "90", "130", "1000", "10000"].map(secondsFromDigits), [5, 45, 90, 90, 600, 3600]);
+  assert.deepEqual([5, 45, 60, 90, 600, 3600].map(digitsFromSeconds), ["5", "45", "100", "130", "1000", "10000"]);
+  assert.deepEqual(["5", "45", "130", "1000", "10000"].map(clockFromDigits), ["0:05", "0:45", "1:30", "10:00", "1:00:00"]);
+});
+
+test("timed sets plan: a stored row keeps its time through a reload and drops reps beside it; the longest of the heaviest sets is suggested", () => {
+  const row = { id: "r", exerciseId: "x", order: 0, reps: "", weight: "0", unit: "kg", restSeconds: null, isWarmup: false, time: "45" };
+  assert.deepEqual(normalizePlan({ exercises: ["x"], rows: [{ ...row, reps: "8", rir: 1 }], rev: 3 }).rows, [row]);
+  const set = (order, weightValue, durationSeconds) => ({ order, weightValue, weightUnit: "kg", isWarmup: false, durationSeconds });
+  assert.deepEqual(heaviestTimedSet([set(0, 0, 90), set(1, 10, 30), set(2, 10, 40), { ...set(3, 50, 40), reps: 5 }]), { reps: "", time: "40", weight: "10", unit: "kg" });
+});
+
+test("timed sets defaults: holds, carries, stretches and cardio start as a time, lifts and moving core work as reps", () => {
+  const by = new Map(CATALOG.map((exercise) => [exercise.id, exercise]));
+  for (const id of ["Plank", "Side_Bridge", "apogee-dead-hang", "apogee-wall-sit", "Farmers_Walk", "Running_Treadmill", "Childs_Pose"]) assert.equal(isTimedByDefault(by.get(id)), true, id);
+  for (const id of ["Barbell_Full_Squat", "Push_Up_to_Side_Plank", "apogee-plank-shoulder-tap", "Side_Leg_Raises", "apogee-l-sit-pull-up"]) assert.equal(isTimedByDefault(by.get(id)), false, id);
 });
 
 // ---- display ----

@@ -5,7 +5,7 @@
 // exercise left with no sets loses its entry, and a workout left with no sets is refused.
 
 import { createWorkout, createWorkoutEntry, createWorkSet, workoutNameFromText, noteFromText } from "./model.js";
-import { parseDecimal, parseWholeNumber, parseRir } from "./format.js";
+import { parseDecimal, parseWholeNumber, parseRir, parseSeconds, isTimedSet } from "./format.js";
 import { setNumbers } from "./workout-plan.js";
 import { cleanEntryGroups } from "./superset.js";
 
@@ -35,9 +35,19 @@ export function draftFromWorkout(detail) {
       sets: entry.sets.map((set) => ({
         id: set.id, reps: set.reps === undefined ? "" : String(set.reps), weight: String(set.weightValue), unit: set.weightUnit, isWarmup: set.isWarmup === true,
         rir: set.rir === undefined ? "" : String(set.rir),
+        ...(isTimedSet(set) ? { time: String(set.durationSeconds) } : {}),
       })),
     })),
   };
+}
+
+// A draft set is logged as a time when it has a `time` (seconds as text, "" for none yet), else as reps. A set turned from
+// one into the other keeps its number: 45 reps become 45 seconds, for a hold that was logged as reps.
+export const isTimedDraft = (set) => typeof set.time === "string";
+export function setDraftTimed(set, timed) {
+  if (timed === isTimedDraft(set)) return;
+  if (timed) Object.assign(set, { time: set.reps, reps: "", rir: "" });
+  else Object.assign(set, { reps: set.time, time: null }); // null: a stored duration goes
 }
 
 // Milliseconds that move `startedAt` to the same local clock time on `date`.
@@ -84,9 +94,12 @@ export function applyWorkoutEdit(original, draft, { now }) {
       }
       try {
         // A stored set with a duration has no reps when its reps are left blank (a timed set); any other set needs them.
-        const noReps = stored?.durationSeconds !== undefined && String(draftSet.reps ?? "").trim() === "";
+        // With a `time` it is a timed set of that length; a `time` of null takes a stored duration away.
+        const timed = isTimedDraft(draftSet);
+        const noReps = timed || (draftSet.time !== null && stored?.durationSeconds !== undefined && String(draftSet.reps ?? "").trim() === "");
         const fields = {
           reps: noReps ? undefined : parseWholeNumber(draftSet.reps, "reps"),
+          ...(timed ? { durationSeconds: parseSeconds(draftSet.time) } : draftSet.time === null ? { durationSeconds: undefined } : {}),
           weightValue: parseDecimal(draftSet.weight, "weight"),
           weightUnit: draftSet.unit,
           isWarmup: draftSet.isWarmup === true,

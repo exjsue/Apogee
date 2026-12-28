@@ -7,6 +7,7 @@ import { openSheet, sheetGroup, sheetRow, sheetButton } from "./action-sheet.js"
 import { play, hold, letGo, isStill, MS, OUT, SHEET } from "./motion.js";
 import { showToast } from "./toast.js";
 import { formatCount, RIR_CHOICES } from "../domain/format.js";
+import { isTimedRow } from "../domain/workout-plan.js";
 import { supersetUnits } from "../domain/superset.js";
 import { formatRest, isRunning, remainingSeconds, MAX_REST_SECONDS } from "../domain/rest-timer.js";
 import { hasDemo } from "../domain/exercise-demos.js";
@@ -35,6 +36,8 @@ export function openExerciseMenu(ctx, root, block, blocks, { removeExercise }) {
   const { exerciseId: id, exerciseName: name } = block;
   const about = { "data-exercise-id": id };
   const joined = block.superset !== undefined;
+  const unchecked = block.rows.filter((row) => row.kind !== "logged");
+  const timed = unchecked.length > 0 && isTimedRow(unchecked.at(-1));
   const sheet = openSheet({
     root, region: "exercise-menu", title: name,
     content: [
@@ -58,6 +61,13 @@ export function openExerciseMenu(ctx, root, block, blocks, { removeExercise }) {
           sheet.close();
           act(ctx, () => ctx.services.logger.addSet(id));
         } }) : sheetRow("timer", "Rest timer", { "data-action": "update-rest-timers", ...about, value: restText(block.defaultRestSeconds), onClick: () => openDefaultRest(ctx, root, block) }),
+        // For the sets still to do; the next workout goes on the same way.
+        unchecked.length === 0 ? null : sheetRow(timed ? "lines" : "clock", timed ? "Log reps instead of time" : "Log time instead of reps", {
+          "data-action": "switch-timed", ...about, onClick: () => {
+            sheet.close();
+            act(ctx, () => ctx.services.logger.setTimed(id, !timed));
+          },
+        }),
       ),
       sheetGroup(
         joined ? sheetRow("split", "Take out of superset", { "data-action": "leave-superset", ...about, onClick: () => {

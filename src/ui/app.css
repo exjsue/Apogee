@@ -2302,6 +2302,7 @@ section.card:is([data-region="templates"], .was-templates) { margin-top: 28px; p
 .edit-page .past-set select.past-unit { width: auto; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--muted); font-size: 0.95rem; -webkit-appearance: none; appearance: none; }
 .edit-page .past-set .past-cell .cell-unit { font-size: 0.95rem; }
 .edit-page .past-set select.past-rir { width: auto; min-height: 44px; padding: 0 8px; border: 8px solid transparent; border-radius: 17px; background: var(--surface-active) padding-box; color: var(--muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; text-align: center; -webkit-appearance: none; appearance: none; }
+.past-rir-room { width: 3.75rem; } /* a set with a time has no RIR; its numbers stay under the others */
 .edit-page .past-set select.past-rir.is-set { color: var(--text); }
 .edit-page .past-card > button.add-set { width: 100%; min-height: 52px; border: 0; border-top: 1px solid var(--divider); border-radius: 0; background: none; font-weight: 600; }
 .edit-page .past-add { padding: 12px 16px; }

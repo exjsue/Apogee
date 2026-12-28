@@ -2,7 +2,7 @@
 // Parsing is strict: blank input is an error and never becomes 0, and error
 // messages never repeat what was typed.
 
-import { convertWeight, RIR_MAX } from "./model.js";
+import { convertWeight, RIR_MAX, MAX_DURATION_SECONDS } from "./model.js";
 
 function fail(message) {
   throw new Error(message);
@@ -136,6 +136,26 @@ export function formatDateParts(isoTimestamp, { locale, timeZone } = {}) {
 
 // A timed set's duration: "45 s" under a minute, else m:ss ("1:15") or h:mm:ss.
 export const formatSetDuration = (seconds) => (seconds < 60 ? `${seconds} s` : formatElapsed(0, seconds * 1000));
+
+// A time typed in whole seconds ("90" -> 90), for a timed set.
+export function parseSeconds(text) {
+  const seconds = parseWholeNumber(text, "time");
+  if (seconds < 1) fail("time must be at least 1 second");
+  if (seconds > MAX_DURATION_SECONDS) fail("time can be at most 24 hours");
+  return seconds;
+}
+
+// A time as it is typed on the number pad: digits that fill up from the right, so "130" is 1:30 and "90" is 90 seconds.
+export const secondsFromDigits = (digits) => {
+  const all = digits.padStart(6, "0");
+  return Number(all.slice(0, -4)) * 3600 + Number(all.slice(-4, -2)) * 60 + Number(all.slice(-2));
+};
+export const digitsFromSeconds = (seconds) => formatElapsed(0, seconds * 1000).replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+// The digits as a clock: "5" -> "0:05", "130" -> "1:30".
+export const clockFromDigits = (digits) => {
+  const all = digits.padStart(3, "0");
+  return `${all.slice(0, -4)}:${all.slice(-4, -2)}:${all.slice(-2)}`.replace(/^:/, "");
+};
 
 // A timed set (a duration and no reps).
 export const isTimedSet = (set) => set.reps === undefined && set.durationSeconds !== undefined;

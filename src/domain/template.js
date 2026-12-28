@@ -40,15 +40,15 @@ export function templateFromWorkout(workout, { id, name } = {}) {
 
 // The plan with the template's exercises added in its order, each with setCount blank unchecked rows (reps and
 // weight blank, so ghosts fill them; rest null = the exercise's default). `unit` is the unit a blank weight is
-// typed in; `newId` makes a row id, and an id for each superset. The caller has already checked that nothing else is planned or running.
-export function planFromTemplate(plan, template, { unit, newId }) {
+// typed in; `newId` makes a row id, and an id for each superset; `timed` holds the exercises whose rows are logged as a time. The caller has already checked that nothing else is planned or running.
+export function planFromTemplate(plan, template, { unit, newId, timed = new Set() }) {
   let next = plan;
   const groups = supersetGroups(template.exercises, (item) => item.supersetGroup);
   const ids = new Map([...new Set(groups.values())].map((group) => [group, newId()]));
   for (const item of template.exercises) {
     const { exerciseId, setCount } = item;
     for (let order = 0; order < setCount; order += 1) {
-      next = addRow(next, { id: newId(), exerciseId, order, reps: "", weight: "", unit, restSeconds: null, isWarmup: false });
+      next = addRow(next, { id: newId(), exerciseId, order, reps: "", weight: "", unit, restSeconds: null, isWarmup: false, ...(timed.has(exerciseId) ? { time: "" } : {}) });
     }
     if (groups.has(item)) next = setPlanSuperset(next, exerciseId, ids.get(groups.get(item)));
   }
