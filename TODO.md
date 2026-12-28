@@ -19,12 +19,12 @@
 
 ## Verify on iPhone (still open)
 
-- [ ] Trends (0.112): the Body tab's Figure / Trends switch, how long Trends takes to open with your real history, dragging across a chart, and the 3D figure still fitting the screen
+- [x] Trends (0.112; passed 2026-12-27): the Body tab's Figure / Trends switch, how long Trends takes to open with your real history, dragging across a chart, and the 3D figure still fitting the screen
 - [ ] Re-test persist() after installing to the Safari home screen
 - [x] Check the layout, touch targets and dark mode on a real phone
 - [x] Verify crypto.randomUUID() works on iPhone (needs a secure context, which Pages provides)
 - [ ] Verify the Content-Security-Policy blocks nothing the app needs on iOS (blob download, file picker, the manifest and the worker)
-- [ ] **Verify offline behavior and the update flow on iPhone Safari, installed (added to the Home Screen):** load once online, turn on airplane mode, open the installed app and check the workouts are there; then publish a new version and check the update notice in the inbox, that nothing changes until Reload, and that the data survives
+- [ ] **Verify offline behavior and the update flow on iPhone Safari, installed (added to the Home Screen):** load once online, turn on airplane mode, open the installed app and check the workouts are there; then (opening offline passed 2026-12-27; the update notice is still open) publish a new version and check the update notice in the inbox, that nothing changes until Reload, and that the data survives
 - [ ] Check whether the installed app really has storage separate from Safari's tabs (workouts logged in one must be exported and imported into the other if so), and whether the 7-day clearing of site data applies to it
 - [ ] Check offline and updates in desktop Firefox (the end-to-end check so far ran in headless Chrome only)
 - [ ] Check that the icon, name and standalone window look right on the iPhone Home Screen (apple-touch-icon is 180 px)
@@ -176,7 +176,7 @@
 - Rule (John, 2026-12-21): the figure moves like a person, not a stiff doll, and does exactly what its steps say. For every new demo, compare each step with the figure at the start, quarter points and end, from the front, side and above.
 - [x] (0.125) The demo's sheet gets tabs, as in Strong (About, History, Charts, Records): the demo and steps, this exercise's past sets, its estimated 1RM graph (now only in the Body tab) and its records.
 - [x] (0.125) A fifth tab, Exercises, lists the exercises John does and the whole library, each opening that same sheet.
-- [ ] Verify on iPhone (0.125): the Exercises tab opens fast, the list scrolls and searches smoothly, a finger on a chart reads it without scrolling the sheet, and "How to do it" still plays.
+- [x] Verify on iPhone (0.125; passed 2026-12-27): the Exercises tab opens fast, the list scrolls and searches smoothly, a finger on a chart reads it without scrolling the sheet, and "How to do it" still plays.
 
 ## Body feature (added 2026-10-25; the Body tab shows the last 7 days from real workouts, step 4)
 - [ ] 1. Read-only check of the exercise catalog's muscle ids against the diagram's regions.
@@ -250,7 +250,7 @@
 - [x] [A] Focus hand-back (src/ui/app.js renderNow), added 2026-10-24: a new Move click made after a hand-back but before the newer render finishes could be taken by that render against the old DOM (inference, untested).
 - [x] **Schema 5: workout name, rpe, setType, timed sets** (merged; the app is now on schema 6, which added `rir`, chosen over an RPE picker). Workout naming is in the UI.
 - [ ] Show a set's setType ("failure" or "drop") in the app: it is stored and imported but not shown.
-- [ ] Timed-set input UI (added 2026-10-31): there is no way to log or edit a set's duration in the app yet; timed sets only arrive by import. A checked timed set on the Log tab has no edit button and cannot be unchecked (History's Edit can change its weight). Needs: a time field on a row, checking a row with a time and no reps, editing the time, and planned rows that can hold a time, RPE and set type (so uncheck no longer has to refuse).
+- [x] Timed-set input UI (built in 0.136, DECISIONS.md 2026-12-27; an unchecked row still cannot hold an RPE or a set type, so unchecking a set with one is still refused) (added 2026-10-31): there is no way to log or edit a set's duration in the app yet; timed sets only arrive by import. A checked timed set on the Log tab has no edit button and cannot be unchecked (History's Edit can change its weight). Needs: a time field on a row, checking a row with a time and no reps, editing the time, and planned rows that can hold a time, RPE and set type (so uncheck no longer has to refuse).
 - [x] Weekly set counts and timed sets: John decides after the Strong importer shows real data (added 2026-10-31). Decided 2026-12-04: option (1), timed sets keep counting as one full working set (DECISIONS.md). Today computeMuscleLoad (src/domain/muscle-load.js) counts every done set that is not a warm-up, so a timed set (a plank) counts as one full set for its primary muscles and its secondary weights, exactly like a set with reps. Options: (1) keep counting timed sets as now; (2) exclude them, as the Body Top set row already does (it uses isCountableSet, which needs reps). Side effect of (1) today: if a timed exercise has the most weighted sets for a muscle in the last 28 days (Plank for abs), the Body Top set row names it and says "Top set: Plank, no finished workout yet", because that row ignores timed sets.
 - [ ] Custom cardio exercises still count in muscle loads (added 2026-12-04). Only an exercise with baseMovementId "cardio" (the 13 default catalog cardio exercises) is left out (DECISIONS.md 2026-12-04); a custom exercise made in the form or by the Strong import has no baseMovementId, so a custom run or bike still adds sets to its muscles on the Body tab. Needs a way to mark a custom exercise as cardio (a stored-data step: owner approval, plan with diffs first).
 - [x] (done 2026-12-15, naming commit 1) Workout name rule for the naming UI (2026-10-31): clearing a workout's name means removing the `name` field from the record, never writing null or "" (createWorkout refuses both; absent is the only "no name").
@@ -409,5 +409,7 @@
 - [ ] Verify on iPhone (0.114): the new exercises, the standing Arnold Press and cable wrist curls.
 - [ ] Verify on iPhone (0.131): wrists in Hip Adduction Machine, Leg Extension, Leg Press, Lying Leg Curl and Front Squat.
 - [ ] Verify on iPhone (0.115): Machine Standing Calf Raise from the side, zoomed in, and a seated and a leg press calf raise.
-- [ ] Verify on iPhone (0.135): hands in Barbell Front Squat, Pull-up, a dumbbell press and a cable fly, and that demos still play smoothly.
+- [x] Verify on iPhone (0.135; passed 2026-12-27): hands in Barbell Front Squat, Pull-up, a dumbbell press and a cable fly, and that demos still play smoothly.
+- [ ] Verify on iPhone (0.136): log a plank with a time, switch another exercise to a time and back, and change a time in a past workout.
+- [ ] Timed sets, left out of 0.136: a stopwatch or countdown for the set itself, and a PR for the longest hold (the Exercises tab already shows the longest set).
 - [ ] Hands left after 0.135: on four plate-loaded rows (iso-lateral T-bar, plate-loaded incline, chest-supported T-bar wide grip, lying T-bar) the lifting strap's turns lie aslant to the handle; hands that hold a plate, a ball or a box still close as round a bar.

@@ -5,7 +5,7 @@
 import { monthDays } from "../domain/month-days.js";
 import { weeklyStreak, currentGoal } from "../domain/streak.js";
 import { createWorkout, createWorkoutEntry, createWorkSet, createExercise, workoutNameFromText, noteFromText } from "../domain/model.js";
-import { parseDecimal, parseWholeNumber, parseRir } from "../domain/format.js";
+import { parseDecimal, parseWholeNumber, parseRir, parseSeconds, isTimedSet } from "../domain/format.js";
 import { searchExercises, groupExercises } from "../domain/search.js";
 import { ambiguousCustomIds, requireFreeName } from "../domain/exercise-names.js";
 import { exerciseIdsByRecency } from "../domain/recent-exercises.js";
@@ -14,9 +14,10 @@ import {
 } from "../domain/rest-timer.js";
 import {
   normalizePlan, addRow, updateRow, removeRow, bumpPlan, pruneOrphans, nextOrder as nextRowOrder, buildExerciseBlocks,
-  heaviestSet, sameGhost, displayedExerciseIds, orderEntriesLike, swapped, reorderedRowOrders, rowOrdersFor, applyRowOrders,
+  heaviestSet, heaviestTimedSet, isTimedRow, sameGhost, displayedExerciseIds, orderEntriesLike, swapped, reorderedRowOrders, rowOrdersFor, applyRowOrders,
   isWarmupSet, workingSetCount, withoutName, setPlanNote, setPlanExerciseNote, removeExerciseFromPlan, setPlanSuperset, supersetsShown,
 } from "../domain/workout-plan.js";
+import { isTimedByDefault, isUsuallyUnweighted } from "../domain/timed-exercises.js";
 import { gathered, supersetGroups, cleanEntryGroups, leavesRoundOpen } from "../domain/superset.js";
 import { templateFromWorkout, planFromTemplate } from "../domain/template.js";
 import { applyWorkoutEdit } from "../domain/workout-edit.js";
@@ -172,12 +173,12 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     return ids;
   }
 
-  // exerciseId -> the heaviest set of that exercise's last session (see heaviestSet), for
+  // exerciseId -> pick(sets, exerciseId) for the sets of that exercise's last session, for
   // the given exercises. The last session is the newest workout, other than the current
-  // one, with a set of that exercise that is not a warm-up. Like findRecentExercises it
+  // one, for which pick returns something other than null. Like findRecentExercises it
   // looks through at most RECENT_WORKOUTS workouts, newest first, one read each, and
   // stops as soon as every exercise has one. Reads only; nothing is written.
-  async function lastSessionBest(exerciseIds, currentWorkoutId) {
+  async function lastSession(exerciseIds, currentWorkoutId, pick) {
     const found = new Map();
     const wanted = new Set(exerciseIds);
     if (wanted.size === 0) return found;
@@ -194,19 +195,50 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
         setsOf.set(entry.exerciseId, [...(setsOf.get(entry.exerciseId) ?? []), ...entry.sets]);
       }
       for (const [exerciseId, sets] of setsOf) {
-        const best = heaviestSet(sets);
-        if (best !== null) found.set(exerciseId, best); // only warm-ups: look further back
+        const picked = pick(sets, exerciseId);
+        if (picked !== null) found.set(exerciseId, picked); // only warm-ups, say: look further back
       }
       if (found.size === wanted.size) break;
     }
     return found;
   }
 
+  // Which of the given exercises a new row logs as a time: like the exercise's last row in this session, else like its last
+  // session, else what the exercise is (isTimedByDefault).
+  async function timedAmong(session, exerciseIds) {
+    const kinds = new Map();
+    for (const id of exerciseIds) {
+      const entry = session.entries.find((candidate) => candidate.exerciseId === id);
+      const rows = [
+        ...session.plan.rows.filter((row) => row.exerciseId === id).map((row) => ({ order: row.order, timed: isTimedRow(row) })),
+        ...session.sets.filter((set) => entry !== undefined && set.entryId === entry.id).map((set) => ({ order: set.order, timed: isTimedSet(set) })),
+      ].sort((a, b) => a.order - b.order);
+      if (rows.length > 0) kinds.set(id, rows.at(-1).timed);
+    }
+    const before = await lastSession(exerciseIds.filter((id) => !kinds.has(id)), session.workout?.id ?? null, (sets) => {
+      const working = sets.filter((set) => !isWarmupSet(set));
+      return working.length === 0 ? null : working.filter(isTimedSet).length * 2 > working.length; // most of them
+    });
+    const exerciseOf = new Map(session.exercises.map((exercise) => [exercise.id, exercise]));
+    return new Set(exerciseIds.filter((id) => kinds.get(id) ?? before.get(id) ?? isTimedByDefault(exerciseOf.get(id))));
+  }
+
   // The blocks of the Log tab for a session, ghosts included. `onlyExerciseId` limits the
   // history read to one exercise (checkSet needs no other).
   async function blocksOf(session, at, onlyExerciseId = null) {
     const needed = firstRowUnchecked(session).filter((id) => onlyExerciseId === null || id === onlyExerciseId);
-    const lastBest = await lastSessionBest(needed, session.workout === null ? null : session.workout.id);
+    // The first unchecked working row decides whether the last session's best is one with reps or one with a time.
+    const firstOf = (id) => {
+      const rows = session.plan.rows.filter((row) => row.exerciseId === id).sort((a, b) => a.order - b.order);
+      return rows.find((row) => !isWarmupSet(row)) ?? rows[0];
+    };
+    const lastBest = await lastSession(needed, session.workout === null ? null : session.workout.id,
+      (sets, id) => (isTimedRow(firstOf(id)) ? heaviestTimedSet(sets) : heaviestSet(sets)));
+    for (const id of needed) {
+      const row = firstOf(id);
+      if (lastBest.has(id) || !isTimedRow(row) || !isUsuallyUnweighted(session.exercises.find((exercise) => exercise.id === id))) continue;
+      lastBest.set(id, { reps: "", time: "", weight: "0", unit: row.unit });
+    }
     return buildExerciseBlocks({
       entries: session.entries, sets: session.sets, plan: session.plan, names: new Map(session.exercises.map((exercise) => [exercise.id, exercise.name])),
       timer: session.timer, nowMs: at, lastBest,
@@ -263,13 +295,13 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
         throw new Error(`exerciseId: no exercise with id "${exerciseId}"`);
       }
       requireNotStale(session.status);
-      const row = blankRow(session, exerciseId, await store.getPreferredUnit());
+      const row = blankRow(session, exerciseId, await store.getPreferredUnit(), await timedAmong(session, [exerciseId]));
       const { meta, expectRev } = commit(session, addRow(session.plan, row));
       await store.setWorkoutMeta(meta, { expectRev });
       return row;
     });
   }
-  function blankRow(session, exerciseId, unit) {
+  function blankRow(session, exerciseId, unit, timed) {
     const entry = session.entries.find((candidate) => candidate.exerciseId === exerciseId);
     const logged = entry === undefined ? [] : session.sets.filter((set) => set.entryId === entry.id);
     return {
@@ -281,6 +313,7 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
       unit, // a blank weight takes the app's kg/lb when typed
       restSeconds: null, // null = the default rest; a value is this set's own
       isWarmup: false,
+      ...(timed.has(exerciseId) ? { time: "" } : {}),
     };
   }
 
@@ -292,7 +325,8 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
       const members = [...supersetsNow(session)].filter(([, own]) => own === group).map(([id]) => id);
       if (members.length === 0) throw new Error(NO_SUPERSET);
       const unit = await store.getPreferredUnit();
-      const rows = members.map((id) => blankRow(session, id, unit));
+      const timed = await timedAmong(session, members);
+      const rows = members.map((id) => blankRow(session, id, unit, timed));
       const { meta, expectRev } = commit(session, rows.reduce(addRow, session.plan));
       await store.setWorkoutMeta(meta, { expectRev });
       return rows;
@@ -377,12 +411,28 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
       const session = await readSession();
       const plan = updateRow(session.plan, rowId, {
         ...("reps" in fields ? { reps: fields.reps } : {}),
+        ...("time" in fields ? { time: fields.time } : {}),
         ...("weight" in fields ? { weight: fields.weight } : {}),
         ...("unit" in fields ? { unit: fields.unit } : {}),
       });
       const { meta, expectRev } = commit(session, plan);
       await store.setWorkoutMeta(meta, { expectRev });
       return plan.rows.find((row) => row.id === rowId);
+    });
+  }
+
+  // Turns the unchecked rows of an exercise into rows logged as a time (true) or as reps (false). Checked sets stay as they
+  // are. Nothing else is stored: the next session follows the sets that were checked (timedAmong).
+  async function setTimed(exerciseId, timed) {
+    if (typeof timed !== "boolean") throw new Error("timed must be true or false");
+    return retryOnConflict(async () => {
+      const session = await readSession();
+      requireNotStale(session.status);
+      const rows = session.plan.rows.filter((row) => row.exerciseId === exerciseId);
+      if (rows.length === 0) throw new Error("That exercise has no unchecked sets");
+      const { meta, expectRev } = commit(session, rows.reduce((plan, row) => updateRow(plan, row.id, { timed }), session.plan));
+      await store.setWorkoutMeta(meta, { expectRev });
+      return timed;
     });
   }
 
@@ -414,6 +464,7 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
   // row's ghost: an untouched row with a ghost can be checked; blank with no ghost is
   // refused and bodyweight is an explicit 0), in kg or lb. A weight taken from the
   // ghost is stored in the number and unit it was entered in, never converted.
+  // A row logged as a time needs a time (1 second to 24 hours) instead of reps, and becomes a timed set.
   // Anything else leaves the row unchecked. The set, the removal of the row and the
   // timer are written in ONE transaction.
   // In a superset the timer starts once every exercise has done its set of the round, in whichever order; until then a
@@ -437,6 +488,8 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
       const { ghost } = own.rows.find((candidate) => candidate.id === rowId);
       const superset = own.superset === undefined ? null : blocks.filter((block) => block.superset === own.superset);
       const roundOpen = superset !== null && leavesRoundOpen(superset, rowId);
+      const timed = isTimedRow(row);
+      const timeFromGhost = timed && row.time.trim() === "" && ghost !== null && ghost.time !== "";
       const repsFromGhost = row.reps.trim() === "" && ghost !== null && ghost.reps !== "";
       const weightFromGhost = row.weight.trim() === "" && ghost !== null && ghost.weight !== "";
       if (shownGhost !== undefined) {
@@ -444,12 +497,14 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
         const used = (candidate) => {
           if (candidate === null) return null;
           const reps = row.reps.trim() === "" ? candidate.reps : "";
+          const time = timed && row.time.trim() === "" ? candidate.time ?? "" : "";
           const weight = row.weight.trim() === "" ? candidate.weight : "";
-          return reps === "" && weight === "" ? null : { reps, weight, unit: weight === "" ? "" : candidate.unit };
+          return reps === "" && time === "" && weight === "" ? null : { reps, time, weight, unit: weight === "" ? "" : candidate.unit };
         };
         if (!sameGhost(used(shownGhost), used(ghost))) throw new Error("The suggestion changed. Check again.");
       }
-      const repsValue = parseWholeNumber(repsFromGhost ? ghost.reps : row.reps, "reps");
+      const amount = timed ? { durationSeconds: parseSeconds(timeFromGhost ? ghost.time : row.time) }
+        : { reps: parseWholeNumber(repsFromGhost ? ghost.reps : row.reps, "reps") };
       const weightValue = parseDecimal(weightFromGhost ? ghost.weight : row.weight, "weight");
       const weightUnit = weightFromGhost ? ghost.unit : row.unit;
       const timestamp = new Date(at).toISOString();
@@ -475,7 +530,7 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
         id: row.id,
         entryId: entry.id,
         order: row.order,
-        reps: repsValue,
+        ...amount,
         weightValue,
         weightUnit,
         isWarmup: row.isWarmup,
@@ -509,9 +564,11 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
       const set = session.sets.find((candidate) => candidate.id === setId);
       if (session.status.kind === "none" || set === undefined) throw new Error("That set is not in the current workout");
       requireNotStale(session.status);
-      // A planned row cannot hold a time, an RPE or a set type, so unchecking would lose them: refused, nothing changes.
-      if (set.durationSeconds !== undefined || set.rpe !== undefined || set.setType !== undefined) {
-        throw new Error("This set has a time, RPE or set type that unchecking would lose. Delete it, or change it in History instead.");
+      // A planned row cannot hold an RPE, a set type or a time beside reps (all from imports), so unchecking would lose
+      // them: refused, nothing changes.
+      const timed = isTimedSet(set);
+      if ((set.durationSeconds !== undefined && !timed) || set.rpe !== undefined || set.setType !== undefined) {
+        throw new Error("This set has an RPE, a set type or a time beside its reps that unchecking would lose. Delete it, or change it in History instead.");
       }
       const entry = session.entries.find((candidate) => candidate.id === set.entryId);
       // Unchecking the entry's last set removes the entry: its note and superset go back to the plan in the same transaction.
@@ -520,7 +577,7 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
         id: set.id,
         exerciseId: entry.exerciseId,
         order: set.order,
-        reps: String(set.reps),
+        ...(timed ? { reps: "", time: String(set.durationSeconds) } : { reps: String(set.reps) }),
         weight: String(set.weightValue),
         unit: set.weightUnit,
         restSeconds: set.restSeconds,
@@ -545,6 +602,7 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
   // entries and sets, so saveWorkoutWithDetails deletes nothing.
   // fields.rir, when given, sets the RIR: "" or null removes it (absent), otherwise a whole number 0 to RIR_MAX
   // (as a number or its text). Left out, the RIR stays as it is. An rpe is never touched.
+  // fields.time, the seconds as text, changes the length of a timed set, and of no other.
   async function editSet(setId, fields = {}) {
     return retryOnConflict(async () => {
       const session = await readSession();
@@ -553,8 +611,10 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
       requireNotStale(session.status);
       // A set with a duration has no reps when the reps are given blank (a timed set); any other set needs them.
       const noReps = "reps" in fields && set.durationSeconds !== undefined && String(fields.reps ?? "").trim() === "";
+      if ("time" in fields && !isTimedSet(set)) throw new Error("This set has reps, not a time");
       const edited = createWorkSet({
         ...set,
+        durationSeconds: "time" in fields ? parseSeconds(fields.time) : set.durationSeconds,
         reps: noReps ? undefined : "reps" in fields ? parseWholeNumber(fields.reps, "reps") : set.reps,
         weightValue: "weight" in fields ? parseDecimal(fields.weight, "weight") : set.weightValue,
         rir: "rir" in fields ? parseRir(fields.rir) : set.rir,
@@ -1164,7 +1224,10 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
       }
       // The workout takes the template's name (template names pass the same name rule); it can be changed or cleared.
       const plan = {
-        ...planFromTemplate(session.plan, template, { unit: await store.getPreferredUnit(), newId: () => crypto.randomUUID() }),
+        ...planFromTemplate(session.plan, template, {
+          unit: await store.getPreferredUnit(), newId: () => crypto.randomUUID(),
+          timed: await timedAmong(session, template.exercises.map(({ exerciseId }) => exerciseId)),
+        }),
         name: template.name,
       };
       const { meta, expectRev } = commit(session, plan);
@@ -1271,6 +1334,7 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     updatePlannedSet,
     checkSet,
     setWarmup,
+    setTimed,
     uncheckSet,
     editSet,
     renameWorkout,

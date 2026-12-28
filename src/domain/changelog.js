@@ -4,6 +4,16 @@
 
 export const CHANGELOG = [
   {
+    version: "0.136",
+    date: "2026-12-27",
+    lines: [
+      "You can log a time instead of reps. Planks, hangs, carries, stretches and cardio start that way.",
+      "For any other exercise, tap its three dots, then Log time instead of reps. Apogee remembers it next time.",
+      "Type the time like on a microwave: 130 is 1:30.",
+      "Editing a past workout can change a set's time, or turn 45 reps into 45 seconds.",
+    ],
+  },
+  {
     version: "0.135",
     date: "2026-12-26",
     lines: [

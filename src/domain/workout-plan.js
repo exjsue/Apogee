@@ -19,11 +19,13 @@
 //   exercises  the exercises of the session, in the order shown
 //   rev        a revision number, raised by every write to the session (see store.js:
 //              a write made from an older revision is refused)
-//   row        { id, exerciseId, order, reps, weight, unit, restSeconds, isWarmup, rir? }
+//   row        { id, exerciseId, order, reps, weight, unit, restSeconds, isWarmup, rir?, time? }
 //              reps and weight are the TEXT typed so far (blank allowed);
 //              they are parsed strictly only when the row is checked.
 //              rir is optional: a whole number 0 to RIR_MAX, kept when a set with one is unchecked and given back
 //              to the set when the row is checked again. Absent when unset; a damaged value is dropped.
+//              time is there only on a row that is logged as a time: the seconds typed so far, as TEXT, "" for none.
+//              Such a row has no reps (reps is "") and checking it makes a timed set.
 //
 // A ghost is what an unchecked row would be checked with when a field is left
 // blank: shown in the field, never stored (see ghostFor). Checking takes it.
@@ -95,16 +97,18 @@ function cleanRow(row) {
   if (!isObject(row) || !isText(row.id) || !isText(row.exerciseId)) return null;
   if (!Number.isInteger(row.order) || row.order < 0 || !WEIGHT_UNITS.includes(row.unit)) return null;
   const rest = Number.isInteger(row.restSeconds) && row.restSeconds >= 0 ? row.restSeconds : null;
+  const time = typeof row.time === "string" ? row.time : Number.isInteger(row.time) ? String(row.time) : undefined;
   return {
     id: row.id,
     exerciseId: row.exerciseId,
     order: row.order,
-    reps: typeof row.reps === "string" ? row.reps : row.reps == null ? "" : String(row.reps),
+    reps: time !== undefined ? "" : typeof row.reps === "string" ? row.reps : row.reps == null ? "" : String(row.reps),
     weight: typeof row.weight === "string" ? row.weight : row.weight == null ? "" : String(row.weight),
     unit: row.unit,
     restSeconds: rest,
     isWarmup: row.isWarmup === true,
-    ...(Number.isInteger(row.rir) && row.rir >= 0 && row.rir <= RIR_MAX ? { rir: row.rir } : {}),
+    ...(Number.isInteger(row.rir) && row.rir >= 0 && row.rir <= RIR_MAX && time === undefined ? { rir: row.rir } : {}),
+    ...(time === undefined ? {} : { time }),
   };
 }
 
@@ -147,13 +151,22 @@ export function addRow(plan, row) {
   });
 }
 
-// Only the fields a user can edit while a row is unchecked.
+// Only the fields a user can edit while a row is unchecked. `timed` turns it into a row logged as a time (true) or as
+// reps (false); the number typed for the other goes. Reps for a timed row, or a time for one with reps (typed just before
+// it was turned), are left out.
 export function updateRow(plan, id, patch) {
   if (!plan.rows.some((row) => row.id === id)) throw new Error("That set is not planned (it may already be checked)");
   const rows = plan.rows.map((row) => {
     if (row.id !== id) return row;
     const next = { ...row };
-    if ("reps" in patch) next.reps = String(patch.reps ?? "");
+    if ("timed" in patch && patch.timed !== isTimedRow(row)) {
+      delete next.rir;
+      delete next.time;
+      next.reps = "";
+      if (patch.timed) next.time = "";
+    }
+    if ("reps" in patch && !isTimedRow(next)) next.reps = String(patch.reps ?? "");
+    if ("time" in patch && isTimedRow(next)) next.time = String(patch.time ?? "");
     if ("weight" in patch) next.weight = String(patch.weight ?? "");
     if ("unit" in patch) {
       if (!WEIGHT_UNITS.includes(patch.unit)) throw new Error('unit must be "kg" or "lb"');
@@ -223,6 +236,9 @@ function loggedRow(set, fallback) {
   };
 }
 
+// Is it logged as a time? A checked set as the Log tab shows it, or a planned row.
+export const isTimedRow = (row) => (row.kind === "logged" ? row.reps === undefined && row.durationSeconds !== undefined : row.time !== undefined);
+
 // A set (or row) without the flag is a working set: only isWarmup === true makes a warm-up.
 export const isWarmupSet = (set) => set != null && set.isWarmup === true;
 
@@ -257,15 +273,26 @@ export function heaviestSet(sets) {
   return best === null ? null : { reps: String(best.reps), weight: String(best.weightValue), unit: best.weightUnit };
 }
 
+// The same for a timed set: the heaviest set without reps, equal weights go to the longer one, then to the earlier.
+// { reps: "", time, weight, unit }, or null.
+export function heaviestTimedSet(sets) {
+  const kg = (set) => convertWeight(set.weightValue, set.weightUnit, "kg");
+  const timed = sets.filter((set) => !isWarmupSet(set) && set.reps === undefined && set.durationSeconds !== undefined);
+  if (timed.length === 0) return null;
+  const best = timed.reduce((a, b) => ((kg(b) - kg(a) || b.durationSeconds - a.durationSeconds || a.order - b.order) > 0 ? b : a));
+  return { reps: "", time: String(best.durationSeconds), weight: String(best.weightValue), unit: best.weightUnit };
+}
+
 const isBlank = (text) => text.trim() === "";
 
 // What a row stands for, as text: a logged set's numbers; for an unchecked row, what
 // is typed in each field, else that field's ghost, else blank.
 function filledIn(row, ghost) {
-  // A checked set without reps (a timed set) gives its weight only, like a row with a weight but no reps.
-  if (row.kind === "logged") return { reps: row.reps === undefined ? "" : String(row.reps), weight: String(row.weight), unit: row.unit };
+  // A timed set gives its time only to a timed row, and no reps to any (see ghostFor).
+  if (row.kind === "logged") return { reps: row.reps === undefined ? "" : String(row.reps), time: isTimedRow(row) ? String(row.durationSeconds) : "", weight: String(row.weight), unit: row.unit };
   return {
     reps: isBlank(row.reps) ? (ghost === null ? "" : ghost.reps) : row.reps.trim(),
+    time: isBlank(row.time ?? "") ? ghost?.time ?? "" : row.time.trim(),
     weight: isBlank(row.weight) ? (ghost === null ? "" : ghost.weight) : row.weight.trim(),
     unit: isBlank(row.weight) && ghost !== null ? ghost.unit : row.unit,
   };
@@ -276,6 +303,8 @@ function filledIn(row, ghost) {
 // directly above (field by field: what is typed there, else that row's own ghost); the
 // first row copies lastBest, the heaviest set of the exercise's last session (or null).
 // A row above with a weight but no reps gives a ghost with the weight only.
+// A row logged as a time has the ghost { reps: "", time, weight, unit }: it copies a time, never reps, and a row with reps
+// never copies a time. So a row of the other kind above gives its weight only.
 // unit is the unit the ghost's weight was entered in; showing it in another unit is the
 // screen's business, and checking stores this number in this unit.
 export function ghostFor(rows, index, lastBest = null) {
@@ -286,15 +315,19 @@ export function ghostFor(rows, index, lastBest = null) {
   if (!isWarmupSet(row)) while (above >= 0 && isWarmupSet(rows[above])) above -= 1;
   const source = above < 0 ? lastBest : filledIn(rows[above], ghostFor(rows, above, lastBest));
   if (source === null) return null;
-  const reps = isBlank(row.reps) ? source.reps : "";
   const weight = isBlank(row.weight) ? source.weight : "";
+  if (isTimedRow(row)) {
+    const time = isBlank(row.time) ? source.time ?? "" : "";
+    return time === "" && weight === "" ? null : { reps: "", time, weight, unit: source.unit };
+  }
+  const reps = isBlank(row.reps) ? source.reps : "";
   return reps === "" && weight === "" ? null : { reps, weight, unit: source.unit };
 }
 
 // Is the ghost the same one? Compares the stored form (number text and unit), never what is shown.
 export const sameGhost = (a, b) => (a === null || b === null
   ? a === b
-  : a.reps === b.reps && a.weight === b.weight && a.unit === b.unit);
+  : a.reps === b.reps && (a.time ?? "") === (b.time ?? "") && a.weight === b.weight && a.unit === b.unit);
 
 function plannedRow(row, fallback) {
   return { kind: "planned", ...row, restSeconds: row.restSeconds ?? fallback };
@@ -357,7 +390,7 @@ export function applyRowOrders(plan, orders) {
 // and, for every row that has a timer line, its phase, the seconds to show and
 // the fraction of the pie. Warm-up rows have no timer line (hasTimer false).
 //   defaults  exerciseId -> that exercise's defaultRestSeconds (null or missing = 3:00)
-//   lastBest  exerciseId -> the heaviest set of its last session (heaviestSet), for the first row's ghost
+//   lastBest  exerciseId -> the heaviest set of its last session (heaviestSet or heaviestTimedSet), for the first row's ghost
 // Every row has a ghost (see ghostFor): null for logged rows. A block in a superset has superset, its group id, and
 // roundRest, the seconds of rest after a round.
 export function buildExerciseBlocks({ entries, sets, plan, names, timer, nowMs, defaults = new Map(), lastBest = new Map() }) {

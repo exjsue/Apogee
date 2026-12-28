@@ -1078,7 +1078,7 @@ rule("session: rest change, set edit, warm-up toggle, move and delete keep a sto
   assert.deepEqual(await rawSet(adapter, b.id), expectB);
 });
 
-rule("session: unchecking a set with a time, RPE or set type is refused and nothing changes; a set without them still unchecks as before", async (ctx) => {
+rule("session: unchecking a set with an RPE, a set type or a time beside its reps is refused and nothing changes; a set without them still unchecks as before", async (ctx) => {
   const { assert } = ctx;
   const { adapter, store, logger } = await setup(ctx);
   const rows = [];
@@ -1087,8 +1087,7 @@ rule("session: unchecking a set with a time, RPE or set type is refused and noth
     await logger.checkSet(row.id, FIELDS);
     rows.push(row);
   }
-  const { reps: _reps, ...timed } = await rawSet(adapter, rows[0].id);
-  await putRaw(adapter, { ...timed, durationSeconds: 45 });
+  await putRaw(adapter, { ...(await rawSet(adapter, rows[0].id)), durationSeconds: 45 });
   await putRaw(adapter, { ...(await rawSet(adapter, rows[1].id)), rpe: 9 });
   await putRaw(adapter, { ...(await rawSet(adapter, rows[2].id)), setType: "drop" });
   const before = await adapter.transaction(["sets"], "readonly", (tx) => tx.getAll("sets"));
@@ -1117,6 +1116,90 @@ rule("session: the last session's suggestion skips a heavier timed set and comes
   clock.time += 24 * 60 * 60 * SECOND;
   const row = await logger.addSet(BENCH);
   assert.deepEqual(rowOf(await logger.getSession(), row.id).ghost, { reps: "8", weight: "100", unit: "kg" });
+});
+
+// ---- logging a time instead of reps (0.136) ----
+
+const PLANK = "Plank";
+async function timedSetup(ctx) {
+  const all = await setup(ctx);
+  const one = (id, fields) => ({ id, name: id, primaryMuscles: ["abs"], secondaryMuscles: [], equipmentTags: [], notes: "", isCustom: true, defaultRestSeconds: null, equipment: null, baseMovementId: null, variations: [], origin: "custom", upstreamId: null, catalogVersion: null, retired: false, ...fields });
+  await all.adapter.transaction(["exercises"], "readwrite", (tx) => tx.put("exercises", one(PLANK, { baseMovementId: "plank", equipment: "bodyweight" })));
+  return { ...all, logger: all.make() };
+}
+
+rule("session: a plank starts as a time; checked it is stored with durationSeconds and no reps, and unchecking and checking again loses nothing", async (ctx) => {
+  const { assert } = ctx;
+  const { adapter, store, logger } = await timedSetup(ctx);
+  const row = await logger.addSet(PLANK);
+  assert.deepEqual([row.reps, row.time], ["", ""]);
+  assert.deepEqual(rowOf(await logger.getSession(), row.id).ghost, { reps: "", time: "", weight: "0", unit: "lb" });
+  await assert.rejects(logger.checkSet(row.id), /time is required/);
+  await assert.rejects(logger.checkSet(row.id, { time: "0" }), /time must be at least 1 second/);
+  await assert.rejects(logger.checkSet(row.id, { time: "86401" }), /time can be at most 24 hours/);
+  assert.deepEqual(await rawCounts(adapter), { workouts: 0, entries: 0, sets: 0 });
+
+  await logger.checkSet(row.id, { time: "90" });
+  const stored = await rawSet(adapter, row.id);
+  assert.deepEqual([stored.durationSeconds, "reps" in stored, stored.weightValue], [90, false, 0]);
+  assert.equal((await logger.getSession()).timer.setId, row.id); // the rest starts as after any set
+
+  await logger.editSet(row.id, { time: "75" });
+  assert.deepEqual(await rawSet(adapter, row.id), { ...stored, durationSeconds: 75 });
+  await assert.rejects(logger.editSet(row.id, { time: "" }), /time is required/);
+
+  await logger.uncheckSet(row.id);
+  assert.equal(await rawSet(adapter, row.id), undefined);
+  const planned = (await store.getWorkoutPlan()).rows[0];
+  assert.deepEqual([planned.time, planned.reps, planned.weight], ["75", "", "0"]);
+  await logger.checkSet(row.id);
+  const { completedAt: _a, entryId: _c, ...again } = await rawSet(adapter, row.id);
+  const { completedAt: _b, entryId: _d, ...before } = { ...stored, durationSeconds: 75 };
+  assert.deepEqual(again, before);
+});
+
+rule("session: a new set follows the one above it, then the last session, in time or reps; a time is never suggested as reps", async (ctx) => {
+  const { assert } = ctx;
+  const { adapter, clock, logger } = await timedSetup(ctx);
+  const a = await logger.addSet(BENCH);
+  assert.equal("time" in a, false);
+  await logger.updatePlannedSet(a.id, { reps: "8", weight: "20", unit: "kg" });
+  await logger.setTimed(BENCH, true); // the typed reps go, the weight stays
+  const turned = rowOf(await logger.getSession(), a.id);
+  assert.deepEqual([turned.reps, turned.time, turned.weight], ["", "", "20"]);
+  await logger.checkSet(a.id, { reps: "8", time: "30" }); // reps typed just before the switch are not stored
+  assert.deepEqual([(await rawSet(adapter, a.id)).durationSeconds, "reps" in (await rawSet(adapter, a.id))], [30, false]);
+  await assert.rejects(logger.setTimed(BENCH, false), /no unchecked sets/);
+  const b = await logger.addSet(BENCH);
+  assert.deepEqual(rowOf(await logger.getSession(), b.id).ghost, { reps: "", time: "30", weight: "20", unit: "kg" });
+  await logger.checkSet(b.id, {}, { shownGhost: { reps: "", time: "30", weight: "20", unit: "kg" } });
+  const c = await logger.addSet(BENCH);
+  await assert.rejects(logger.checkSet(c.id, {}, { shownGhost: { reps: "", time: "45", weight: "20", unit: "kg" } }), /suggestion changed/);
+  await logger.setTimed(BENCH, false);
+  assert.deepEqual(rowOf(await logger.getSession(), c.id).ghost, { reps: "", weight: "20", unit: "kg" });
+  await logger.deleteSet(c.id);
+  const { id } = await logger.finishWorkout();
+  const template = await logger.saveWorkoutAsTemplate(id, "Holds");
+
+  clock.time += 24 * 60 * 60 * SECOND;
+  await logger.startFromTemplate(template.id);
+  const [first, second] = allRows(await logger.getSession());
+  assert.deepEqual([first.ghost, second.ghost].map((ghost) => ghost.time), ["30", "30"]);
+  await logger.checkSet(first.id);
+  assert.equal((await rawSet(adapter, first.id)).durationSeconds, 30);
+});
+
+rule("session: deleting a set logged as a time and Undo put it back exactly, checked or not", async (ctx) => {
+  const { assert } = ctx;
+  const { adapter, store, logger } = await timedSetup(ctx);
+  const a = await logger.addSet(PLANK);
+  await logger.checkSet(a.id, { time: "60" });
+  const b = await logger.addSet(PLANK);
+  await logger.updatePlannedSet(b.id, { time: "50" });
+  const [stored, rows] = [await rawSet(adapter, a.id), (await store.getWorkoutPlan()).rows];
+  await logger.restoreDeleted(await logger.deleteSetForUndo(a.id));
+  await logger.restoreDeleted(await logger.deleteSetForUndo(b.id));
+  assert.deepEqual([await rawSet(adapter, a.id), (await store.getWorkoutPlan()).rows], [stored, rows]);
 });
 
 // ---- the workout name ----

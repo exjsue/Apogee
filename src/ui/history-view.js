@@ -1,9 +1,10 @@
 // The History tab: finished workouts, newest first, with a detail that can be deleted.
 
 import { h, button, exerciseHeading, setMark } from "./dom.js";
-import { formatSetWeight, formatDateTime, formatDateParts, formatCount, formatSetLine, formatEffort, RIR_CHOICES } from "../domain/format.js";
+import { formatSetWeight, formatDateTime, formatDateParts, formatCount, formatSetLine, formatEffort, formatElapsed, secondsFromDigits, RIR_CHOICES } from "../domain/format.js";
 import { isWarmupSet, setNumbers } from "../domain/workout-plan.js";
-import { draftFromWorkout, localDate } from "../domain/workout-edit.js";
+import { isTimedByDefault } from "../domain/timed-exercises.js";
+import { draftFromWorkout, localDate, isTimedDraft, setDraftTimed } from "../domain/workout-edit.js";
 import { WEIGHT_UNITS, NAME_MAX_LENGTH, NOTES_MAX_LENGTH } from "../domain/model.js";
 import { bestSet } from "../domain/best-set.js";
 import { supersetUnits, supersetGroups } from "../domain/superset.js";
@@ -87,7 +88,10 @@ function editView(ctx) {
       },
     }),
   );
-  const blankSet = (unit) => ({ id: null, reps: "", weight: "", unit, isWarmup: false, rir: "" });
+  const blankSet = (unit, timed) => ({ id: null, reps: "", weight: "", unit, isWarmup: false, rir: "", ...(timed ? { time: "" } : {}) });
+  // A set added under another one is like it: its unit, and a time or reps.
+  const setAfter = (last, timed = false) => blankSet(last?.unit ?? ctx.unit, last === undefined ? timed : isTimedDraft(last));
+  const clock = (seconds) => (/^\d+$/.test(seconds) ? formatElapsed(0, Number(seconds) * 1000) : seconds);
   const view = h(
     "section",
     { class: "view edit-page", "aria-label": "Workout detail", "data-flows": "", "data-page": "edit", "data-depth": "2" },
@@ -119,6 +123,7 @@ function editView(ctx) {
   const rootOf = () => view.closest("#view").parentElement;
   const setLine = (entry, set, number, setIndex) => {
     const name = number === null ? "warm-up set" : `set ${number}`;
+    const amount = isTimedDraft(set) ? "time" : "reps";
     const key = draftKey(set);
     const remove = async (line) => {
       closePad();
@@ -131,8 +136,8 @@ function editView(ctx) {
     const toggleWarmup = (isWarmup) => { set.isWarmup = isWarmup; return redraw(); }; // renumbers the sets
     const about = (field) => () => ({
       name: number === null ? "Warm-up set" : `Set ${number}`, isWarmup: set.isWarmup, unit: set.unit,
-      // Next goes on to the reps, and from the reps back to a weight that is still empty.
-      next: field === "weight" ? inputs.reps : set.weight === "" ? inputs.weight : null,
+      // Next goes on to the reps or the time, and from there back to a weight that is still empty.
+      next: field === "weight" ? inputs[amount] : set.weight === "" ? inputs.weight : null,
       toggleWarmup: () => toggleWarmup(!set.isWarmup),
       remove: () => remove(line),
     });
@@ -140,13 +145,18 @@ function editView(ctx) {
       const open = () => openInputPad(rootOf(), inputs[field], field, about(field));
       return h("input", {
         class: "past-input", type: "text", inputmode: "none", autocomplete: "off", "aria-label": label, placeholder: "\u2013",
-        "data-field": `past-${field}`, "data-pad": "", "data-pad-key": `${key}:${field}`, value: set[field],
-        onInput: (event) => { set[field] = event.target.value; },
+        "data-field": `past-${field}`, "data-pad": "", "data-pad-key": `${key}:${field}`, value: field === "time" ? clock(set.time) : set[field],
+        onInput: (event) => {
+          const typed = event.target.value;
+          const digits = typed.replace(/\D/g, "").slice(-6);
+          set[field] = field !== "time" ? typed : digits === "" ? "" : String(secondsFromDigits(digits)); // a time is kept in seconds
+        },
+        onBlur: () => { if (field === "time") inputs.time.value = clock(set.time); }, // "0:90" reads 1:30 once it is left
         onFocus: open,
         onClick: open,
       });
     };
-    const inputs = { weight: numberField("weight", "Weight"), reps: numberField("reps", "Reps") };
+    const inputs = { weight: numberField("weight", "Weight"), [amount]: numberField(amount, amount === "time" ? "Time" : "Reps") };
     const line = h(
       "li",
       { class: "past-set set-row", "data-flow": `past-set:${key}`, "data-warmup": set.isWarmup ? "true" : null },
@@ -177,9 +187,16 @@ function editView(ctx) {
               WEIGHT_UNITS.map((unit) => h("option", { value: unit, selected: unit === set.unit }, unit)),
             ),
           ),
-          h("div", { class: "past-cell" }, inputs.reps, h("span", { class: "cell-unit" }, "reps")),
-          // RIR, optional; an imported RPE is kept as it is and not shown here.
-          h(
+          h("div", { class: "past-cell" }, inputs[amount], h(
+            "select",
+            {
+              class: "past-unit", "aria-label": "Reps or time", "data-field": "past-kind",
+              onChange: (event) => { closePad(); setDraftTimed(set, event.target.value === "time"); return redraw(); },
+            },
+            ["reps", "time"].map((kind) => h("option", { value: kind, selected: kind === amount }, kind)),
+          )),
+          // RIR, optional and only beside reps; an imported RPE is kept as it is and not shown here.
+          amount === "time" ? h("span", { class: "past-rir-room" }) : h(
             "select",
             {
               class: `past-rir${set.rir === "" || set.rir === undefined ? "" : " is-set"}`, "aria-label": "Reps in reserve", "data-field": "past-rir",
@@ -210,8 +227,8 @@ function editView(ctx) {
         "data-flow": `past-add:${entry.exerciseId}`,
         onClick: () => {
           closePad();
-          entry.sets.push(blankSet(entry.sets.at(-1)?.unit ?? ctx.unit));
-          ctx.state.focus = `[data-entry-index="${entryIndex}"] li:last-child [data-field="past-reps"]`;
+          entry.sets.push(setAfter(entry.sets.at(-1)));
+          ctx.state.focus = `[data-entry-index="${entryIndex}"] li:last-child [data-field="past-${isTimedDraft(entry.sets.at(-1)) ? "time" : "reps"}"]`;
           return redraw();
         },
       }),
@@ -221,7 +238,7 @@ function editView(ctx) {
     swipeRows(view, { onStart: () => closePad(), onDelete: (line) => rows.get(line)?.remove() });
     syncInputPad(rootOf(), (padKey) => {
       for (const { inputs, about, key } of rows.values()) {
-        for (const field of ["weight", "reps"]) if (padKey === `${key}:${field}`) return { input: inputs[field], about: about(field) };
+        for (const field of Object.keys(inputs)) if (padKey === `${key}:${field}`) return { input: inputs[field], about: about(field) };
       }
       return null;
     });
@@ -242,8 +259,8 @@ function editView(ctx) {
         "data-exercise-id": exercise.id,
         onClick: () => {
           const existing = draft.entries.find((entry) => entry.exerciseId === exercise.id);
-          if (existing) existing.sets.push(blankSet(existing.sets.at(-1)?.unit ?? ctx.unit));
-          else draft.entries.push({ id: null, exerciseId: exercise.id, exerciseName: exercise.name, markCustom: false, sets: [blankSet(ctx.unit)] });
+          if (existing) existing.sets.push(setAfter(existing.sets.at(-1), isTimedByDefault(exercise)));
+          else draft.entries.push({ id: null, exerciseId: exercise.id, exerciseName: exercise.name, markCustom: false, sets: [setAfter(undefined, isTimedByDefault(exercise))] });
           return redraw();
         },
       }))));
