@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.137",
+    date: "2026-12-29",
+    lines: [
+      "In the machine rear delt fly demos your chest now rests against the pad.",
+    ],
+  },
+  {
     version: "0.136",
     date: "2026-12-27",
     lines: [

@@ -582,8 +582,8 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
   const rearSeat = [
     { shape: "box", size: [0.38, 0.09, 0.38], at: [0, 0.445, -0.1], round: 0.042, colour: "cushion" },
     { shape: "box", size: [0.1, 0.38, 0.11], at: [0, 0.22, -0.1], round: 0.03, colour: "shell" },
-    { shape: "box", size: [0.34, 0.5, 0.09], at: [0, 1.1, 0.215], round: 0.04, colour: "cushion" },
-    { shape: "tube", radius: 0.042, ends: [[0, 0.05, 0.4], [0, 1.15, 0.31]], colour: "shell" },
+    { shape: "box", size: [0.34, 0.5, 0.09], at: [0, 1.1, 0.135], round: 0.04, colour: "cushion" },
+    { shape: "tube", radius: 0.042, ends: [[0, 0.05, 0.32], [0, 1.15, 0.23]], colour: "shell" },
     { shape: "tube", radius: 0.035, ends: [[0, 1.1, 0.31], [0, 1.1, 0.25]], colour: "shell" },
     { shape: "tube", radius: 0.04, ends: [[0, 0.05, -0.2], [0, 0.05, 0.6]], colour: "shell" },
   ];
