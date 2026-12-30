@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.148",
+    date: "2026-12-30",
+    lines: [
+      "Rankings: one easy set of a squat, bench press or another lift with good data no longer pulls a muscle far below what its machine lifts show.",
+      "From the second workout with that lift, it sets the rank on its own again. Sets logged with 4 or more reps in reserve don't count as one.",
+    ],
+  },
+  {
     version: "0.147",
     date: "2026-12-30",
     lines: [

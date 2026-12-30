@@ -9,6 +9,8 @@ const man = normalizeRankings({ on: true, standards: "men", bodyWeight: { value:
 let id = 0;
 const set = (lift, weightValue, reps, days = 5) => ({ id: `s${++id}`, workoutId: "w", exerciseId: LIFTS[lift].exercises[0], reps, weightValue, weightUnit: "lb", isWarmup: false, completedAt: new Date(NOW - days * DAY).toISOString() });
 const build = (...sets) => buildRankings({ sets, prefs: man, unit: "lb", now: NOW });
+const again = (one, days) => ({ ...one, id: `s${++id}`, workoutId: `w${days}`, completedAt: new Date(NOW - days * DAY).toISOString() });
+const twice = (...sets) => sets.flatMap((one) => [one, again(one, 20)]); // in two workouts, so the lift is settled
 const of = (built, muscle) => built.muscles.find((row) => row.muscle === muscle);
 
 test("strict ranks: sets older than 60 days keep a muscle's last rank, marked stale, and count for nothing overall", () => {
@@ -23,8 +25,8 @@ test("strict ranks: sets older than 60 days keep a muscle's last rank, marked st
   assert.deepEqual([back.stale, back.result.set.weightValue], [false, 200], "one new set brings it back, at what it shows");
 });
 
-test("strict ranks: a rough estimate never decides over a better standard, and alone can't give the top rank where one exists", () => {
-  const fly = of(build(set("bench", 200, 1), set("chestFlyMachine", 900, 12)), "chest");
+test("strict ranks: a rough estimate never decides over a better standard trained in two workouts, and alone can't give the top rank where one exists", () => {
+  const fly = of(build(...twice(set("bench", 200, 1)), set("chestFlyMachine", 900, 12)), "chest");
   assert.deepEqual([fly.lift, fly.result.rank], ["bench", 3]);
   const alone = of(build(set("chestFlyMachine", 900, 12)), "chest").result;
   assert.deepEqual([alone.rank, alone.next], [5, null]);
@@ -33,7 +35,7 @@ test("strict ranks: a rough estimate never decides over a better standard, and a
 
 test("strict ranks: many rough lifts can't carry the overall rank, and without a judged lift it stops short of the top", () => {
   const rough = Object.keys(LIFTS).filter((lift) => LIFTS[lift].trust === "inferred").map((lift) => set(lift, 2000, 12));
-  const big = [set("bench", 200, 1), set("squat", 300, 1), set("deadlift", 350, 1)];
+  const big = twice(set("bench", 200, 1), set("squat", 300, 1), set("deadlift", 350, 1));
   assert.equal(build(...big).overall.rank, 3);
   assert.ok(build(...big, ...rough).overall.rank <= 4);
   assert.equal(build(...rough).overall.rank, 5);
@@ -51,4 +53,33 @@ test("strict ranks: a longer set never reads lower, reads below Epley past 10 re
 test("strict ranks: no judged cutoff asks for less than it did in 0.146", () => {
   const before = { bench: [131, 175, 219, 277, 342], squat: [194, 259, 324, 415, 514] };
   for (const [lift, old] of Object.entries(before)) cutoffsFor(lift, man, "lb").forEach((cutoff, i) => assert.ok(cutoff >= old[i], `${lift} ${i + 2}`));
+});
+
+test("strict ranks: one easy set of a better lift doesn't decide a muscle's rank, a second workout with it does", () => {
+  const machine = set("legExtension", 200, 12);
+  const light = set("squat", 135, 1);
+  assert.equal(of(build(machine, light), "quads").lift, "legExtension");
+  assert.equal(of(build(machine, light, { ...light, id: "same" }), "quads").lift, "legExtension", "two sets of one workout are still one workout");
+  assert.equal(of(build(machine, light, again(light, 20)), "quads").lift, "squat");
+  assert.equal(of(build(machine, light, again(light, 70)), "quads").lift, "legExtension", "a workout from before the 60 days settles nothing");
+  assert.equal(of(build(machine, set("squat", 300, 1)), "quads").lift, "squat", "less than a rank behind, one set is enough");
+});
+
+test("strict ranks: one easy set of a lift leaves the overall rank as it was, and a good one counts at once", () => {
+  const usual = twice(set("bench", 250, 1), set("squat", 370, 1), set("pulldown", 235, 1));
+  const before = build(...usual);
+  const easy = build(...usual, set("deadlift", 135, 1));
+  assert.deepEqual([easy.overall, easy.lifts], [before.overall, 3]);
+  assert.equal(build(...usual, set("deadlift", 450, 1)).lifts, 4);
+  const low = build(...usual, set("deadlift", 135, 1), again(set("deadlift", 135, 1), 20));
+  assert.ok(low.overall.rank < before.overall.rank, "from the second workout it counts");
+});
+
+test("strict ranks: sets logged as easy (RIR 4 or more) never settle a lift, and RIR never raises an estimate", () => {
+  const machine = set("legExtension", 200, 12);
+  const light = (rir, days) => ({ ...again(set("squat", 135, 1), days), rir });
+  const quads = (...sets) => of(build(machine, ...sets), "quads");
+  assert.equal(quads(light(4, 5), light(5, 12), light(4, 20)).lift, "legExtension");
+  assert.equal(quads(light(4, 5), light(3, 12), light(2, 20)).lift, "squat");
+  assert.equal(of(build({ ...set("squat", 200, 5), rir: 5 }), "quads").result.e1rm, of(build(set("squat", 200, 5)), "quads").result.e1rm);
 });

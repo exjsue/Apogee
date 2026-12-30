@@ -14,7 +14,7 @@ import { formatLabel, formatSetDuration, parseDecimal } from "../domain/format.j
 import { dayText, setText } from "../domain/exercise-report.js";
 import { RANK_COUNT, RANK_SETS, rankName } from "../domain/rank-names.js";
 import {
-  AGE_BRACKETS, LIFTS, MUSCLE_LIFTS, OVERALL_MIN_LIFTS, RANKED_MUSCLES, STANDARDS, buildRankings, hasDetails, isBodyWeight, isCapped, isEstimated,
+  AGE_BRACKETS, LIFTS, MUSCLE_LIFTS, OVERALL_MIN_LIFTS, RANKED_MUSCLES, SETTLED, STANDARDS, buildRankings, hasDetails, isBodyWeight, isCapped, isEstimated,
 } from "../domain/rankings.js";
 import { round1, weightIn } from "../domain/strength.js";
 
@@ -151,7 +151,7 @@ function sourceText(muscle, lift, provisional) {
   const { trust, from, body, each } = LIFTS[lift];
   const source = trust === "judged" ? "From judged results of drug-tested competitors."
     : trust === "studied" ? `Estimated: ${STUDIES[lift] ?? COLLEGE}.`
-      : `A rough estimate: we found no study that fits this lift, so its cutoffs are our own judgement of how it compares with the ${BASES[from]}. It can be off by a rank, and machines differ from gym to gym.${isCapped(lift) ? ` So it can give every rank but the top one, and ${betterText(lift)} takes over once you log one.` : ""}`;
+      : `A rough estimate: we found no study that fits this lift, so its cutoffs are our own judgement of how it compares with the ${BASES[from]}. It can be off by a rank, and machines differ from gym to gym.${isCapped(lift) ? ` So it can give every rank but the top one, and ${betterText(lift)} takes over once you log one, or after ${SETTLED} workouts if the first is far easier.` : ""}`;
   const load = body ? " Your body weight counts as part of the load." : each ? " The weights are for one dumbbell." : "";
   const own = provisional ? ` It only stands in for now: log ${liftText(MUSCLE_LIFTS[muscle].ask)} to rank your ${formatLabel(muscle).toLowerCase()} directly.` : "";
   const shared = !provisional && lift === "deadlift" ? " The deadlift trains your glutes, hamstrings and lower back together, so it can rank all three. It counts once toward your overall rank." : "";

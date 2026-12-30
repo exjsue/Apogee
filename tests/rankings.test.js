@@ -137,13 +137,13 @@ test("rankings: a bench press, squat and deadlift give every muscle a rank, prov
   assert.deepEqual([of(raised, "side_delts").provisional, of(raised, "side_delts").lift, of(raised, "side_delts").result.rank], [false, "lateralRaise", 1], "its own lift takes over, also when it is lower");
 });
 
-test("rankings: a studied standard decides only when it beats a judged one by its handicap, a rough one never does, and light work never lowers a rank", () => {
+test("rankings: a studied standard decides only when it beats a judged one by its handicap, a rough one never does once the better lift was trained in two workouts, and light work never lowers a rank", () => {
   const benchOnly = of(build([set(BENCH, 225, 1)]), "chest");
   const light = of(build([set(BENCH, 225, 1), set("Machine_Bench_Press", 100, 9), set("Dumbbell_Bench_Press", 30, 9)]), "chest");
   assert.deepEqual([light.lift, light.result.position], ["bench", benchOnly.result.position]);
   const close = of(build([set(BENCH, 225, 1), set("Machine_Bench_Press", 270, 1)]), "chest");
   assert.equal(close.lift, "bench", "less than a rank better");
-  const far = of(build([set(BENCH, 225, 1), set("Machine_Bench_Press", 450, 1)]), "chest");
+  const far = of(build([set(BENCH, 225, 1), set(BENCH, 225, 1, { workoutId: "w2" }), set("Machine_Bench_Press", 450, 1)]), "chest");
   assert.equal(far.lift, "bench", "however far it is ahead");
   const smith = (weight) => of(build([set(BENCH, 225, 1), set("Smith_Machine_Bench_Press", weight, 1)]), "chest").lift;
   assert.deepEqual([smith(235), smith(300)], ["bench", "smithBench"]);
