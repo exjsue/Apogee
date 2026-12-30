@@ -9,6 +9,7 @@ import { supersetGroups } from "../domain/superset.js";
 import { ALL_MUSCLES, ALL_EQUIPMENT, NAME_MAX_LENGTH } from "../domain/model.js";
 import { formatLabel, formatSetWeight, formatDateTime, formatDateParts, formatCount, formatSetLine } from "../domain/format.js";
 import { NAME_TAKEN } from "../domain/exercise-names.js";
+import { isCardio } from "../domain/muscle-load.js";
 import { isRunning } from "../domain/rest-timer.js";
 import { trapTab, pullToClose } from "./sheet.js";
 import { filterChip, filterMenu } from "./filter-chips.js";
@@ -826,6 +827,20 @@ function customForm(ctx, existing = null) {
   const equipment = checkboxGroup("Equipment", offered(ALL_EQUIPMENT, has("equipmentTags")), "equipment", has("equipmentTags"));
   const error = h("p", { class: "error", role: "alert", hidden: true, "data-region": "custom-error" });
   const close = () => Object.assign(log, { addingCustom: false, editingCustom: null, customName: "" });
+  let cardio = editing && isCardio(existing);
+  const cardioSwitch = button(h("span", { class: "knob", "aria-hidden": "true" }), {
+    class: "switch",
+    role: "switch",
+    "aria-checked": String(cardio),
+    "aria-label": "Cardio",
+    "data-action": "set-cardio",
+    "data-at": cardio ? "1" : "0",
+    onClick: () => {
+      cardio = !cardio;
+      cardioSwitch.setAttribute("aria-checked", String(cardio));
+      cardioSwitch.dataset.at = cardio ? "1" : "0";
+    },
+  });
 
   // The hidden exercise comes back; when adding, it also joins the session the way Save does.
   const showAgain = (hidden) => button("Show it again", {
@@ -859,6 +874,7 @@ function customForm(ctx, existing = null) {
     primaryMuscles: primary.selected(),
     secondaryMuscles: secondary.selected(),
     equipmentTags: equipment.selected(),
+    cardio,
     // No secondary muscle, no weights: nothing to store.
     secondaryWeights: secondary.selected().length > 0 ? secondary.weights() : undefined,
   });
@@ -931,6 +947,10 @@ function customForm(ctx, existing = null) {
           + "and changed muscles change how past sets count on the Body tab.",
         )
         : null,
+      h("div", { class: "form-switch" },
+        h("div", {}, h("h4", {}, "Cardio"), h("p", { class: "muted" }, "Its sets don't count toward your muscles.")),
+        cardioSwitch,
+      ),
       h("h4", {}, "Muscles"),
       muscleRoles(primary, secondary),
       h("h4", {}, "Equipment"),

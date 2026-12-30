@@ -262,6 +262,21 @@ rule("custom exercises: edit changes only the name, muscles and equipment tags; 
   assert.deepEqual(await rawExercise(env.adapter, MINE.id), expected);
 });
 
+rule("custom exercises: the cardio mark is written, kept by an edit that doesn't mention it, taken off again, and survives a backup", async (ctx) => {
+  const { assert } = ctx;
+  const env = await open(ctx);
+  const muscles = { primaryMuscles: ["quads"] };
+  const added = await env.logger.addCustomExercise({ ...muscles, name: "Hill Run", cardio: true });
+  assert.equal(added.baseMovementId, "cardio");
+  assert.equal((await env.logger.updateCustomExercise(added.id, { ...muscles, name: "Hill Runs" })).baseMovementId, "cardio");
+  assert.equal((await env.logger.updateCustomExercise(added.id, { ...muscles, name: "Hill Runs", cardio: false })).baseMovementId, null);
+  const marked = await env.logger.updateCustomExercise(MINE.id, { ...muscles, name: MINE.name, cardio: true });
+  assert.deepEqual(marked, { ...MINE, ...muscles, secondaryMuscles: [], equipmentTags: [], baseMovementId: "cardio" });
+  const text = await env.backup.exportToText({ now: NOW });
+  await env.backup.importFromText(text, { confirmReplace: true });
+  assert.deepEqual(await rawExercise(env.adapter, MINE.id), marked);
+});
+
 rule("custom exercises: names: another exercise's name is refused (code name-taken), its own name in other case is allowed, a hidden one's name carries hiddenExerciseId", async (ctx) => {
   const { assert } = ctx;
   const env = await open(ctx);

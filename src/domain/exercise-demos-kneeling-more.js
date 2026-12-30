@@ -19,9 +19,9 @@ export function kneelingMoreDemos() {
     demos.Iron_Crosses_stretch = stretch({
       stance: "lying", view: { yaw: -40, tilt: 25, centre: [0, 0.3, 0], width: 2.6, height: 1.5 }, equipment: [{ ...mat, size: [1.4, 0.02, 2.6] }],
       arms: [[0, [T, [0.5, 0.5, 0.2]], [T, [0.5, 0.5, 0.2]]], [1, [T, [0.5, 0.5, 0.2]], [T, [0.5, 0.5, 0.2]]]],
-      legs: [[0, { ...FLAT, other: FLAT }], [0.4, { foot: { at: [0.02, 0.42, -0.72], turn: 4, pitch: 60 }, knee: [1, -0.5, 0], other: FLAT }], [1, { ...across, other: FLAT }]],
+      legs: [[0, { ...FLAT, other: FLAT }], [0.2, { foot: { at: [0.09, 0.33, -0.85], turn: 4, pitch: 66 }, knee: [0.45, -1, 0], other: FLAT }], [0.4, { foot: { at: [0.02, 0.42, -0.72], turn: 4, pitch: 60 }, knee: [1, -0.6, 0], other: FLAT }], [0.7, { foot: { at: [-0.22, 0.4, -0.5], turn: 4, pitch: 48 }, knee: [1, 0, -0.15], other: FLAT }], [1, { ...across, other: FLAT }]],
       rest: { ...PRONE, twist: { pelvis: [0, 0], spine: [0, 0], chest: [0, 0] } }, far: { pelvis: { at: [0, 0.21, 0], pitch: 90 }, twist: { pelvis: [0, 42], spine: [-18, 0], chest: [-20, 0] } }, // the hip rolls up and lets the leg come over
-      time: { out: 1.2, back: 1.2, hold: 0.5 },
+      time: { out: 1.6, back: 1.6, hold: 0.5 },
       steps: [
         "Lie face down with your arms straight out to your sides, palms pressed to the floor, and your legs straight.",
         "Bend one knee and swing that leg across the back of your body, aiming to touch the foot to the floor near your opposite hand. Keep your chest and both arms on the floor.",

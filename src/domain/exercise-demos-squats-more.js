@@ -17,6 +17,7 @@ const merge = (a, b) => {
 
 import { shoulderCarriage, seatedLegPress, verticalLegPress } from "./machines-legs.js";
 import { roller, leaningPad } from "./machine-parts.js";
+import { hingedBar } from "./exercise-demos-lunges.js";
 
 export function squatsMoreDemos(base, { both, smithRails, landmine, tower }) {
   const demos = {};
@@ -837,15 +838,19 @@ export function squatsMoreDemos(base, { both, smithRails, landmine, tower }) {
       { shape: "tube", radius: 0.035, ends: [[-0.05, 0.05, PIVOT[1]], [0.05, 0.05, PIVOT[1]]], colour: "frame" },
     ];
   };
+  // The squat's own bar is hinged in front, like the landmine lunges' (exercise-demos-lunges.js). The hands follow its circle.
+  const FRONT = [0.03, 2.1], TOP = [1.34, 0.42], LOW = 0.78;
+  const long = Math.hypot(TOP[0] - FRONT[0], TOP[1] - FRONT[1]);
   demos["apogee-landmine-squat"] = vary(GS, {
-    rest: { hand: { at: [0.05, 1.34, 0.28], bar: [1, 0, 0], palm: [0, 1, 0], frame: undefined, free: undefined }, elbow: [0.4, -1, 0.1] },
-    far: { hand: { at: [0.05, 0.85, -1.6 + Math.sqrt(Math.hypot(1.34 - PIVOT[0], 0.28 - PIVOT[1]) ** 2 - (0.85 - PIVOT[0]) ** 2)], bar: [1, 0, 0], palm: [0, 1, 0] } },
-    arc: { hand: [0, PIVOT[0], PIVOT[1]] },
-    equipment: chestMine(1.34, 0.28),
+    rest: { hand: { at: [0.05, ...TOP], bar: [1, 0, 0], palm: [0, 1, 0], frame: undefined, free: undefined }, elbow: [0.4, -1, 0.1] },
+    far: { hand: { at: [0.05, LOW, FRONT[1] - Math.sqrt(long ** 2 - (LOW - FRONT[0]) ** 2)], bar: [1, 0, 0], palm: [0, 1, 0] } },
+    arc: { hand: [0, ...FRONT] },
+    equipment: hingedBar([0, ...TOP]),
+    view: { ...GS.view, centre: [GS.view.centre[0], GS.view.centre[1], GS.view.centre[2] + 0.55], width: GS.view.width * 1.35 },
     steps: [
       "Put one end of a barbell in a landmine holder or a corner, and load the other end. Stand facing it, and lift the loaded end to your chest with both hands cupped under it.",
       "Stand with your feet a little wider than your shoulders and your toes turned out a little.",
-      "Sit straight down between your knees, with your chest tall and the weight kept against your chest. The bar swings on its hinge, so it moves forward a little as you go down.",
+      "Sit straight down between your knees, with your chest tall and the weight kept against your chest. The bar swings on its hinge, so it comes back towards you a little as you go down.",
       "Go as deep as you can with your heels down and your back flat, then drive up through the middle of your feet until you stand tall.",
     ],
   });

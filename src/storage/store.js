@@ -37,6 +37,7 @@ import { normalizeGoalSteps, withStreakGoal, normalizeWeeksOff, withWeekOff } fr
 import { WORKOUT_META_KEYS, SESSION_CONFLICT, WORKOUT_CHANGED, CATALOG_VERSION_META_KEY, CONTINUED_WORKOUT_KEY, UPDATE_STEPS, SETTINGS_META_KEYS, DEFAULT_PREFERRED_UNIT } from "./schema.js";
 import { normalizePlan, emptyPlan } from "../domain/workout-plan.js";
 import { requireFreeName } from "../domain/exercise-names.js";
+import { isCardio } from "../domain/muscle-load.js";
 
 const SCHEMA_KEY = "schemaVersion";
 // Settings kept in meta. Meta is not part of exports, except these: a backup carries them in its settings section.
@@ -582,17 +583,19 @@ export function createStore(adapter) {
     });
   }
 
-  // Replaces the name, primary and secondary muscles, equipment tags and secondary weights of one of the user's own
+  // Replaces the name, primary and secondary muscles, equipment tags, secondary weights and cardio mark of one of the user's own
   // exercises (an absent list becomes empty; absent weights are removed, so every secondary counts 0.5); every other
   // field stays, the id included, so the exercise's history stays attached. Read, checked and written in ONE transaction, so
   // an exercise removed or hidden meanwhile is refused, never brought back. The name must not be another stored
   // exercise's (requireFreeName). Resolves the saved record.
-  async function updateCustomExercise(id, { name, primaryMuscles, secondaryMuscles, equipmentTags, secondaryWeights } = {}) {
+  async function updateCustomExercise(id, { name, primaryMuscles, secondaryMuscles, equipmentTags, secondaryWeights, cardio } = {}) {
     requireId(id);
     return adapter.transaction(["exercises"], "readwrite", async (tx) => {
       const stored = await requireCustom(tx, id);
       if (stored.retired === true) throw new Error("This exercise is hidden. Show it again before editing it.");
-      const next = createExercise({ ...stored, name, primaryMuscles, secondaryMuscles, equipmentTags, secondaryWeights });
+      // `cardio` sets or takes away the mark that keeps an exercise out of the muscle counts; absent, it stays as it is.
+      const baseMovementId = cardio === true ? "cardio" : cardio === false && isCardio(stored) ? null : stored.baseMovementId;
+      const next = createExercise({ ...stored, name, primaryMuscles, secondaryMuscles, equipmentTags, secondaryWeights, baseMovementId });
       requireFreeName(await tx.getAll("exercises"), next.name, id);
       await tx.put("exercises", next);
       return next;
