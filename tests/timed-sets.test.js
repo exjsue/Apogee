@@ -8,7 +8,8 @@ import { createMemoryAdapter } from "../src/storage/memory-adapter.js";
 import { createStore } from "../src/storage/store.js";
 import { createBackup } from "../src/backup/backup.js";
 import { createWorkSet } from "../src/domain/model.js";
-import { personalRecords, prHistory } from "../src/domain/strength.js";
+import { personalRecords, prHistory, timeHistory } from "../src/domain/strength.js";
+import { recordsOf, sessionsFor } from "../src/domain/exercise-report.js";
 import { sessionsOf } from "../src/domain/top-set.js";
 import { heaviestSet, heaviestTimedSet, normalizePlan, ghostFor, buildExerciseBlocks } from "../src/domain/workout-plan.js";
 import { templateFromWorkout } from "../src/domain/template.js";
@@ -138,6 +139,26 @@ test("timed sets: the Body top set, its best e1RM per session (sparkline) and th
   assert.deepEqual(sessionsOf([...NORMAL, ...TIMED], "bench", "kg"), without);
   assert.deepEqual(without.map((session) => [session.workoutId, session.best, session.top.id]), [["w1", 116.7], ["w2", 122.5], ["w3", 121]].map(([w, best], i) => [w, best, ["n1", "n2", "n3"][i]]));
   assert.deepEqual(sessionsOf(TIMED, "bench", "kg"), []);
+});
+
+test("timed sets: the longest time is a record per exercise, whatever the weight; a tie, a warm-up, an unchecked set and a set with reps are not", () => {
+  const sets = [
+    flat("tie", "w3", 3, { weightValue: 0, durationSeconds: 60 }),
+    flat("first", "w1", 1, { weightValue: 20, durationSeconds: 45 }),
+    flat("second", "w2", 2, { weightValue: 0, durationSeconds: 60 }),
+    flat("shorter", "w2", 2, { weightValue: 50, durationSeconds: 30, order: 1 }),
+    flat("warm", "w4", 4, { weightValue: 0, durationSeconds: 300, isWarmup: true }),
+    flat("open", "w4", 4, { weightValue: 0, durationSeconds: 300, completedAt: null }),
+    flat("reps", "w4", 4, { weightValue: 0, durationSeconds: 300, reps: 5 }),
+    flat("last", "w5", 5, { weightValue: 0, durationSeconds: 61 }),
+    flat("other", "w5", 5, { weightValue: 0, durationSeconds: 10, exerciseId: "plank" }),
+  ];
+  const ids = (list) => timeHistory(list).map(({ setId, value }) => [setId, value]);
+  const expected = [["first", 45], ["second", 60], ["last", 61], ["other", 10]];
+  assert.deepEqual(ids(sets), expected);
+  assert.deepEqual(ids([...sets].reverse()), expected);
+  const own = sets.filter(({ exerciseId }) => exerciseId === "bench");
+  assert.deepEqual([...recordsOf(own, sessionsFor(own, "kg"), "kg").prSets].sort(), ["first", "last", "reps", "second"], "reps: the most-reps record");
 });
 
 // ---- ghosts, the logged row, templates ----

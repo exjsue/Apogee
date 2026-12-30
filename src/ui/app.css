@@ -1063,6 +1063,9 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
   /* a set row being added */
   li.set-row[data-anim="add"] { animation: row-in var(--motion) ease-out 80ms backwards; }
 
+  /* the stopwatch's Start and Stop change places */
+  .stopwatch-chip[data-anim="in"] > span { animation: pop-in var(--motion-soft) var(--ease-motion); }
+
   /* a rest that starts: its bar fills from the left */
   .rest-line[data-anim="phase"] .rest-bar { transform-origin: 0 50%; animation: bar-in 280ms cubic-bezier(0.22, 1, 0.36, 1); }
 
@@ -1927,6 +1930,11 @@ button.value-cell.is-typed { background: var(--surface-active); box-shadow: inse
 button.rir-chip { display: grid; place-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--muted); font-size: min(0.8125rem, 4vw); font-variant-numeric: tabular-nums; }
 .rir-chip > span { padding: 4px 8px; border-radius: 9px; background: var(--surface-active); white-space: nowrap; }
 .rir-chip.is-set { color: var(--text); }
+/* The stopwatch of a timed set, in the same place: while it runs, Stop is filled and the time is in the accent colour. */
+.stopwatch-chip { font-weight: 600; }
+.set-row[data-active] .stopwatch-chip { color: var(--text); }
+.set-row .stopwatch-chip.is-running > span { background: var(--accent); color: var(--accent-text); }
+.value-cell.is-running b { color: var(--accent); }
 
 /* The check: a 44 px target holding a 28 px circle. Unchecked, a thin ring and no tick; checked, a
    filled circle with a tick in the page colour (shape differs, not only colour). The button itself

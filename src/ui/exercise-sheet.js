@@ -12,6 +12,7 @@ import { aboutPane } from "./demo-view.js";
 import { loadDemo3d } from "./demo-3d.js";
 import { formatCount, formatEffort, formatLabel } from "../domain/format.js";
 import { setNumbers } from "../domain/workout-plan.js";
+import { keepsRecords } from "../domain/strength.js";
 import {
   CHART_SESSIONS, DAY_MS, MEASURES, REPORT_RANGES, chartsOf, chartValueText, dayText, insightOf, measureText, recordsOf, sessionsFor, setText, shareOf, stallChanges,
 } from "../domain/exercise-report.js";
@@ -35,6 +36,7 @@ export function openExercise({ root, exercise, history, onClose, tab = "about", 
   let failure = null;
   let range = 1;
   let listed = HISTORY_PAGE;
+  const records = keepsRecords(exercise);
   let current = tab;
 
   const insight = h("p", { class: "ex-insight is-quiet", role: "status", "data-region": "exercise-insight" }, h("span", {}, "\u00a0"), h("small", {}, "\u00a0"));
@@ -82,7 +84,7 @@ export function openExercise({ root, exercise, history, onClose, tab = "about", 
           return h("li", {},
             h("span", { class: "ex-set-number" }, numbers[i] === null ? [h("span", { class: "warmup-mark", "aria-hidden": "true" }, "W"), h("span", { class: "visually-hidden" }, "Warm-up set")] : String(numbers[i])),
             h("span", {}, setText(set, data.unit)),
-            prSets.has(set.id) ? h("span", { class: "ex-pr", "data-region": "pr" }, h("span", { "aria-hidden": "true" }, "★ PR"), h("span", { class: "visually-hidden" }, "personal record")) : null,
+            records && prSets.has(set.id) ? h("span", { class: "ex-pr", "data-region": "pr" }, h("span", { "aria-hidden": "true" }, "★ PR"), h("span", { class: "visually-hidden" }, "personal record")) : null,
             effort === null ? null : h("span", { class: "ex-effort" }, effort));
         })));
     });
@@ -92,7 +94,7 @@ export function openExercise({ root, exercise, history, onClose, tab = "about", 
         listed += HISTORY_PAGE;
         panes.history.replaceChildren(...historyPane());
       } }),
-      h("p", { class: "trend-foot" }, "RIR is reps in reserve: how many more you could have done. PR marks a set that was a record when you did it."),
+      h("p", { class: "trend-foot" }, "RIR is reps in reserve: how many more you could have done." + (records ? " PR marks a set that was a record when you did it." : "")),
     ].filter(Boolean);
   }
 
@@ -144,6 +146,7 @@ export function openExercise({ root, exercise, history, onClose, tab = "about", 
 
   // ---- records ----
   function recordsPane() {
+    if (!records) return [card({ "data-region": "no-records" }, h("h3", {}, "No records here"), h("p", { class: "muted" }, "Stretches and foam rolling don't count for PRs."))];
     const { data, sessions, sets } = report;
     const { bests, byReps, milestones, measure } = report.records ??= recordsOf(sets, sessions, data.unit);
     const line = (label, text, at) => h("div", { class: "ex-line" }, h("dt", {}, label), h("dd", {}, h("strong", {}, text), h("span", {}, dayText(at, data.now))));
@@ -196,7 +199,7 @@ export function openExercise({ root, exercise, history, onClose, tab = "about", 
     if (closed) return;
     const sets = data.sets.filter((set) => set.exerciseId === exercise.id);
     const sessions = sessionsFor(sets, data.unit);
-    const { text, detail, quiet, stalled = false } = insightOf(sessions, data.unit, data.now);
+    const { text, detail, quiet, stalled = false } = insightOf(sessions, data.unit, data.now, records);
     report = { data, sets, sessions, stalled };
     insight.replaceChildren(h("span", {}, text), h("small", {}, detail));
     insight.classList.toggle("is-quiet", quiet);

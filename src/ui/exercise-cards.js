@@ -10,7 +10,9 @@ import { pulse, flowing, play, isStill, MS, OUT, SHEET } from "./motion.js";
 import { isTimedRow } from "../domain/workout-plan.js";
 import { openPad, syncPad, closePad, isLong, timeParts } from "./number-pad.js";
 import { swipeRows, slideOff } from "./swipe-row.js";
-import { showToast } from "./toast.js";
+import { showToast, hideToast } from "./toast.js";
+import { showStopwatch, hideStopwatch, stopwatchText, keepAwake } from "./stopwatch.js";
+import { stopwatchSeconds } from "../domain/stopwatch.js";
 import { openExerciseMenu, openSupersetMenu, openRir, openRunningRest } from "./workout-sheets.js";
 import { supersetUnits, roundOf, roundWith, leavesRoundOpen, nextInSuperset } from "../domain/superset.js";
 import {
@@ -86,6 +88,57 @@ function offerUndo(ctx, root, undo, text) {
   showToast(root, text, { undo: () => perform(ctx, () => ctx.services.logger.restoreDeleted(undo)) });
 }
 
+// ---- the stopwatch of a timed set ----
+
+// One runs at a time. Stopped, its time goes into its row, where it can still be typed over; only a check logs the set.
+async function saveStopwatch(ctx, at) {
+  const running = ctx.stopwatch.running();
+  if (running === null) return;
+  const seconds = stopwatchSeconds(running, at);
+  if (seconds > 0) await ctx.services.logger.updatePlannedSet(running.setId, { time: String(seconds) });
+  ctx.stopwatch.clear();
+  hideToast(); // it may still offer the time from before
+}
+
+// Before its first second a tap on Stop or the check is the second half of a double tap: there is nothing to save yet.
+const justStarted = (ctx, at) => ctx.stopwatch.running() !== null && stopwatchSeconds(ctx.stopwatch.running(), at) === 0;
+const DOUBLE_TAP_MS = 500;
+let stoppedAt = -Infinity; // so that a double tap on Stop does not start it again
+
+function startSet(ctx, root, row) {
+  const at = Date.now();
+  if (at - stoppedAt < DOUBLE_TAP_MS && at >= stoppedAt) return undefined;
+  keepAwake(); // here, in the tap itself: a browser may refuse it later
+  ctx.state.focus = `[data-action="stop-stopwatch"][data-set-id="${CSS.escape(row.id)}"]`;
+  return perform(ctx, async () => {
+    await saveStopwatch(ctx, at); // the set that was timed until now keeps its time
+    ctx.stopwatch.start(row.id, at);
+    ctx.state.log.activeSetId = row.id;
+    // The time that was there stays in the row until this one is stopped.
+    if (row.time.trim() !== "") {
+      showToast(root, `${row.name} timed again from 0:00`, { undo: () => perform(ctx, () => { if (ctx.stopwatch.running()?.setId === row.id) ctx.stopwatch.clear(); }) });
+    }
+  });
+}
+function stopSet(ctx, row) {
+  const at = Date.now();
+  if (justStarted(ctx, at)) return undefined;
+  stoppedAt = at;
+  ctx.state.focus = `[data-action="start-stopwatch"][data-set-id="${CSS.escape(row.id)}"]`;
+  return perform(ctx, () => saveStopwatch(ctx, at));
+}
+
+// In the place of the RIR, which a timed set does not have.
+function stopwatchChip(ctx, row, exerciseName, changed) {
+  const { running } = row;
+  return button(h("span", {}, running ? "Stop" : "Start"), {
+    class: `rir-chip stopwatch-chip${running ? " is-running" : ""}`, "data-action": running ? "stop-stopwatch" : "start-stopwatch", "data-set-id": row.id,
+    "data-anim": changed ? "in" : null,
+    "aria-label": `${running ? "Stop" : "Start"} the stopwatch, ${row.name.toLowerCase()} of ${exerciseName}`,
+    onClick: (event) => (running ? stopSet(ctx, row) : startSet(ctx, rootOf(event.currentTarget), row)),
+  });
+}
+
 // ---- a set ----
 
 // A ghost's weight as shown: in the app's kg/lb, converted and rounded the way a logged
@@ -110,6 +163,7 @@ function described(ctx, row) {
     unit: blank ? ctx.unit : row.unit,
     name: row.isWarmup ? "Warm-up set" : `Set ${row.number}`,
     orderLabel: orderLabel(ctx, row),
+    running: row.kind !== "logged" && isTimedRow(row) && ctx.stopwatch.running()?.setId === row.id,
     shownGhost: { weight: blank ? ghostWeightText(row.ghost, ctx.unit) : "", reps: row.kind === "logged" ? "" : row.ghost?.reps ?? "", time: row.ghost?.time ?? "" },
   };
 }
@@ -158,9 +212,10 @@ function valueCells(ctx, act, row, exerciseName) {
       "data-action": "edit-value", "data-cell": field === "time" ? "reps" : field, "data-field": field, "data-set-id": row.id,
       "aria-label": `${said}, ${row.name.toLowerCase()} of ${exerciseName}`,
       onClick: (event) => {
+        if (row.running && field === "time") return stopSet(ctx, row);
         const item = event.currentTarget.closest("li.set-row");
         if (row.kind !== "logged") makeActive(item);
-        openPad(ctx, rootOf(item), row, field, act);
+        return openPad(ctx, rootOf(item), row, field, act);
       },
     });
   };
@@ -186,6 +241,12 @@ function valueCells(ctx, act, row, exerciseName) {
     return cell(field, number, unit, { ghost, said: number === "" ? `${what}, empty` : `${what} ${number} ${unit}${ghost ? ", suggested, not logged yet" : ""}` });
   };
   const plannedTime = () => {
+    if (row.running) {
+      // It counts by itself; a tap stops it, as there is nothing to type yet.
+      const live = cell("time", stopwatchText(ctx.stopwatch.running(), Date.now()), "", { said: "Stopwatch running, tap to stop" });
+      live.classList.add("is-running");
+      return live;
+    }
     const ghost = row.time.trim() === "";
     const seconds = row.time.trim() || shownGhost.time;
     const said = seconds === "" ? "Time, empty" : `Time ${secondsText(seconds)}${ghost ? ", suggested, not logged yet" : ""}`;
@@ -198,7 +259,8 @@ function valueCells(ctx, act, row, exerciseName) {
 }
 
 // How hard a finished working set was: "RIR" until it is chosen, then "RIR 2", or an imported "RPE 8.5".
-function rirChip(ctx, row, exerciseName, arrived) {
+function rirChip(ctx, row, exerciseName, arrived, was) {
+  if (row.kind !== "logged" && isTimedRow(row)) return stopwatchChip(ctx, row, exerciseName, was !== undefined && was.running !== row.running);
   if (row.kind !== "logged" || row.isWarmup || isTimedSet(row)) return h("span", {});
   const effort = formatEffort(row);
   const label = Number.isInteger(row.rir) ? `RIR ${RIR_CHOICES[Math.min(row.rir, RIR_CHOICES.length - 1)][1]}` : effort ?? "RIR";
@@ -243,8 +305,14 @@ function setRow(ctx, act, row, block, active) {
     "aria-label": `${logged ? "Uncheck" : "Check"} ${row.name.toLowerCase()} of ${exerciseName}`,
     "data-anim": toggled ? (logged ? "check" : "uncheck") : null,
     onClick: () => {
+      const at = Date.now();
+      if (row.running && justStarted(ctx, at)) return undefined;
       if (!logged && block.superset !== undefined) ctx.state.log.activeSetId = null; // the round leads on from here, not a set typed in earlier
-      return perform(ctx, () => (logged ? logger.uncheckSet(row.id) : logger.checkSet(row.id, {}, { shownGhost: row.ghost })));
+      return perform(ctx, async () => {
+        if (logged) return logger.uncheckSet(row.id);
+        if (row.running) await saveStopwatch(ctx, at); // a set that is being timed ends with its check
+        return logger.checkSet(row.id, {}, { shownGhost: row.ghost });
+      });
     },
   });
   if (toggled && logged) ctx.afterAttach(() => pulse(toggle));
@@ -270,7 +338,7 @@ function setRow(ctx, act, row, block, active) {
         { class: "set-main" },
         numberButton(act, row, was !== undefined && was.isWarmup !== row.isWarmup),
         valueCells(ctx, act, row, exerciseName),
-        rirChip(ctx, row, exerciseName, toggled),
+        rirChip(ctx, row, exerciseName, toggled, was),
         toggle,
       ),
     ),
@@ -410,11 +478,18 @@ export function exerciseBlocks(ctx, drawn, lastExerciseId = null) {
     if (checked !== undefined) ctx.afterAttach(() => answerCheck(element, unit, checked));
   }
   ctx.afterAttach(() => {
+    // The stopwatch goes with its row: deleted, checked, logged as reps, or its workout finished.
+    const running = ctx.stopwatch.running();
+    const timed = running === null ? undefined : rows.get(running.setId);
+    if (running !== null && (timed === undefined || timed.kind === "logged" || !isTimedRow(timed))) ctx.stopwatch.clear();
+    const live = ctx.stopwatch.running() === null ? null : element.querySelector(".value-cell.is-running b");
+    if (live === null) hideStopwatch();
+    else showStopwatch(live, running);
     syncPad(ctx, rows, act); // the pad stays over a drawing
     swipeRows(element, { onStart: () => closePad(), onDelete: (item) => removeSet(ctx, item, rows.get(item.dataset.setId)) });
   });
   // Remembered for the next drawing, which animates only what differs from this one.
-  ctx.state.log.seen = new Map([...rows.values()].map((row) => [row.id, { kind: row.kind, phase: row.phase, isWarmup: row.isWarmup }]));
+  ctx.state.log.seen = new Map([...rows.values()].map((row) => [row.id, { kind: row.kind, phase: row.phase, isWarmup: row.isWarmup, running: row.running }]));
   return element;
 }
 

@@ -26,6 +26,7 @@ import { iconShape } from "../../src/ui/svg-icon.js";
 import { loadBody3d } from "../../src/ui/body-3d.js";
 import { graphDates, MUSCLE_ROUTE } from "../../src/ui/body-view.js";
 import { CHANGELOG, compareVersions } from "../../src/domain/changelog.js";
+import { createStopwatchStore } from "../../src/ui/stopwatch.js";
 
 export const uiRules = [];
 const rule = (name, run) => uiRules.push({ name, run });
@@ -81,7 +82,13 @@ export function memoryNotes(lastRead = null) {
   return { lastRead: () => value, markRead: (version) => { value = version; } };
 }
 
-async function withApp(ctx, body, { prepare, offline, catalog, width, fontSize, height, body3d = null, notes = memoryNotes() } = {}) {
+// The same for a running stopwatch.
+export function memoryStopwatch() {
+  const kept = new Map();
+  return createStopwatchStore({ getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value), removeItem: (key) => kept.delete(key) });
+}
+
+async function withApp(ctx, body, { prepare, offline, catalog, width, fontSize, height, body3d = null, notes = memoryNotes(), stopwatch = memoryStopwatch() } = {}) {
   const adapter = ctx.createAdapter();
   const store = createStore(adapter);
   await store.open();
@@ -134,7 +141,7 @@ async function withApp(ctx, body, { prepare, offline, catalog, width, fontSize, 
   }
   let app = null;
   try {
-    app = await mountApp(root, services, { body3d, notes });
+    app = await mountApp(root, services, { body3d, notes, stopwatch });
     await body({ root, store, adapter, services, calls, app, frame });
   } finally {
     root.remove(); // also stops any ticker, which only runs while its view is on the page
@@ -7091,6 +7098,8 @@ rule("ui: a timed set shows its time where reps go, no 0 kg at weight 0, and can
     await openWorkout(root, 0);
     const lines = [...root.querySelectorAll(".card.entry li")].map((line) => line.querySelector(".set-text").textContent);
     ctx.assert.deepEqual(lines.map((text) => text.replace(/^\S+\s/, "")), ["8 reps · 100 kg", "45 s", "1:15 · 10 kg"]);
+    ctx.assert.equal(region(root, "records").textContent, "Records: Heaviest 100 kg · Est. 1RM 126.7 kg · Longest 1:15");
+    ctx.assert.equal(root.querySelectorAll('[data-region="pr"]').length, 3, "each timed set was the longest when done");
     ctx.assert.ok(!root.textContent.includes("undefined"));
   }, { prepare: timedWorkout(24 * HOUR, true) });
 
@@ -7148,6 +7157,57 @@ rule("ui: an exercise is switched to a time, typed on the pad (130 is 1:30) and 
     await waitFor(() => action(root, "workout-menu"), "the saved workout");
     ctx.assert.deepEqual(await sets(), [[8, undefined], [45, undefined], [undefined, 120]]);
   }, { prepare: timedWorkout(24 * HOUR, true) });
+});
+
+// The start is moved back in the store, so that a minute need not pass.
+rule("ui: the stopwatch of a timed set: Stop puts the time in the row and logs nothing; the check of a running set logs it; it goes with its row", async (ctx) => {
+  const stopwatch = memoryStopwatch();
+  await withApp(ctx, async ({ root, adapter }) => {
+    const stored = async () => (await adapter.transaction(["sets"], "readonly", (tx) => tx.getAll("sets"))).map(({ reps, durationSeconds, weightValue }) => [reps, durationSeconds, weightValue]);
+    const start = () => action(root, "start-stopwatch");
+    const stop = () => action(root, "stop-stopwatch");
+    await pickExercise(root, "bench", BENCH);
+    const row = () => lastPlanned(root);
+    ctx.assert.equal(start(), null); // a set of reps has none
+    await exerciseMenu(root, BENCH, "switch-timed");
+    await waitFor(start, "Start");
+    typeNumber(root, row(), "weight", "10");
+    await closeNumberPad(root);
+
+    click(start());
+    await waitFor(stop, "Stop");
+    click(stop()); // a double tap: still running
+    ctx.assert.ok(stopwatch.running() !== null);
+    stopwatch.start(row().dataset.setId, Date.now() - 62_300);
+    click(stop());
+    await waitFor(start, "Start again");
+    ctx.assert.deepEqual([shownNumber(row(), "time"), isSuggested(row(), "time")], ["1:02", false]);
+    ctx.assert.deepEqual([await stored(), stopwatch.running()], [[], null]);
+
+    // Started again by mistake: the time before comes back with Undo.
+    await new Promise((resolve) => setTimeout(resolve, 550));
+    click(start());
+    await waitFor(stop, "the second run");
+    ctx.assert.equal(shownNumber(row(), "time"), "0:00");
+    click(await waitFor(() => action(root, "undo"), "Undo"));
+    await waitFor(start, "the time from before");
+    ctx.assert.equal(shownNumber(row(), "time"), "1:02");
+
+    click(start());
+    await waitFor(stop, "the third run");
+    stopwatch.start(row().dataset.setId, Date.now() - 45_300);
+    click($(row(), '[data-action="toggle-set"]'));
+    await waitFor(() => loggedRows(root).length === 1, "the checked set");
+    ctx.assert.deepEqual([await stored(), stopwatch.running()], [[[undefined, 45, 10]], null]);
+
+    click(action(root, "add-set"));
+    await waitFor(start, "the next set");
+    click(start());
+    await waitFor(stop, "the last run");
+    await exerciseMenu(root, BENCH, "switch-timed");
+    await waitFor(() => numberCell(row(), "reps"), "reps again");
+    await waitFor(() => stopwatch.running() === null, "the end of the stopwatch");
+  }, { stopwatch });
 });
 
 // ---- the History detail: collapsible cards, the "Finished" line and the top bar ----

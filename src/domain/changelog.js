@@ -12,6 +12,24 @@ export const CHANGELOG = [
     ],
   },
   {
+    version: "0.139",
+    date: "2026-12-30",
+    lines: [
+      "Timed sets have a stopwatch. Tap Start in the set's row, then Stop: the time is filled in.",
+      "Tapping the check while it runs stops it, logs the set and starts your rest.",
+      "It keeps the right time if you lock the phone or leave Apogee.",
+    ],
+  },
+  {
+    version: "0.138",
+    date: "2026-12-30",
+    lines: [
+      "Timed sets can now be a PR. A set that was your longest for that exercise gets the gold star in History, also for sets you already logged.",
+      "A past workout's Records line shows your longest time.",
+      "Stretches and foam rolling no longer earn PRs of any kind.",
+    ],
+  },
+  {
     version: "0.137",
     date: "2026-12-29",
     lines: [
