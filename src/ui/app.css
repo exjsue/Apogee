@@ -2219,8 +2219,11 @@ html { overscroll-behavior-y: contain; } /* the Body tab: none, above */
 section.card:is([data-region="templates"], .was-templates) { margin-top: 28px; padding: 0; border: 0; background: none; }
 /* This month on the New tab: seven columns from Sunday; a day with a workout is a disc with a dumbbell under its number. */
 .month { margin-top: 28px; }
-.streak { margin-bottom: 20px; }
-.streak p { margin: 0; }
+.streak { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; margin-bottom: 20px; }
+.streak p { grid-column: 1 / -1; margin: 0; }
+.streak > .streak-count { grid-column: 1; }
+.streak > button { grid-column: 2; grid-row: 1; border-color: transparent; background: var(--surface-active); font-weight: 600; }
+.sheet-body > .streak-count { margin-bottom: 4px; color: var(--text); }
 .streak-count { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .month-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 6px; justify-items: center; margin-top: 12px; }
 .month-day { display: flex; flex-direction: column; align-items: center; justify-content: center; width: min(44px, 100% - 4px); aspect-ratio: 1; border: 1px solid transparent; border-radius: 50%; color: var(--text-secondary); font-size: 1rem; line-height: 1; font-variant-numeric: tabular-nums; }

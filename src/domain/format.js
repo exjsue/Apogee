@@ -134,6 +134,16 @@ export function formatDateParts(isoTimestamp, { locale, timeZone } = {}) {
   return { month: part({ month: "long", year: "numeric" }), day: part({ day: "numeric" }), time: part({ timeStyle: "short" }) };
 }
 
+// A week by its first day (YYYY-MM-DD), as its two ends: "Dec 6 to Dec 12". Noon, so that no clock change moves a day.
+export function formatWeek(week, { locale } = {}) {
+  const [year, month, day] = week.split("-").map(Number);
+  const text = (ahead) => {
+    const date = new Date(year, month - 1, day + ahead, 12);
+    return dateFormat(date, locale, { month: "short", day: "numeric" }).format(date);
+  };
+  return `${text(0)} to ${text(6)}`;
+}
+
 // A timed set's duration: "45 s" under a minute, else m:ss ("1:15") or h:mm:ss.
 export const formatSetDuration = (seconds) => (seconds < 60 ? `${seconds} s` : formatElapsed(0, seconds * 1000));
 

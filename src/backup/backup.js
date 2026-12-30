@@ -16,7 +16,7 @@ import {
   WEIGHT_UNITS,
 } from "../domain/model.js";
 import { normalizeTargets, TARGET_MUSCLES } from "../domain/body-status.js";
-import { STREAK_GOAL, isGoalSteps, isDefaultGoal, normalizeGoalSteps } from "../domain/streak.js";
+import { STREAK_GOAL, isGoalSteps, isDefaultGoal, normalizeGoalSteps, isWeeksOff, normalizeWeeksOff } from "../domain/streak.js";
 import { withSeedGrouping } from "../domain/seed.js";
 import { snoozeUntil } from "../domain/backup-reminder.js";
 import {
@@ -120,10 +120,13 @@ const DOCUMENT_FIELDS = ["app", "exportFormat", "schemaVersion", "exportedAt", "
 //                  normalizeTargets (src/domain/body-status.js) keeps them; {} when none.
 //   streakGoal     optional: the steps of src/domain/streak.js. Written only when not the default, so that a file
 //                  with the default goal still opens in 0.104 and older; absent, the device's goal is left alone.
+//   streakWeeksOff optional: the weeks marked off for the streak, their Sundays, oldest first. Written only when there
+//                  are any, for the same reason. They belong to the workouts, so an import always replaces them:
+//                  absent, none are left.
 // No schema version change: nothing in IndexedDB changes shape, and the two settings were already in meta.
 const OPTIONAL_DOCUMENT_FIELDS = ["settings"];
 const SETTINGS_FIELDS = ["preferredUnit", "muscleTargets"];
-const OPTIONAL_SETTINGS_FIELDS = ["streakGoal"];
+const OPTIONAL_SETTINGS_FIELDS = ["streakGoal", "streakWeeksOff"];
 
 // What Date#toISOString produces; the only timestamp form an export contains.
 const CANONICAL_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
@@ -207,7 +210,7 @@ function validateSection(section, items, fieldsOf, optionalOf) {
   });
 }
 
-// Validates the settings section. Returns { preferredUnit, muscleTargets, streakGoal? } exactly as they will be stored. Like the
+// Validates the settings section. Returns { preferredUnit, muscleTargets, streakGoal?, streakWeeksOff? } exactly as they will be stored. Like the
 // records, anything that would have to be changed to be stored is refused rather than silently rewritten.
 function parseSettings(settings) {
   if (!isPlainObject(settings)) fail("settings: not an object");
@@ -226,13 +229,20 @@ function parseSettings(settings) {
         + "and not the default range");
     }
   }
-  if (!hasOwn(settings, "streakGoal")) return { preferredUnit, muscleTargets: targets };
+  const parsed = { preferredUnit, muscleTargets: targets };
+  if (hasOwn(settings, "streakWeeksOff")) {
+    if (!isWeeksOff(settings.streakWeeksOff) || settings.streakWeeksOff.length === 0) {
+      fail("settings.streakWeeksOff: must be the Sundays (YYYY-MM-DD) of one or more weeks, oldest first, each once");
+    }
+    parsed.streakWeeksOff = [...settings.streakWeeksOff];
+  }
+  if (!hasOwn(settings, "streakGoal")) return parsed;
   const { streakGoal } = settings;
   if (!isGoalSteps(streakGoal) || isDefaultGoal(streakGoal)) {
     fail(`settings.streakGoal: must be steps { from, days } of ${STREAK_GOAL.min} to ${STREAK_GOAL.max} days, `
       + "oldest first and never going down, and not the default goal");
   }
-  return { preferredUnit, muscleTargets: targets, streakGoal: normalizeGoalSteps(streakGoal) };
+  return { ...parsed, streakGoal: normalizeGoalSteps(streakGoal) };
 }
 
 // Validates a whole file without touching any database. Throws on the first problem.
@@ -350,7 +360,7 @@ export function createBackup(adapter) {
   async function exportSnapshot({ now = new Date() } = {}) {
     const exportedAt = toIsoString(now);
     // The settings are read in the same transaction as the records, so the file is one moment's state.
-    const { data, unit, targets, streak } = await adapter.transaction([...DATA_STORES, "meta"], "readonly", async (tx) => {
+    const { data, unit, targets, streak, weeksOff } = await adapter.transaction([...DATA_STORES, "meta"], "readonly", async (tx) => {
       const snapshot = {};
       for (const section of DATA_STORES) snapshot[section] = await tx.getAll(section);
       return {
@@ -358,6 +368,7 @@ export function createBackup(adapter) {
         unit: (await tx.get("meta", SETTINGS_META_KEYS.unit))?.value,
         targets: (await tx.get("meta", SETTINGS_META_KEYS.targets))?.value,
         streak: (await tx.get("meta", SETTINGS_META_KEYS.streak))?.value,
+        weeksOff: (await tx.get("meta", SETTINGS_META_KEYS.weeksOff))?.value,
       };
     });
     const sorted = {};
@@ -377,6 +388,8 @@ export function createBackup(adapter) {
     };
     const steps = normalizeGoalSteps(streak);
     if (!isDefaultGoal(steps)) settings.streakGoal = steps.map(({ days, from }) => ({ days, from }));
+    const off = normalizeWeeksOff(weeksOff);
+    if (off.length > 0) settings.streakWeeksOff = off;
     const text = JSON.stringify({
       app: APP_MARKER,
       exportFormat: EXPORT_FORMAT,
@@ -502,7 +515,7 @@ export function createBackup(adapter) {
   // before schema version 4 (no templates section) leaves no templates.
   // The schema version and lastExportAt in meta are left alone; neither is
   // read from the file. A file with a settings section replaces the kg/lb unit and the weekly targets ({} clears
-  // them); a file without one (made before 0.24) leaves both as they are. The session's planned sets, running timer and continued workout are removed.
+  // them); a file without one (made before 0.24) leaves both as they are. The streak's weeks off are always replaced. The session's planned sets, running timer and continued workout are removed.
   // Resolves with the counts of imported records.
   async function importFromText(text, { confirmReplace, maxBytes } = {}) {
     if (confirmReplace !== true) {
@@ -527,6 +540,9 @@ export function createBackup(adapter) {
       await tx.delete("meta", CONTINUED_WORKOUT_KEY);
       // Whatever catalog state there was belongs to the replaced data, so a later sync must run again.
       await tx.delete("meta", CATALOG_VERSION_META_KEY);
+      // The weeks off excuse gaps in the workouts that were just replaced, so they never outlive them.
+      if (settings?.streakWeeksOff) await tx.put("meta", { key: SETTINGS_META_KEYS.weeksOff, value: settings.streakWeeksOff });
+      else await tx.delete("meta", SETTINGS_META_KEYS.weeksOff);
       if (settings !== null) {
         await tx.put("meta", { key: SETTINGS_META_KEYS.unit, value: settings.preferredUnit });
         await tx.put("meta", { key: SETTINGS_META_KEYS.targets, value: settings.muscleTargets });

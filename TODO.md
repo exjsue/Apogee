@@ -256,7 +256,8 @@
 - [x] (done 2026-12-15, naming commit 1) Workout name rule for the naming UI (2026-10-31): clearing a workout's name means removing the `name` field from the record, never writing null or "" (createWorkout refuses both; absent is the only "no name").
 - [ ] Importers beyond Strong (Liftoff and others); each needs a mapping onto the fixed muscle and equipment lists and a real sample export
 - [ ] Strength ranking (the muscle diagram is built; weekly streaks are built, 0.105)
-- [ ] Streak: a way to excuse a week off (illness, holiday, deload) without ending the streak. Not decided (2026-12-23).
+- [x] Streak: a way to excuse a week off (illness, holiday, deload) without ending the streak. Built 2026-12-30 (0.140), with no limit.
+- [ ] Verify on iPhone (0.140): Weeks off beside the streak, a tap on a week changes the streak at the top, and the mark is still there after a restart.
 - [ ] Verify on iPhone (0.105): the streak above the calendar, the Weekly streak setting, its knob sliding.
 - [ ] iPhone native app / Android
 - [ ] Opt-in AI feature (do not build until owner approves)

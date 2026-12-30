@@ -39,8 +39,9 @@ export const CONTINUED_WORKOUT_KEY = "continuedWorkoutId";
 // the weekly set targets (src/domain/body-status.js) and the streak goal (src/domain/streak.js). An import of a file
 // with that section replaces the unit and the targets, and the streak goal when the file has one (it is written only
 // when it is not the default); a file without the section (made before 0.24) leaves them all. Defined here so the
-// store and the backup agree.
-export const SETTINGS_META_KEYS = { unit: "preferredUnit", targets: "muscleTargets", streak: "streakGoal" };
+// store and the backup agree. The weeks marked off for the streak travel there too, but belong to the workouts: every
+// import replaces them, with none when the file has none.
+export const SETTINGS_META_KEYS = { unit: "preferredUnit", targets: "muscleTargets", streak: "streakGoal", weeksOff: "streakWeeksOff" };
 export const DEFAULT_PREFERRED_UNIT = "lb";
 
 // The key in meta where a later catalog sync records which catalog version it applied. Meta only, never

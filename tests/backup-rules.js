@@ -523,6 +523,31 @@ rule("settings: a chosen streak goal round-trips; the default is not written, an
   assert.equal((await target.store.getStreakGoal()).at(-1).days, 5, "nothing was written");
 });
 
+rule("settings: the streak's weeks off round-trip and follow the workouts: an import of any file without them leaves none", async (ctx) => {
+  const { assert } = ctx;
+  const now = new Date(2026, 11, 23, 12);
+  const source = await openBackup(ctx);
+  assert.equal(parse(await source.backup.exportToText()).settings.streakWeeksOff, undefined);
+  await Promise.all([source.store.setWeekOff("2026-12-13", true, now), source.store.setWeekOff("2026-11-29", true, now)]);
+  const text = await source.backup.exportToText();
+  assert.deepEqual(parse(text).settings.streakWeeksOff, ["2026-11-29", "2026-12-13"]);
+  const target = await openBackup(ctx);
+  const restore = () => target.backup.importFromText(text, { confirmReplace: true });
+  await restore();
+  assert.deepEqual(await target.store.getWeeksOff(), ["2026-11-29", "2026-12-13"]);
+  assert.deepEqual(parse(await target.backup.exportToText()).settings, parse(text).settings);
+  for (const bad of [[], ["2026-12-14"], ["2026-12-13", "2026-11-29"], ["2026-12-13", "2026-12-13"], "2026-12-13", null]) {
+    const file = withSettings(incomingFile(), { preferredUnit: "kg", muscleTargets: {}, streakWeeksOff: bad });
+    await assert.rejects(target.backup.importFromText(file, { confirmReplace: true }), /streakWeeksOff/, JSON.stringify(bad));
+  }
+  assert.deepEqual(await target.store.getWeeksOff(), ["2026-11-29", "2026-12-13"], "nothing was written");
+  await target.backup.importFromText(withSettings(incomingFile(), { preferredUnit: "lb", muscleTargets: {} }), { confirmReplace: true });
+  assert.deepEqual(await target.store.getWeeksOff(), []);
+  await restore();
+  await target.backup.importFromText(incomingFile(), { confirmReplace: true }); // made before 0.24: no settings
+  assert.deepEqual(await target.store.getWeeksOff(), []);
+});
+
 rule("settings: a bad settings section is refused and nothing is written, settings included", async (ctx) => {
   const { assert } = ctx;
   const env = { assert, ...(await openBackup(ctx)) };

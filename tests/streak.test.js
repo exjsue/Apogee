@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { weeklyStreak, withStreakGoal, defaultGoalSteps, normalizeGoalSteps } from "../src/domain/streak.js";
+import { weeklyStreak, withStreakGoal, defaultGoalSteps, normalizeGoalSteps, withWeekOff, normalizeWeeksOff, unmetWeeks } from "../src/domain/streak.js";
 
 const at = (year, month, day, hour = 12) => new Date(year, month - 1, day, hour);
 const workout = (year, month, day, hour = 12, ended = true) => ({ startedAt: at(year, month, day, hour).toISOString(), endedAt: ended ? at(year, month, day, hour).toISOString() : null });
@@ -44,4 +44,38 @@ test("streak goal: a higher one starts this week and keeps what was met; a lower
   for (const bad of [1, 7, 2.5, "3"]) assert.throws(() => withStreakGoal(three, bad, NOW));
   assert.deepEqual(normalizeGoalSteps([{ from: null, days: 9 }]), three);
   assert.deepEqual(normalizeGoalSteps(undefined), three);
+});
+
+test("weeks off: one that is not met neither adds nor ends the run, however many there are; any other missed week still ends it", () => {
+  const history = [workout(2026, 11, 8), workout(2026, 11, 9), workout(2026, 11, 10), ...days(6, 7, 8, 15)]; // met: Nov 8, Dec 6
+  const off = (...weeks) => weeklyStreak(history, three, NOW, weeks);
+  assert.equal(off().current, 0);
+  assert.deepEqual(off("2026-12-13"), { current: 1, best: 1, done: 0, goal: 3 });
+  assert.deepEqual(off("2026-11-15", "2026-11-22", "2026-11-29", "2026-12-13"), { current: 2, best: 2, done: 0, goal: 3 });
+  assert.deepEqual(off("2026-11-15", "2026-11-29", "2026-12-13"), { current: 1, best: 1, done: 0, goal: 3 }, "Nov 22 was missed");
+  assert.equal(off("2026-12-13", "2026-12-20").current, 1, "this week too");
+  assert.equal(off("2026-12-06", "2026-12-13").current, 1, "a week off that was met counts as met");
+  assert.deepEqual(weeklyStreak([], three, NOW, ["2026-12-13"]), { current: 0, best: 0, done: 0, goal: 3 });
+});
+
+test("weeks off: only this week and earlier ones can be marked, and a damaged list keeps what can be read", () => {
+  const one = withWeekOff([], "2026-12-20", true, NOW);
+  assert.deepEqual(withWeekOff(one, "2026-12-06", true, NOW), ["2026-12-06", "2026-12-20"]);
+  assert.deepEqual(withWeekOff(one, "2026-12-20", true, NOW), one);
+  assert.deepEqual(withWeekOff(one, "2026-12-20", false, NOW), []);
+  for (const bad of ["2026-12-27", "2026-12-21", "2026-02-30", null]) assert.throws(() => withWeekOff([], bad, true, NOW));
+  assert.deepEqual(normalizeWeeksOff(["2026-12-20", 4, "2026-12-06", "2026-12-07", "2026-12-20"]), ["2026-12-06", "2026-12-20"]);
+  assert.deepEqual(normalizeWeeksOff("x"), []);
+});
+
+test("weeks off: the weeks to choose from are the unmet ones since the first finished workout, across a clock change", () => {
+  assert.equal(unmetWeeks([workout(2026, 12, 21, 12, false)], three, NOW), null);
+  const list = unmetWeeks([...days(1, 6, 7, 8, 21)], three, NOW, ["2026-12-13"]);
+  assert.deepEqual(list, [
+    { week: "2026-12-20", done: 1, goal: 3, off: false, current: true },
+    { week: "2026-12-13", done: 0, goal: 3, off: true, current: false },
+    { week: "2026-11-29", done: 1, goal: 3, off: false, current: false },
+  ]);
+  const spring = unmetWeeks([workout(2027, 3, 2)], three, at(2027, 3, 22));
+  assert.deepEqual(spring.map(({ week }) => week), ["2027-03-21", "2027-03-14", "2027-03-07", "2027-02-28"]);
 });

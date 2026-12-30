@@ -33,17 +33,18 @@ import {
   createTemplate,
 } from "../domain/model.js";
 import { normalizeTargets, withTarget } from "../domain/body-status.js";
-import { normalizeGoalSteps, withStreakGoal } from "../domain/streak.js";
+import { normalizeGoalSteps, withStreakGoal, normalizeWeeksOff, withWeekOff } from "../domain/streak.js";
 import { WORKOUT_META_KEYS, SESSION_CONFLICT, WORKOUT_CHANGED, CATALOG_VERSION_META_KEY, CONTINUED_WORKOUT_KEY, UPDATE_STEPS, SETTINGS_META_KEYS, DEFAULT_PREFERRED_UNIT } from "./schema.js";
 import { normalizePlan, emptyPlan } from "../domain/workout-plan.js";
 import { requireFreeName } from "../domain/exercise-names.js";
 
 const SCHEMA_KEY = "schemaVersion";
-// Settings kept in meta. Meta is not part of exports, except these two: a backup carries them in its settings section.
+// Settings kept in meta. Meta is not part of exports, except these: a backup carries them in its settings section.
 const PREFERRED_UNIT_KEY = SETTINGS_META_KEYS.unit;
 // The user's weekly set targets (src/domain/body-status.js).
 const MUSCLE_TARGETS_KEY = SETTINGS_META_KEYS.targets;
 const STREAK_GOAL_KEY = SETTINGS_META_KEYS.streak;
+const WEEKS_OFF_KEY = SETTINGS_META_KEYS.weeksOff;
 const SEED_VERSION_KEY = "seedVersion";
 const PERSIST_STATUS_KEY = "persistStatus";
 // The unchecked sets of the session and the one running rest timer live in meta
@@ -649,6 +650,18 @@ export function createStore(adapter) {
     });
   }
 
+  // The weeks marked off for the streak, as their Sundays (src/domain/streak.js); [] when none.
+  const getWeeksOff = async () => normalizeWeeksOff(await readSetting(WEEKS_OFF_KEY));
+
+  // Marks one week off, or takes the mark away. Resolves the list. One transaction, so two quick taps both count.
+  async function setWeekOff(week, off, now) {
+    return adapter.transaction(["meta"], "readwrite", async (tx) => {
+      const next = withWeekOff(normalizeWeeksOff((await tx.get("meta", WEEKS_OFF_KEY))?.value), week, off, now);
+      await tx.put("meta", { key: WEEKS_OFF_KEY, value: next });
+      return next;
+    });
+  }
+
   // The unfinished workout the user chose to Continue, or null.
   async function getContinuedWorkoutId() {
     const stored = await readSetting(CONTINUED_WORKOUT_KEY);
@@ -742,6 +755,8 @@ export function createStore(adapter) {
     setMuscleTarget,
     getStreakGoal,
     setStreakGoal,
+    getWeeksOff,
+    setWeekOff,
     getContinuedWorkoutId,
     setContinuedWorkoutId,
   };

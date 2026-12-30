@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.140",
+    date: "2026-12-30",
+    lines: [
+      "Sick, on holiday or resting? You can now mark a week off, so it doesn't end your streak. It doesn't add to it either.",
+      "Tap Weeks off beside your streak on the New tab. Past weeks can be marked too, as many as you need.",
+    ],
+  },
+  {
     version: "0.139",
     date: "2026-12-30",
     lines: [

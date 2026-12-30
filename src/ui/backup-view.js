@@ -63,6 +63,7 @@ function settingsLine(settings) {
     "p",
     { class: "muted", "data-region": "import-settings" },
     `Your settings are replaced too: weights in ${settings.preferredUnit}, and ${targets}.`
+    + (settings.streakWeeksOff ? ` The file has ${formatCount(settings.streakWeeksOff.length, "streak week")} marked off.` : "")
     + (settings.streakGoal ? ` The streak goal becomes ${settings.streakGoal.at(-1).days} days a week.` : ""),
   );
 }
