@@ -7,7 +7,8 @@
 // notice in the inbox and no Offline section.
 // Options: `body3d` loads the Body tab's 3D figure (default: the real one,
 // src/ui/body-3d.js); null draws the 2D diagram instead. `notes` keeps which version's
-// What's new was last read (default: localStorage, src/ui/inbox-view.js).
+// What's new was last read (default: localStorage, src/ui/inbox-view.js), `stopwatch` the running
+// stopwatch of a timed set (default: localStorage too, src/ui/stopwatch.js).
 
 import { flow, leaveTab, making, measureFlow, measureTab } from "./motion.js";
 import { h, button } from "./dom.js";
@@ -22,6 +23,7 @@ import { renderBodyView, freshBodyState } from "./body-view.js";
 import { renderSettingsView, APP_VERSION } from "./settings-view.js";
 import { renderInboxView, createNotesStore } from "./inbox-view.js";
 import { loadBody3d } from "./body-3d.js";
+import { createStopwatchStore } from "./stopwatch.js";
 import { svgIcon } from "./svg-icon.js";
 import { isReminderDue, REMINDER_SNOOZE_DAYS } from "../domain/backup-reminder.js";
 import { hasUnreadNotes } from "../domain/changelog.js";
@@ -37,7 +39,7 @@ const TABS = [
 // The inbox is drawn like a tab (it slides in from the right) but has no button in the tab bar: the bell opens it.
 const INBOX = "inbox";
 
-export async function mountApp(root, services, { body3d = loadBody3d, notes = createNotesStore() } = {}) {
+export async function mountApp(root, services, { body3d = loadBody3d, notes = createNotesStore(), stopwatch = createStopwatchStore() } = {}) {
   // state.focus counts its writes, so a render can tell a request handed back to it from one made after that.
   let focusRequest = null;
   let focusWrites = 0;
@@ -315,6 +317,7 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
       services,
       state,
       body3d,
+      stopwatch,
       unit: state.unit,
       rerender: render,
       selectTab,
