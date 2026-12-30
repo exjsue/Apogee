@@ -115,6 +115,14 @@ test("records are the ones History shows, in either unit, and kg and lb sets are
   assert.deepEqual(byReps.map(({ reps, weight }) => [reps, weight]), [[2, 140], [5, 132.3], [8, 120]]);
 });
 
+test("insight: an exercise that holds no records is never told of a new best or a stall", () => {
+  for (const weights of [[100, 105, 110], [100, 100, 100, 100]]) {
+    const sessions = sessionsFor(weekly(weights), "lb");
+    assert.match(insightOf(sessions, "lb", NOW).text, /New best|No progress/);
+    assert.equal(insightOf(sessions, "lb", NOW, false).text, `${weights.length} sessions so far.`);
+  }
+});
+
 test("charts: the range cuts by date, RIR only from sets that have one, and too few points draw nothing", () => {
   const sets = [...weekly([100, 105, 110, 115]).map((one, i) => ({ ...one, ...(i === 3 ? { rir: 2 } : {}) })), set(200, 90, 5)];
   const sessions = sessionsFor(sets, "lb");

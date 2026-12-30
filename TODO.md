@@ -46,7 +46,7 @@
 ## Next
 - [x] Backup into Settings, and the Body tab in its place (live; 0.25 passed on John's iPhone, 2026-12-22).
 - [x] First release: a first screen for people who open Apogee in a browser tab instead of from the Home Screen (0.111; John, 2026-12-23).
-- [ ] **Verify on iPhone (first screen, 0.111):** in a Private tab of Safari at apogeelift.com, that the drawn steps match the real Safari (also with the Bottom tab layout), that the figure moves and does not stutter, and the screen with VoiceOver and with Reduce Motion on. From a link in Instagram: that its steps match Instagram's own menu. On an Android phone: that Install Apogee opens the browser's own question.
+- [ ] **Verify on iPhone (first screen, 0.111):** in a Private tab of Safari at apogeelift.com, that the drawn steps match the real Safari (also with the Bottom tab layout), that the figure moves and does not stutter, and the screen with VoiceOver and with Reduce Motion on. (From a link in Instagram, its steps match Instagram's own menu: passed 2026-12-30.) On an Android phone: that Install Apogee opens the browser's own question.
 - [ ] Check History's Edit on a real phone (built 2026-10-30, see DECISIONS.md): the date picker, the reps and weight keyboards, and that the Delete buttons beside each set are hard to tap by mistake (Cancel undoes them, Save does not).
 - [ ] History edit, deferred 2026-10-30: the time of day and the duration (only the date moves), notes, reordering sets or exercises, and setting a new set's rest.
 - [ ] Check on a real phone that the Delete workout button in History detail is hard to tap by mistake (it sits at the bottom, away from Back, and asks first; there is no undo)
@@ -271,7 +271,7 @@
 - [x] PR detection when sets are edited or deleted: personalRecords/prHistory recompute from all sets each time, so a stored "PR at the time" badge would go stale. Decide whether to compute at read time only.
 - [x] What happens to PR history if units ever change (a unit setting, or old sets entered in the other unit): records are kept per unit and never converted, so a switch would start a new history. Decide before any unit feature. Done by the DECISIONS.md row of 2026-10-30: records are converted to the preferred unit at view time.
 - [ ] Check "Epley is accurate enough up to 12 reps" against real logged data (unverified assumption, DECISIONS.md 2026-10-26).
-- [ ] Bodyweight lifts (weight 0, e.g. pull-ups, dips) hold no PR of any kind in strength.js. Decide whether to add a most-reps record type. Needs the owner's decision.
+- [x] Bodyweight lifts (weight 0, e.g. pull-ups, dips) hold a PR for most reps in one set (this note was out of date: the record is there since 2026-10-30, with its PR mark in History).
 - [x] Wiring strength.js into the UI must reject sets with a missing exerciseId or weightUnit; otherwise records would merge silently under "undefined". Add tests then.
 - [ ] Importers added after Strong (Liftoff) must give every set a completedAt, taken from the workout date, because sets without it are ignored by PRs with no error. Verify against a real export file.
 - [x] Record the browser-suite motion-mode method in CLAUDE.md (added 2026-10-30): run tests/browser/index.html once with prefers-reduced-motion emulated as no-preference and once as reduce, via Chrome media emulation. It is not documented there.
@@ -411,6 +411,8 @@
 - [ ] Verify on iPhone (0.131): wrists in Hip Adduction Machine, Leg Extension, Leg Press, Lying Leg Curl and Front Squat.
 - [ ] Verify on iPhone (0.115): Machine Standing Calf Raise from the side, zoomed in, and a seated and a leg press calf raise.
 - [x] Verify on iPhone (0.135; passed 2026-12-27): hands in Barbell Front Squat, Pull-up, a dumbbell press and a cable fly, and that demos still play smoothly.
-- [ ] Verify on iPhone (0.136): log a plank with a time, switch another exercise to a time and back, and change a time in a past workout.
-- [ ] Timed sets, left out of 0.136: a stopwatch or countdown for the set itself, and a PR for the longest hold (the Exercises tab already shows the longest set).
+- [x] Verify on iPhone (0.136; passed 2026-12-30): log a plank with a time, switch another exercise to a time and back, and change a time in a past workout.
+- [x] Verify on iPhone (0.137; passed 2026-12-30): the chest rests on the pad in Machine Rear Delt Fly.
+- [ ] Verify on iPhone (0.138): a past workout with a timed set shows a star on the longest one and "Longest" in the Records line; a stretch shows neither.
+- [ ] Timed sets, left out of 0.136: a stopwatch or countdown for the set itself. (The PR for the longest hold is in 0.138.)
 - [ ] Hands left after 0.135: on four plate-loaded rows (iso-lateral T-bar, plate-loaded incline, chest-supported T-bar wide grip, lying T-bar) the lifting strap's turns lie aslant to the handle; hands that hold a plate, a ball or a box still close as round a bar.

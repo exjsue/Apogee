@@ -26,7 +26,7 @@ import { buildMuscleDetails } from "../domain/muscle-detail.js";
 import { buildTopSets, e1rmSeries, TOP_SET_DAYS } from "../domain/top-set.js";
 import { buildTrends } from "../domain/trends.js";
 import { computeBodyStatus, WINDOW_DAYS, NEGLECTED_WEEKS } from "../domain/body-status.js";
-import { prHistory, personalRecords } from "../domain/strength.js";
+import { keepsRecords, prHistory, personalRecords, timeHistory } from "../domain/strength.js";
 import { SESSION_CONFLICT } from "../storage/schema.js";
 
 export const DEFAULT_STALE_AFTER_HOURS = 12;
@@ -1319,13 +1319,16 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
   }
 
   // Personal records from the sets of finished workouts, in the preferred unit (src/domain/strength.js). Read only:
-  // weights are converted for comparing, never written back. Two reads, not one transaction.
+  // weights are converted for comparing, never written back. Separate reads, not one transaction.
   async function getRecords() {
-    const sets = await store.listFinishedSetRecords();
+    const without = new Set((await store.listExercises()).filter((exercise) => !keepsRecords(exercise)).map(({ id }) => id));
+    const sets = (await store.listFinishedSetRecords()).filter(({ exerciseId }) => !without.has(exerciseId));
     const unit = await store.getPreferredUnit();
     const { history, ignored } = prHistory(sets, unit);
     const { records } = personalRecords(sets, unit);
-    return { unit, records, history, ignored };
+    const times = timeHistory(sets);
+    for (const { type, ...entry } of times) (records[entry.exerciseId] ??= {})[type] = entry; // later ones are longer
+    return { unit, records, history: [...history, ...times], ignored };
   }
 
   return {
