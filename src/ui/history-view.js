@@ -11,6 +11,7 @@ import { supersetUnits, supersetGroups } from "../domain/superset.js";
 import { flowing, flowKeys, isStill, showError, clearsError } from "./motion.js";
 import { svgIcon } from "./svg-icon.js";
 import { openSheet, sheetGroup, sheetRow, sheetButton } from "./action-sheet.js";
+import { weightNote } from "../domain/per-side.js";
 import { openInputPad, syncInputPad, closePad } from "./number-pad.js";
 import { swipeRows, slideOff } from "./swipe-row.js";
 
@@ -218,6 +219,7 @@ function editView(ctx) {
       "div",
       { class: "card entry past-card", "data-exercise-id": entry.exerciseId, "data-entry-index": entryIndex, "data-flow": `past:${entry.exerciseId}` },
       exerciseHeading(entry.exerciseName, entry.markCustom),
+      entry.weightNote === undefined ? null : h("p", { class: "muted weight-note" }, entry.weightNote),
       entry.sets.length === 0 ? h("p", { class: "muted" }, "No sets: this exercise is removed on Save.") : null,
       noteArea(`Note on ${entry.exerciseName}`, "past-entry-note", entry),
       h("ol", { class: "sets" }, entry.sets.map((set, setIndex) => setLine(entry, set, numbers[setIndex], setIndex))),
@@ -260,7 +262,7 @@ function editView(ctx) {
         onClick: () => {
           const existing = draft.entries.find((entry) => entry.exerciseId === exercise.id);
           if (existing) existing.sets.push(setAfter(existing.sets.at(-1), isTimedByDefault(exercise)));
-          else draft.entries.push({ id: null, exerciseId: exercise.id, exerciseName: exercise.name, markCustom: false, sets: [setAfter(undefined, isTimedByDefault(exercise))] });
+          else draft.entries.push({ id: null, exerciseId: exercise.id, exerciseName: exercise.name, markCustom: false, weightNote: weightNote(exercise, { timed: isTimedByDefault(exercise) }) ?? undefined, sets: [setAfter(undefined, isTimedByDefault(exercise))] });
           return redraw();
         },
       }))));

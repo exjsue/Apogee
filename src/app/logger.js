@@ -18,6 +18,7 @@ import {
   isWarmupSet, workingSetCount, withoutName, setPlanNote, setPlanExerciseNote, removeExerciseFromPlan, setPlanSuperset, supersetsShown,
 } from "../domain/workout-plan.js";
 import { isTimedByDefault, isUsuallyUnweighted } from "../domain/timed-exercises.js";
+import { weightNote } from "../domain/per-side.js";
 import { gathered, supersetGroups, cleanEntryGroups, leavesRoundOpen } from "../domain/superset.js";
 import { templateFromWorkout, planFromTemplate } from "../domain/template.js";
 import { applyWorkoutEdit } from "../domain/workout-edit.js";
@@ -33,6 +34,11 @@ export const DEFAULT_STALE_AFTER_HOURS = 12;
 export const RECENT_LIMIT = 8; // how many exercises the picker's Recent group shows
 export const RECENT_WORKOUTS = 30; // how many of the newest workouts it looks through (each is one read; 2,000 took 2 to 3.5 s)
 const UNKNOWN_EXERCISE = "Unknown exercise";
+// { weightNote } for the exercise, or nothing to add (see src/domain/per-side.js).
+const noteFor = (exercise) => {
+  const note = exercise === undefined ? null : weightNote(exercise, { timed: isTimedByDefault(exercise) });
+  return note === null ? {} : { weightNote: note };
+};
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
@@ -81,6 +87,7 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
         ...entry,
         exerciseName: names.get(entry.exerciseId) ?? UNKNOWN_EXERCISE,
         markCustom: marked.has(entry.exerciseId), // false for an id that is not stored
+        ...noteFor(exercises.find((exercise) => exercise.id === entry.exerciseId)),
       })),
     };
   }
@@ -271,6 +278,7 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
       blocks: blocks.map((block) => ({
         ...block,
         markCustom: marked.has(block.exerciseId),
+        ...noteFor(session.exercises.find((exercise) => exercise.id === block.exerciseId)),
         ...(earlier.has(block.exerciseId) ? { lastNote: earlier.get(block.exerciseId) } : {}),
       })),
       timer: session.timer,

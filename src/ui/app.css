@@ -908,6 +908,8 @@ input.title-input:focus::placeholder { color: var(--muted); }
 .note-grow > textarea.note-input:focus { color: var(--text); outline: none; }
 textarea.note-input.past-note { min-height: 0; margin: 8px 0; font-family: inherit; font-size: 1rem; resize: none; }
 .last-note, .entry-note { margin: 0 0 8px; font-size: 0.875rem; overflow-wrap: anywhere; }
+.weight-note { margin: 0 0 8px; font-size: 0.8125rem; }
+.workout .entry > .weight-note { margin: -4px 0 0; padding: 0 16px 8px; }
 
 /* A workout name can be 80 characters with no spaces: it wraps anywhere rather than widen the page at 320px. */
 .workout-name { overflow-wrap: anywhere; min-width: 0; }

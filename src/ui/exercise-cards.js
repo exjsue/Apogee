@@ -438,6 +438,7 @@ export function exerciseBlocks(ctx, drawn, lastExerciseId = null) {
     "div",
     { class: "entry", "data-flow": `entry:${block.exerciseId}`, "data-exercise-id": block.exerciseId },
     cardHead(ctx, block, blocks),
+    block.weightNote === undefined ? null : h("p", { class: "muted weight-note", "data-region": "weight-note" }, block.weightNote),
     noteField(ctx, block.note ?? "", (text) => ctx.services.logger.setExerciseNote(block.exerciseId, text), {
       hidden: block.note === undefined, "data-field": "exercise-note", "data-exercise-id": block.exerciseId,
       "aria-label": `Note on ${block.exerciseName}`, placeholder: "Note",

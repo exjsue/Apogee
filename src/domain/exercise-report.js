@@ -59,8 +59,8 @@ const larger = (a, b) => (a === null ? b : b === null ? a : Math.max(a, b));
 
 // One exercise's sessions, oldest first. A session is one finished workout with at least one working set of it:
 //   { workoutId, at (its latest set, ms), sets (warm-ups too, in order), work (the working sets), best: { e1rm, weight,
-//     reps, time }, each a number or null, volume (weight times reps, in unit) }
-export function sessionsFor(sets, unit) {
+//     reps, time }, each a number or null, volume (weight times reps, in unit, times `times`: see per-side.js) }
+export function sessionsFor(sets, unit, times = 1) {
   const byWorkout = new Map();
   for (const set of sets) {
     if (!isDone(set)) continue;
@@ -85,7 +85,7 @@ export function sessionsFor(sets, unit) {
       best.weight = larger(best.weight, weight);
       const e1rm = estimatedOneRepMax(weight, set.reps);
       if (e1rm !== null) best.e1rm = larger(best.e1rm, round1(e1rm));
-      volume += weight * set.reps;
+      volume += weight * set.reps * times;
     }
     sessions.push({ workoutId, at, sets: [...all].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)), work, best, volume: round1(volume) });
   }

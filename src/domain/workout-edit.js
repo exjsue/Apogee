@@ -31,6 +31,7 @@ export function draftFromWorkout(detail) {
       exerciseId: entry.exerciseId,
       exerciseName: entry.exerciseName,
       markCustom: entry.markCustom,
+      ...(entry.weightNote ? { weightNote: entry.weightNote } : {}),
       ...(entry.notes ? { note: entry.notes } : {}),
       sets: entry.sets.map((set) => ({
         id: set.id, reps: set.reps === undefined ? "" : String(set.reps), weight: String(set.weightValue), unit: set.weightUnit, isWarmup: set.isWarmup === true,
