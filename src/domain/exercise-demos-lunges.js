@@ -238,11 +238,13 @@ function lunge(demo, { move, mass, held, at: load, front = "stays", upright = 1,
 }
 // A bar hinged on the floor in front, its loaded end in the hands. (It used to be hinged behind the body and ran through it.)
 const PIVOT = [0.03, 2.1]; // [y, z]
+// The two hands wrapped round the end of it, one above the other, at `at` (on the bar: x = 0).
+export const endOfBar = (at) => ({ at, bar: [0, at[1] - PIVOT[0], at[2] - PIVOT[1]], palm: [-1, 0, 0], free: true, hinge: PIVOT, stagger: 0.045 });
 export function hingedBar([, y, z]) {
   const long = Math.hypot(y - PIVOT[0], z - PIVOT[1]), dir = [(y - PIVOT[0]) / long, (z - PIVOT[1]) / long], on = { on: "lever", pivot: PIVOT };
   const at = (s) => [0, PIVOT[0] + s * dir[0], PIVOT[1] + s * dir[1]];
   return [
-    { shape: "tube", radius: 0.015, ends: [at(0.03), at(long - 0.2)], colour: "steel", ...on }, { shape: "tube", radius: 0.026, ends: [at(long - 0.2), at(long + 0.04)], colour: "steel", ...on },
+    { shape: "tube", radius: 0.015, ends: [at(0.03), at(long - 0.2)], colour: "steel", ...on }, { shape: "tube", radius: 0.025, ends: [at(long - 0.2), at(long + 0.1)], colour: "steel", ...on },
     { shape: "tube", radius: 0.17, ends: [at(long - 0.28), at(long - 0.23)], colour: "iron", ...on }, { shape: "tube", radius: 0.17, ends: [at(long - 0.22), at(long - 0.17)], colour: "iron", ...on },
     { shape: "box", size: [0.3, 0.03, 0.3], at: [0, 0.015, PIVOT[1]], colour: "frame" }, { shape: "tube", radius: 0.035, ends: [[-0.05, 0.05, PIVOT[1]], [0.05, 0.05, PIVOT[1]]], colour: "frame" },
   ];

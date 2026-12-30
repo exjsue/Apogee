@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import zlib from "node:zlib";
 import { DEMOS, demoPhase, demoPose, demoSeconds } from "../src/domain/exercise-demos.js";
 import { demoPoseAt } from "../src/domain/demo-motion.js";
-import { BONES, JOINTS, LIMBS, solvePose, writeBones, overheadOf, add, sub, dot, rotate, conjugate, length, unit, mirrored, wristOf, HAND } from "../src/domain/body-rig.js";
+import { BONES, JOINTS, LIMBS, solvePose, writeBones, overheadOf, add, sub, dot, rotate, conjugate, length, unit, mirrored, wristOf, HAND, GRIP } from "../src/domain/body-rig.js";
 import { SEED_EXERCISES } from "../src/domain/seed.js";
 import { CATALOG } from "../src/catalog/catalog.js";
 import { RIG_POINTS, RIG_DEFLATED_BASE64, SHAPES_DEFLATED_BASE64 } from "../assets/body/body-rig.js";
@@ -928,5 +928,21 @@ test("demos: in the front rack the elbows are not inside the shoulders", () => {
     const { bones } = solvePose(demoPoseAt(DEMOS[id], at, 0));
     const out = bones["foreSwing.l"].to[0] - bones["armSwing.l"].to[0];
     assert.ok(out > 0, `${id}: the elbow is ${(-out * 100).toFixed(0)} cm inside the shoulder`);
+  }
+});
+
+test("the hands on the end of a landmine bar go round the bar, not across where it isn't", () => {
+  for (const id of ["apogee-landmine-press", "apogee-one-arm-landmine-press", "apogee-half-kneeling-landmine-press", "apogee-landmine-squat", "apogee-landmine-reverse-lunge", "apogee-landmine-bulgarian-split-squat"]) {
+    const demo = DEMOS[id], [y, z] = demo.rest.hand.hinge;
+    for (const k of [0, 0.25, 0.5, 0.75, 1]) {
+      const pose = demoPose(demo, k), { bones } = solvePose(pose), [, py, pz] = pose.hand.at, long = Math.hypot(py - y, pz - z), way = [0, (py - y) / long, (pz - z) / long];
+      for (const side of demo.rest.other?.hand === undefined ? ["l", "r"] : ["l"]) {
+        const { turn, from, to } = bones[`hand.${side}`], flip = side === "l" ? 1 : -1, mirror = ([a, b, c]) => [a * flip, b, c];
+        const grip = add(rotate(turn, sub(mirror(GRIP), from)), to), scale = (v, s) => v.map((n) => n * s), thumb = rotate(turn, mirror(HAND.thumbward));
+        const off = sub(grip, [pose.hand.at[0] * flip, y, z]), along = off[0] * way[0] + off[1] * way[1] + off[2] * way[2];
+        assert.ok(length(sub(off, scale(way, along))) < 0.015, `${id} ${side} ${k}: the hand is beside the bar`);
+        assert.ok(Math.abs(thumb[0] * way[0] + thumb[1] * way[1] + thumb[2] * way[2]) > 0.7, `${id} ${side} ${k}: the bar lies across the fingers' way`);
+      }
+    }
   }
 });

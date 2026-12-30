@@ -612,26 +612,28 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
 
   // ---- landmine presses: one end of a bar is held in a holder (or a corner) at the floor in front of you, the other end is at your shoulder and goes up and forward ----
   // The free end moves on a circle about the holder, so the hand does too (`on: "lever"`); the plates sit just inside the hand.
-  const PIVOT = [0.03, 2.0];
+  const PIVOT = [0.03, 2.0], SLEEVE = 0.025; // the holder, and half the thickness of a barbell's sleeve
   const landminePress = ({ one, kneel }) => {
     const HK = { pelvis: { at: [0, 0.6, -0.05], pitch: 4 }, spine: 0, chest: 0, neck: -4, head: -2, shrug: 0, protract: 0, foot: { at: [0.12, 0.2, -0.46], turn: 0, pitch: 80 }, knee: [0.1, -1, 0.3] };
     const body = kneel ? HK : { ...STAND, pelvis: { at: [0, 1.03, -0.05], pitch: 4 } };
     const sh = kneel ? shoulderOf({ ...HK, foot: { at: [0.13, 0.105, -0.05] }, knee: [0, 0, 1] }) : SHOULDER.stand;
-    const rest = [one ? 0.12 : 0.07, kneel ? 1.02 : 1.45, 0.4], R = Math.hypot(rest[1] - PIVOT[0], PIVOT[1] - rest[2]), a0 = Math.atan2(rest[1] - PIVOT[0], PIVOT[1] - rest[2]);
+    // The bar ends at the pressing shoulder, or between both for two hands. The hands close round its sleeve, so `bar` runs along it.
+    const x = one ? 0.12 : 0, rest = [x, kneel ? 1.02 : 1.45, 0.4], R = Math.hypot(rest[1] - PIVOT[0], PIVOT[1] - rest[2]), a0 = Math.atan2(rest[1] - PIVOT[0], PIVOT[1] - rest[2]);
     let a = a0;
     while (Math.hypot(PIVOT[1] - R * Math.cos(a) - sh[2], PIVOT[0] + R * Math.sin(a) - sh[1]) < 0.56 && a < a0 + 1.2) a += 0.01;
-    const far = [rest[0] - 0.02, PIVOT[0] + R * Math.sin(a), PIVOT[1] - R * Math.cos(a)];
-    const at = (t) => [0, PIVOT[0] + t * Math.sin(a0), PIVOT[1] - t * Math.cos(a0)], on = { on: "lever", pivot: PIVOT };
+    const far = [x, PIVOT[0] + R * Math.sin(a), PIVOT[1] - R * Math.cos(a)];
+    const at = (t) => [x, PIVOT[0] + t * Math.sin(a0), PIVOT[1] - t * Math.cos(a0)], on = { on: "lever", pivot: PIVOT };
     const idle = kneel ? { hand: { at: [0.3, 0.6, 0.06], bar: [1, 0, 0], palm: [0, 0, 1] }, elbow: [0.3, -1, -0.2], grip: 0.5 } : oneArm(false).rest;
     return {
-      rest: { ...body, hand: { at: rest, bar: [-1, 0, 0], palm: [0, 0.3, 1], free: true }, elbow: [0.8, -0.6, 0.3],
+      rest: { ...body, thick: SLEEVE, hand: { at: rest, bar: [0, Math.sin(a0), -Math.cos(a0)], palm: [-1, 0, 0], free: true, hinge: PIVOT, stagger: one ? 0.035 : 0.045 }, elbow: [0.8, -0.6, 0.3],
         ...(kneel ? { other: { foot: { at: [0.13, 0.105, 0.42], turn: 0 }, knee: [0, 0, 1], ...idle } } : one ? { other: idle } : {}) },
-      far: { shrug: 16, hand: { at: far, bar: [-1, 0, 0], palm: [0, 0.3, 1] }, elbow: [1, 0, 0.6] },
+      far: { shrug: 16, hand: { at: far, bar: [0, Math.sin(a), -Math.cos(a)], palm: [-1, 0, 0] }, elbow: [1, 0, 0.6] },
       arc: { hand: [rest[0], PIVOT[0], PIVOT[1]] },
       stance: "standing", effort: kneel ? { neck: -1, shrug: 4 } : { pelvis: { at: [0, -0.01, 0.02], pitch: -2 }, neck: -1, shrug: 4 }, time: { out: 1.7, back: 1.6 },
       view: { yaw: -60, tilt: 10, centre: [0, kneel ? 0.8 : 1.1, 0.8], width: 3.6, height: 2.4 },
       equipment: [
-        { shape: "tube", radius: 0.015, ends: [at(0.03), at(R + 0.1)], colour: "steel", ...on },
+        { shape: "tube", radius: 0.015, ends: [at(0.03), at(R - 0.09)], colour: "steel", ...on },
+        { shape: "tube", radius: SLEEVE, ends: [at(R - 0.09), at(R + 0.1)], colour: "steel", ...on },
         { shape: "tube", radius: 0.14, ends: [at(R - 0.2), at(R - 0.15)], colour: "iron", ...on },
         { shape: "tube", radius: 0.14, ends: [at(R - 0.14), at(R - 0.09)], colour: "iron", ...on },
         { shape: "box", size: [0.3, 0.03, 0.3], at: [0, 0.015, PIVOT[1]], colour: "frame" },
@@ -641,7 +643,7 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
         kneel ? "Put one end of a bar in a landmine holder, or wedge it in a corner, and load the other end. Kneel on a pad facing the holder, a step back from the bar's loaded end, with the knee on the side of your pressing arm on the floor and your other foot flat in front of you, with your knee over your ankle."
           : "Put one end of a bar in a landmine holder, or wedge it in a corner, and load the other end. Stand facing the holder with your feet about shoulder width apart, close enough that the loaded end of the bar reaches your shoulders.",
         (one ? "Hold the end of the bar against your shoulder with one hand, your elbow in front of your side" + (kneel ? " and your other hand resting on your front thigh." : " and your other arm still.")
-          : "Hold the end of the bar at your chest with both hands cupped under the sleeve, your elbows a little in front of your sides.") + (kneel ? " Your trunk is upright, with your hips straight over your back knee." : ""),
+          : "Hold the end of the bar at your chest with both hands wrapped round the sleeve, one just above the other, your elbows a little in front of your sides.") + (kneel ? " Your trunk is upright, with your hips straight over your back knee." : ""),
         "Brace your middle" + (kneel ? ", squeeze your buttock on the kneeling side" : "") + " and press the bar up and forward in its arc" + (kneel ? "" : ", leaning into it a little from your ankles,") + " until your arm" + (one ? " is" : "s are") + " almost straight.",
         "Lower it under control to your shoulder" + (one ? "" : "s") + ". Don't lean back" + (kneel ? " or to the side: keeping upright is the point of kneeling." : "."),
         kneel ? "Do all your reps, then change sides. Kneeling takes your legs out of the lift, so use a lighter weight than standing."
