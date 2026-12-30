@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.142",
+    date: "2026-12-30",
+    lines: [
+      "In the landmine press demos, and in the landmine squat and lunges, the hands now wrap round the end of the bar.",
+    ],
+  },
+  {
     version: "0.141",
     date: "2026-12-30",
     lines: [

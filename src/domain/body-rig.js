@@ -265,11 +265,14 @@ export function solvePose(whole, lift) {
     const girdle = quatMultiply(chest, quatMultiply(quatAxis([0, 0, 1], (lift[side] > 0 ? Math.max(pose.shrug ?? 0, lift[side]) : pose.shrug ?? 0)), quatAxis([0, 1, 0], -(pose.protract ?? 0))));
     set("clavicle", girdle, J.clavicle, at("chest", J.clavicle));
     const shoulder = at("clavicle", J.shoulder);
-    const bar = unit(toWorld.way(pose.hand.bar)), palm = unit(toWorld.way(pose.hand.palm));
+    // `hinge` ([y, z]): the hand holds the end of a bar that turns there, so what it goes round runs from there through the hand.
+    const rod = pose.hand.hinge, bar = unit(rod === undefined ? toWorld.way(pose.hand.bar) : [0, pose.hand.at[1] - rod[0], pose.hand.at[2] - rod[1]]), palm = unit(toWorld.way(pose.hand.palm));
     let handTurn = quatFrame(HAND.thumbward, HAND.palm, bar, palm);
+    // `stagger`: two hands on one thing that runs front to back, one above the other: the x > 0 hand this far along `bar`, the other as far back.
+    const heldAt = pose.hand.stagger === undefined ? toWorld.point(pose.hand.at) : add(toWorld.point(pose.hand.at), scale(bar, (flip ? -1 : 1) * pose.hand.stagger));
     const middle = pose.thick === undefined ? GRIP : add(GRIP, scale(HAND.palm, Math.max(0, pose.thick - HOLD.radius))); // a thick bar's middle is further from the palm
     const reachFor = (turn) => {
-      const wrist = add(toWorld.point(pose.hand.at), rotate(turn, sub(J.wrist, middle)));
+      const wrist = add(heldAt, rotate(turn, sub(J.wrist, middle)));
       const hint = toWorld.way(pose.elbow);
       const stacked = pose.upright === undefined ? hint : add(sub(add(wrist, [0, -pose.upright * LENGTHS.fore, 0]), shoulder), scale(unit(hint), 0.06));
       return solveLimb(shoulder, wrist, LENGTHS.arm, LENGTHS.fore, stacked);
