@@ -575,6 +575,7 @@ input, textarea, .error { -webkit-user-select: text; user-select: text; -webkit-
 /* A page with a bar of its own buttons at the top has no bell over it. */
 #app:has(.detail-bar, .edit-bar, .trend-back) > .top { visibility: hidden; }
 .view > h2:first-child, .view > .page-title, .body-head { padding-right: 48px; }
+#app:has(.top [data-tab="settings"]) :is(.view > h2:first-child, .view > .page-title, .body-head) { padding-right: 92px; } /* Settings beside the bell */
 #view .view > :is(h2:first-child, .page-title) { margin-top: 12px; }
 /* The bell that opens the inbox, a 44 px target. Its dot: solid for a notice, quieter for unread What's new notes. */
 .top .bell {
@@ -591,6 +592,8 @@ input, textarea, .error { -webkit-user-select: text; user-select: text; -webkit-
   background: none;
   color: var(--muted);
 }
+.top { display: flex; }
+.top [data-tab="settings"].bell { margin-right: 0; }
 .top .bell[aria-current="page"] { color: var(--text); }
 .bell-dot {
   position: absolute;
@@ -680,6 +683,7 @@ input, textarea, .error { -webkit-user-select: text; user-select: text; -webkit-
 .tabs[data-active="history"] [data-tab="history"],
 .tabs[data-active="exercises"] [data-tab="exercises"],
 .tabs[data-active="body"] [data-tab="body"],
+.tabs[data-active="rankings"] [data-tab="rankings"],
 .tabs[data-active="settings"] [data-tab="settings"] { color: var(--tab-on); }
 
 /* cards and layout */
@@ -1860,6 +1864,123 @@ h2.trend-title { font-size: 1.625rem; letter-spacing: -0.02em; margin-bottom: 10
   .draw-dot { transition: opacity 250ms, transform 250ms; }
   @keyframes welcome-rise { from { opacity: 0; transform: translateY(16px); } }
 }
+
+/* ---- Rankings ----
+   Rank colours: a lit and a deep tone for each rank of each name set (src/domain/rank-names.js), the same in every theme.
+   data-rank sets them on an emblem, a rank's name, a row or a whole page. */
+[data-rank="ascension-1"] { --rank: #a9bccf; --rank-deep: #5b7089; }
+[data-rank="ascension-2"] { --rank: #ff8266; --rank-deep: #c23a2e; }
+[data-rank="ascension-3"] { --rank: #ffd34d; --rank-deep: #e08e00; }
+[data-rank="ascension-4"] { --rank: #62cdff; --rank-deep: #1f6bf2; }
+[data-rank="ascension-5"] { --rank: #c793ff; --rank-deep: #7431e6; }
+[data-rank="ascension-6"] { --rank: #ffffff; --rank-deep: #ff9ad5; }
+[data-rank="stars-1"] { --rank: #ff7a5e; --rank-deep: #b5301f; }
+[data-rank="stars-2"] { --rank: #ffa347; --rank-deep: #e85a12; }
+[data-rank="stars-3"] { --rank: #ffde55; --rank-deep: #eda200; }
+[data-rank="stars-4"] { --rank: #7ff2df; --rank-deep: #12a4a6; }
+[data-rank="stars-5"] { --rank: #ff86dc; --rank-deep: #9a35ea; }
+[data-rank="stars-6"] { --rank: #ffffff; --rank-deep: #ff9ad5; }
+[data-rank="grades-1"] { --rank: #a9bccf; --rank-deep: #5b7089; }
+[data-rank="grades-2"] { --rank: #63e6a8; --rank-deep: #109a63; }
+[data-rank="grades-3"] { --rank: #62cdff; --rank-deep: #1f6bf2; }
+[data-rank="grades-4"] { --rank: #c793ff; --rank-deep: #7431e6; }
+[data-rank="grades-5"] { --rank: #ff7a72; --rank-deep: #d3263c; }
+[data-rank="grades-6"] { --rank: #ffffff; --rank-deep: #ff9ad5; }
+
+.rank-emblem { display: block; flex: none; }
+.rank-lit { fill: var(--rank); }
+.rank-shade { fill: var(--rank-deep); }
+.rank-stop-lit { stop-color: var(--rank); }
+.rank-stop-shade { stop-color: var(--rank-deep); }
+.rank-track { stroke: var(--rank); stroke-opacity: 0.16; }
+.rank-numeral { font-family: inherit; font-size: 51px; font-weight: 500; }
+.rank-numeral--line { fill: none; stroke: var(--rank); stroke-width: 2.6; font-weight: 600; }
+.rank-name { color: var(--rank); font-weight: 600; }
+.rank-tag { display: inline-block; margin-left: 7px; padding: 0 7px; border-radius: var(--radius-pill); background: var(--surface-active); color: var(--text-secondary); font-size: 0.8125rem; font-weight: 500; }
+
+/* The page's glow, in the rank's colour. It scrolls with the page and lies under everything on it. */
+.rankings { position: relative; isolation: isolate; }
+.rankings[data-rank]::before { content: ""; position: absolute; z-index: -1; top: calc(-1 * env(safe-area-inset-top, 0px) - 14px); right: calc(-1 * var(--gutter)); left: calc(-1 * var(--gutter)); height: 540px; background: radial-gradient(ellipse 78% 56% at 50% 40%, color-mix(in srgb, var(--rank-deep) 36%, transparent), transparent); pointer-events: none; }
+.rankings--page[data-rank]::before { height: 420px; background: radial-gradient(ellipse 90% 70% at 20% 36%, color-mix(in srgb, var(--rank-deep) 34%, transparent), transparent); }
+.rankings.rankings > .is-flowing { background: none !important; box-shadow: none; }
+.rank-hero { padding: 4px 0 22px; text-align: center; }
+.rank-hero > .rank-emblem { width: 188px; height: 188px; margin: 0 auto; }
+.rank-hero > .rank-empty { width: 170px; height: 170px; margin: 9px auto; }
+.rank-hero h3 { margin: 14px 0 0; font-size: 2.125rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+.rank-hero > .rank-empty + h3 { font-size: 1.625rem; }
+.rank-hero p { margin: 6px 0 0; color: var(--text-secondary); }
+.rank-hero p.muted { margin-top: 10px; font-size: 0.875rem; color: var(--muted); }
+.rank-ladder { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-top: 20px; }
+.rank-ladder > span { padding: 4px 0 7px; border-bottom: 2px solid transparent; }
+.rank-ladder > .is-now { border-color: var(--text); }
+.rank-ladder .rank-emblem { width: 100%; max-width: 36px; height: auto; margin: 0 auto; }
+.rank-ladder .is-ahead .rank-emblem { opacity: 0.38; }
+.rank-empty { flex: none; border: 1.5px solid var(--line-strong); border-radius: 50%; opacity: 0.5; }
+
+.rank-box { margin: 0; padding: 0; border-radius: 16px; background: var(--surface-raised); list-style: none; overflow: hidden; }
+.rank-box > * { margin: 0; }
+.rank-box > * + * { border-top: 1px solid var(--divider); }
+.rank-row { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 84px; padding: 12px 16px 12px 14px; border: 0; border-radius: 0; background: none; font-weight: 400; text-align: left; }
+button.rank-row:active { transform: none; background: var(--wash-faint); }
+.rank-row > .rank-emblem, .rank-row > .rank-empty { width: 58px; height: 58px; }
+.rank-words, .rank-side { min-width: 0; }
+.rank-words > *, .rank-side > * { display: block; }
+.rank-words small, .rank-side small { font-size: 0.875rem; color: var(--muted); }
+.rank-muscle { font-size: 1.0625rem; font-weight: 600; }
+.rank-side { text-align: right; font-variant-numeric: tabular-nums; }
+button.rank-wide { display: block; width: 100%; margin-top: 14px; border: 0; background: var(--surface-active); font-weight: 600; }
+.rankings > .rank-note, .rankings .rank-note { margin: 10px 16px 0; font-size: 0.875rem; }
+.rank-intro { margin: 0 0 18px; color: var(--text-secondary); }
+
+.rank-big { display: flex; align-items: center; gap: 14px; margin: 0 0 18px; }
+.rank-big > .rank-emblem { width: 104px; height: 104px; }
+.rank-big h3 { margin: 0; font-size: 1.625rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
+.rank-big p { margin: 4px 0 0; color: var(--text-secondary); }
+.rank-facts > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 6px 16px; }
+.rank-facts dt { font-size: 1.0625rem; font-weight: 500; }
+.rank-facts dd { flex: none; margin: 0; font-size: 0.9375rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.rank-steps > li { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 16px; min-height: 66px; padding: 9px 16px; }
+.rank-steps > .is-now { background: color-mix(in srgb, var(--rank-deep) 30%, var(--surface-raised)); }
+.rank-steps .rank-emblem { width: 36px; height: 36px; }
+.rank-steps .is-ahead .rank-emblem { opacity: 0.45; }
+.rank-cutoff { font-weight: 600; font-variant-numeric: tabular-nums; }
+.rankings .setting-row { min-height: 56px; padding: 0 16px; }
+.rankings .setting-row h3 { margin: 0; font-size: 1.0625rem; font-weight: 500; }
+.rankings .setting-row small { font-size: 0.875rem; color: var(--muted); }
+
+.rank-question { margin-top: 24px; }
+.rank-question h3 { margin: 0; font-size: 1.0625rem; }
+.rank-question > p { margin: 2px 0 10px; font-size: 0.875rem; }
+.rank-question .segments { margin: 0; }
+.rank-weight { display: flex; align-items: center; gap: 10px; }
+.rank-weight input { width: 120px; min-height: 50px; font-size: 1.25rem; font-weight: 600; text-align: center; }
+.rank-ages { display: flex; flex-wrap: wrap; gap: 8px; }
+.rank-ages button { min-height: 44px; padding: 0 14px; border: 0; background: var(--surface-active); color: var(--text-secondary); font-size: 0.9375rem; }
+.rank-ages button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); font-weight: 600; }
+button.rank-save { width: 100%; min-height: 52px; margin-top: 26px; }
+.rank-sets { display: grid; border-radius: 16px; background: var(--surface-raised); overflow: hidden; }
+button.rank-set { position: relative; display: block; width: 100%; padding: 14px 48px 14px 16px; border: 0; border-radius: 0; background: none; font-weight: 400; text-align: left; }
+button.rank-set:active { transform: none; }
+button.rank-set + button.rank-set { border-top: 1px solid var(--divider); }
+button.rank-set::after { content: ""; box-sizing: border-box; position: absolute; top: 50%; right: 16px; width: 22px; height: 22px; margin-top: -11px; border: 1.5px solid var(--line-strong); border-radius: 50%; }
+button.rank-set[aria-pressed="true"]::after { border: 7px solid var(--accent); }
+.rank-minis { display: flex; gap: 10px; margin-top: 10px; }
+.rank-minis .rank-emblem { width: 30px; height: 30px; }
+[data-region="rank-names"] .rank-sets { margin: 8px -16px 0; border-radius: 0; background: none; }
+
+.link-value { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 0.8125rem; font-weight: 400; color: var(--text-secondary); }
+.link-row button.is-danger { color: var(--danger); }
+
+/* On an exercise's sheet and row. */
+.rank-card { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 12px; padding: 12px 16px 12px 12px; border: 0; border-radius: 16px; background: var(--surface-raised); font-weight: 400; text-align: left; }
+.rank-card[data-rank] { background: linear-gradient(100deg, color-mix(in srgb, var(--rank-deep) 34%, var(--surface-raised)), var(--surface-raised) 75%); }
+button.rank-card:active { transform: none; }
+.rank-card > .rank-emblem { width: 76px; height: 76px; }
+.rank-card > .rank-empty { width: 60px; height: 60px; margin: 8px; }
+.rank-card b { font-size: 1.1875rem; font-weight: 700; }
+.rank-card small { color: var(--text-secondary); }
+button.ex-row.has-rank { grid-template-columns: 26px minmax(0, 1fr) auto 32px; }
+.ex-row > .rank-emblem { width: 32px; height: 32px; }
 
 /* set rows: a card for each exercise, a line for each set (number, weight, reps, RIR, the check). A card's parts move by
    themselves when a set comes, goes or rests, so each paints its own piece of the card: the card itself only fills what

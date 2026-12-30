@@ -1,0 +1,23 @@
+// The rank name sets. Pure data. A set is only names (and, in src/ui/rank-emblem.js and app.css, pictures and colours): the
+// rank itself never depends on it. To add one: its line here with RANK_COUNT names, lowest first, its pictures in
+// rank-emblem.js and its colours in app.css (tests/rankings.test.js checks that all three are there). An id is stored on the
+// device, so it never changes.
+//
+// category: for the tabs that are to group the sets once there are many (John, 2026-12-30). Not shown yet and never stored:
+// only a set's id is, so a set can move to another category without touching anyone's choice.
+
+export const RANK_COUNT = 6;
+
+export const RANK_SETS = Object.freeze([
+  { id: "ascension", category: "originals", name: "Ascension", ranks: ["Mortal", "Warrior", "Champion", "Demigod", "Titan", "Apogee"] },
+  { id: "stars", category: "originals", name: "Stars", ranks: ["Spark", "Flame", "Star", "Nova", "Supernova", "Apogee"] },
+  { id: "grades", category: "anime", name: "Grades", ranks: ["Grade 4", "Grade 3", "Grade 2", "Semi-Grade 1", "Grade 1", "Special Grade"] },
+]);
+
+export const DEFAULT_RANK_SET = RANK_SETS[0].id;
+
+// An id this version does not know (a set that a newer one added) reads as the default.
+export const rankSet = (id) => RANK_SETS.find((set) => set.id === id) ?? RANK_SETS[0];
+
+// rank: 1 to RANK_COUNT.
+export const rankName = (setId, rank) => rankSet(setId).ranks[rank - 1];

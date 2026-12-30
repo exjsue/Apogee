@@ -20,6 +20,7 @@ import { renderHistoryView, freshHistoryState } from "./history-view.js";
 import { freshBackupState } from "./backup-view.js";
 import { renderExercisesView, freshExercisesState } from "./exercises-view.js";
 import { renderBodyView, freshBodyState } from "./body-view.js";
+import { renderRankingsView, freshRanksState } from "./rankings-view.js";
 import { renderSettingsView, APP_VERSION } from "./settings-view.js";
 import { renderInboxView, createNotesStore } from "./inbox-view.js";
 import { loadBody3d } from "./body-3d.js";
@@ -28,11 +29,14 @@ import { svgIcon } from "./svg-icon.js";
 import { isReminderDue, REMINDER_SNOOZE_DAYS } from "../domain/backup-reminder.js";
 import { hasUnreadNotes } from "../domain/changelog.js";
 
+// Rankings is optional (off until it is turned on in Settings). While it is on, it has Settings' place in the bar, and
+// Settings opens from the top, beside the bell: five buttons at most.
 const TABS = [
   { id: "log", label: "New", icon: "plus", render: renderLogView },
   { id: "history", label: "History", icon: "clock", render: renderHistoryView },
   { id: "exercises", label: "Exercises", icon: "book", render: renderExercisesView },
   { id: "body", label: "Body", icon: "person", render: renderBodyView },
+  { id: "rankings", label: "Rankings", icon: "rank", render: renderRankingsView },
   { id: "settings", label: "Settings", icon: "sliders", render: renderSettingsView },
 ];
 
@@ -46,6 +50,7 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
   const state = {
     tab: "log",
     unit: await services.logger.getPreferredUnit(),
+    rankings: await services.logger.getRankings(), // as stored; whoever changes them puts the answer here
     get focus() { return focusRequest; },
     set focus(selector) { focusRequest = selector; focusWrites += 1; },
     log: freshLogState(),
@@ -53,6 +58,7 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
     backup: freshBackupState(),
     exercises: freshExercisesState(),
     body: freshBodyState(),
+    ranks: freshRanksState(),
     inboxFrom: "log", // the tab the inbox goes back to
     notesSince: null, // the last-read version when the inbox was opened: its newer entries are marked New
   };
@@ -69,6 +75,7 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
         state.inboxFrom = state.tab;
         state.notesSince = notes.lastRead();
       }
+      if (state.tab === "rankings") state.ranks = freshRanksState(); // it opens on the ranks, read again
       state.log.seen = null; // a new screen: its rows do not animate one by one
       state.body.selected = null; // an open muscle panel is not kept when the Body tab is left
       state.enter = true; // the new tab fades in, once
@@ -80,8 +87,8 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
     await render();
   }
 
-  const tabButtons = TABS.map((tab) => button([svgIcon(tab.icon, { size: 26 }), h("span", { class: "visually-hidden" }, tab.label)], {
-    class: "tab",
+  const tabButton = (tab, props, size = 26) => button([svgIcon(tab.icon, { size }), h("span", { class: "visually-hidden" }, tab.label)], {
+    ...props,
     "data-action": "tab",
     "data-tab": tab.id,
     // The open tab, tapped again: one screen back, or to the top when this is already its first one.
@@ -91,8 +98,18 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
       const still = view.ownerDocument.defaultView.matchMedia("(prefers-reduced-motion: reduce)").matches;
       return view.ownerDocument.scrollingElement.scrollTo({ top: 0, behavior: still ? "auto" : "smooth" });
     },
-  }));
-  const tabBar = h("nav", { class: "tabs", "aria-label": "Sections", "data-active": state.tab }, tabButtons);
+  });
+  const tabButtons = TABS.map((tab) => tabButton(tab, { class: "tab" }));
+  const topSettings = tabButton(TABS.find(({ id }) => id === "settings"), { class: "bell" }, 22);
+  const tabBar = h("nav", { class: "tabs", "aria-label": "Sections", "data-active": state.tab });
+  // Which buttons there are; run at each drawing, as the choice is made in Settings.
+  function placeTabs() {
+    const { on } = state.rankings;
+    if (tabBar.childElementCount > 0 && topSettings.isConnected === on) return;
+    tabBar.replaceChildren(...tabButtons.filter(({ dataset }) => dataset.tab !== (on ? "settings" : "rankings")));
+    if (on) bell.before(topSettings);
+    else topSettings.remove();
+  }
   const view = h("main", { id: "view", tabindex: "-1" });
 
   // While something is typed on a touch screen the tab bar gives its room to the keyboard (app.css). Worked out again
@@ -243,6 +260,8 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
     tabBar, // fixed at the bottom of the screen (app.css); last in the page, so it is also last in the tab order
   );
 
+  placeTabs();
+
   // Every render in flight, so a caller (a test, mostly) can wait until the UI
   // has finished reading from the database before the database is closed.
   const inFlight = new Set();
@@ -387,6 +406,7 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
     const note = [...content.querySelectorAll(".pop-note")].find((one) => one.closest(".sheet") === null); // floats over the tab bar instead of standing in the page; one in a sheet stays there
     note?.remove();
     view.replaceChildren(content);
+    placeTabs();
     if (note) showNote(view.parentElement, note);
     if (drawnTab !== state.tab && drawnTab !== null) scroller.scrollTop = places.get(state.tab) ?? 0;
     drawnTab = state.tab;
@@ -400,7 +420,7 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
       updateBell();
     });
     tabBar.dataset.active = state.tab; // converge on state.tab even if a tap was superseded
-    tabButtons.forEach((element) => {
+    [...tabButtons, topSettings].forEach((element) => {
       const current = element.dataset.tab === state.tab;
       element.setAttribute("aria-current", current ? "page" : "false");
     });

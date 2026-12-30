@@ -4,6 +4,16 @@
 
 export const CHANGELOG = [
   {
+    version: "0.144",
+    date: "2026-12-30",
+    lines: [
+      "New: Rankings. A strength rank for each muscle and one overall, for your weight and age. Turn it on in Settings.",
+      "Pick your rank names: Ascension, Stars or Grades. You can leave out any muscle.",
+      "It's worked out on your phone, from sets of 1 to 9 reps. Your details never leave it, and backups leave them out.",
+      "While it's on, Settings opens from the top, beside the bell.",
+    ],
+  },
+  {
     version: "0.143",
     date: "2026-12-30",
     lines: [
