@@ -1,7 +1,7 @@
 // The History tab: finished workouts, newest first, with a detail that can be deleted.
 
 import { h, button, exerciseHeading, setMark } from "./dom.js";
-import { formatSetWeight, formatDateTime, formatDateParts, formatCount, formatSetLine, formatEffort, formatElapsed, secondsFromDigits, RIR_CHOICES } from "../domain/format.js";
+import { formatSetWeight, formatDateTime, formatDateParts, formatCount, formatSetDuration, formatSetLine, formatEffort, formatElapsed, secondsFromDigits, RIR_CHOICES } from "../domain/format.js";
 import { isWarmupSet, setNumbers } from "../domain/workout-plan.js";
 import { isTimedByDefault } from "../domain/timed-exercises.js";
 import { draftFromWorkout, localDate, isTimedDraft, setDraftTimed } from "../domain/workout-edit.js";
@@ -436,9 +436,10 @@ function setText(ctx, set, number) {
 function entryCard(ctx, workout, entry, rec, prSets) {
   const numbers = setNumbers(entry.sets);
   const mine = rec?.records[entry.exerciseId] ?? {};
-  const parts = [["weight", "Heaviest"], ["e1rm", "Est. 1RM"], ["reps", "Most reps"]]
+  const weight = (value) => `${value} ${rec.unit}`;
+  const parts = [["weight", "Heaviest", weight], ["e1rm", "Est. 1RM", weight], ["reps", "Most reps", String], ["time", "Longest", formatSetDuration]]
     .filter(([type]) => mine[type])
-    .map(([type, label]) => (type === "reps" ? `${label} ${mine.reps.value}` : `${label} ${mine[type].value} ${rec.unit}`));
+    .map(([type, label, text]) => `${label} ${text(mine[type].value)}`);
   const hasPr = entry.sets.some((set) => !isWarmupSet(set) && prSets.has(set.id));
   return h(
     "div",

@@ -463,8 +463,9 @@ export function createStore(adapter) {
     for (const set of sets) {
       const entry = entryById.get(set.entryId);
       if (entry === undefined || !finished.has(entry.workoutId)) continue;
-      const { id, order, reps, weightValue, weightUnit, isWarmup, completedAt } = set;
-      records.push({ id, workoutId: entry.workoutId, exerciseId: entry.exerciseId, order, reps, weightValue, weightUnit, isWarmup, completedAt });
+      const { id, order, reps, weightValue, weightUnit, isWarmup, completedAt, durationSeconds } = set;
+      const time = durationSeconds === undefined ? {} : { durationSeconds };
+      records.push({ id, workoutId: entry.workoutId, exerciseId: entry.exerciseId, order, reps, weightValue, weightUnit, isWarmup, completedAt, ...time });
     }
     return records;
   }

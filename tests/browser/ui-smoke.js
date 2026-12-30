@@ -7098,6 +7098,8 @@ rule("ui: a timed set shows its time where reps go, no 0 kg at weight 0, and can
     await openWorkout(root, 0);
     const lines = [...root.querySelectorAll(".card.entry li")].map((line) => line.querySelector(".set-text").textContent);
     ctx.assert.deepEqual(lines.map((text) => text.replace(/^\S+\s/, "")), ["8 reps · 100 kg", "45 s", "1:15 · 10 kg"]);
+    ctx.assert.equal(region(root, "records").textContent, "Records: Heaviest 100 kg · Est. 1RM 126.7 kg · Longest 1:15");
+    ctx.assert.equal(root.querySelectorAll('[data-region="pr"]').length, 3, "each timed set was the longest when done");
     ctx.assert.ok(!root.textContent.includes("undefined"));
   }, { prepare: timedWorkout(24 * HOUR, true) });
 
