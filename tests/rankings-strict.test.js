@@ -1,0 +1,54 @@
+// The rules of 0.147 that keep ranks honest: what counts, what decides, and what a rank may not do.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { LIFTS, buildRankings, cutoffsFor, normalizeRankings, repFactor } from "../src/domain/rankings.js";
+
+const NOW = Date.parse("2026-12-30T12:00:00Z");
+const DAY = 24 * 60 * 60 * 1000;
+const man = normalizeRankings({ on: true, standards: "men", bodyWeight: { value: 176, unit: "lb" }, age: "24-39" });
+let id = 0;
+const set = (lift, weightValue, reps, days = 5) => ({ id: `s${++id}`, workoutId: "w", exerciseId: LIFTS[lift].exercises[0], reps, weightValue, weightUnit: "lb", isWarmup: false, completedAt: new Date(NOW - days * DAY).toISOString() });
+const build = (...sets) => buildRankings({ sets, prefs: man, unit: "lb", now: NOW });
+const of = (built, muscle) => built.muscles.find((row) => row.muscle === muscle);
+
+test("strict ranks: sets older than 60 days keep a muscle's last rank, marked stale, and count for nothing overall", () => {
+  const current = [set("bench", 225, 1), set("squat", 300, 1), set("deadlift", 400, 1)];
+  const built = build(...current, set("standingCalf", 400, 12, 61), set("standingCalf", 600, 12, 200));
+  const calves = of(built, "calves");
+  assert.deepEqual([calves.stale, calves.provisional, calves.lift, calves.result.set.weightValue], [true, false, "standingCalf", 400], "the last 60 days of training it, not its best ever");
+  assert.deepEqual(built.overall, build(...current).overall);
+  assert.equal(built.lifts, 3);
+  assert.equal(of(build(set("standingCalf", 400, 12, 59)), "calves").stale, false);
+  const back = of(build(set("standingCalf", 400, 12, 61), set("standingCalf", 200, 12, 1)), "calves");
+  assert.deepEqual([back.stale, back.result.set.weightValue], [false, 200], "one new set brings it back, at what it shows");
+});
+
+test("strict ranks: a rough estimate never decides over a better standard, and alone can't give the top rank where one exists", () => {
+  const fly = of(build(set("bench", 200, 1), set("chestFlyMachine", 900, 12)), "chest");
+  assert.deepEqual([fly.lift, fly.result.rank], ["bench", 3]);
+  const alone = of(build(set("chestFlyMachine", 900, 12)), "chest").result;
+  assert.deepEqual([alone.rank, alone.next], [5, null]);
+  assert.equal(of(build(set("standingCalf", 900, 12)), "calves").result.rank, 6, "nothing better exists for calves, so the top stays in reach");
+});
+
+test("strict ranks: many rough lifts can't carry the overall rank, and without a judged lift it stops short of the top", () => {
+  const rough = Object.keys(LIFTS).filter((lift) => LIFTS[lift].trust === "inferred").map((lift) => set(lift, 2000, 12));
+  const big = [set("bench", 200, 1), set("squat", 300, 1), set("deadlift", 350, 1)];
+  assert.equal(build(...big).overall.rank, 3);
+  assert.ok(build(...big, ...rough).overall.rank <= 4);
+  assert.equal(build(...rough).overall.rank, 5);
+});
+
+test("strict ranks: a longer set never reads lower, reads below Epley past 10 reps, and stops growing at 20", () => {
+  for (let reps = 2; reps <= 20; reps += 1) assert.ok(repFactor(reps) > repFactor(reps - 1), `${reps}`);
+  assert.ok(repFactor(15) < 1.5 && repFactor(15) > repFactor(10));
+  assert.equal(repFactor(60), repFactor(20));
+  const abductors = (weight, reps) => of(build(set("abduction", weight, reps)), "abductors").result.e1rm;
+  assert.equal(abductors(210, 12), 210, "a set of 12 is compared as it is");
+  assert.ok(abductors(210, 20) > 210);
+});
+
+test("strict ranks: no judged cutoff asks for less than it did in 0.146", () => {
+  const before = { bench: [131, 175, 219, 277, 342], squat: [194, 259, 324, 415, 514] };
+  for (const [lift, old] of Object.entries(before)) cutoffsFor(lift, man, "lb").forEach((cutoff, i) => assert.ok(cutoff >= old[i], `${lift} ${i + 2}`));
+});

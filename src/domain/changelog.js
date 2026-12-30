@@ -4,6 +4,16 @@
 
 export const CHANGELOG = [
   {
+    version: "0.147",
+    date: "2026-12-30",
+    lines: [
+      "Rankings are stricter, so most ranks go down. Your lifts haven't changed. The top three ranks now sit at the 25th, 75th and 95th percentile of competitors.",
+      "Only the last 2 months count. A muscle you haven't trained since then keeps its last rank, dimmed, and is left out of your overall rank.",
+      "Machine lifts take more weight. Where a muscle has a lift with better data, that lift sets the rank, and a machine alone can't give the top one.",
+      "Sets of any length count now. Over 10 reps the estimate is more careful, and small lifts are compared as sets of 12.",
+    ],
+  },
+  {
     version: "0.146",
     date: "2026-12-30",
     lines: [
