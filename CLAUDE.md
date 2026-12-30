@@ -9,6 +9,7 @@ The app is a PWA served from GitHub Pages and used as a Home Screen app. Current
 - No account system. No sync in v1 unless end-to-end encrypted and the owner approves the design.
 - Age is stored only as an age bracket, never a birthdate. Height and weight are optional, stored locally, and never transmitted.
 - Strength ranking is optional, computed on-device, and never compared with other users.
+- Rankings also stores men's or women's standards (owner approved, 2026-12-30). That choice, the body weight and the age bracket stay in meta `rankings`: never in a backup, never transmitted.
 - Any AI feature is opt-in per request, sends the minimum necessary text, and shows the user exactly what will be sent first. Do not build it until the owner says so.
 - Flag any dependency or library that makes a network call. Ask before adding one.
 

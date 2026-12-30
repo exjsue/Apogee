@@ -1,4 +1,4 @@
-// The Settings tab, a grouped list (Workout, Look, Your data, About): the kg/lb display unit, the colour theme (themes.js), which is a stored preference (meta key
+// The Settings tab, a grouped list (Workout, Rankings, Look, Your data, About): the kg/lb display unit, the colour theme (themes.js), which is a stored preference (meta key
 // preferredUnit, via the logger; choosing one changes only how weights are shown,
 // never what is stored), the user's hidden exercises, the row that opens the Strong import (a page of its own, strong-view.js), then the Backup section
 // (backup-view.js).
@@ -10,10 +10,11 @@ import { WEIGHT_UNITS } from "../domain/model.js";
 import { renderBackupView } from "./backup-view.js";
 import { renderStrongPage, strongIsOpen, strongRow } from "./strong-view.js";
 import { THEMES, currentTheme, setTheme, trueBlack, setTrueBlack } from "./themes.js";
+import { RANKINGS_NOTE, rankingsRows } from "./rankings-settings.js";
 import { STREAK_GOAL } from "../domain/streak.js";
 
 // Shown at the bottom of Settings. Change it with each release, to match the tag.
-export const APP_VERSION = "0.143";
+export const APP_VERSION = "0.144";
 
 const HEADING = '[data-region="hidden-exercises-heading"]';
 
@@ -290,6 +291,7 @@ export async function renderSettingsView(ctx) {
       ),
       streakCard,
     ], { note: "The unit sets how weights are shown. Weights are stored as you entered them and never change." }),
+    group("rankings", "Rankings", rankingsRows(ctx), { note: `${state.rankings.on ? "Settings now opens from the top, beside the bell. " : "Adds a tab with a strength rank for each muscle, for your weight and age. "}${RANKINGS_NOTE}` }),
     group("look", "Look", themeSection(ctx)),
     group("data", "Your data", [backupRow, backup?.restore, strongRow(ctx), hiddenSection], { above: backup !== null && !backup.about ? backup.messages : [] }),
     group("about", "About", [feedbackRow(), backup?.storage, backup?.offline], { above: backup?.about ? backup.messages : [] }),

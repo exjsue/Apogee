@@ -21,6 +21,7 @@ import { EXERCISE, makeDetails, rawCounts, failAfter } from "./store-rules.js";
 import { SEED_EXERCISES, SEED_VERSION } from "../src/domain/seed.js";
 import { createLogger } from "../src/app/logger.js";
 import { CONTINUED_WORKOUT_KEY } from "../src/storage/schema.js";
+import { NO_DETAILS } from "../src/domain/rankings.js";
 
 export const NOW = "2026-10-22T12:00:00.000Z";
 const DATA_STORES = ["exercises", "workouts", "entries", "sets"];
@@ -546,6 +547,39 @@ rule("settings: the streak's weeks off round-trip and follow the workouts: an im
   await restore();
   await target.backup.importFromText(incomingFile(), { confirmReplace: true }); // made before 0.24: no settings
   assert.deepEqual(await target.store.getWeeksOff(), []);
+});
+
+rule("rankings: the choices and the person's details are in no backup, a file carrying them is refused, and an import leaves them alone", async (ctx) => {
+  const { assert } = ctx;
+  const { store, backup } = await openBackup(ctx);
+  await seedFull(store);
+  const plain = parse(await backup.exportToText());
+  const chosen = { on: true, names: "stars", standards: "women", bodyWeight: { value: 143.7, unit: "lb" }, age: "50-59", excluded: ["triceps"] };
+  await store.setRankings(chosen);
+  const text = await backup.exportToText();
+  const withThem = parse(text);
+  assert.deepEqual({ ...withThem, exportedAt: null }, { ...plain, exportedAt: null });
+  assert.ok(!/143\.7|women|50-59|standards|bodyWeight|rankings/i.test(text));
+  await backup.importFromText(text, { confirmReplace: true });
+  await backup.importFromText(incomingFile(), { confirmReplace: true });
+  assert.deepEqual(await store.getRankings(), chosen);
+  const carrying = withSettings(incomingFile(), { preferredUnit: "lb", muscleTargets: {}, rankings: chosen });
+  await assert.rejects(backup.importFromText(carrying, { confirmReplace: true }), /rankings/);
+});
+
+rule("rankings: two changes at once are both kept, clearing takes only the details, and a value that is not one is refused", async (ctx) => {
+  const { assert } = ctx;
+  const { store, adapter } = await openBackup(ctx);
+  assert.equal((await store.getRankings()).on, false);
+  await Promise.all([store.setRankings({ on: true }), store.setRankings({ standards: "men", bodyWeight: { value: 80, unit: "kg" }, age: "70+" }), store.setRankings({ excluded: ["chest"] })]);
+  await assert.rejects(store.setRankings({ age: "1990-01-01" }), /age/);
+  await assert.rejects(store.setRankings({ bodyWeight: { value: 0, unit: "kg" } }), /bodyWeight/);
+  assert.deepEqual(await store.setRankings(NO_DETAILS), { on: true, names: "ascension", standards: null, bodyWeight: null, age: null, excluded: ["chest"] });
+  await adapter.transaction(["meta"], "readonly", async (tx) => {
+    assert.ok(!/men|80|70/.test(JSON.stringify((await tx.get("meta", "rankings")).value)), "nothing of them is left behind");
+  });
+  await adapter.transaction(["meta"], "readwrite", (tx) => tx.put("meta", { key: "rankings", value: { on: true, names: "a set from a newer version", bodyWeight: "80", age: 34, excluded: ["neck", "quads"] } }));
+  assert.deepEqual(await store.getRankings(), { on: true, names: "ascension", standards: null, bodyWeight: null, age: null, excluded: ["quads"] });
 });
 
 rule("settings: a bad settings section is refused and nothing is written, settings included", async (ctx) => {

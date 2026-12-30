@@ -1314,8 +1314,8 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
   // Everything the Exercises tab and an exercise's sheet are worked out from (src/domain/exercise-report.js), in one go,
   // so that opening an exercise reads nothing again. Read only.
   async function getExerciseHistory() {
-    const [history, exercises, unit] = await Promise.all([store.listExerciseHistory(), store.listExercises(), store.getPreferredUnit()]);
-    return { ...history, exercises, unit, now: nowDate().getTime() };
+    const [history, exercises, unit, rankings] = await Promise.all([store.listExerciseHistory(), store.listExercises(), store.getPreferredUnit(), store.getRankings()]);
+    return { ...history, exercises, unit, rankings, now: nowDate().getTime() };
   }
 
   // Personal records from the sets of finished workouts, in the preferred unit (src/domain/strength.js). Read only:
@@ -1398,5 +1398,7 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     getStreakGoal: async () => currentGoal(await store.getStreakGoal(), nowDate()), // days a week, as chosen
     setStreakGoal: async (days) => currentGoal(await store.setStreakGoal(days, nowDate()), nowDate()),
     setWeekOff: (week, off) => store.setWeekOff(week, off, nowDate()),
+    getRankings: () => store.getRankings(), // the choices and details of the Rankings tab
+    setRankings: (change) => store.setRankings(change),
   };
 }

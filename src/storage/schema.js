@@ -44,6 +44,11 @@ export const CONTINUED_WORKOUT_KEY = "continuedWorkoutId";
 export const SETTINGS_META_KEYS = { unit: "preferredUnit", targets: "muscleTargets", streak: "streakGoal", weeksOff: "streakWeeksOff" };
 export const DEFAULT_PREFERRED_UNIT = "lb";
 
+// The key in meta for the Rankings tab: whether it is shown, the rank names, the muscles left out, and the person's body
+// weight, age bracket and men's or women's standards (src/domain/rankings.js). It is NOT one of the settings above, on
+// purpose: none of it is ever written to a backup, and an import leaves it alone (owner's decision, 2026-12-30).
+export const RANKINGS_META_KEY = "rankings";
+
 // The key in meta where a later catalog sync records which catalog version it applied. Meta only, never
 // exported. Nothing writes it yet; an import deletes it, so the next sync runs again (and a sync must also
 // check that the records are there, not trust this key alone).
