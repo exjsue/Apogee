@@ -14,7 +14,7 @@ import { RANKINGS_NOTE, rankingsRows } from "./rankings-settings.js";
 import { STREAK_GOAL } from "../domain/streak.js";
 
 // Shown at the bottom of Settings. Change it with each release, to match the tag.
-export const APP_VERSION = "0.145";
+export const APP_VERSION = "0.146";
 
 const HEADING = '[data-region="hidden-exercises-heading"]';
 

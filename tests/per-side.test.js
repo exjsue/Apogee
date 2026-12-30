@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { CATALOG } from "../src/catalog/catalog.js";
 import { weightEntry, weightNote } from "../src/domain/per-side.js";
 import { sessionsFor, recordsOf } from "../src/domain/exercise-report.js";
+import { SEED_EXERCISES } from "../src/domain/seed.js";
 import { LIFTS } from "../src/domain/rankings.js";
 
 const named = (name) => CATALOG.find((exercise) => exercise.name === name);
@@ -34,9 +35,10 @@ test("volume counts both sides, while the records keep the weight that was typed
   assert.equal(recordsOf(sets, sessions, "lb").byReps[0].weight, 30);
 });
 
-// Rankings reads the typed weight as the whole load, so no lift that sets a rank may be a per-side one.
-test("no lift that sets a rank is logged per side", () => {
-  for (const id of Object.values(LIFTS).flatMap((lift) => lift.exercises)) {
-    assert.deepEqual(weightEntry(CATALOG.find((exercise) => exercise.id === id)), { weight: null, eachSide: false, times: 1 }, id);
+// Rankings compares the typed weight with a lift's cutoffs, which are for one dumbbell on these lifts and for the whole load
+// on all others. An exercise on the wrong side of that would rank twice as high or half as high.
+test("a lift that sets a rank is typed the way its cutoffs are meant: one dumbbell on the dumbbell lifts, all of it on the rest", () => {
+  for (const { each, exercises } of Object.values(LIFTS)) {
+    for (const id of exercises) assert.equal(weightEntry(CATALOG.find((exercise) => exercise.id === id) ?? SEED_EXERCISES.find((exercise) => exercise.id === id)).weight, each ? "dumbbell" : null, id);
   }
 });

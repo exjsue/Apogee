@@ -578,7 +578,7 @@ rule("rankings: two changes at once are both kept, clearing takes only the detai
   await adapter.transaction(["meta"], "readonly", async (tx) => {
     assert.ok(!/men|80|70/.test(JSON.stringify((await tx.get("meta", "rankings")).value)), "nothing of them is left behind");
   });
-  await adapter.transaction(["meta"], "readwrite", (tx) => tx.put("meta", { key: "rankings", value: { on: true, names: "a set from a newer version", bodyWeight: "80", age: 34, excluded: ["neck", "quads"] } }));
+  await adapter.transaction(["meta"], "readwrite", (tx) => tx.put("meta", { key: "rankings", value: { on: true, names: "a set from a newer version", bodyWeight: "80", age: 34, excluded: ["nose", "quads"] } }));
   assert.deepEqual(await store.getRankings(), { on: true, names: "ascension", standards: null, bodyWeight: null, age: null, excluded: ["quads"] });
 });
 
