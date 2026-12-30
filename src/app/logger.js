@@ -26,7 +26,7 @@ import { buildMuscleDetails } from "../domain/muscle-detail.js";
 import { buildTopSets, e1rmSeries, TOP_SET_DAYS } from "../domain/top-set.js";
 import { buildTrends } from "../domain/trends.js";
 import { computeBodyStatus, WINDOW_DAYS, NEGLECTED_WEEKS } from "../domain/body-status.js";
-import { prHistory, personalRecords } from "../domain/strength.js";
+import { prHistory, personalRecords, timeHistory } from "../domain/strength.js";
 import { SESSION_CONFLICT } from "../storage/schema.js";
 
 export const DEFAULT_STALE_AFTER_HOURS = 12;
@@ -1323,7 +1323,9 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     const unit = await store.getPreferredUnit();
     const { history, ignored } = prHistory(sets, unit);
     const { records } = personalRecords(sets, unit);
-    return { unit, records, history, ignored };
+    const times = timeHistory(sets);
+    for (const { type, ...entry } of times) (records[entry.exerciseId] ??= {})[type] = entry; // later ones are longer
+    return { unit, records, history: [...history, ...times], ignored };
   }
 
   return {

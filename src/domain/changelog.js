@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.138",
+    date: "2026-12-30",
+    lines: [
+      "Timed sets can now be a PR. A set that was your longest for that exercise gets the gold star in History, also for sets you already logged.",
+      "A past workout's Records line shows your longest time.",
+    ],
+  },
+  {
     version: "0.137",
     date: "2026-12-29",
     lines: [

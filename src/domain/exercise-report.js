@@ -20,7 +20,7 @@
 //   8. fewer sessions than a trend needs
 
 import { formatCount, formatSetDuration, isTimedSet } from "./format.js";
-import { E1RM_MAX_REPS, estimatedOneRepMax, isCountableSet, prHistory, round1, weightIn } from "./strength.js";
+import { E1RM_MAX_REPS, estimatedOneRepMax, isCountableSet, prHistory, round1, timeHistory, weightIn } from "./strength.js";
 import { RIR_MAX } from "./model.js";
 import { isStalled } from "./top-set.js";
 import { CHANGE_SESSIONS, changePercent, direction } from "./trends.js";
@@ -391,6 +391,6 @@ export function recordsOf(sets, sessions, unit) {
   return {
     measure, bests, milestones,
     byReps: [...byReps.values()].sort((a, b) => a.reps - b.reps),
-    prSets: new Set(history.filter(({ type }) => type !== "volume").map(({ setId }) => setId)),
+    prSets: new Set([...history, ...timeHistory(sets)].filter(({ type }) => type !== "volume").map(({ setId }) => setId)),
   };
 }

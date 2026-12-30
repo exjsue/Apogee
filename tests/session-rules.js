@@ -1158,6 +1158,22 @@ rule("session: a plank starts as a time; checked it is stored with durationSecon
   assert.deepEqual(again, before);
 });
 
+rule("session: once the workout is finished, a hold's longest time and a bodyweight set's most reps are records, each beside the other", async (ctx) => {
+  const { assert } = ctx;
+  const { logger } = await timedSetup(ctx);
+  const done = async (id, fields) => { const row = await logger.addSet(id); await logger.checkSet(row.id, fields); return row.id; };
+  const short = await done(PLANK, { time: "45" });
+  const long = await done(PLANK, { time: "90" });
+  const reps = await done(BENCH, { reps: "12", weight: "0", unit: "lb" });
+  assert.deepEqual((await logger.getRecords()).records, {}, "not before Finish");
+  await logger.finishWorkout();
+  const { records, history, ignored } = await logger.getRecords();
+  assert.deepEqual([records[PLANK].time.value, records[PLANK].time.setId], [90, long]);
+  assert.deepEqual([records[BENCH].reps.value, records[BENCH].time], [12, undefined]);
+  assert.deepEqual(history.map(({ type, setId }) => [type, setId]), [["reps", reps], ["time", short], ["time", long]]);
+  assert.equal(ignored, 0);
+});
+
 rule("session: a new set follows the one above it, then the last session, in time or reps; a time is never suggested as reps", async (ctx) => {
   const { assert } = ctx;
   const { adapter, clock, logger } = await timedSetup(ctx);

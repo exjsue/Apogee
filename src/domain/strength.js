@@ -1,5 +1,5 @@
 // Estimated one-rep max (e1RM) and personal records. Pure JavaScript: no DOM, no storage, no network, no clock.
-// Used by src/app/logger.js (getRecords); not shown in the UI yet.
+// Used by src/app/logger.js (getRecords, for History) and src/domain/exercise-report.js (an exercise's sheet).
 //
 // Input: a flat list of set records, one per stored set, with the entry's ids joined on by the caller (a stored
 // set has no exerciseId or workoutId of its own; they live on its workout entry):
@@ -10,7 +10,10 @@
 // The record functions take a target unit ("kg" or "lb"). Each set's weight is converted to it (stored values are
 // never changed), then rounded to 0.1 of that unit before anything is compared. Records are kept per exercise id
 // only. A variant has its own exercise id, so variants never mix. A set with weight 0 (bodyweight) can only hold
-// the most-reps record.
+// the most-reps record. A timed set (durationSeconds and no reps) can only hold the longest-time record, which is
+// worked out apart from the others (timeHistory).
+
+import { isTimedSet } from "./format.js";
 
 // The formula and its limits, in one place so they can be swapped later.
 export const E1RM_MIN_REPS = 1;
@@ -125,4 +128,22 @@ export function personalRecords(sets, unit) {
     records[entry.exerciseId][type] = rest; // later entries are strictly better
   }
   return { records, ignored };
+}
+
+// The timed sets that were each the longest of their exercise when done, in replay order, as [{ type: "time", value
+// (seconds), exerciseId, setId, workoutId, completedAt }]. Any weight counts and none is compared: a longer hold with
+// less weight is still the longest. Warm-ups never count; a tie does not set a record.
+export function timeHistory(sets) {
+  const timed = sets
+    .filter((set) => set.isWarmup !== true && set.exerciseId && isTimedSet(set) && isPositive(set.durationSeconds) && timeOf(set.completedAt) !== null)
+    .map((set) => ({ set, at: timeOf(set.completedAt) }))
+    .sort(replayOrder);
+  const best = new Map(); // exerciseId -> seconds
+  const history = [];
+  for (const { set: { id, workoutId, exerciseId, completedAt, durationSeconds } } of timed) {
+    if (durationSeconds <= (best.get(exerciseId) ?? 0)) continue;
+    best.set(exerciseId, durationSeconds);
+    history.push({ type: "time", value: durationSeconds, exerciseId, setId: id, workoutId, completedAt });
+  }
+  return history;
 }
