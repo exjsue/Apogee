@@ -7717,7 +7717,7 @@ rule("rankings: off until turned on in Settings; the answers give the ranks, a m
     await waitFor(() => region(root, "overall-rank"), "the ranks");
     ctx.assert.equal(shown().length, 20, "every muscle has a rank from three lifts");
     const rankOf = (muscle) => $(root, `[data-action="rank-open"][data-muscle="${muscle}"] .rank-name`).textContent;
-    ctx.assert.deepEqual(["chest", "triceps", "quads", "glutes", "hamstrings", "lower_back"].map(rankOf), ["Demigod", "Demigod", "Warrior", "Demigod", "Demigod", "Demigod"]);
+    ctx.assert.deepEqual(["chest", "triceps", "quads", "glutes", "hamstrings", "lower_back"].map(rankOf), ["Champion", "Champion", "Warrior", "Champion", "Champion", "Champion"]);
     ctx.assert.equal(root.querySelectorAll('[data-region="muscle-ranks"] .rank-row').length - [...root.querySelectorAll('[data-region="muscle-ranks"] .rank-row')].filter((row) => row.textContent.includes("Provisional")).length, 5);
     ctx.assert.ok(region(root, "overall-rank").textContent.includes("from 3 lifts"));
     click(action(root, "rank-choose"));

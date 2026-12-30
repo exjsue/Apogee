@@ -28,17 +28,17 @@ export function exerciseRankCard(exercise, data, onOpen) {
     const parts = [picture, h("span", { class: "rank-words" }, h("b", {}, title), h("small", {}, text))];
     return rank === null
       ? h("div", { class: "rank-card", "data-region": "exercise-rank", "data-kind": kind }, parts)
-      : button(parts, { class: "rank-card", "data-region": "exercise-rank", "data-kind": kind, "data-rank": rank, "data-action": "open-rank", onClick: () => onOpen(muscle) });
+      : button(parts, { class: `rank-card${result.stale ? " is-stale" : ""}`, "data-region": "exercise-rank", "data-kind": kind, "data-rank": rank, "data-action": "open-rank", onClick: () => onOpen(muscle) });
   };
   if (kind === "own" || kind === "borrowed") {
     const names = prefs.names;
     const text = kind === "own"
-      ? [toNextText(lift, result, unit, names), trustTag(lift, false)]
+      ? [result.stale ? "Your last rank, from over 2 months ago" : toNextText(lift, result, unit, names), trustTag(lift, false)]
       : `This is your ${formatLabel(muscle).toLowerCase()} rank, from your ${lower(LIFTS[lift].name)}. This exercise has no standard of its own.`;
     return card(rankEmblem(names, result.rank, { progress: result.progress }), rankName(names, result.rank), text, `${names}-${result.rank}`);
   }
   const why = {
-    unlogged: () => (LIFTS[lift].exercises.includes(exercise.id) ? (LIFTS[lift].seconds === undefined ? `Finish a workout with a set of 1 to ${LIFTS[lift].maxReps} reps to rank it.` : "Finish a workout with a timed set to rank it.") : `${logText(lift)}.`),
+    unlogged: () => (LIFTS[lift].exercises.includes(exercise.id) ? (LIFTS[lift].seconds === undefined ? "Finish a workout with a working set to rank it." : "Finish a workout with a timed set to rank it.") : `${logText(lift)}.`),
     "left-out": () => `You left ${formatLabel(muscle).toLowerCase()} out of your rankings.`,
     "no-data": () => "This exercise has no muscle to rank.",
   }[kind]();

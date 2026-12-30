@@ -93,11 +93,11 @@ export async function renderExercisesView(ctx) {
       onClose: () => list.querySelector(`[data-exercise-id="${CSS.escape(exercise.id)}"]`)?.focus({ preventScroll: true }),
     });
   };
-  // The rank of a ranking lift that was logged, else null. A muscle's rank that an exercise borrows is only on its own page.
+  // The rank of a ranking lift that was logged lately, else null. A muscle's rank that an exercise borrows is only on its own page.
   const rankOf = (exercise) => {
     if (view.data.ranks === null) return null;
     const found = exerciseRank(exercise, view.data.ranks);
-    return found?.kind === "own" ? found.result.rank : null;
+    return found?.kind === "own" && !found.result.stale ? found.result.rank : null;
   };
   const makeRow = (exercise, done, rank) => {
     const facts = [exercise.primaryMuscles.map(formatLabel).join(", "), exercise.equipment ? formatLabel(exercise.equipment) : null, exercise.isCustom ? "Custom" : null];
