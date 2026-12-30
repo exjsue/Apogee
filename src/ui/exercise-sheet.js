@@ -16,6 +16,7 @@ import { keepsRecords } from "../domain/strength.js";
 import {
   CHART_SESSIONS, DAY_MS, MEASURES, REPORT_RANGES, chartsOf, chartValueText, dayText, insightOf, measureText, recordsOf, sessionsFor, setText, shareOf, stallChanges,
 } from "../domain/exercise-report.js";
+import { weightEntry } from "../domain/per-side.js";
 
 const PANES = [["about", "About"], ["history", "History"], ["charts", "Charts"], ["records", "Records"]];
 const HISTORY_PAGE = 20;
@@ -198,7 +199,7 @@ export function openExercise({ root, exercise, history, onClose, tab = "about", 
   history().then((data) => {
     if (closed) return;
     const sets = data.sets.filter((set) => set.exerciseId === exercise.id);
-    const sessions = sessionsFor(sets, data.unit);
+    const sessions = sessionsFor(sets, data.unit, weightEntry(exercise).times);
     const { text, detail, quiet, stalled = false } = insightOf(sessions, data.unit, data.now, records);
     report = { data, sets, sessions, stalled };
     insight.replaceChildren(h("span", {}, text), h("small", {}, detail));

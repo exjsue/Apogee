@@ -4,6 +4,15 @@
 
 export const CHANGELOG = [
   {
+    version: "0.144",
+    date: "2026-12-30",
+    lines: [
+      "Exercises done with dumbbells, kettlebells or one side at a time now say what to enter: the weight of one side, and reps for each side.",
+      "Volume for those exercises now counts both sides, so their volume charts are higher than before. Your logged sets haven't changed.",
+      "If you used to type both sides added together, those older volumes will look too high.",
+    ],
+  },
+  {
     version: "0.143",
     date: "2026-12-30",
     lines: [
