@@ -6,7 +6,7 @@ import { svgIcon } from "./svg-icon.js";
 import { openSheet, sheetGroup, sheetRow, sheetButton } from "./action-sheet.js";
 import { play, hold, letGo, isStill, MS, OUT, SHEET } from "./motion.js";
 import { showToast } from "./toast.js";
-import { formatCount, RIR_CHOICES } from "../domain/format.js";
+import { formatCount, formatWeek, RIR_CHOICES } from "../domain/format.js";
 import { isTimedRow } from "../domain/workout-plan.js";
 import { supersetUnits } from "../domain/superset.js";
 import { formatRest, isRunning, remainingSeconds, MAX_REST_SECONDS } from "../domain/rest-timer.js";
@@ -207,6 +207,64 @@ function openJoin(ctx, root, blocks, { group = null, picked }) {
         ctx.rerender();
       } })),
       save,
+    ],
+  });
+}
+
+// ---- the streak's weeks off ----
+
+export const streakText = (current) => (current === 0 ? "No streak yet" : `${current}-week streak`);
+
+const WEEKS_SHOWN = 8;
+
+// Every week that missed its goal, newest first; a tap marks it off, or not, and saves at once. The streak at the top
+// follows, and so does the page behind.
+export async function openWeeksOff(ctx, root) {
+  const { logger } = ctx.services;
+  const { streak, unmet } = await logger.getMonth();
+  if (!root.isConnected || ctx.state.tab !== "log") return;
+  const count = h("p", { class: "streak-count", role: "status", "data-region": "weeks-off-streak" }, streakText(streak.current));
+  const failed = h("p", { class: "error", role: "alert", hidden: true });
+  const row = ({ week, done, goal, off, current }) => button([
+    h("span", { class: "sheet-check" }, svgIcon("check", { size: 16, class: "icon--bold" })),
+    h("span", {}, current ? "This week" : formatWeek(week)),
+    h("span", { class: "sheet-value" }, `${done} of ${goal} days`),
+  ], {
+    class: "sheet-row", role: "checkbox", "aria-checked": String(off), "data-action": "toggle-week-off", "data-week": week,
+    onClick: async ({ currentTarget }) => {
+      const next = currentTarget.getAttribute("aria-checked") !== "true";
+      currentTarget.setAttribute("aria-checked", String(next));
+      play(currentTarget.querySelector(".sheet-check"), { transform: ["scale(0.8)", "scale(1.12)", "none"] }, 260, OUT);
+      failed.hidden = true;
+      try {
+        await logger.setWeekOff(week, next);
+        count.textContent = streakText((await logger.getMonth()).streak.current);
+      } catch (error) {
+        currentTarget.setAttribute("aria-checked", String(!next));
+        failed.textContent = error.message;
+        failed.hidden = false;
+      }
+      await ctx.rerender();
+    },
+  });
+  const rows = unmet.map(row);
+  const more = sheetRow("chevron", "Show earlier weeks", { "data-action": "more-weeks", onClick: () => {
+    const next = rows.filter((item) => item.hidden).slice(0, WEEKS_SHOWN);
+    for (const item of next) item.hidden = false;
+    more.hidden = rows.every((item) => !item.hidden);
+    next[0].focus({ preventScroll: true });
+  } });
+  rows.forEach((item, i) => { item.hidden = i >= WEEKS_SHOWN; });
+  more.hidden = rows.length <= WEEKS_SHOWN;
+  openSheet({
+    root, region: "weeks-off", title: "Weeks off",
+    content: [
+      count,
+      h("p", {}, rows.length === 0
+        ? "Every week so far met your goal, so there is nothing to mark."
+        : "Sick, away or resting? Mark the week off. It won't end your streak or add to it."),
+      failed,
+      rows.length === 0 ? null : sheetGroup(...rows, more),
     ],
   });
 }

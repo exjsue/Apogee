@@ -1063,6 +1063,9 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
   /* a set row being added */
   li.set-row[data-anim="add"] { animation: row-in var(--motion) ease-out 80ms backwards; }
 
+  /* the stopwatch's Start and Stop change places */
+  .stopwatch-chip[data-anim="in"] > span { animation: pop-in var(--motion-soft) var(--ease-motion); }
+
   /* a rest that starts: its bar fills from the left */
   .rest-line[data-anim="phase"] .rest-bar { transform-origin: 0 50%; animation: bar-in 280ms cubic-bezier(0.22, 1, 0.36, 1); }
 
@@ -1930,6 +1933,11 @@ button.value-cell.is-typed { background: var(--surface-active); box-shadow: inse
 button.rir-chip { display: grid; place-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--muted); font-size: min(0.8125rem, 4vw); font-variant-numeric: tabular-nums; }
 .rir-chip > span { padding: 4px 8px; border-radius: 9px; background: var(--surface-active); white-space: nowrap; }
 .rir-chip.is-set { color: var(--text); }
+/* The stopwatch of a timed set, in the same place: while it runs, Stop is filled and the time is in the accent colour. */
+.stopwatch-chip { font-weight: 600; }
+.set-row[data-active] .stopwatch-chip { color: var(--text); }
+.set-row .stopwatch-chip.is-running > span { background: var(--accent); color: var(--accent-text); }
+.value-cell.is-running b { color: var(--accent); }
 
 /* The check: a 44 px target holding a 28 px circle. Unchecked, a thin ring and no tick; checked, a
    filled circle with a tick in the page colour (shape differs, not only colour). The button itself
@@ -2214,8 +2222,11 @@ html { overscroll-behavior-y: contain; } /* the Body tab: none, above */
 section.card:is([data-region="templates"], .was-templates) { margin-top: 28px; padding: 0; border: 0; background: none; }
 /* This month on the New tab: seven columns from Sunday; a day with a workout is a disc with a dumbbell under its number. */
 .month { margin-top: 28px; }
-.streak { margin-bottom: 20px; }
-.streak p { margin: 0; }
+.streak { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; margin-bottom: 20px; }
+.streak p { grid-column: 1 / -1; margin: 0; }
+.streak > .streak-count { grid-column: 1; }
+.streak > button { grid-column: 2; grid-row: 1; border-color: transparent; background: var(--surface-active); font-weight: 600; }
+.sheet-body > .streak-count { margin-bottom: 4px; color: var(--text); }
 .streak-count { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .month-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 6px; justify-items: center; margin-top: 12px; }
 .month-day { display: flex; flex-direction: column; align-items: center; justify-content: center; width: min(44px, 100% - 4px); aspect-ratio: 1; border: 1px solid transparent; border-radius: 50%; color: var(--text-secondary); font-size: 1rem; line-height: 1; font-variant-numeric: tabular-nums; }

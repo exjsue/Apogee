@@ -14,7 +14,7 @@ import { isRunning } from "../domain/rest-timer.js";
 import { trapTab, pullToClose } from "./sheet.js";
 import { filterChip, filterMenu } from "./filter-chips.js";
 import { exerciseBlocks, startTicker, stopTicker, perform } from "./exercise-cards.js";
-import { showJoined } from "./workout-sheets.js";
+import { showJoined, openWeeksOff, streakText } from "./workout-sheets.js";
 import { sheetFrame, sheetButton, sheetGroup, sheetRow, openSheet, closeSheetNow } from "./action-sheet.js";
 import { dropPad } from "./number-pad.js";
 import { hideToast } from "./toast.js";
@@ -631,26 +631,31 @@ function templatesSection(ctx, templates) {
 }
 
 // The weekly streak above the month (src/domain/streak.js): the run of weeks, then how far this week is and, when an
-// earlier run was longer, that one.
-function streakLines({ current, best, done, goal }) {
+// earlier run was longer, that one. From the first workout on, a button opens the weeks that can be marked off.
+function streakLines(ctx, { current, best, done, goal }, unmet) {
+  const off = unmet?.[0]?.current === true && unmet[0].off;
   return h(
     "div",
     { class: "streak", "data-region": "streak" },
-    h("p", { class: "streak-count", "data-region": "streak-count" }, current === 0 ? "No streak yet" : `${current}-week streak`),
-    h("p", { class: "muted", "data-region": "streak-week" }, `${done} of ${goal} days this week${best > current ? ` · best ${formatCount(best, "week")}` : ""}`),
+    h("p", { class: "streak-count", "data-region": "streak-count" }, streakText(current)),
+    unmet === null ? null : button("Weeks off", { class: "small", "data-action": "weeks-off", onClick: ({ currentTarget }) => {
+      currentTarget.focus({ preventScroll: true }); // a tap does not focus a button in Safari: closing the sheet gives it back
+      openWeeksOff(ctx, currentTarget.closest("#view").parentElement);
+    } }),
+    h("p", { class: "muted", "data-region": "streak-week" }, `${off ? "This week is off" : `${done} of ${goal} days this week`}${best > current ? ` · best ${formatCount(best, "week")}` : ""}`),
   );
 }
 
 // This month at a glance: the days with a finished workout have a dumbbell under their number. Nothing in it can be
 // tapped. A screen reader gets one sentence instead of 31 numbers.
-function monthSection({ blanks, days, date, streak }) {
+function monthSection(ctx, { blanks, days, date, streak, unmet }) {
   const { month } = formatDateParts(date);
   const trained = days.filter((day) => day.trained).map((day) => day.day);
   const cell = ({ day, trained: done, when }) => h("div", { class: `month-day is-${when}${done ? " is-trained" : ""}` }, String(day), done ? svgIcon("dumbbell", { size: 16 }) : null);
   return h(
     "section",
     { class: "month", "aria-label": "This month", "data-region": "month", "data-flow": "month" },
-    streakLines(streak),
+    streakLines(ctx, streak, unmet),
     h("h2", {}, month),
     h("p", { class: "visually-hidden", "data-region": "month-text" }, trained.length === 0 ? "No workouts yet this month." : `Workouts on ${formatCount(trained.length, "day")}: ${trained.join(", ")}.`),
     h("div", { class: "month-days", "aria-hidden": "true" }, Array.from({ length: blanks }, () => h("span")), days.map(cell)),
@@ -1605,7 +1610,7 @@ export async function renderLogView(ctx) {
   if (session.status.kind === "none") {
     if (templates.length > 0) view.append(templatesSection(ctx, templates));
     // Last, under what starts a workout; gone as soon as an exercise is chosen.
-    if (month !== null) view.append(monthSection(month));
+    if (month !== null) view.append(monthSection(ctx, month));
   }
   sheet = area.sheet ?? (open ? workoutQuestion(ctx, session) : null);
   if (sheet !== null) view.append(sheet);

@@ -1,8 +1,9 @@
 // The weekly streak. Pure: no DOM, no storage, no clock of its own.
 // A week runs Sunday to Saturday on the device's calendar, as the New tab's month does. It is met when finished workouts
 // started on at least the goal's number of different days in it. The streak is the run of met weeks up to now: the week
-// still going counts once it is met and never breaks the run before that. Nothing about a streak is stored except the
-// goal; the weeks are worked out from the workouts every time.
+// still going counts once it is met and never breaks the run before that. A week marked off (illness, a holiday, a
+// deload) that is not met neither adds to the run nor ends it. Only the goal and the weeks off are stored; the rest is
+// worked out from the workouts every time.
 
 import { localDate } from "./workout-edit.js";
 
@@ -61,11 +62,22 @@ export function withStreakGoal(steps, days, now) {
   return [...before, { from: week, days }];
 }
 
-// workouts: workout records (startedAt, endedAt). Returns { current, best, done, goal }: the streak and the longest one
-// ever, in weeks, the days trained this week and the days this week needs. Only finished workouts count.
-export function weeklyStreak(workouts, steps, now) {
-  const thisWeek = weekOf(localDate(now.toISOString()));
-  const days = new Map(); // week -> the set of days trained in it
+// The weeks off as stored: their Sundays (YYYY-MM-DD), oldest first, each once. There is no limit on how many.
+export const isWeeksOff = (weeks) => Array.isArray(weeks) && weeks.every((week, i) => isWeekStart(week) && (i === 0 || week > weeks[i - 1]));
+
+// Missing reads as none; of a damaged list what can be read is kept.
+export const normalizeWeeksOff = (stored) => (Array.isArray(stored) ? [...new Set(stored.filter(isWeekStart))].sort() : []);
+
+// The list after marking one week off, or taking the mark away. This week and any week before it can be marked.
+export function withWeekOff(weeks, week, off, now) {
+  if (!isWeekStart(week) || week > weekOf(localDate(now.toISOString()))) throw new Error("a week off must be this week or one before it");
+  const others = weeks.filter((other) => other !== week);
+  return off ? [...others, week].sort() : others;
+}
+
+// week -> the set of days trained in it, up to this week. Only finished workouts count.
+function trainedDays(workouts, thisWeek) {
+  const days = new Map();
   for (const workout of workouts) {
     if (workout.endedAt === null) continue;
     const day = localDate(workout.startedAt);
@@ -74,17 +86,46 @@ export function weeklyStreak(workouts, steps, now) {
     if (!days.has(week)) days.set(week, new Set());
     days.get(week).add(day);
   }
+  return days;
+}
+
+// workouts: workout records (startedAt, endedAt). weeksOff: as stored. Returns { current, best, done, goal }: the streak
+// and the longest one ever, in weeks, the days trained this week and the days this week needs.
+export function weeklyStreak(workouts, steps, now, weeksOff = []) {
+  const thisWeek = weekOf(localDate(now.toISOString()));
+  const days = trainedDays(workouts, thisWeek);
+  const off = new Set(weeksOff.filter((week) => week <= thisWeek));
   const met = (week) => (days.get(week)?.size ?? 0) >= goalForWeek(steps, week);
   let current = met(thisWeek) ? 1 : 0;
-  for (let back = 1; met(weekOf(thisWeek, back)); back += 1) current += 1;
+  for (let back = 1; ; back += 1) {
+    const week = weekOf(thisWeek, back);
+    if (met(week)) current += 1;
+    else if (!off.has(week)) break;
+  }
   let best = 0;
   let run = 0;
-  let last = null;
-  for (const week of [...days.keys()].sort()) {
-    if (!met(week)) run = 0;
-    else run = last === weekOf(week, 1) ? run + 1 : 1;
-    last = met(week) ? week : null;
+  let last = null; // the week before, when it was met or off
+  for (const week of [...new Set([...days.keys(), ...off])].sort()) {
+    const kept = met(week) || off.has(week);
+    if (!kept || last !== weekOf(week, 1)) run = 0;
+    if (met(week)) run += 1;
+    last = kept ? week : null;
     best = Math.max(best, run);
   }
   return { current, best, done: days.get(thisWeek)?.size ?? 0, goal: goalForWeek(steps, thisWeek) };
+}
+
+// The weeks that can be marked off, newest first: every week since the first finished workout that has not met its goal,
+// this one included. Each { week, done, goal, off, current }, `current` for the week still going; null before the first workout.
+export function unmetWeeks(workouts, steps, now, weeksOff = []) {
+  const thisWeek = weekOf(localDate(now.toISOString()));
+  const days = trainedDays(workouts, thisWeek);
+  if (days.size === 0) return null;
+  const first = [...days.keys()].sort()[0];
+  const list = [];
+  for (let week = thisWeek; week >= first; week = weekOf(week, 1)) {
+    const [done, goal] = [days.get(week)?.size ?? 0, goalForWeek(steps, week)];
+    if (done < goal) list.push({ week, done, goal, off: weeksOff.includes(week), current: week === thisWeek });
+  }
+  return list;
 }

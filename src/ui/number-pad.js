@@ -104,7 +104,7 @@ export function syncPad(ctx, rows, act) {
   if (row === undefined || (pad.field !== "weight" && (pad.field === "time") !== isTimedRow(row))) return dropPad({ save: false });
   const before = pad.row;
   Object.assign(pad, { ctx, row, act });
-  if (before.isWarmup !== row.isWarmup || before.name !== row.name || before.unit !== row.unit) drawPad();
+  if (before.isWarmup !== row.isWarmup || before.name !== row.name || before.unit !== row.unit || before.running !== row.running) drawPad();
   mark();
 }
 
@@ -112,7 +112,7 @@ export const padIsOpen = () => pad !== null;
 
 // What the pad's head and keys say about the row it is on.
 const subject = () => (pad.input !== null ? pad.about() : {
-  name: pad.row.name, isWarmup: pad.row.isWarmup, unit: pad.row.unit, next: pad.field === "weight" ? true : null,
+  name: pad.row.name, isWarmup: pad.row.isWarmup, unit: pad.row.unit, next: pad.field === "weight" && !pad.row.running ? true : null, // a time that is counting is not typed
   toggleWarmup: () => pad.act.toggleWarmup(pad.row),
   remove: () => {
     const { row: gone, act } = pad;
