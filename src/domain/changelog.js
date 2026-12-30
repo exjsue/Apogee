@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.149",
+    date: "2026-12-30",
+    lines: [
+      "The bell and Settings at the top now stay in one place. They moved down and back as you changed pages.",
+    ],
+  },
+  {
     version: "0.148",
     date: "2026-12-30",
     lines: [
