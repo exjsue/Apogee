@@ -9,6 +9,7 @@ export const CHANGELOG = [
     lines: [
       "Timed sets can now be a PR. A set that was your longest for that exercise gets the gold star in History, also for sets you already logged.",
       "A past workout's Records line shows your longest time.",
+      "Stretches and foam rolling no longer earn PRs of any kind.",
     ],
   },
   {

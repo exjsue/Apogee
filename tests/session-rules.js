@@ -1174,6 +1174,24 @@ rule("session: once the workout is finished, a hold's longest time and a bodywei
   assert.equal(ignored, 0);
 });
 
+rule("session: a stretch and foam rolling hold no record, by time, reps or weight; other exercises keep theirs", async (ctx) => {
+  const { assert } = ctx;
+  const { adapter, logger } = await timedSetup(ctx);
+  await adapter.transaction(["exercises"], "readwrite", async (tx) => {
+    const plank = (await tx.getAll("exercises")).find(({ id }) => id === PLANK);
+    await tx.put("exercises", { ...plank, id: "Pose", name: "Pose", baseMovementId: "stretch" });
+    await tx.put("exercises", { ...plank, id: "Roll", name: "Roll", baseMovementId: "foam-roll" });
+  });
+  const done = async (id, fields, timed) => { const row = await logger.addSet(id); if (timed === false) await logger.setTimed(id, false); await logger.checkSet(row.id, fields); };
+  await done("Pose", { time: "60" });
+  await done("Roll", { reps: "10", weight: "5", unit: "lb" }, false);
+  await done(PLANK, { time: "30" });
+  await logger.finishWorkout();
+  const { records, history } = await logger.getRecords();
+  assert.deepEqual(Object.keys(records), [PLANK]);
+  assert.deepEqual(history.map(({ exerciseId }) => exerciseId), [PLANK]);
+});
+
 rule("session: a new set follows the one above it, then the last session, in time or reps; a time is never suggested as reps", async (ctx) => {
   const { assert } = ctx;
   const { adapter, clock, logger } = await timedSetup(ctx);

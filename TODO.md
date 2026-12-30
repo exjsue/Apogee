@@ -412,6 +412,6 @@
 - [x] Verify on iPhone (0.135; passed 2026-12-27): hands in Barbell Front Squat, Pull-up, a dumbbell press and a cable fly, and that demos still play smoothly.
 - [x] Verify on iPhone (0.136; passed 2026-12-30): log a plank with a time, switch another exercise to a time and back, and change a time in a past workout.
 - [x] Verify on iPhone (0.137; passed 2026-12-30): the chest rests on the pad in Machine Rear Delt Fly.
-- [ ] Verify on iPhone (0.138): a past workout with a timed set shows a star on the longest one and "Longest" in the Records line.
+- [ ] Verify on iPhone (0.138): a past workout with a timed set shows a star on the longest one and "Longest" in the Records line; a stretch shows neither.
 - [ ] Timed sets, left out of 0.136: a stopwatch or countdown for the set itself. (The PR for the longest hold is in 0.138.)
 - [ ] Hands left after 0.135: on four plate-loaded rows (iso-lateral T-bar, plate-loaded incline, chest-supported T-bar wide grip, lying T-bar) the lifting strap's turns lie aslant to the handle; hands that hold a plate, a ball or a box still close as round a bar.

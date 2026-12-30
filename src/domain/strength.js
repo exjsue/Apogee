@@ -23,6 +23,10 @@ export const E1RM_FORMULA = (weight, reps) => weight * (1 + reps / 30);
 
 export const PR_TYPES = Object.freeze(["weight", "e1rm", "volume", "reps"]);
 
+// Stretches and foam rolling hold no record of any kind (John, 2026-12-30): more of them is not a feat of strength. The
+// callers leave their sets out. A custom exercise has no movement, so one made for a stretch still holds records.
+export const keepsRecords = (exercise) => exercise?.baseMovementId !== "stretch" && exercise?.baseMovementId !== "foam-roll";
+
 export const KG_PER_LB = 0.45359237; // exact
 const UNITS = Object.freeze(["kg", "lb"]);
 export const round1 = (n) => Math.round(n * 10) / 10;

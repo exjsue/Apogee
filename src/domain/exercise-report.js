@@ -252,8 +252,9 @@ export const setText = (set, unit) => {
 };
 
 // { text, detail, quiet, stalled }: quiet when there is nothing to point out; stalled only when the line says so, so that
-// "What else changed" (stallChanges) never stands under another line.
-export function insightOf(sessions, unit, now) {
+// "What else changed" (stallChanges) never stands under another line. records: false for an exercise that holds none
+// (keepsRecords): then no line is about a best.
+export function insightOf(sessions, unit, now, records = true) {
   if (sessions.length === 0) return { text: "Not done yet.", detail: "Insights start once you have logged it.", quiet: true };
   const last = sessions.at(-1);
   if (daysBetween(last.at, now) >= GAP_DAYS) {
@@ -275,12 +276,12 @@ export function insightOf(sessions, unit, now) {
   const { words } = MEASURES[measure];
   const before = Math.max(...values.slice(0, -1));
   const newest = values.at(-1);
-  if (newest > before && points.at(-1).at === last.at) {
+  if (records && newest > before && points.at(-1).at === last.at) {
     const said = measure === "e1rm" ? `${measureText(measure, newest, unit)} estimated 1RM` : `${measureText(measure, newest, unit)} in a set`;
     const by = measure === "time" ? formatSetDuration(newest - before) : measure === "reps" ? String(newest - before) : `${round1(newest - before)} ${unit}`;
     return { text: `New best: ${said}.`, detail: `${dayText(last.at, now)}, up ${by} from your old best.`, quiet: false };
   }
-  if (isStalled(values)) {
+  if (records && isStalled(values)) {
     const best = Math.max(...values);
     return { text: "No progress in your last 3 sessions.", detail: `Best ${words} is ${measureText(measure, best, unit)}, from ${dayText(points[values.indexOf(best)].at, now)}.`, quiet: false, stalled: true };
   }
