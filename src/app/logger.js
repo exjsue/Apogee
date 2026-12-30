@@ -3,7 +3,7 @@
 // lives here or in the domain and storage modules, never in src/ui.
 
 import { monthDays } from "../domain/month-days.js";
-import { weeklyStreak, currentGoal } from "../domain/streak.js";
+import { weeklyStreak, currentGoal, unmetWeeks } from "../domain/streak.js";
 import { createWorkout, createWorkoutEntry, createWorkSet, createExercise, workoutNameFromText, noteFromText } from "../domain/model.js";
 import { parseDecimal, parseWholeNumber, parseRir, parseSeconds, isTimedSet } from "../domain/format.js";
 import { searchExercises, groupExercises } from "../domain/search.js";
@@ -1157,8 +1157,8 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
   // This month's days, with the ones a finished workout started on (src/domain/month-days.js), and a date in that month.
   async function getMonth() {
     const now = nowDate();
-    const [workouts, goal] = await Promise.all([store.listWorkouts(), store.getStreakGoal()]);
-    return { ...monthDays(workouts, now), date: now.toISOString(), streak: weeklyStreak(workouts, goal, now) };
+    const [workouts, goal, weeksOff] = await Promise.all([store.listWorkouts(), store.getStreakGoal(), store.getWeeksOff()]);
+    return { ...monthDays(workouts, now), date: now.toISOString(), streak: weeklyStreak(workouts, goal, now, weeksOff), unmet: unmetWeeks(workouts, goal, now, weeksOff) };
   }
 
   // Deletes a FINISHED workout with its entries and sets, in one transaction.
@@ -1392,5 +1392,6 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     setMuscleTarget: (muscle, range) => store.setMuscleTarget(muscle, range),
     getStreakGoal: async () => currentGoal(await store.getStreakGoal(), nowDate()), // days a week, as chosen
     setStreakGoal: async (days) => currentGoal(await store.setStreakGoal(days, nowDate()), nowDate()),
+    setWeekOff: (week, off) => store.setWeekOff(week, off, nowDate()),
   };
 }
