@@ -1233,6 +1233,9 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 .form-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 16px calc(60px + env(safe-area-inset-bottom, 0px)); scrollbar-width: none; }
 .form-body h4 { margin: 24px 0 10px; font-size: 1.0625rem; font-weight: 600; }
 .form-body > .error { margin: 12px 0 0; }
+.form-switch { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 24px; }
+.form-switch h4 { margin: 0; }
+.form-switch p { margin: 4px 0 0; }
 .sheet input.form-name[type="text"] { height: 56px; padding: 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; caret-color: var(--focus); }
 .sheet input.form-name[type="text"]:focus { outline: 0; border-color: var(--text); }
 .form-hint { margin: 8px 0 12px; font-size: 0.8125rem; color: var(--muted); }

@@ -89,6 +89,11 @@ const RISING = {
 };
 
 const HINGED_VIEW = { shift: [0, 0.55], room: 1.35 };
+// The same, for a foot that ends with the knee driven up in front: it goes much higher than the box, so it swings back less and takes longer about it.
+const KNEE_RAISE = {
+  out: [[0, 0, 0, 0], [0.1, 0, 0, 14], [0.22, -0.02, 0.03, 34], [0.36, -0.14, 0.13, 42], [0.52, -0.1, 0.33, 42], [0.68, 0.18, 0.58, 34], [0.84, 0.62, 0.84, 20], [1, 1, 1, 0]],
+  back: [[0, 0, 0, 0], [0.08, 0, 0, 12], [0.18, -0.01, 0.01, 28], [0.3, -0.13, 0.11, 40], [0.46, -0.12, 0.3, 42], [0.64, 0.12, 0.55, 34], [0.82, 0.6, 0.83, 20], [1, 1, 1, 0]],
+};
 // Down off a box, written as the way up: the body never leaves the foot on the box, and the other one only touches the floor with its heel.
 const DOWN = {
   out: [[0, 0, 28, 0, 0.05], [0.15, 0.07, 30, 0, 0.055], [0.35, 0.28, 29, 0, 0.065], [0.6, 0.62, 19, 0, 0.07], [0.82, 0.89, 7, 0, 0.07], [1, 1, 1, 0, 0.065]],
@@ -115,14 +120,14 @@ const LUNGES = {
   Elevated_Back_Lunge: reverse(BAR, { step: [0.12, -0.86], floor: 0 }), "apogee-deficit-reverse-lunge": reverse(SIDES, { step: [0.12, -0.86], floor: 0 }), "apogee-landmine-reverse-lunge": reverse(HINGED, { step: [0.12, -0.9], ...HINGED_VIEW }), "apogee-smith-machine-reverse-lunge": reverse(RAILS, { stay: [0.12, 0.08], step: [0.12, -0.87] }),
   "apogee-curtsy-lunge": curtsy(SIDES), "apogee-cable-curtsy-lunge": curtsy(PULLEY), "apogee-smith-machine-curtsy-lunge": curtsy(RAILS, { stay: [0.12, 0.06] }), Crossover_Reverse_Lunge: curtsy(BODY),
   "apogee-lateral-lunge": sideways(GOBLET), "apogee-barbell-lateral-lunge": sideways(BAR), "apogee-bodyweight-lateral-lunge": sideways(BODY), Barbell_Side_Split_Squat: sideways(BAR),
-  Dumbbell_Step_Ups: up(SIDES), Barbell_Step_Ups: up(BAR), "apogee-bodyweight-step-up": up(BODY), "apogee-cable-step-up": up(PULLEY), "Step-up_with_Knee_Raise": up(BODY), "apogee-poliquin-step-up": up(BODY, { from: [0.12, -0.22], upright: 0.55, time: { out: 2.1, back: 2.4 } }),
+  Dumbbell_Step_Ups: up(SIDES), Barbell_Step_Ups: up(BAR), "apogee-bodyweight-step-up": up(BODY), "apogee-cable-step-up": up(PULLEY), "Step-up_with_Knee_Raise": up(BODY, { rising: KNEE_RAISE, time: { out: 2.3, back: 2.3 } }), "apogee-poliquin-step-up": up(BODY, { from: [0.12, -0.22], upright: 0.55, time: { out: 2.1, back: 2.4 } }),
   "apogee-smith-machine-step-up": up(RAILS, { stay: [0.12, 0.1], from: [0.12, -0.3], to: [0.12, 0.75, -0.06], box: [0, 0.31], bow: 6 }), "apogee-lateral-step-up": up(SIDES, { hips: [0.16, 0.36], from: [0.1, 0], bow: 18, out: 0.42, behind: 0.1, view: { yaw: -25, tilt: 8, centre: [0.25, 1.2, 0], width: 2.6, height: 2.75 } }),
   "apogee-step-down": up(BODY, { move: DOWN, reversed: true, from: [0.12, 0.42], to: [0.12, 0.66, 0.37], hang: 10, box: [0.32, 0.43], view: { yaw: 60, tilt: 8, centre: [0, 1.2, 0.35], width: 2.6, height: 2.75 } }),
 };
 
 // `stay` and `step`: the ankles [x, z] of the foot that stays and of where the other one goes (where the demo itself has them, unless named). `still`: the
 // back foot lies on something and does not roll. `rises`: a step-up. `bottom`: how high the hips end above the front ankle. `shift`: of the view, [x, z].
-function lunge(demo, { move, mass, held, at: load, front = "stays", upright = 1, bow = 0, ahead = held === "hinged" ? 0.09 : 0, out: apart = 0.37, stay, step, still, rises, rearKnee, floor, bottom = 0.395, shift = [0, 0], room = 1, extra = [], from: begins, to: ends, hang, hips, box, reversed, frame, bench = 0, behind = 0, view: seen, time = rises ? { out: 1.8, back: 1.9 } : { ...demo.time, back: move === SPLIT || move === RAISED ? 1.4 : 1.7 } }) {
+function lunge(demo, { move, mass, held, at: load, front = "stays", upright = 1, bow = 0, ahead = held === "hinged" ? 0.09 : 0, out: apart = 0.37, stay, step, still, rises, rearKnee, floor, bottom = 0.395, shift = [0, 0], room = 1, extra = [], from: begins, to: ends, hang, hips, box, reversed, frame, rising: ownRising, bench = 0, behind = 0, view: seen, time = rises ? { out: 1.8, back: 1.9 } : { ...demo.time, back: move === SPLIT || move === RAISED ? 1.4 : 1.7 } }) {
   const { via, sway, arc, step: _, back: __, ...others } = demo, { rest } = demo, far = { ...rest, ...demo.far };
   const stays = front === "stays" ? "l" : "r"; // the side of the foot that stays, l: x > 0
   const footOf = (pose, side) => (side === "l" ? pose.foot : pose.other?.foot ?? pose.foot), across = (side) => (side === "l" ? 1 : -1);
@@ -210,7 +215,7 @@ function lunge(demo, { move, mass, held, at: load, front = "stays", upright = 1,
     return { ...rolled, at: add(rolled.at, [-offset[0] * Math.max(0, along), (last.at[1] - base.at[1] - offset[1]) * k, -offset[2] * along]) };
   }
   const read = (rows, at) => rows[0].map((_, n) => (n === 0 ? at : smooth(rows.map(([when]) => when), rows.map((row) => row[n]), at)));
-  const poseAt = (way, at) => pose(read(move[way], at), rises ? read(move.foot ?? RISING[way], at) : undefined);
+  const poseAt = (way, at) => pose(read(move[way], at), rises ? read(move.foot ?? (ownRising ?? RISING)[way], at) : undefined);
   const list = (way) => Array.from({ length: SAMPLES - 1 }, (_, i) => (i + 1) / SAMPLES).map((at) => [at, poseAt(way, at)]);
   if (held === "hinged") { const [, y, z] = poseAt("out", 0).hand.at; hinge = Math.hypot(y - PIVOT[0], z - PIVOT[1]); }
   if (move === SPLIT || move === RAISED) { const { pelvis } = poseAt("out", 0); tallest = add(pelvis.at, rotate(quatAxis([1, 0, 0], pelvis.pitch), HIP))[1] - 0.04; } // as tall as both feet allow
@@ -233,7 +238,7 @@ function lunge(demo, { move, mass, held, at: load, front = "stays", upright = 1,
 }
 // A bar hinged on the floor in front, its loaded end in the hands. (It used to be hinged behind the body and ran through it.)
 const PIVOT = [0.03, 2.1]; // [y, z]
-function hingedBar([, y, z]) {
+export function hingedBar([, y, z]) {
   const long = Math.hypot(y - PIVOT[0], z - PIVOT[1]), dir = [(y - PIVOT[0]) / long, (z - PIVOT[1]) / long], on = { on: "lever", pivot: PIVOT };
   const at = (s) => [0, PIVOT[0] + s * dir[0], PIVOT[1] + s * dir[1]];
   return [

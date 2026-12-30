@@ -272,13 +272,27 @@ export function sideStretchDemos() {
   // windmills: lying, arms out, one straight leg lifts and crosses to the floor near the opposite hand
   {
     const T = [H(0.62, 0.056, -0.5, { grip: 0.2 }), [0.5, 0.1, -1]];
-    const across = { foot: { at: [-0.55, 0.13, -0.3], turn: 0, pitch: 0 }, knee: [-0.3, 0.5, -1] };
-    const upk = { foot: { at: [0.12, 0.98, 0.0], turn: 4 }, knee: [0, 0.3, -1] };
+    const twist = { pelvis: [0, 45], spine: [22, 0], chest: [22, 0], neck: [0, 0], head: [0, 0] };
+    const still = { foot: SUPINE.foot, knee: SUPINE.knee };
+    // The leg stays straight, so the foot goes round the hip (which the turn of the trunk moves) and not along a straight line:
+    // from flat, up, and down to the floor on the other side.
+    const unitOf = (v) => v.map((x) => x / Math.hypot(...v));
+    const UP = [0, 1, -0.03], ACROSS = unitOf([-0.89, -0.09, -0.45]);
+    const swing = (from, to, k) => unitOf(from.map((x, i) => x * Math.cos(k * Math.PI / 2) + to[i] * Math.sin(k * Math.PI / 2)));
+    const leg = (x) => {
+      const part = Object.fromEntries(Object.entries(twist).map(([name, [a, b]]) => [name, [a * x, b * x]]));
+      const hip = jointOf({ ...SUPINE, twist: part }, "thighSwing.l");
+      const start = SUPINE.foot.at.map((v, i) => v - hip[i]), flat = unitOf(start);
+      const dir = x < 0.5 ? swing(flat, UP, x / 0.5) : swing(UP, ACROSS, (x - 0.5) / 0.5);
+      const settle = Math.min(1, x / 0.3), long = Math.hypot(...start) * (1 - settle) + 0.892 * settle;
+      return { foot: { at: hip.map((v, i) => v + dir[i] * long), turn: 4 - 4 * x, pitch: SUPINE.foot.pitch * (1 - x) },
+        knee: x < 0.5 ? swing([0, 1, 0], [0, 0.2, -1], x / 0.5) : swing([0, 0.2, -1], [-0.3, 0.9, -0.3], (x - 0.5) / 0.5), other: still };
+    };
     demos.Windmills = lying({
       arms: [[0, T, T], [1, T, T]],
-      legs: [[0, { foot: SUPINE.foot, knee: SUPINE.knee, other: { foot: SUPINE.foot, knee: SUPINE.knee } }], [0.45, { ...upk, other: { foot: SUPINE.foot, knee: SUPINE.knee } }], [0.72, { foot: { at: [-0.45, 0.4, -0.25], turn: 2 }, knee: [-0.3, 0.5, -1], other: { foot: SUPINE.foot, knee: SUPINE.knee } }], [1, { ...across, other: { foot: SUPINE.foot, knee: SUPINE.knee } }]],
-      rest: SUPINE, far: { twist: { pelvis: [0, 45], spine: [22, 0], chest: [22, 0], neck: [0, 0], head: [0, 0] } },
-      time: { out: 1.4, back: 1.4, hold: 0.3 },
+      legs: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1].map((x) => [x, leg(x)]),
+      rest: SUPINE, far: { twist },
+      time: { out: 1.9, back: 1.9, hold: 0.3 },
       steps: ["x"],
     });
   }
@@ -390,8 +404,8 @@ export function sideStretchDemos() {
       stance: "plank", view: { yaw: -80, tilt: 12, centre: [0, 0.45, 0.0], width: 2.6, height: 1.5 },
       arms: [[0, hands(0.3), hands(0.3)], [1, hands(0.3), hands(0.3)]],
       rest: PLANK, far: SQUAT,
-      legs: [[0, { foot: PLANK.foot, knee: PLANK.knee }], [0.5, { foot: { at: [0.3, 0.3, -0.3], pitch: 30 }, knee: [0.5, 0.3, 0.5] }], [1, { foot: SQUAT.foot, knee: SQUAT.knee }]],
-      time: { out: 1.2, back: 1.2, hold: 0.4 },
+      legs: [[0, { foot: PLANK.foot, knee: PLANK.knee }], [0.25, { foot: { at: [0.26, 0.28, -0.66], pitch: 45 }, knee: [0.8, -0.4, 0.3] }], [0.5, { foot: { at: [0.44, 0.3, -0.42], pitch: 30 }, knee: [1, 0.1, 0.3] }], [0.75, { foot: { at: [0.52, 0.22, -0.16], pitch: 12 }, knee: [1, 0.35, 0.3] }], [1, { foot: SQUAT.foot, knee: SQUAT.knee }]],
+      time: { out: 1.5, back: 1.5, hold: 0.4 },
       steps: ["x"],
     });
   }

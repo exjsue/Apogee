@@ -1087,8 +1087,10 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
 
   // Creates a custom exercise. Names must be unique, ignoring case; a taken name throws with code NAME_TAKEN, and
   // hiddenExerciseId when it is one of the user's hidden exercises (requireFreeName).
-  async function addCustomExercise({ name, primaryMuscles, secondaryMuscles, equipmentTags, notes, secondaryWeights }) {
-    const exercise = createExercise({ name, primaryMuscles, secondaryMuscles, equipmentTags, notes, isCustom: true, secondaryWeights });
+  async function addCustomExercise({ name, primaryMuscles, secondaryMuscles, equipmentTags, notes, secondaryWeights, cardio }) {
+    // Cardio is marked the way the catalog marks it (isCardio): no muscle credit, and timed until logged otherwise.
+    const baseMovementId = cardio === true ? "cardio" : undefined;
+    const exercise = createExercise({ name, primaryMuscles, secondaryMuscles, equipmentTags, notes, isCustom: true, secondaryWeights, baseMovementId });
     requireFreeName(await store.listExercises(), exercise.name);
     return store.saveExercise(exercise);
   }

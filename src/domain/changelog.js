@@ -4,6 +4,15 @@
 
 export const CHANGELOG = [
   {
+    version: "0.141",
+    date: "2026-12-30",
+    lines: [
+      "In the Landmine Squat demo the bar is now hinged in front of you, instead of running through your body.",
+      "Smoother legs in the Windmills, Groiners, Iron Crosses and Step-up with Knee Raise demos.",
+      "Your own exercises now have a Cardio switch, under Edit exercise. Cardio doesn't count toward your muscles, past workouts included.",
+    ],
+  },
+  {
     version: "0.137",
     date: "2026-12-29",
     lines: [

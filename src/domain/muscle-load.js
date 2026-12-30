@@ -14,7 +14,7 @@
 //
 // Cardio is left out (owner's decision 2026-12-04): an exercise whose baseMovementId is "cardio" (the default catalog
 // cardio exercises) gives no credit and is not in the breakdown, whether its sets are timed or have reps. A custom
-// exercise has no such marker, so a custom cardio exercise still counts.
+// exercise gets the same marker from the Cardio switch in its form (2026-12-30).
 // The same for a default exercise whose id is in noCredit (count: false in tools/exercise-catalog/library.json, read from
 // src/catalog/exercise-info.js by the caller; owner's decision 2026-12-15): its sets stay in History but earn nothing.
 //
