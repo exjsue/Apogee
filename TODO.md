@@ -417,5 +417,5 @@
 - [x] Verify on iPhone (0.138; passed 2026-12-30): a past workout with a timed set shows a star on the longest one and "Longest" in the Records line; a stretch shows neither.
 - [x] Verify on iPhone (0.139; passed 2026-12-30): time a plank with Start and Stop, end another with the check, lock the phone during one, and see that the screen stays on for a hold of over a minute.
 - [ ] Stopwatch, left out of 0.139: a "get ready" countdown before it starts (a hold reads a few seconds long, from reaching for the phone), and a sound or a mark at a target time.
-- [ ] Verify on iPhone (0.142): the hands in Landmine Press, One-Arm Landmine Press and Landmine Squat.
+- [ ] Verify on iPhone (0.143): the hands in Landmine Press (interlocked), One-Arm Landmine Press and Landmine Squat.
 - [ ] Hands left after 0.135: on four plate-loaded rows (iso-lateral T-bar, plate-loaded incline, chest-supported T-bar wide grip, lying T-bar) the lifting strap's turns lie aslant to the handle; hands that hold a plate, a ball or a box still close as round a bar.
