@@ -4,8 +4,8 @@ import { h, button } from "./dom.js";
 import { rankEmblem } from "./rank-emblem.js";
 import { formatLabel } from "../domain/format.js";
 import { rankName } from "../domain/rank-names.js";
-import { LIFTS, buildRankings, exerciseRank, isEstimated } from "../domain/rankings.js";
-import { estimatedTag, logText, toNextText } from "./rankings-view.js";
+import { LIFTS, buildRankings, exerciseRank } from "../domain/rankings.js";
+import { logText, toNextText, trustTag } from "./rankings-view.js";
 
 // Opens a muscle's page in the Rankings tab.
 export const openRankPage = (ctx) => (muscle) => {
@@ -33,14 +33,14 @@ export function exerciseRankCard(exercise, data, onOpen) {
   if (kind === "own" || kind === "borrowed") {
     const names = prefs.names;
     const text = kind === "own"
-      ? [toNextText(result, unit, names), isEstimated(lift) ? estimatedTag() : null]
-      : `This is your ${formatLabel(muscle).toLowerCase()} rank, from your ${lower(LIFTS[lift].name)}. This exercise has no strength data of its own.`;
+      ? [toNextText(lift, result, unit, names), trustTag(lift, false)]
+      : `This is your ${formatLabel(muscle).toLowerCase()} rank, from your ${lower(LIFTS[lift].name)}. This exercise has no standard of its own.`;
     return card(rankEmblem(names, result.rank, { progress: result.progress }), rankName(names, result.rank), text, `${names}-${result.rank}`);
   }
   const why = {
-    unlogged: () => (LIFTS[lift].exercises.includes(exercise.id) ? "Finish a workout with a set of 1 to 9 reps to rank it." : `${logText(lift)}.`),
+    unlogged: () => (LIFTS[lift].exercises.includes(exercise.id) ? (LIFTS[lift].seconds === undefined ? `Finish a workout with a set of 1 to ${LIFTS[lift].maxReps} reps to rank it.` : "Finish a workout with a timed set to rank it.") : `${logText(lift)}.`),
     "left-out": () => `You left ${formatLabel(muscle).toLowerCase()} out of your rankings.`,
-    "no-data": () => "We found no solid strength data for this exercise or its muscles.",
+    "no-data": () => "This exercise has no muscle to rank.",
   }[kind]();
   return card(h("span", { class: "rank-empty", "aria-hidden": "true" }), "No rank", why);
 }

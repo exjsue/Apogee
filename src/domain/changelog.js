@@ -4,6 +4,16 @@
 
 export const CHANGELOG = [
   {
+    version: "0.146",
+    date: "2026-12-30",
+    lines: [
+      "Rankings now ranks all 20 muscles, and 62 lifts count, dumbbells, machines, pull-ups and planks among them.",
+      "The best lift that trains a muscle sets its rank. Until you log one, a related lift gives a provisional rank.",
+      "Ranks from our own estimates say Rough estimate, and count less toward your overall rank.",
+      "Women's ranks for the pulldown, seated press and preacher curl now use a study of women, and take about 12% more.",
+    ],
+  },
+  {
     version: "0.145",
     date: "2026-12-30",
     lines: [

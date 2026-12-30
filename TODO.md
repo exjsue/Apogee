@@ -420,7 +420,9 @@
 - [ ] Verify on iPhone (0.143): the hands in Landmine Press (interlocked), One-Arm Landmine Press and Landmine Squat.
 - [ ] Hands left after 0.135: on four plate-loaded rows (iso-lateral T-bar, plate-loaded incline, chest-supported T-bar wide grip, lying T-bar) the lifting strap's turns lie aslant to the handle; hands that hold a plate, a ball or a box still close as round a bar.
 - [ ] Verify on iPhone (0.144): turn on Rankings in Settings, answer the questions, open a muscle and swipe back, leave a muscle out, switch the rank names, and see that the answers are still there after closing the app.
+- [ ] Verify on iPhone (0.146): Rankings shows 20 muscles; open a Provisional one, a Rough estimate one and Abs after a plank; leave Neck out.
 
 ## Rankings, later (2026-12-30)
 - [ ] More rank name sets, grouped in tabs by `category` in src/domain/rank-names.js (owner: as much customizability as possible without overwhelming people; Naruto-style ranks among them). Only generic words and our own pictures, no series names or artwork.
-- [ ] A lift of their own for hamstrings, glutes and lower back, if solid open data turns up. The leg curl data found covers 34 athletes and did not hold for women.
+- [ ] Replace the inferred shares in src/domain/rank-lifts.js wherever a study or open data turns up (rear delts, traps, forearms, calves, hip machines and neck have none).
+- [ ] A judged-quality lift of their own for hamstrings, glutes and lower back, if solid open data turns up. The leg curl data found covers 34 athletes and did not hold for women.
