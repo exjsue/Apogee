@@ -238,8 +238,10 @@ function lunge(demo, { move, mass, held, at: load, front = "stays", upright = 1,
 }
 // A bar hinged on the floor in front, its loaded end in the hands. (It used to be hinged behind the body and ran through it.)
 const PIVOT = [0.03, 2.1]; // [y, z]
-// The two hands wrapped round the end of it, one above the other, at `at` (on the bar: x = 0).
-export const endOfBar = (at) => ({ at, bar: [0, at[1] - PIVOT[0], at[2] - PIVOT[1]], palm: [-1, 0, 0], free: true, hinge: PIVOT, stagger: 0.045 });
+// The two hands round the end of it from both sides, at `at` (on the bar: x = 0), palms facing each other and fingers interlocked: one hand sits half
+// a finger's width further along than the other, so that each of its fingers lies between two of the other's.
+export const LACED = 0.0057;
+export const endOfBar = (at) => ({ at, bar: [0, at[1] - PIVOT[0], at[2] - PIVOT[1]], palm: [-1, 0, 0], hinge: PIVOT, stagger: LACED });
 export function hingedBar([, y, z]) {
   const long = Math.hypot(y - PIVOT[0], z - PIVOT[1]), dir = [(y - PIVOT[0]) / long, (z - PIVOT[1]) / long], on = { on: "lever", pivot: PIVOT };
   const at = (s) => [0, PIVOT[0] + s * dir[0], PIVOT[1] + s * dir[1]];

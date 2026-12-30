@@ -10,6 +10,7 @@
 import { flyColumn } from "./machines-upper.js";
 import { plateShoulderPress, selectShoulderPress, lateralRaiseMachine } from "./machines-overhead.js";
 import { solvePose, add, sub, scale, unit } from "./body-rig.js";
+import { LACED } from "./exercise-demos-lunges.js";
 
 // The shoulder for a body pose (the trunk only: the hand and foot lines are dummies).
 const shoulderOf = (body) => solvePose({ elbow: [0, -1, 0], foot: { at: [0.13, 0.105, 0] }, knee: [0, 0, 1], ...body, hand: { at: [0.3, 1, 0.1], bar: [1, 0, 0], palm: [0, 0, 1] } }).bones["armSwing.l"].to;
@@ -625,7 +626,7 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
     const at = (t) => [x, PIVOT[0] + t * Math.sin(a0), PIVOT[1] - t * Math.cos(a0)], on = { on: "lever", pivot: PIVOT };
     const idle = kneel ? { hand: { at: [0.3, 0.6, 0.06], bar: [1, 0, 0], palm: [0, 0, 1] }, elbow: [0.3, -1, -0.2], grip: 0.5 } : oneArm(false).rest;
     return {
-      rest: { ...body, thick: SLEEVE, hand: { at: rest, bar: [0, Math.sin(a0), -Math.cos(a0)], palm: [-1, 0, 0], free: true, hinge: PIVOT, stagger: one ? 0.035 : 0.045 }, elbow: [0.8, -0.6, 0.3],
+      rest: { ...body, thick: SLEEVE, hand: { at: rest, bar: [0, Math.sin(a0), -Math.cos(a0)], palm: [-1, 0, 0], free: one, hinge: PIVOT, stagger: one ? 0.035 : LACED }, elbow: [0.8, -0.6, 0.3],
         ...(kneel ? { other: { foot: { at: [0.13, 0.105, 0.42], turn: 0 }, knee: [0, 0, 1], ...idle } } : one ? { other: idle } : {}) },
       far: { shrug: 16, hand: { at: far, bar: [0, Math.sin(a), -Math.cos(a)], palm: [-1, 0, 0] }, elbow: [1, 0, 0.6] },
       arc: { hand: [rest[0], PIVOT[0], PIVOT[1]] },
@@ -643,7 +644,7 @@ export const shoulderMoreDemos = ({ both, dumbbell, longBar, smithRails, tower, 
         kneel ? "Put one end of a bar in a landmine holder, or wedge it in a corner, and load the other end. Kneel on a pad facing the holder, a step back from the bar's loaded end, with the knee on the side of your pressing arm on the floor and your other foot flat in front of you, with your knee over your ankle."
           : "Put one end of a bar in a landmine holder, or wedge it in a corner, and load the other end. Stand facing the holder with your feet about shoulder width apart, close enough that the loaded end of the bar reaches your shoulders.",
         (one ? "Hold the end of the bar against your shoulder with one hand, your elbow in front of your side" + (kneel ? " and your other hand resting on your front thigh." : " and your other arm still.")
-          : "Hold the end of the bar at your chest with both hands wrapped round the sleeve, one just above the other, your elbows a little in front of your sides.") + (kneel ? " Your trunk is upright, with your hips straight over your back knee." : ""),
+          : "Hold the end of the bar at your chest with your fingers interlocked round the sleeve, your elbows a little in front of your sides.") + (kneel ? " Your trunk is upright, with your hips straight over your back knee." : ""),
         "Brace your middle" + (kneel ? ", squeeze your buttock on the kneeling side" : "") + " and press the bar up and forward in its arc" + (kneel ? "" : ", leaning into it a little from your ankles,") + " until your arm" + (one ? " is" : "s are") + " almost straight.",
         "Lower it under control to your shoulder" + (one ? "" : "s") + ". Don't lean back" + (kneel ? " or to the side: keeping upright is the point of kneeling." : "."),
         kneel ? "Do all your reps, then change sides. Kneeling takes your legs out of the lift, so use a lighter weight than standing."

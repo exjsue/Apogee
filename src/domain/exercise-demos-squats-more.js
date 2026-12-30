@@ -848,7 +848,7 @@ export function squatsMoreDemos(base, { both, smithRails, landmine, tower }) {
     equipment: hingedBar([0, ...TOP]),
     view: { ...GS.view, centre: [GS.view.centre[0], GS.view.centre[1], GS.view.centre[2] + 0.55], width: GS.view.width * 1.35 },
     steps: [
-      "Put one end of a barbell in a landmine holder or a corner, and load the other end. Stand facing it, and lift the loaded end to your chest with both hands wrapped round its end, one just above the other.",
+      "Put one end of a barbell in a landmine holder or a corner, and load the other end. Stand facing it, and lift the loaded end to your chest with your fingers interlocked round its end.",
       "Stand with your feet a little wider than your shoulders and your toes turned out a little.",
       "Sit straight down between your knees, with your chest tall and the weight kept against your chest. The bar swings on its hinge, so it comes back towards you a little as you go down.",
       "Go as deep as you can with your heels down and your back flat, then drive up through the middle of your feet until you stand tall.",
@@ -1335,7 +1335,7 @@ export function squatsMoreDemos(base, { both, smithRails, landmine, tower }) {
     const r = Math.hypot(y - PIVOT[0], z - PIVOT[1]);
     return { rest: { thick: 0.025, hand: endOfBar([0, y, z]), elbow: [0.8, -0.8, 0.2] }, equipment: chestMine(y, z),
       far: { hand: endOfBar([0, farY, -1.6 + Math.sqrt(r * r - (farY - PIVOT[0]) ** 2)]) },
-      arc: { hand: [0, PIVOT[0], PIVOT[1]] }, text: "Put one end of a barbell in a landmine holder or a corner, and load the other end. Lift the loaded end to your chest with both hands wrapped round its end, one just above the other, and stand tall." };
+      arc: { hand: [0, PIVOT[0], PIVOT[1]] }, text: "Put one end of a barbell in a landmine holder or a corner, and load the other end. Lift the loaded end to your chest with your fingers interlocked round its end, and stand tall." };
   };
   const withLandmine = (demo, load) => { demo.arc = load.arc; demo.far = { ...demo.far, hand: load.far.hand }; return demo; };
   const LM_REVERSE = landmineLoad(0.28, 1.34, 1.015);
