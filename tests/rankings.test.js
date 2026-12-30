@@ -1,0 +1,118 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { AGE_BRACKETS, LIFTS, MUSCLE_LIFTS, RANKED_MUSCLES, STANDARDS, buildRankings, cutoffsFor, exerciseRank, normalizeRankings, rankFor } from "../src/domain/rankings.js";
+import { RANK_COUNT, RANK_SETS } from "../src/domain/rank-names.js";
+import { CATALOG, MUSCLE_IDS } from "../src/catalog/catalog.js";
+import { SEED_EXERCISES } from "../src/domain/seed.js";
+
+const NOW = Date.parse("2026-12-30T12:00:00Z");
+const DAY = 24 * 60 * 60 * 1000;
+const man = normalizeRankings({ on: true, standards: "men", bodyWeight: { value: 176, unit: "lb" }, age: "24-39" });
+let id = 0;
+const set = (exerciseId, weightValue, reps, more = {}) => ({ id: `s${++id}`, workoutId: "w", exerciseId, order: 0, reps, weightValue, weightUnit: "lb", isWarmup: false, completedAt: new Date(NOW - 5 * DAY).toISOString(), ...more });
+const build = (sets, prefs = man, unit = "lb") => buildRankings({ sets, prefs, unit, now: NOW });
+const of = (built, muscle) => built.muscles.find((row) => row.muscle === muscle);
+const BENCH = "seed-barbell-bench-press";
+const CLOSE = "Close-Grip_Barbell_Bench_Press";
+const SQUAT = "seed-barbell-squat";
+const DEADLIFT = "seed-conventional-deadlift";
+
+test("rankings: the cutoffs match the fitted data for a known man, in both units, and an estimate is its share of the bench", () => {
+  assert.deepEqual(cutoffsFor("bench", man, "lb"), [131, 175, 219, 277, 342]);
+  assert.deepEqual(cutoffsFor("squat", man, "lb"), [194, 259, 324, 415, 514]);
+  assert.deepEqual(cutoffsFor("bench", man, "kg"), [60, 79, 99, 126, 155]);
+  assert.deepEqual(cutoffsFor("closeGrip", man, "lb"), [124, 166, 207, 263, 324]);
+  assert.deepEqual(cutoffsFor("bench", { ...man, bodyWeight: { value: 176 * 0.45359237, unit: "kg" } }, "lb"), cutoffsFor("bench", man, "lb"));
+  assert.deepEqual(cutoffsFor("bench", { ...man, age: null }, "lb"), cutoffsFor("bench", man, "lb"), "no age: 24 to 39");
+});
+
+test("rankings: for every lift, age, body weight and unit the cutoffs go up from rank to rank", () => {
+  for (const { id: standards } of STANDARDS) for (const age of [null, ...AGE_BRACKETS]) for (let kg = 25; kg <= 350; kg += 5) for (const unit of ["kg", "lb"]) for (const lift of Object.keys(LIFTS)) {
+    const cutoffs = cutoffsFor(lift, { standards, age, bodyWeight: { value: kg, unit: "kg" } }, unit);
+    assert.ok(cutoffs[0] > 0 && cutoffs.every((cutoff, i) => i === 0 || cutoff > cutoffs[i - 1]), `${lift} ${standards} ${age} ${kg} ${unit}: ${cutoffs}`);
+  }
+});
+
+test("rankings: ages 13 and 14 have cutoffs of their own, below 15 to 17, which are below 18 to 23", () => {
+  const boy = (age, kg) => ({ ...man, age, bodyWeight: { value: kg, unit: "kg" } });
+  assert.deepEqual(cutoffsFor("bench", boy("13-14", 60), "kg"), [28, 38, 47, 66, 88]);
+  assert.ok(cutoffsFor("squat", boy("13-14", 46), "kg")[3] < cutoffsFor("squat", boy("13-14", 54), "kg")[3], "a light body weight still counts");
+  for (const { id: standards } of STANDARDS) for (let kg = 35; kg <= 150; kg += 5) for (const lift of ["bench", "squat", "deadlift"]) {
+    const [young, middle, older] = ["13-14", "15-17", "18-23"].map((age) => cutoffsFor(lift, { ...boy(age, kg), standards }, "kg"));
+    assert.ok(young.every((cutoff, i) => cutoff < middle[i] && middle[i] < older[i]), `${lift} ${standards} ${kg}: ${young} | ${middle} | ${older}`);
+  }
+});
+
+test("rankings: a cutoff that is reached gives the rank, and just under it does not", () => {
+  const cutoffs = [100, 120, 150, 200, 260];
+  assert.deepEqual([1, 99.9, 100, 149.9, 150, 200, 259.9, 260, 999].map((e1rm) => rankFor(e1rm, cutoffs).rank), [1, 1, 2, 3, 4, 5, 5, 6, 6]);
+  assert.deepEqual(rankFor(175, cutoffs), { rank: 4, progress: 0.5, next: 200, position: 4.5 });
+  assert.ok(rankFor(9999, cutoffs).position < 7);
+});
+
+test("rankings: only a working set of 1 to 9 reps from the last year counts, whichever unit it was logged in", () => {
+  const old = new Date(NOW - 366 * DAY).toISOString();
+  const none = build([set(BENCH, 300, 5, { isWarmup: true }), set(BENCH, 300, 10), set(BENCH, 300, 5, { completedAt: old }), set(BENCH, 300, 5, { completedAt: null }), set(BENCH, 0, 5), set("Dumbbell_Bench_Press", 300, 5)]);
+  assert.equal(of(none, "chest").result, null);
+  const kilos = build([set(BENCH, 100, 1, { weightUnit: "kg" }), set(BENCH, 185, 5)]);
+  assert.equal(of(kilos, "chest").result.e1rm, 220.5);
+  assert.equal(of(kilos, "chest").result.rank, 4);
+});
+
+test("rankings: triceps use the bench press until a close-grip bench is logged, then only that", () => {
+  const before = build([set(BENCH, 225, 1)]);
+  assert.deepEqual([of(before, "triceps").lift, of(before, "triceps").result.rank], ["bench", 4]);
+  const after = build([set(BENCH, 225, 1), set(CLOSE, 130, 1)]);
+  assert.deepEqual([of(after, "triceps").lift, of(after, "triceps").result.rank, of(after, "chest").result.rank], ["closeGrip", 2, 4]);
+  assert.equal(of(build([]), "triceps").lift, "closeGrip", "with neither, the page asks for the close-grip bench");
+});
+
+test("rankings: the overall rank needs three lifts and counts a lift once, however many muscles it ranks", () => {
+  const two = [set(BENCH, 225, 1), set(DEADLIFT, 600, 1)];
+  assert.equal(build(two).lifts, 2, "bench ranks chest and triceps, the deadlift three muscles");
+  assert.equal(build(two).overall, null);
+  const three = [...two, set(SQUAT, 200, 1)];
+  const { overall, lifts, muscles } = build(three);
+  const positions = ["chest", "quads", "glutes"].map((muscle) => of({ muscles }, muscle).result.position);
+  assert.equal(lifts, 3);
+  assert.ok(Math.abs(overall.rank + overall.progress - (positions[0] + positions[1] + positions[2]) / 3) < 1e-9);
+});
+
+test("rankings: a muscle left out counts for nothing; its lift still counts while another of its muscles is in", () => {
+  const sets = [set(BENCH, 225, 1), set(DEADLIFT, 600, 1), set(SQUAT, 200, 1)];
+  const without = (...excluded) => build(sets, { ...man, excluded });
+  assert.deepEqual(without("glutes", "hamstrings").overall, build(sets).overall);
+  assert.equal(without("glutes", "hamstrings", "lower_back").lifts, 2);
+  assert.equal(without("glutes", "hamstrings", "lower_back").overall, null);
+  assert.equal(build(sets, { ...man, standards: null }), null, "no details, no ranks");
+});
+
+test("rankings: an exercise's page shows its own rank, its muscle's rank, or says why there is none", () => {
+  const all = new Map([...CATALOG, ...SEED_EXERCISES].map((exercise) => [exercise.id, exercise]));
+  const sets = [set(BENCH, 225, 1), set("Wide-Grip_Barbell_Bench_Press", 140, 1)];
+  const kind = (exercise, prefs = man) => exerciseRank(all.get(exercise) ?? exercise, build(sets, prefs));
+  assert.deepEqual([kind(BENCH).kind, kind(BENCH).result.rank], ["own", 4]);
+  assert.deepEqual([kind("Wide-Grip_Barbell_Bench_Press").kind, kind("Wide-Grip_Barbell_Bench_Press").result.rank], ["own", 2], "from its own sets");
+  assert.deepEqual([kind("Dumbbell_Bench_Press").kind, kind("Dumbbell_Bench_Press").muscle], ["borrowed", "chest"]);
+  assert.deepEqual(kind("seed-romanian-deadlift"), { kind: "unlogged", muscle: "hamstrings", lift: "deadlift" });
+  assert.equal(kind("Dumbbell_Bench_Press", { ...man, excluded: ["chest"] }).kind, "left-out");
+  assert.equal(kind("seed-dumbbell-lateral-raise").kind, "no-data");
+  assert.equal(kind({ id: "x", baseMovementId: "cardio", primaryMuscles: ["quads"] }), null);
+  assert.equal(kind({ id: "x", baseMovementId: "stretch", primaryMuscles: ["chest"] }), null);
+});
+
+test("rankings: every ranking exercise and muscle exists, no exercise ranks two lifts, and each name set is complete", () => {
+  const ids = Object.values(LIFTS).flatMap(({ exercises }) => exercises);
+  const known = new Set([...CATALOG, ...SEED_EXERCISES].map((exercise) => exercise.id));
+  assert.deepEqual(ids.filter((exercise) => !known.has(exercise)), []);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.deepEqual(RANKED_MUSCLES.filter((muscle) => !MUSCLE_IDS.includes(muscle) || LIFTS[MUSCLE_LIFTS[muscle].lift] === undefined), []);
+  const css = fs.readFileSync(new URL("../src/ui/app.css", import.meta.url), "utf8");
+  const pictures = fs.readFileSync(new URL("../src/ui/rank-emblem.js", import.meta.url), "utf8");
+  for (const { id: name, ranks } of RANK_SETS) {
+    assert.equal(ranks.length, RANK_COUNT);
+    assert.match(pictures, new RegExp(`^  ${name}: \\[`, "m"));
+    for (let rank = 1; rank <= RANK_COUNT; rank += 1) assert.ok(css.includes(`[data-rank="${name}-${rank}"]`), `${name}-${rank} has a colour`);
+  }
+});

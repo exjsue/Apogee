@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { CATALOG } from "../src/catalog/catalog.js";
 import { weightEntry, weightNote } from "../src/domain/per-side.js";
 import { sessionsFor, recordsOf } from "../src/domain/exercise-report.js";
+import { LIFTS } from "../src/domain/rankings.js";
 
 const named = (name) => CATALOG.find((exercise) => exercise.name === name);
 
@@ -31,4 +32,11 @@ test("volume counts both sides, while the records keep the weight that was typed
   assert.equal(sessions[0].volume, 600);
   assert.equal(sessions[0].best.weight, 30);
   assert.equal(recordsOf(sets, sessions, "lb").byReps[0].weight, 30);
+});
+
+// Rankings reads the typed weight as the whole load, so no lift that sets a rank may be a per-side one.
+test("no lift that sets a rank is logged per side", () => {
+  for (const id of Object.values(LIFTS).flatMap((lift) => lift.exercises)) {
+    assert.deepEqual(weightEntry(CATALOG.find((exercise) => exercise.id === id)), { weight: null, eachSide: false, times: 1 }, id);
+  }
 });

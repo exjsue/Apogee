@@ -9,6 +9,7 @@ import { segments } from "./fold.js";
 import { play, slideIn, slideKnob, exitMs, MS, OUT, SHEET } from "./motion.js";
 import { trapTab, pullToClose } from "./sheet.js";
 import { aboutPane } from "./demo-view.js";
+import { exerciseRankCard } from "./exercise-rank.js";
 import { loadDemo3d } from "./demo-3d.js";
 import { formatCount, formatEffort, formatLabel } from "../domain/format.js";
 import { setNumbers } from "../domain/workout-plan.js";
@@ -28,8 +29,9 @@ const head = (title, beside = null) => h("div", { class: "trend-card-head" }, h(
 const nothingLogged = () => card({ "data-region": "nothing-logged" }, h("h3", {}, "Nothing logged yet"), h("p", { class: "muted" }, "Finish a workout with this exercise and it shows here."));
 
 // Opens the sheet. root is the app's element, which cannot be reached while it is open; history gives what
-// logger.getExerciseHistory returns; tab is the pane shown first; onClose is called once the sheet is closed.
-export function openExercise({ root, exercise, history, onClose, tab = "about", load = loadDemo3d }) {
+// logger.getExerciseHistory returns; tab is the pane shown first; onClose is called once the sheet is closed;
+// openRank(muscle) shows that muscle in the Rankings tab.
+export function openExercise({ root, exercise, history, onClose, openRank = null, tab = "about", load = loadDemo3d }) {
   const { body } = root.ownerDocument;
   const about = aboutPane({ root, exercise, load });
   let closed = false;
@@ -66,8 +68,11 @@ export function openExercise({ root, exercise, history, onClose, tab = "about", 
   function fill(id) {
     if (id === "about" || panes[id].childElementCount > 0) return;
     if (failure !== null) panes[id].append(h("p", { class: "error", role: "alert" }, `This could not be read: ${failure.message}`));
-    else if (report !== null) panes[id].append(...(report.sessions.length === 0 ? [nothingLogged()] : makers[id]()));
+    else if (report !== null) panes[id].append(...(id === "charts" ? rankCard() : []), ...(report.sessions.length === 0 ? [nothingLogged()] : makers[id]()));
   }
+
+  // The exercise's rank, at the top of About and Charts, the two panes a sheet opens on. Nothing while Rankings is off.
+  const rankCard = () => [exerciseRankCard(exercise, report.data, (muscle) => { close(); openRank(muscle); })].filter((one) => one !== null);
 
   // ---- history ----
   function historyPane() {
@@ -118,7 +123,7 @@ export function openExercise({ root, exercise, history, onClose, tab = "about", 
         const from = range;
         range = i;
         const top = panes.charts.scrollTop;
-        panes.charts.replaceChildren(...chartsPane());
+        panes.charts.replaceChildren(...rankCard(), ...chartsPane());
         panes.charts.scrollTop = top;
         const knob = panes.charts.querySelector('[data-knob="trend-range"] .knob');
         slideKnob(knob, from, i);
@@ -206,6 +211,10 @@ export function openExercise({ root, exercise, history, onClose, tab = "about", 
     insight.classList.toggle("is-quiet", quiet);
     insight.dataset.ready = "";
     play(insight, { opacity: [0, 1] }, MS.menu);
+    for (const one of rankCard()) {
+      panes.about.prepend(one);
+      play(one, { opacity: [0, 1] }, MS.menu);
+    }
   }).catch((error) => {
     failure = error;
     insight.hidden = true;

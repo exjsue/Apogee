@@ -12,6 +12,7 @@ import { supersetUnits } from "../domain/superset.js";
 import { formatRest, isRunning, remainingSeconds, MAX_REST_SECONDS } from "../domain/rest-timer.js";
 import { hasDemo } from "../domain/exercise-demos.js";
 import { openExercise } from "./exercise-sheet.js";
+import { openRankPage } from "./exercise-rank.js";
 
 const REST_STEP = 15;
 const REST_CHOICES = [60, 90, 120, 180];
@@ -45,7 +46,7 @@ export function openExerciseMenu(ctx, root, block, blocks, { removeExercise }) {
         hasDemo(id) ? sheetRow("play", "How to do it", { "data-action": "show-demo", ...about, onClick: async () => {
           const exercise = (await ctx.services.logger.readExercises()).find((candidate) => candidate.id === id);
           sheet.close();
-          openExercise({ root, exercise, history: () => ctx.services.logger.getExerciseHistory(), onClose: () => root.querySelector(`[data-action="exercise-menu"][data-exercise-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }) });
+          openExercise({ root, exercise, history: () => ctx.services.logger.getExerciseHistory(), openRank: openRankPage(ctx), onClose: () => root.querySelector(`[data-action="exercise-menu"][data-exercise-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }) });
         } }) : null,
         sheetRow("note", block.note === undefined ? "Add note" : "Edit note", { "data-action": "write-note", ...about, onClick: () => {
           // In the tap itself, with no redraw: iOS raises the keyboard only for a focus asked for during the tap.

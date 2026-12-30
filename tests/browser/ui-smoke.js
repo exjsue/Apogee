@@ -237,7 +237,7 @@ async function logOneSet(root, reps, weight, unit) {
 // The aria-label of the section each tab draws (History may show a workout's detail instead of the list).
 // aria-current alone is not enough: an older render still in flight sets it from state.tab while it draws
 // the previous tab's content, so the content itself must be waited for.
-const TAB_CONTENT = { log: ["New"], history: ["History", "Workout detail"], exercises: ["Exercises"], body: ["Body"], settings: ["Settings"] };
+const TAB_CONTENT = { log: ["New"], history: ["History", "Workout detail"], exercises: ["Exercises"], body: ["Body"], rankings: ["Rankings"], settings: ["Settings"] };
 // The bell opens the inbox, where the notices (the backup reminder, a new version) and What's new are.
 const openInbox = async (root) => {
   click(action(root, "open-inbox"));
@@ -7685,4 +7685,53 @@ rule("exercises tab: lists only what finished workouts hold; an exercise's sheet
     ctx.assert.equal(JSON.stringify(await rawCounts(adapter)), counts, "nothing is stored");
     ctx.assert.equal(errorText(root), "");
   }, { width: 390, height: 800, prepare });
+});
+
+rule("rankings: off until turned on in Settings; the answers give the ranks, a muscle can be left out, and turning it off keeps the answers", async (ctx) => {
+  const prepare = async (store) => {
+    const lifts = [[BENCH, 225], ["seed-barbell-squat", 200], ["seed-conventional-deadlift", 400]];
+    const { workout, entries, sets } = makeDetails("w1", lifts.length, 1);
+    const at = new Date(Date.now() - 24 * HOUR).toISOString();
+    await store.saveWorkoutWithDetails({ ...workout, startedAt: at, endedAt: at },
+      entries.map((entry, i) => ({ ...entry, exerciseId: lifts[i][0] })),
+      sets.map((set, i) => ({ ...set, reps: 1, weightValue: lifts[i][1], weightUnit: "lb", completedAt: at })));
+  };
+  await withApp(ctx, async ({ root, store }) => {
+    const tabs = () => [...root.querySelectorAll('nav.tabs [data-action="tab"]')].map((one) => one.dataset.tab);
+    const shown = () => [...root.querySelectorAll('[data-region="muscle-ranks"] .rank-name')].map((one) => one.textContent);
+    const toggle = async (on) => {
+      click(action(root, "set-rankings"));
+      await waitFor(() => action(root, "set-rankings").getAttribute("aria-checked") === String(on), "the switch");
+    };
+    await goToTab(root, "settings");
+    await toggle(true);
+    ctx.assert.deepEqual(tabs(), ["log", "history", "exercises", "body", "rankings"]);
+    ctx.assert.ok($(root, 'header [data-tab="settings"]') !== null, "Settings is beside the bell");
+    await goToTab(root, "rankings");
+    ctx.assert.ok(action(root, "rank-save").disabled);
+    click($(root, '[data-action="rank-standards"][data-standards="men"]'));
+    setValue(field(root, "rank-weight"), "abc");
+    ctx.assert.ok(action(root, "rank-save").disabled, "a weight that is no number");
+    setValue(field(root, "rank-weight"), "176");
+    click(action(root, "rank-save"));
+    await waitFor(() => region(root, "overall-rank"), "the ranks");
+    ctx.assert.deepEqual(shown(), ["Demigod", "Demigod", "Warrior", "Demigod", "Demigod", "Demigod"]);
+    ctx.assert.ok(region(root, "overall-rank").textContent.includes("from 3 lifts"));
+    click(action(root, "rank-choose"));
+    await waitFor(() => action(root, "rank-include"), "the muscles");
+    click($(root, '[data-action="rank-include"][data-muscle="quads"]'));
+    await waitFor(() => $(root, '[data-action="rank-include"][data-muscle="quads"]').getAttribute("aria-checked") === "false", "quads left out");
+    click(action(root, "rank-back"));
+    await waitFor(() => region(root, "overall-rank"), "the ranks again");
+    ctx.assert.equal($(root, '[data-action="rank-open"][data-muscle="quads"]'), null);
+    ctx.assert.ok(region(root, "overall-rank").textContent.includes("No overall rank yet"), "two lifts are too few");
+    click($(root, '[data-action="rank-open"][data-muscle="chest"]'));
+    await waitFor(() => region(root, "muscle-rank"), "the muscle's page");
+    await goToTab(root, "settings");
+    await toggle(false);
+    ctx.assert.deepEqual(tabs(), ["log", "history", "exercises", "body", "settings"]);
+    ctx.assert.equal($(root, 'header [data-tab="settings"]'), null);
+    ctx.assert.deepEqual(await store.getRankings(), { on: false, names: "ascension", standards: "men", bodyWeight: { value: 176, unit: "lb" }, age: null, excluded: ["quads"] });
+    ctx.assert.equal(errorText(root), "");
+  }, { prepare });
 });

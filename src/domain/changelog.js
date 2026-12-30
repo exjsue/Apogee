@@ -4,12 +4,22 @@
 
 export const CHANGELOG = [
   {
-    version: "0.144",
+    version: "0.145",
     date: "2026-12-30",
     lines: [
       "Exercises done with dumbbells, kettlebells or one side at a time now say what to enter: the weight of one side, and reps for each side.",
       "Volume for those exercises now counts both sides, so their volume charts are higher than before. Your logged sets haven't changed.",
       "If you used to type both sides added together, those older volumes will look too high.",
+    ],
+  },
+  {
+    version: "0.144",
+    date: "2026-12-30",
+    lines: [
+      "New: Rankings. A strength rank for each muscle and one overall, for your weight and age. Turn it on in Settings.",
+      "Pick your rank names: Ascension, Stars or Grades. You can leave out any muscle.",
+      "It's worked out on your phone, from sets of 1 to 9 reps. Your details never leave it, and backups leave them out.",
+      "While it's on, Settings opens from the top, beside the bell.",
     ],
   },
   {

@@ -11,6 +11,10 @@ import { segments } from "./fold.js";
 import { filterChip, filterMenu } from "./filter-chips.js";
 import { openExercise } from "./exercise-sheet.js";
 import { libraryFilters } from "./workout-view.js";
+import { rankEmblem } from "./rank-emblem.js";
+import { openRankPage } from "./exercise-rank.js";
+import { buildRankings, exerciseRank } from "../domain/rankings.js";
+import { rankName } from "../domain/rank-names.js";
 import { arriveRows, measureRows, slideKnob, syncChildren, trackTouch } from "./motion.js";
 import { formatLabel } from "../domain/format.js";
 import { agoText, buildExerciseList } from "../domain/exercise-report.js";
@@ -85,17 +89,26 @@ export async function renderExercisesView(ctx) {
   const open = (exercise, row) => {
     menu.close();
     openExercise({
-      root: row.closest("#view").parentElement, exercise, tab: view.data.done.has(exercise.id) ? "charts" : "about", history: async () => view.data,
+      root: row.closest("#view").parentElement, exercise, tab: view.data.done.has(exercise.id) ? "charts" : "about", history: async () => view.data, openRank: openRankPage(ctx),
       onClose: () => list.querySelector(`[data-exercise-id="${CSS.escape(exercise.id)}"]`)?.focus({ preventScroll: true }),
     });
   };
-  const makeRow = (exercise, done) => {
+  // The rank of a ranking lift that was logged, else null. A muscle's rank that an exercise borrows is only on its own page.
+  const rankOf = (exercise) => {
+    if (view.data.ranks === null) return null;
+    const found = exerciseRank(exercise, view.data.ranks);
+    return found?.kind === "own" ? found.result.rank : null;
+  };
+  const makeRow = (exercise, done, rank) => {
     const facts = [exercise.primaryMuscles.map(formatLabel).join(", "), exercise.equipment ? formatLabel(exercise.equipment) : null, exercise.isCustom ? "Custom" : null];
+    const { names } = view.data.rankings;
     return h("li", {}, button([
       svgIcon(equipmentIcon(exercise.equipment), { size: 24 }),
-      h("span", { class: "ex-words" }, h("span", { class: "ex-name" }, exercise.name), h("span", { class: "ex-meta" }, facts.filter(Boolean).join(" · "))),
+      h("span", { class: "ex-words" }, h("span", { class: "ex-name" }, exercise.name), h("span", { class: "ex-meta" }, facts.filter(Boolean).join(" · "),
+        rank === null ? null : [" · ", h("span", { class: "rank-name", "data-rank": `${names}-${rank}` }, rankName(names, rank))])),
       done === undefined ? null : h("span", { class: "ex-last" }, spark(done.spark), h("span", {}, h("span", { class: "visually-hidden" }, "last done "), agoText(done.last, view.data.now))),
-    ], { class: "ex-row", "data-action": "open-exercise", "data-exercise-id": exercise.id, onClick: ({ currentTarget }) => open(exercise, currentTarget) }));
+      rank === null ? null : rankEmblem(names, rank),
+    ], { class: rank === null ? "ex-row" : "ex-row has-rank", "data-action": "open-exercise", "data-exercise-id": exercise.id, onClick: ({ currentTarget }) => open(exercise, currentTarget) }));
   };
   // A row that says the same as before is the same element, so typing repaints nothing that stays.
   let kept = new Map();
@@ -128,9 +141,10 @@ export async function renderExercisesView(ctx) {
     const next = new Map();
     const rows = shown.slice(0, view.limit).map((exercise) => {
       const facts = done.get(exercise.id);
-      const state = JSON.stringify([exercise.name, exercise.primaryMuscles, exercise.equipment, facts, facts === undefined ? null : agoText(facts.last, view.data.now)]);
+      const rank = rankOf(exercise);
+      const state = JSON.stringify([rank, view.data.rankings.names, exercise.name, exercise.primaryMuscles, exercise.equipment, facts, facts === undefined ? null : agoText(facts.last, view.data.now)]);
       const known = kept.get(exercise.id);
-      const entry = known !== undefined && known.state === state ? known : { state, item: makeRow(exercise, facts) };
+      const entry = known !== undefined && known.state === state ? known : { state, item: makeRow(exercise, facts, rank) };
       next.set(exercise.id, entry);
       return entry.item;
     });
@@ -146,7 +160,7 @@ export async function renderExercisesView(ctx) {
       const data = await logger.getExerciseHistory();
       if (!list.isConnected) return; // another drawing reads for itself
       const byId = new Map(data.exercises.map((exercise) => [exercise.id, exercise]));
-      view.data = { ...data, byId, done: new Map(buildExerciseList(data.sets, data.unit).filter(({ id }) => byId.has(id)).map((entry) => [entry.id, entry])) };
+      view.data = { ...data, ranks: data.rankings.on ? buildRankings({ ...data, prefs: data.rankings }) : null, byId, done: new Map(buildExerciseList(data.sets, data.unit).filter(({ id }) => byId.has(id)).map((entry) => [entry.id, entry])) };
       await draw(first ? "open" : null);
     } catch (error) {
       if (!list.isConnected) return;

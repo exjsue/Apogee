@@ -33,8 +33,9 @@ import {
   createTemplate,
 } from "../domain/model.js";
 import { normalizeTargets, withTarget } from "../domain/body-status.js";
+import { normalizeRankings, withRankings } from "../domain/rankings.js";
 import { normalizeGoalSteps, withStreakGoal, normalizeWeeksOff, withWeekOff } from "../domain/streak.js";
-import { WORKOUT_META_KEYS, SESSION_CONFLICT, WORKOUT_CHANGED, CATALOG_VERSION_META_KEY, CONTINUED_WORKOUT_KEY, UPDATE_STEPS, SETTINGS_META_KEYS, DEFAULT_PREFERRED_UNIT } from "./schema.js";
+import { WORKOUT_META_KEYS, SESSION_CONFLICT, WORKOUT_CHANGED, CATALOG_VERSION_META_KEY, CONTINUED_WORKOUT_KEY, UPDATE_STEPS, SETTINGS_META_KEYS, DEFAULT_PREFERRED_UNIT, RANKINGS_META_KEY } from "./schema.js";
 import { normalizePlan, emptyPlan } from "../domain/workout-plan.js";
 import { requireFreeName } from "../domain/exercise-names.js";
 import { isCardio } from "../domain/muscle-load.js";
@@ -665,6 +666,18 @@ export function createStore(adapter) {
     });
   }
 
+  // The Rankings tab's choices and the person's details (src/domain/rankings.js); the defaults when none or unreadable.
+  const getRankings = async () => normalizeRankings(await readSetting(RANKINGS_META_KEY));
+
+  // Changes some of them. Resolves all. One transaction, so two quick taps both count.
+  async function setRankings(change) {
+    return adapter.transaction(["meta"], "readwrite", async (tx) => {
+      const next = withRankings(normalizeRankings((await tx.get("meta", RANKINGS_META_KEY))?.value), change);
+      await tx.put("meta", { key: RANKINGS_META_KEY, value: next });
+      return next;
+    });
+  }
+
   // The unfinished workout the user chose to Continue, or null.
   async function getContinuedWorkoutId() {
     const stored = await readSetting(CONTINUED_WORKOUT_KEY);
@@ -760,6 +773,8 @@ export function createStore(adapter) {
     setStreakGoal,
     getWeeksOff,
     setWeekOff,
+    getRankings,
+    setRankings,
     getContinuedWorkoutId,
     setContinuedWorkoutId,
   };
