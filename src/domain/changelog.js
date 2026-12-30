@@ -4,6 +4,15 @@
 
 export const CHANGELOG = [
   {
+    version: "0.139",
+    date: "2026-12-30",
+    lines: [
+      "Timed sets have a stopwatch. Tap Start in the set's row, then Stop: the time is filled in.",
+      "Tapping the check while it runs stops it, logs the set and starts your rest.",
+      "It keeps the right time if you lock the phone or leave Apogee.",
+    ],
+  },
+  {
     version: "0.137",
     date: "2026-12-29",
     lines: [

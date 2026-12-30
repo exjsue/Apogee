@@ -411,5 +411,7 @@
 - [ ] Verify on iPhone (0.115): Machine Standing Calf Raise from the side, zoomed in, and a seated and a leg press calf raise.
 - [x] Verify on iPhone (0.135; passed 2026-12-27): hands in Barbell Front Squat, Pull-up, a dumbbell press and a cable fly, and that demos still play smoothly.
 - [ ] Verify on iPhone (0.136): log a plank with a time, switch another exercise to a time and back, and change a time in a past workout.
-- [ ] Timed sets, left out of 0.136: a stopwatch or countdown for the set itself, and a PR for the longest hold (the Exercises tab already shows the longest set).
+- [ ] Verify on iPhone (0.139): time a plank with Start and Stop, end another with the check, lock the phone during one, and see that the screen stays on for a hold of over a minute.
+- [ ] Stopwatch, left out of 0.139: a "get ready" countdown before it starts (a hold reads a few seconds long, from reaching for the phone), and a sound or a mark at a target time.
+- [ ] Timed sets, left out of 0.136: a PR for the longest hold (the Exercises tab already shows the longest set).
 - [ ] Hands left after 0.135: on four plate-loaded rows (iso-lateral T-bar, plate-loaded incline, chest-supported T-bar wide grip, lying T-bar) the lifting strap's turns lie aslant to the handle; hands that hold a plate, a ball or a box still close as round a bar.
