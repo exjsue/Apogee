@@ -7780,6 +7780,41 @@ rule("rankings: a name set from another tab is stored once chosen, and looking a
   }, { prepare });
 });
 
+rule("rankings: the Meme names follow the stored standards, and an answer that is not saved changes none", async (ctx) => {
+  const prepare = async (store) => {
+    const { workout, entries, sets } = makeDetails("w1", 1, 1);
+    const at = new Date(Date.now() - 24 * HOUR).toISOString();
+    await store.saveWorkoutWithDetails({ ...workout, startedAt: at, endedAt: at }, entries.map((entry) => ({ ...entry, exerciseId: BENCH })), sets.map((set) => ({ ...set, reps: 1, weightValue: 400, weightUnit: "lb", completedAt: at })));
+    await store.setRankings({ on: true, names: "meme", standards: "women", bodyWeight: { value: 176, unit: "lb" }, age: null, excluded: [] });
+  };
+  await withApp(ctx, async ({ root, store }) => {
+    const chest = () => $(root, '[data-muscle="chest"] .rank-name')?.textContent;
+    const span = () => $(root, '[data-names="meme"] small').textContent;
+    await goToTab(root, "rankings");
+    await waitFor(() => chest() === "Stacy", "the women's name");
+    const details = async () => {
+      await goToTab(root, "settings");
+      click($(root, '[data-action="open-rank-details"]'));
+      await waitFor(() => $(root, '[data-action="rank-save"]') !== null, "the details");
+    };
+    await details();
+    ctx.assert.equal(span(), "Sub 3 to Stacy");
+    click($(root, '[data-standards="men"]'));
+    ctx.assert.equal(span(), "Sub 3 to Adam", "the names go by the answer above them");
+    click($(root, '[data-action="rank-back"]')); // to Settings, where it was opened
+    await waitFor(() => $(root, '[data-action="open-rank-details"]') !== null, "Settings again");
+    await goToTab(root, "rankings");
+    await waitFor(() => chest() === "Stacy", "the stored standards again");
+    ctx.assert.equal((await store.getRankings()).standards, "women");
+    await details();
+    click($(root, '[data-standards="men"]'));
+    click($(root, '[data-action="rank-save"]'));
+    await waitFor(() => chest() === "Adam", "the men's name");
+    ctx.assert.equal((await store.getRankings()).standards, "men");
+    ctx.assert.equal(errorText(root), "");
+  }, { prepare });
+});
+
 rule("rank-up: finishing a workout that reaches a rank for the first time shows it over the app, once, and the workout is saved as ever", async (ctx) => {
   const prepare = async (store) => {
     const { workout, entries, sets } = makeDetails("w1", 1, 1);

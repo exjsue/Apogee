@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { AGE_BRACKETS, LIFTS, MUSCLE_LIFTS, RANKED_MUSCLES, STANDARDS, buildRankings, cutoffsFor, exerciseRank, normalizeRankings, rankFor } from "../src/domain/rankings.js";
-import { DEFAULT_RANK_SET, RANK_COUNT, RANK_SETS, RANK_TABS, rankSet } from "../src/domain/rank-names.js";
+import { DEFAULT_RANK_SET, RANK_COUNT, RANK_SETS, RANK_TABS, rankName, rankSet } from "../src/domain/rank-names.js";
 import { CATALOG, MUSCLE_IDS } from "../src/catalog/catalog.js";
 import { SEED_EXERCISES } from "../src/domain/seed.js";
 
@@ -127,6 +127,17 @@ test("rankings: every ranking exercise and muscle exists, no exercise ranks two 
     assert.match(pictures, new RegExp(`^  ${name}: \\[`, "m"));
     for (let rank = 1; rank <= RANK_COUNT; rank += 1) assert.ok(css.includes(`[data-rank="${name}-${rank}"]`), `${name}-${rank} has a colour`);
   }
+});
+
+test("rankings: a set with names of its own for women's standards has all six, and every other set keeps the same names", () => {
+  for (const { id, ranks, women } of RANK_SETS) {
+    const names = (standards) => ranks.map((_, i) => rankName(id, i + 1, standards));
+    assert.deepEqual(names("men"), ranks);
+    assert.deepEqual(names(null), ranks, `${id}: before the standards are chosen`);
+    assert.deepEqual(names("women"), women ?? ranks);
+    assert.equal(new Set(names("women")).size, RANK_COUNT);
+  }
+  assert.equal(rankName("meme", 6, "women"), "Stacy");
 });
 
 test("rankings: every name set can be reached and has its rank-ups, and a stored choice keeps its meaning", () => {

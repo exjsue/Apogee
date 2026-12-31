@@ -7,7 +7,8 @@ import { h } from "./dom.js";
 import { svgElement } from "./svg-icon.js";
 import { ore } from "./rank-ores.js";
 import { piece } from "./rank-blocks.js";
-import { RANK_COUNT, rankSet } from "../domain/rank-names.js";
+import { FIT, TONES, bust, who } from "./rank-busts.js";
+import { RANK_COUNT, rankName as nameFor, rankSet } from "../domain/rank-names.js";
 
 const LIT = "rank-lit";
 const SHADE = "rank-shade";
@@ -433,6 +434,13 @@ const hole = () => {
   ];
 };
 
+// ---- Meme: a bust without a face ----
+const person = (i) => () => {
+  const g = svgElement("g", { transform: `translate(${FIT.x} ${FIT.y}) scale(${FIT.s})`, "data-m": "bust" });
+  g.append(...bust(i).map(({ d, tone, line, o = 1, dy = 0 }) => svgElement("path", { d, transform: `translate(0 ${dy})`, opacity: o, ...(line ? { fill: "none", stroke: TONES[i][tone], "stroke-width": line } : { fill: TONES[i][tone] }) })));
+  return [g];
+};
+
 const PICTURES = {
   ascension: [
     halves("M60 60L41 34H60ZM60 60L41 86H60Z", "M60 60L79 34H60ZM60 60L79 86H60Z"),
@@ -459,6 +467,7 @@ const PICTURES = {
   beasts: [...[1, 3, 5, 7, 9].map((n) => tails(n)), tails(10, true)],
   minecraft: [0, 1, 2, 3, 4, 5].map(piece),
   ores: [0, 1, 2, 3, 4, 5].map(ore),
+  meme: [0, 1, 2, 3, 4, 5].map(person),
 };
 
 // The shaded tone and ring of the top rank in these sets. In the others it keeps its own colours.
@@ -499,6 +508,9 @@ export function rankEmblem(setId, rank, { progress = null, className = "" } = {}
   svg.append(art);
   return svg;
 }
+
+// A rank's name, by the same standards as its picture.
+export const rankName = (setId, rank) => nameFor(setId, rank, who());
 
 // A rank's two colours, lit and deep, as app.css has them. host: an element on the page.
 export function rankColours(host, setId, rank) {

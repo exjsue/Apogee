@@ -1,9 +1,8 @@
 // The rank on an exercise's sheet: its own if it is one of the ranking lifts, else its muscle's, else why there is none.
 
 import { h, button } from "./dom.js";
-import { rankEmblem } from "./rank-emblem.js";
+import { rankEmblem, rankName } from "./rank-emblem.js";
 import { formatLabel } from "../domain/format.js";
-import { rankName } from "../domain/rank-names.js";
 import { LIFTS, buildRankings, exerciseRank } from "../domain/rankings.js";
 import { logText, toNextText } from "./rankings-view.js";
 

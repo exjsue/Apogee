@@ -1,15 +1,15 @@
 // A picture of a rank to share, drawn on the device: the rank's icon and name, what it is of, and the lift behind it only if
-// that is turned on. Never the body weight, the age or the standards. The lift is off at first because a lift with its rank
+// that is turned on. Never the body weight, the age or the standards, except that the Meme set has names and busts of its own for
+// women's standards, so a card with that set shows them. The lift is off at first because a lift with its rank
 // says something about the body weight. It holds no picture of the 3D body, whose license would need a credit line.
 // It leaves the app only through the phone's own share sheet, or as a download where there is none.
 
 import { h, button } from "./dom.js";
-import { MARK, rankColours, rankEmblem } from "./rank-emblem.js";
+import { MARK, rankColours, rankEmblem, rankName } from "./rank-emblem.js";
 import { openSheet, sheetButton } from "./action-sheet.js";
 import { segments } from "./fold.js";
 import { MOVE, isStill, play, slideKnob } from "./motion.js";
 import { downloadBlob } from "../backup/download.js";
-import { rankName } from "../domain/rank-names.js";
 
 const WIDTH = 1080;
 const ICON = WIDTH * 0.6;

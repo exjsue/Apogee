@@ -427,7 +427,7 @@
 - [ ] Verify on iPhone (0.157): finish a workout that reaches a rank; the rank-up runs smoothly and the body turns once; tap to skip; Share card opens the phone's share sheet with the picture; with Reduce Motion on there is only the finished screen. Speed: tests/browser/rank-up-preview.html.
 - [ ] Verify on iPhone (0.159): open and close Settings sections, also tapping twice quickly; add and delete sets in a past workout; switch Figure and Trends; close a sheet while it opens; open Variations low in the exercise list. Nothing jumps, overlaps or stays behind, and it keeps up.
 - [ ] In Settings, the message after Copy or after checking a file appears at the top of its section, which can be off the screen. A layout choice, left as it is in 0.159.
-- [ ] Verify on iPhone (0.160): the Gaming tab under rank names; both Minecraft sets open and play all their rank-ups smoothly, the ones with lava, water and the fall to bedrock above all; a share card with one of them.
+- [ ] Verify on iPhone (0.160): the Gaming tab under rank names; both Minecraft sets open and play all their rank-ups smoothly, the ones with lava, water and the fall to bedrock above all; a share card with one of them. The Meme tab: all four tabs fit, both the men's and the women's busts play their rank-ups.
 
 ## Rankings, later (2026-12-30)
 - [x] More rank name sets, grouped in tabs by `category` in src/domain/rank-names.js (0.151).

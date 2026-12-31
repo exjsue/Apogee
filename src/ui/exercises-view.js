@@ -11,10 +11,9 @@ import { segments } from "./fold.js";
 import { filterChip, filterMenu } from "./filter-chips.js";
 import { openExercise } from "./exercise-sheet.js";
 import { libraryFilters } from "./workout-view.js";
-import { rankEmblem } from "./rank-emblem.js";
+import { rankEmblem, rankName } from "./rank-emblem.js";
 import { openRankPage } from "./exercise-rank.js";
 import { buildRankings, exerciseRank } from "../domain/rankings.js";
-import { rankName } from "../domain/rank-names.js";
 import { arriveRows, measureRows, slideKnob, syncChildren, trackTouch } from "./motion.js";
 import { formatLabel } from "../domain/format.js";
 import { agoText, buildExerciseList } from "../domain/exercise-report.js";
@@ -142,7 +141,7 @@ export async function renderExercisesView(ctx) {
     const rows = shown.slice(0, view.limit).map((exercise) => {
       const facts = done.get(exercise.id);
       const rank = rankOf(exercise);
-      const state = JSON.stringify([rank, view.data.rankings.names, exercise.name, exercise.primaryMuscles, exercise.equipment, facts, facts === undefined ? null : agoText(facts.last, view.data.now)]);
+      const state = JSON.stringify([rank, view.data.rankings.names, view.data.rankings.standards, exercise.name, exercise.primaryMuscles, exercise.equipment, facts, facts === undefined ? null : agoText(facts.last, view.data.now)]);
       const known = kept.get(exercise.id);
       const entry = known !== undefined && known.state === state ? known : { state, item: makeRow(exercise, facts, rank) };
       next.set(exercise.id, entry);

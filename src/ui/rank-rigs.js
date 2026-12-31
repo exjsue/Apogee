@@ -1,6 +1,7 @@
 // How an icon opens when it is first shown: one short piece of motion for each kind of set, once, never a loop. A rig moves the
 // parts of its icon for the time t since it was shown, and returns the light: which shapes glow and how it flows. i: rank - 1.
 import { blocks, silhouette } from "./rank-blocks.js";
+import { BUSTS, FIT, bust, who } from "./rank-busts.js";
 import { hexagon } from "./rank-ores.js";
 import { tailPath } from "./rank-emblem.js";
 import { Part, Spinner, about, clamp, el, hump, mix, outQ, shapeOf, spring, ss, uid } from "./rank-kit.js";
@@ -22,6 +23,31 @@ export const RIGS = {
         block.setAttribute("opacity", ss(0, 0.16, t).toFixed(3));
         const l = hump(t - 0.42, 0.3, 0.8, 2);
         return { shapes: [{ ...whole, w: 1 }], rise: 0.16, turb: 0.13, radial: 0.1, fade: mix(4.5, 2.6, l), emit: [1.2, 1.4, 4, 4, 4, 4.4][i] * l, flash: 0, front: 0.12 };
+      },
+    };
+  },
+  // The bust comes up slouched, then stands up straight and squares its shoulders.
+  meme(art, i) {
+    const nodes = [...art.querySelector('[data-m="bust"]').children],
+      full = BUSTS[who()][i],
+      fit = new DOMMatrix([FIT.s, 0, 0, FIT.s, FIT.x, FIT.y]),
+      g = art.querySelector('[data-m="bust"]');
+    return {
+      pose(t) {
+        const up = outQ(t / 0.6),
+          k = spring(t - 0.3, 1.35, 0.55) * (t > 0.3 ? 1 : 0),
+          p = { ...full, dy: full.dy + 7 * (1 - k), sw: full.sw * mix(0.84, 1, k), sy: full.sy + 5 * (1 - k), trap: full.trap + 3 * (1 - k) },
+          rise = 16 * (1 - up),
+          path = new Path2D();
+        g.setAttribute("transform", `translate(${FIT.x} ${(FIT.y + rise).toFixed(2)}) scale(${FIT.s})`);
+        g.setAttribute("opacity", ss(0, 0.25, t).toFixed(3));
+        bust(i, p).forEach(({ d, dy = 0, line }, j) => {
+          nodes[j].setAttribute("d", d);
+          nodes[j].setAttribute("transform", `translate(0 ${dy.toFixed(2)})`);
+          if (!line) path.addPath(new Path2D(d), fit.translate(0, dy + rise));
+        });
+        const l = hump(t - 0.45, 0.3, 0.8, 2);
+        return { shapes: [{ path, w: 1 }], rise: 0.2, turb: 0.12, radial: 0.1, fade: mix(4.5, 2.6, l), emit: [0.8, 1.6, 2.6, 3.2, 4, 5][i] * l, flash: 0, front: 0.14 };
       },
     };
   },
