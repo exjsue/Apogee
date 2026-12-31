@@ -162,7 +162,8 @@ function overallRank(set, { rank: own, progress }, lifts) {
     else before.forEach((one) => { play(one, { opacity: 0 }, 600, "ease", { fill: "forwards" }).onfinish = () => one.remove(); });
   };
   // A tap may come before the motion is loaded: then only the last thing asked for plays.
-  const open = (rank) => animate(stage, ({ openRank }) => (rank !== shown ? null : openRank(stage, set, rank, { progress: ringOf(rank), words, glow, onChange: (seen) => change(rank, seen) })));
+  // arriving: the tab just opened, so its sound is only a hint.
+  const open = (rank, arriving = false) => animate(stage, ({ openRank }) => (rank !== shown ? null : openRank(stage, set, rank, { progress: ringOf(rank), words, glow, level: arriving ? 0.35 : 0.7, onChange: (seen) => change(rank, seen) })));
   const raise = (rank) => {
     rising = rank;
     return animate(stage, ({ raiseRank }) => (rank !== shown ? null : raiseRank(stage, set, rank, {
@@ -195,7 +196,7 @@ function overallRank(set, { rank: own, progress }, lifts) {
         ctx.afterAttach(() => raise(own));
       } else {
         waiting(stage);
-        ctx.afterAttach(() => open(own));
+        ctx.afterAttach(() => open(own, true));
       }
     },
   };

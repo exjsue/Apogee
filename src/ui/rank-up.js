@@ -11,6 +11,8 @@ import { h, button } from "./dom.js";
 import { loadRankBody } from "./rank-body.js";
 import { rankColours, rankStage, rankName } from "./rank-emblem.js";
 import { raiseRank, settleRank } from "./rank-motion.js";
+import { calmScore, turnScore } from "./rank-scores.js";
+import { playSound, stopSound } from "./sound.js";
 import { openShareCard } from "./share-card.js";
 import { howOf, titleOf } from "./next-target.js";
 import { trapTab } from "./sheet.js";
@@ -161,14 +163,16 @@ export function showRankUp({ root, ups, names, unit, onClose = () => {} }) {
 
   function skip() {
     if (over || closed) return;
-    if (!reached) reach();
+    const early = !reached;
+    reach();
     over = true;
     settleRank(stage, names, rank, { progress });
+    if (early) playSound(calmScore(names, rank));
   }
 
   async function run() {
     const standing = stand();
-    if (still) { reached = over = true; sky.firstChild.dataset.rank = `${names}-${rank}`; await standing; light(0); return; }
+    if (still) { reached = over = true; sky.firstChild.dataset.rank = `${names}-${rank}`; playSound(calmScore(names, rank)); await standing; light(0); return; }
     await Promise.race([Promise.all([standing, wait(420)]), wait(BODY_WAIT_MS)]);
     if (closed) return;
     element.dataset.part = "scene"; // the parts, for tests/browser/rank-up-preview.js, which measures them apart
@@ -179,6 +183,8 @@ export function showRankUp({ root, ups, names, unit, onClose = () => {} }) {
     const figureThere = await standing;
     if (figureThere === null || closed || main.muscles !== null) return; // only the overall rank is on every side of the body
     element.dataset.part = "turn";
+    stopSound(1.4); // the chord rings on into it
+    playSound(turnScore(names, rank, TURN_MS / 1000));
     await turn(figureThere);
   }
   const done = run();
@@ -186,6 +192,7 @@ export function showRankUp({ root, ups, names, unit, onClose = () => {} }) {
   function close() {
     if (closed) return;
     closed = true;
+    stopSound(0.4);
     cancelAnimationFrame(frame);
     for (const part of inert) part.inert = false;
     doc.body.classList.remove("demo-open");

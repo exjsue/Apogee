@@ -4,10 +4,12 @@
 import { h, button } from "./dom.js";
 import { rankEmblem, rankName } from "./rank-emblem.js";
 import { OUT, STAGGER_MS, isStill, play } from "./motion.js";
+import { playSound } from "./sound.js";
 import { formatCount, formatLabel } from "../domain/format.js";
 import { setText } from "../domain/exercise-report.js";
 import { weightIn } from "../domain/strength.js";
 import { LIFTS, buildRankings, hasDetails, liftOfExercise } from "../domain/rankings.js";
+import { rankSet } from "../domain/rank-names.js";
 import { nearestTargets, nextTarget, rankUps, targetFor } from "../domain/rank-progress.js";
 
 // "205 lb × 6", "+25 lb × 8" where the body is the load, "12 reps" without added weight, or a time.
@@ -144,6 +146,7 @@ export function targetLine(ctx, block) {
   if (was !== undefined && was !== reached && log.seen !== null) ctx.afterAttach(() => {
     play(words, { opacity: [0, 1], transform: ["translateY(8px)", "none"] }, 360, OUT);
     if (reached === null) return;
+    import("./rank-scores.js").then(({ reachedScore }) => playSound(reachedScore(rankSet(prefs.names).id, rank))).catch(() => {}); // no sound then
     play(wash, { opacity: [0, 1] }, 420, OUT);
     play(emblem, { opacity: [0.4, 1], transform: ["scale(0.7)", "none"] }, 480, OUT);
   });

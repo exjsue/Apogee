@@ -430,6 +430,7 @@
 - [ ] Verify on iPhone (0.160): the Body tab's new body turns, tilts and zooms at 60 frames a second, whole and with a muscle open; every muscle opens with a tap; the picture sharpens once it stands. Speed: tests/browser/body-preview.html?debug=1.
 - [ ] The exercise demos on the new body: it needs a skeleton and skin that bends first, then every demo checked again. The owner wants a small test first (squat, bench press, curl).
 - [ ] Verify on iPhone (0.161): the Gaming tab under rank names; both Minecraft sets open and play all their rank-ups smoothly, the ones with lava, water and the fall to bedrock above all; a share card with one of them. The Meme tab: all four tabs fit, both the men's and the women's busts play their rank-ups.
+- [ ] Verify on iPhone (0.165): with music playing, open Rankings and tap through the six ranks: the sounds play and the music goes on, neither stopped nor lowered. With the ring switch on silent there is no sound. Leave the app, come back, tap a rank: there is sound again. A rank-up after a finished workout has its sound in time with the picture, and still runs smoothly.
 
 ## Rankings, later (2026-12-30)
 - [x] More rank name sets, grouped in tabs by `category` in src/domain/rank-names.js (0.151).
