@@ -15,6 +15,8 @@ import { h, button } from "./dom.js";
 import { renderLogView, freshLogState, releasePage } from "./workout-view.js";
 import { goBack, installBackSwipe } from "./back-gesture.js";
 import { showNote } from "./toast.js";
+import { openSheet, sheetButton } from "./action-sheet.js";
+import { RANKINGS_NOTE } from "./rankings-settings.js";
 import { rowIsOpen } from "./swipe-row.js";
 import { renderHistoryView, freshHistoryState } from "./history-view.js";
 import { freshBackupState } from "./backup-view.js";
@@ -441,5 +443,31 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
   }
 
   await render();
-  return { render, renderInBackground, state, idle };
+  // Asked of a newcomer on the first launch (src/app/welcome.js). Every way of leaving the sheet is an answer: closing
+  // it is "Not now". Turning it on goes to the Rankings tab, which asks for the details it needs.
+  function offerRankings() {
+    let answered = false;
+    const answer = async (on) => {
+      if (answered) return;
+      answered = true;
+      sheet.close({ focus: false });
+      state.rankings = await services.logger.setRankings({ on });
+      if (on) await selectTab("rankings");
+    };
+    const sheet = openSheet({
+      root,
+      region: "rankings-offer",
+      title: "Turn on Rankings?",
+      focus: '[data-action="rankings-offer-on"]',
+      onClose: () => { answer(false).catch(() => {}); }, // a failed save only means it is asked again
+      content: [
+        h("p", {}, "A strength rank for each muscle and one overall, based on your sets, body weight and age. You can change this any time in Settings."),
+        h("p", { class: "muted" }, RANKINGS_NOTE),
+        sheetButton("Turn on Rankings", { class: "primary", "data-action": "rankings-offer-on", onClick: () => answer(true) }),
+        sheetButton("Not now", { "data-action": "rankings-offer-off", onClick: () => answer(false) }),
+      ],
+    });
+  }
+
+  return { render, renderInBackground, offerRankings, state, idle };
 }

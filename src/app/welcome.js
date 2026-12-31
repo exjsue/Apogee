@@ -26,6 +26,16 @@ export async function needsWelcome({ installed, passed, store }) {
   }
 }
 
+// Whether to ask, once, if Rankings should be on: of a newcomer only, the Home Screen app included. Either answer is
+// stored with the Rankings choices, so it is not asked again. Someone with data of their own is never asked.
+export async function needsRankingsOffer(store) {
+  try {
+    return !(await store.hasRankingsChoice()) && !(await hasOwnData(store));
+  } catch {
+    return false;
+  }
+}
+
 // Browsers inside other apps. They cannot add to the Home Screen, and what is logged in them stays in them.
 const INSIDE = [[/Instagram/, "Instagram"], [/musical_ly|BytedanceWebview|TikTok/i, "TikTok"], [/FBAN|FBAV|FB_IAB/, "Facebook"], [/Snapchat/, "Snapchat"], [/Twitter/, "X"]];
 

@@ -669,6 +669,9 @@ export function createStore(adapter) {
   // The Rankings tab's choices and the person's details (src/domain/rankings.js); the defaults when none or unreadable.
   const getRankings = async () => normalizeRankings(await readSetting(RANKINGS_META_KEY));
 
+  // Whether anything about Rankings was ever stored: the first launch asks only when nothing was (src/app/welcome.js).
+  const hasRankingsChoice = async () => (await readSetting(RANKINGS_META_KEY)) !== undefined;
+
   // Changes some of them. Resolves all. One transaction, so two quick taps both count.
   async function setRankings(change) {
     return adapter.transaction(["meta"], "readwrite", async (tx) => {
@@ -774,6 +777,7 @@ export function createStore(adapter) {
     getWeeksOff,
     setWeekOff,
     getRankings,
+    hasRankingsChoice,
     setRankings,
     getContinuedWorkoutId,
     setContinuedWorkoutId,
