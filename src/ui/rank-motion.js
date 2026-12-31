@@ -10,6 +10,7 @@
 //   words       elements that fade with the icon; the first, the rank's name, also settles into place
 //   glow        an element behind it all that dims and brightens with the scene
 //   onChange    called once when the new rank appears: the caller changes its words then
+//   level       0 to 1, how loud its sound is (rank-scores.js); the sound stops when something else takes its place
 // Both return a promise of true when it is over, or of false when something else took its place or it left the page. Under
 // Reduce Motion the new icon is simply there: onChange is called and the promise is true at once.
 //
@@ -22,6 +23,8 @@ import { clamp, el, ember, io, mix, outQ, rgb, ss } from "./rank-kit.js";
 import { AURA, BURNS, closeRing, effectOf } from "./rank-effects.js";
 import { makeLight } from "./rank-light.js";
 import { RIGS } from "./rank-rigs.js";
+import { openScore, riseScore } from "./rank-scores.js";
+import { playSound, stopSound } from "./sound.js";
 import { RANK_COUNT, rankSet } from "../domain/rank-names.js";
 
 const SCENES = {
@@ -150,7 +153,7 @@ function run(stage, around, atRest, step) {
       resolve(whole);
     };
     const go = (now) => {
-      if (!stage.isConnected) { light?.clear(); finish(false); return; }
+      if (!stage.isConnected) { light?.clear(); stopSound(0.3); finish(false); return; }
       const gap = last === null ? 0 : now - last;
       last = now;
       // Between 21 and 30 ms the screen itself may be slower (Low Power Mode is 33): only a phone that can't keep up counts.
@@ -162,6 +165,7 @@ function run(stage, around, atRest, step) {
     };
     running = (next) => {
       if (next !== stage) show(stage, atRest(), true);
+      stopSound();
       finish(false);
       return next === stage;
     };
@@ -182,7 +186,7 @@ const still = (stage, setId, rank, progress, onChange) => {
 export const settleRank = (stage, setId, rank, { progress = 0 } = {}) => still(stage, setId, rank, progress);
 
 export async function openRank(stage, setId, rank, options = {}) {
-  const { progress = 0, onChange } = options;
+  const { progress = 0, onChange, level = 0.7 } = options;
   if (isStill(stage)) return still(stage, setId, rank, progress, onChange);
   asked += 1;
   const cut = stop(stage);
@@ -214,6 +218,7 @@ export async function openRank(stage, setId, rank, options = {}) {
     return t < OPEN_SECONDS;
   };
   step(0);
+  playSound(openScore(id, rank), level);
   return run(stage, around, () => rankEmblem(id, rank, { progress }), step);
 }
 
@@ -224,7 +229,7 @@ export async function openRank(stage, setId, rank, options = {}) {
 // changes; end, when it is over; and step(t), which draws one moment and returns the light, like a rig. It may set K.sky, how
 // bright the glow is, and K.jolt, how far the picture is shaken.
 export async function raiseRank(stage, setId, rank, options = {}) {
-  const { progress = 0, from = 0, onChange } = options;
+  const { progress = 0, from = 0, onChange, level = 1 } = options;
   if (isStill(stage)) return still(stage, setId, rank, progress, onChange);
   const mine = (asked += 1);
   const { id } = rankSet(setId);
@@ -266,6 +271,7 @@ export async function raiseRank(stage, setId, rank, options = {}) {
   const end = scene.end - 0.02;
   const tones = [glowing(hue[i - 1]), glowing(hue[i])];
   let [t, changed, bright, jolt] = [0, false, cut ? sky / 0.8 : 1, 0];
+  playSound(riseScore(id, rank, scene.hit), level);
   return run(stage, around, () => rankEmblem(id, rank, { progress }), (dt) => {
     t += dt;
     glows.wipe();

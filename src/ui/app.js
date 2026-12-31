@@ -14,6 +14,7 @@ import { flow, leaveTab, making, measureFlow, measureTab, noteKnobs } from "./mo
 import { h, button } from "./dom.js";
 import { renderLogView, freshLogState, releasePage } from "./workout-view.js";
 import { goBack, installBackSwipe } from "./back-gesture.js";
+import { listenForTaps } from "./sound.js";
 import { showNote } from "./toast.js";
 import { openSheet, sheetButton } from "./action-sheet.js";
 import { RANKINGS_NOTE } from "./rankings-settings.js";
@@ -124,6 +125,7 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
   view.addEventListener("focusin", markTyping);
   view.addEventListener("focusout", markTyping);
   installBackSwipe(view);
+  listenForTaps(document, () => state.rankings.on); // only the ranks have sounds
   // A title or note is saved when its field is left. Switching to another app does not leave it, and the phone may
   // close the app while it is away, so what is typed is saved as the app goes to the background.
   document.addEventListener("visibilitychange", () => {

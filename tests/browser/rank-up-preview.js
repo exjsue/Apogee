@@ -3,6 +3,7 @@
 
 import { h, button } from "../../src/ui/dom.js";
 import { prepareRankUp, showRankUp } from "../../src/ui/rank-up.js";
+import { listenForTaps } from "../../src/ui/sound.js";
 import { formatLabel } from "../../src/domain/format.js";
 import { RANK_COUNT, RANK_SETS, rankName } from "../../src/domain/rank-names.js";
 import { MUSCLE_LIFTS, RANKED_MUSCLES } from "../../src/domain/rankings.js";
@@ -54,6 +55,7 @@ async function start() {
   result.textContent = `${lines.join(" ")} Screen ${innerWidth} by ${innerHeight}, ${devicePixelRatio}x.`;
 }
 
+listenForTaps(document, () => true); // the Play tap opens the sound
 prepareRankUp(); // as the app does while its Finish question is read
 app.append(h("main", { class: "view" },
   h("h2", {}, "Rank-up check"),
