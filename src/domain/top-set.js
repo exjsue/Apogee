@@ -8,7 +8,8 @@
 // done, at least one rep), placed by its latest set. Its best e1RM is the app's own rule (estimatedOneRepMax, Epley,
 // 1 to E1RM_MAX_REPS reps) on each set's weight converted to the preferred unit and rounded to 0.1 (weightIn), then
 // rounded to 0.1 again. Sessions with no e1RM (bodyweight only, or every set above the rep limit) are left out of
-// the sparkline and the stall test, but their heaviest set can still be the top set.
+// the sparkline and the stall test, but their heaviest set can still be the top set. On an assisted machine the weight
+// is the help: no e1RM, and the top set is the one with the least.
 //
 // Stalled: at least STALL_SESSIONS sessions with an e1RM, and none of the latest STALL_SESSIONS - 1 is above the one
 // before them. A tie is not progress.
@@ -16,7 +17,7 @@
 import { mergeByExercise } from "./muscle-detail.js";
 import { isCardio } from "./muscle-load.js";
 import { formatCount, formatSetWeight } from "./format.js";
-import { estimatedOneRepMax, isCountableSet, weightIn } from "./strength.js";
+import { estimatedOneRepMax, isAssisted, isCountableSet, weightIn } from "./strength.js";
 
 export const TOP_SET_DAYS = 28;
 export const SPARK_SESSIONS = 6;
@@ -33,11 +34,13 @@ export function sessionsOf(sets, exerciseId, unit) {
     const w = weightIn(set, unit);
     if (w === null) continue;
     const at = Date.parse(set.completedAt);
-    const e1rm = estimatedOneRepMax(w, set.reps);
+    const assisted = isAssisted(exerciseId);
+    const e1rm = assisted ? null : estimatedOneRepMax(w, set.reps);
+    const load = assisted ? -w : w; // higher is better
     const found = byWorkout.get(set.workoutId) ?? { workoutId: set.workoutId, at, best: null, top: null, topW: -Infinity };
     found.at = Math.max(found.at, at);
     if (e1rm !== null) found.best = Math.max(found.best ?? -Infinity, round1(e1rm));
-    if (w > found.topW || (w === found.topW && set.reps > found.top.reps)) Object.assign(found, { top: set, topW: w });
+    if (load > found.topW || (load === found.topW && set.reps > found.top.reps)) Object.assign(found, { top: set, topW: load });
     byWorkout.set(set.workoutId, found);
   }
   return [...byWorkout.values()]
@@ -98,7 +101,7 @@ export function buildTopSets({ month, sets, exercises, unit }) {
       name,
       text: last === undefined
         ? `Top set: ${name}, no finished workout yet`
-        : `Top set: ${name}, ${formatCount(last.top.reps, "rep")} · ${formatSetWeight(last.top.weightValue, last.top.weightUnit, last.top.weightUnit)}`,
+        : `Top set: ${name}, ${formatCount(last.top.reps, "rep")} · ${formatSetWeight(last.top.weightValue, last.top.weightUnit, last.top.weightUnit)}${isAssisted(exerciseId) && last.top.weightValue > 0 ? " help" : ""}`,
       spark,
       sparkText: spark === null ? null : `Best estimated 1RM, last ${spark.length} sessions: ${spark.join(", ")} ${unit}`,
       stallText: isStalled(bests) ? `Stalled: ${name} has not progressed in ${STALL_SESSIONS} sessions.` : null,

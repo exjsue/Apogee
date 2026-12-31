@@ -12,6 +12,9 @@
 // only. A variant has its own exercise id, so variants never mix. A set with weight 0 (bodyweight) can only hold
 // the most-reps record. A timed set (durationSeconds and no reps) can only hold the longest-time record, which is
 // worked out apart from the others (timeHistory).
+//
+// On an assisted machine the number logged is the help, so less is better. Those exercises hold one record from reps,
+// "assist": less help than ever, or the same help for more reps. No heaviest weight, e1RM or volume.
 
 import { isTimedSet } from "./format.js";
 
@@ -26,6 +29,14 @@ export const PR_TYPES = Object.freeze(["weight", "e1rm", "volume", "reps"]);
 // Stretches and foam rolling hold no record of any kind (John, 2026-12-30): more of them is not a feat of strength. The
 // callers leave their sets out. A custom exercise has no movement, so one made for a stretch still holds records.
 export const keepsRecords = (exercise) => exercise?.baseMovementId !== "stretch" && exercise?.baseMovementId !== "foam-roll";
+
+// Default exercises whose weight is the help. Band-assisted ones are not here: a band is often logged as 0, which
+// would then read as no help at all. Custom exercises are left as typed.
+const ASSISTED = new Set(["apogee-assisted-pull-up-machine", "apogee-assisted-chin-up-machine", "apogee-assisted-dip", "apogee-assisted-nordic-curl"]);
+export const isAssisted = (exerciseId) => ASSISTED.has(exerciseId);
+
+// Orders two { help, reps }: above 0 when a is the better one (less help, then more reps).
+export const compareHelp = (a, b) => b.help - a.help || a.reps - b.reps;
 
 export const KG_PER_LB = 0.45359237; // exact
 const UNITS = Object.freeze(["kg", "lb"]);
@@ -99,12 +110,14 @@ export function prHistory(sets, unit) {
   const history = [];
   for (const { set } of counted) {
     const w = weightIn(set, unit);
-    for (const type of PR_TYPES) {
-      const value = MEASURES[type](set, w);
+    const assisted = isAssisted(set.exerciseId);
+    for (const type of assisted ? ["assist"] : PR_TYPES) {
+      const value = assisted ? (w !== null && w >= 0 ? w : null) : MEASURES[type](set, w);
       if (value === null) continue;
       const key = `${set.exerciseId}\0${type}`;
-      if (best.has(key) && value <= best.get(key)) continue;
-      best.set(key, value);
+      const held = best.get(key);
+      if (held !== undefined && (assisted ? compareHelp({ help: value, reps: set.reps }, held) <= 0 : value <= held)) continue;
+      best.set(key, assisted ? { help: value, reps: set.reps } : value);
       history.push({
         type,
         value,
@@ -121,7 +134,7 @@ export function prHistory(sets, unit) {
   return { history, ignored };
 }
 
-// { records, ignored }. records: { [exerciseId]: { weight, e1rm, volume, reps } }, each the record entry from
+// { records, ignored }. records: { [exerciseId]: { weight, e1rm, volume, reps } or { assist } }, each the record entry from
 // prHistory (or absent when that exercise has none of that type). ignored is as in prHistory.
 export function personalRecords(sets, unit) {
   const { history, ignored } = prHistory(sets, unit);

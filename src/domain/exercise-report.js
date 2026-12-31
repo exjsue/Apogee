@@ -7,6 +7,7 @@
 //
 // An exercise is followed by ONE measure, the one that fits how it is logged (measureOf): the estimated 1RM, the
 // heaviest set (when most sessions are above the e1RM's rep limit), the most reps (bodyweight) or the longest time.
+// An assisted machine is followed by the least help, where a lower number is better (scoreOf).
 //
 // The insight states what the sets show, not what to do: an estimated 1RM moves by a few percent from day to day, so
 // advice from it would often be wrong. The one exception (John, 2026-12-24) is readyForMore, which rests on logged reps
@@ -20,10 +21,10 @@
 //   8. fewer sessions than a trend needs
 
 import { formatCount, formatSetDuration, isTimedSet } from "./format.js";
-import { E1RM_MAX_REPS, estimatedOneRepMax, isCountableSet, prHistory, round1, timeHistory, weightIn } from "./strength.js";
+import { E1RM_MAX_REPS, compareHelp, estimatedOneRepMax, isAssisted, isCountableSet, prHistory, round1, timeHistory, weightIn } from "./strength.js";
 import { RIR_MAX } from "./model.js";
 import { isStalled } from "./top-set.js";
-import { CHANGE_SESSIONS, changePercent, direction } from "./trends.js";
+import { CHANGE_SESSIONS, FLAT_PERCENT, changePercent, direction } from "./trends.js";
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 export const GAP_DAYS = 28;
@@ -43,11 +44,13 @@ export const MEASURES = Object.freeze({
   weight: { label: "Heaviest set", words: "heaviest set" },
   reps: { label: "Most reps in a set", words: "most reps in a set" },
   time: { label: "Longest set", words: "longest set" },
+  help: { label: "Least help", words: "least help" },
 });
 
 // A value of a measure as text: "183.7 lb", "11 reps", "1:15".
 export function measureText(measure, value, unit) {
   if (measure === "reps") return formatCount(value, "rep");
+  if (measure === "help") return value === 0 ? "No help" : `${value} ${unit} help`;
   return measure === "time" ? formatSetDuration(value) : `${value} ${unit}`;
 }
 
@@ -57,9 +60,12 @@ const isTimedWork = (set) => set.isWarmup !== true && isDone(set) && isTimedSet(
 export const isWorkSet = (set) => isTimedWork(set) || isCountableSet(set);
 const larger = (a, b) => (a === null ? b : b === null ? a : Math.max(a, b));
 
+// A session's value of a measure as a number where higher is always better. With the same help, more reps is better.
+const scoreOf = (measure, best) => (measure === "help" ? best.helpReps - best.help * 1e6 : best[measure]);
+
 // One exercise's sessions, oldest first. A session is one finished workout with at least one working set of it:
 //   { workoutId, at (its latest set, ms), sets (warm-ups too, in order), work (the working sets), best: { e1rm, weight,
-//     reps, time }, each a number or null, volume (weight times reps, in unit, times `times`: see per-side.js) }
+//     reps, time, help }, each a number or null (help comes with helpReps, its reps), volume (weight times reps, in unit, times `times`: see per-side.js) }
 export function sessionsFor(sets, unit, times = 1) {
   const byWorkout = new Map();
   for (const set of sets) {
@@ -71,13 +77,19 @@ export function sessionsFor(sets, unit, times = 1) {
   for (const [workoutId, all] of byWorkout) {
     const work = all.filter(isWorkSet);
     if (work.length === 0) continue;
-    const best = { e1rm: null, weight: null, reps: null, time: null };
+    const best = { e1rm: null, weight: null, reps: null, time: null, help: null, helpReps: null };
     let volume = 0;
     let at = -Infinity;
     for (const set of work) {
       at = Math.max(at, Date.parse(set.completedAt));
       if (isTimedSet(set)) { best.time = larger(best.time, set.durationSeconds); continue; }
       const weight = known(set) ? weightIn(set, unit) : null;
+      if (isAssisted(set.exerciseId)) {
+        if (weight !== null && weight >= 0 && (best.help === null || compareHelp({ help: weight, reps: set.reps }, { help: best.help, reps: best.helpReps }) > 0)) {
+          Object.assign(best, { help: weight, helpReps: set.reps });
+        }
+        continue;
+      }
       if (weight === null || weight <= 0) {
         if (set.weightValue === 0) best.reps = larger(best.reps, set.reps);
         continue;
@@ -164,7 +176,7 @@ const STALL_BEFORE = 7;
 export function stallChanges(sessions) {
   const measure = measureOf(sessions);
   const own = sessions.filter(({ best }) => best[measure] !== null);
-  if (own.length < STALL_RECENT + 3 || !isStalled(own.map(({ best }) => best[measure]))) return null;
+  if (own.length < STALL_RECENT + 3 || !isStalled(own.map(({ best }) => scoreOf(measure, best)))) return null;
   const split = own.length - STALL_RECENT;
   const recent = own.slice(split);
   const before = own.slice(Math.max(0, split - STALL_BEFORE), split);
@@ -190,14 +202,15 @@ export function stallChanges(sessions) {
 // The measure to follow: the kind most sessions have. A tie goes to the weight, then the reps.
 export function measureOf(sessions) {
   const count = (id) => sessions.filter(({ best }) => best[id] !== null).length;
+  if (count("help") > 0 && count("help") >= count("time")) return "help";
   const [weight, reps, time] = [count("weight"), count("reps"), count("time")];
   if (time > weight && time > reps) return "time";
   if (reps > weight) return "reps";
   return count("e1rm") * 2 >= weight ? "e1rm" : "weight";
 }
 
-// [{ at, value }] of the sessions that have the measure, oldest first.
-export const pointsOf = (sessions, measure) => sessions.filter(({ best }) => best[measure] !== null).map(({ at, best }) => ({ at, value: best[measure] }));
+// [{ at, value, score }] of the sessions that have the measure, oldest first. score: see scoreOf.
+export const pointsOf = (sessions, measure) => sessions.filter(({ best }) => best[measure] !== null).map(({ at, best }) => ({ at, value: best[measure], score: scoreOf(measure, best) }));
 
 // Every exercise with a session, for the list: [{ id, sessions (how many), last (ms), spark (values, oldest first) }].
 export function buildExerciseList(sets, unit) {
@@ -248,7 +261,7 @@ export function dayText(at, now) {
 export const setText = (set, unit) => {
   if (isTimedSet(set)) return formatSetDuration(set.durationSeconds);
   const weight = known(set) ? weightIn(set, unit) : null;
-  return weight === null || weight <= 0 ? formatCount(set.reps, "rep") : `${weight} ${unit} × ${set.reps}`;
+  return weight === null || weight <= 0 ? formatCount(set.reps, "rep") : `${weight} ${unit}${isAssisted(set.exerciseId) ? " help" : ""} × ${set.reps}`;
 };
 
 // { text, detail, quiet, stalled }: quiet when there is nothing to point out; stalled only when the line says so, so that
@@ -268,12 +281,15 @@ export function insightOf(sessions, unit, now, records = true) {
   const ready = readyForMore(sessions, unit);
   if (ready !== null) {
     const { weight, reps, rir } = ready;
+    const assisted = measure === "help";
     const detail = rir === null ? `At ${weight} ${unit} your reps per set went ${reps.join(", ")}.`
       : `At ${weight} ${unit} your RIR went ${rir.join(", ")} and your reps held.`;
-    return { text: "You may be ready for more weight.", detail, quiet: false };
+    return { text: `You may be ready for ${assisted ? "less help" : "more weight"}.`, detail: assisted ? detail.replace(`${weight} ${unit}`, `${weight} ${unit} help`) : detail, quiet: false };
   }
   const values = points.map(({ value }) => value);
+  const scores = points.map(({ score }) => score);
   const { words } = MEASURES[measure];
+  if (measure === "help") return helpInsight(points, last, unit, now, records, few);
   const before = Math.max(...values.slice(0, -1));
   const newest = values.at(-1);
   if (records && newest > before && points.at(-1).at === last.at) {
@@ -281,7 +297,7 @@ export function insightOf(sessions, unit, now, records = true) {
     const by = measure === "time" ? formatSetDuration(newest - before) : measure === "reps" ? String(newest - before) : `${round1(newest - before)} ${unit}`;
     return { text: `New best: ${said}.`, detail: `${dayText(last.at, now)}, up ${by} from your old best.`, quiet: false };
   }
-  if (records && isStalled(values)) {
+  if (records && isStalled(scores)) {
     const best = Math.max(...values);
     return { text: "No progress in your last 3 sessions.", detail: `Best ${words} is ${measureText(measure, best, unit)}, from ${dayText(points[values.indexOf(best)].at, now)}.`, quiet: false, stalled: true };
   }
@@ -295,6 +311,31 @@ export function insightOf(sessions, unit, now, records = true) {
   if (way === "flat") return { text: "Holding steady.", detail: `Your ${words} has moved less than 3% ${since}.`, quiet: true };
   const capital = words[0].toUpperCase() + words.slice(1);
   return { text: `${capital} ${way} ${Math.round(Math.abs(percent))}% ${since}.`, detail: across, quiet: false };
+}
+
+// The insight from the session rules down, for an assisted machine: less help is progress. With no help at all there is
+// nothing left to take away, so it is never called stalled there.
+function helpInsight(points, last, unit, now, records, few) {
+  const newest = points.at(-1);
+  const top = points.reduce((best, point) => (point.score > best.score ? point : best));
+  const before = points.slice(0, -1).reduce((best, point) => (point.score > best.score ? point : best));
+  if (records && newest.score > before.score && newest.at === last.at) {
+    const less = round1(before.value - newest.value);
+    const said = measureText("help", newest.value, unit);
+    const detail = less > 0 ? `${dayText(last.at, now)}, ${less} ${unit} less than your old best.` : `${dayText(last.at, now)}, more reps than before.`;
+    return { text: `New best: ${said}.`, detail, quiet: false };
+  }
+  if (records && top.value > 0 && isStalled(points.map(({ score }) => score))) {
+    return { text: "No progress in your last 3 sessions.", detail: `Your least help is ${top.value} ${unit}, from ${dayText(top.at, now)}.`, quiet: false, stalled: true };
+  }
+  if (points.length < CHANGE_SESSIONS) return few;
+  const recent = points.filter(({ at }) => at >= now - INSIGHT_DAYS * DAY_MS);
+  const shown = recent.length >= CHANGE_SESSIONS ? recent : points;
+  const middle = (list) => list.map(({ value }) => value).sort((a, b) => a - b)[1];
+  const [was, is] = [middle(shown.slice(0, 3)), middle(shown.slice(-3))];
+  const since = `since ${dayText(shown[0].at, now)}`;
+  if (Math.abs(was - is) <= was * (FLAT_PERCENT / 100)) return { text: "Holding steady.", detail: `The help you use has hardly changed ${since}.`, quiet: true };
+  return { text: `You need ${round1(Math.abs(was - is))} ${unit} ${is < was ? "less" : "more"} help ${since.replace("since", "than on")}.`, detail: `Across ${formatCount(shown.length, "session")}.`, quiet: false };
 }
 
 const REP_RANGES = [["1 to 5 reps", 1, 5], ["6 to 12 reps", 6, 12], ["13 or more", 13, Infinity]];
@@ -360,7 +401,8 @@ export function shareOf(sets, exercise, exercises, now) {
 
 // What the Records pane shows. sets: this exercise's.
 //   bests       [{ label, text, at }]
-//   byReps      [{ reps, weight, at }], fewest reps first: the heaviest weight lifted for exactly that many
+//   byReps      [{ reps, weight, at }], fewest reps first: the heaviest weight lifted for exactly that many (assisted: the
+//               least help)
 //   milestones  [{ at, value }] of the followed measure, newest first: every time the best was beaten
 //   prSets      ids of the sets that were a record when done, as History marks them (volume never marks)
 export function recordsOf(sets, sessions, unit) {
@@ -370,6 +412,7 @@ export function recordsOf(sets, sessions, unit) {
   const lifted = (entry) => setText({ ...entry }, unit);
   const bests = [];
   const add = (label, text, at) => bests.push({ label, text, at });
+  if (latest.assist) add("Least help", latest.assist.value === 0 ? formatCount(latest.assist.reps, "rep") + ", no help" : lifted(latest.assist), Date.parse(latest.assist.completedAt));
   if (latest.e1rm) add("Estimated 1RM", `${latest.e1rm.value} ${unit}`, Date.parse(latest.e1rm.completedAt));
   if (latest.weight) add("Heaviest weight", lifted(latest.weight), Date.parse(latest.weight.completedAt));
   if (latest.volume) add("Most volume in one set", lifted(latest.volume), Date.parse(latest.volume.completedAt));
@@ -383,12 +426,14 @@ export function recordsOf(sets, sessions, unit) {
   for (const session of sessions) {
     for (const set of session.work) {
       const weight = isTimedSet(set) || !known(set) ? null : weightIn(set, unit);
-      if (weight === null || weight <= 0 || !Number.isInteger(set.reps)) continue;
-      if (weight > (byReps.get(set.reps)?.weight ?? 0)) byReps.set(set.reps, { reps: set.reps, weight, at: Date.parse(set.completedAt) });
+      const assisted = isAssisted(set.exerciseId);
+      if (weight === null || weight < 0 || (weight === 0 && !assisted) || !Number.isInteger(set.reps)) continue;
+      const held = byReps.get(set.reps)?.weight;
+      if (held === undefined || (assisted ? weight < held : weight > held)) byReps.set(set.reps, { reps: set.reps, weight, at: Date.parse(set.completedAt) });
     }
   }
   const milestones = [];
-  for (const point of pointsOf(sessions, measure)) if (milestones.length === 0 || point.value > milestones[0].value) milestones.unshift(point);
+  for (const point of pointsOf(sessions, measure)) if (milestones.length === 0 || point.score > milestones[0].score) milestones.unshift(point);
   return {
     measure, bests, milestones,
     byReps: [...byReps.values()].sort((a, b) => a.reps - b.reps),

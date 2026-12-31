@@ -438,7 +438,8 @@ function entryCard(ctx, workout, entry, rec, prSets) {
   const numbers = setNumbers(entry.sets);
   const mine = rec?.records[entry.exerciseId] ?? {};
   const weight = (value) => `${value} ${rec.unit}`;
-  const parts = [["weight", "Heaviest", weight], ["e1rm", "Est. 1RM", weight], ["reps", "Most reps", String], ["time", "Longest", formatSetDuration]]
+  const help = (value) => (value === 0 ? "none" : weight(value));
+  const parts = [["assist", "Least help", help], ["weight", "Heaviest", weight], ["e1rm", "Est. 1RM", weight], ["reps", "Most reps", String], ["time", "Longest", formatSetDuration]]
     .filter(([type]) => mine[type])
     .map(([type, label, text]) => `${label} ${text(mine[type].value)}`);
   const hasPr = entry.sets.some((set) => !isWarmupSet(set) && prSets.has(set.id));

@@ -42,6 +42,7 @@ export const FAQ = Object.freeze([
     question: "How are records worked out?",
     answer: [
       `Apogee keeps your heaviest weight, best set volume, best estimated one-rep max (from sets of up to ${E1RM_MAX_REPS} reps) and, at 0 weight, most reps.`,
+      "On assisted machines the weight is the help, so the record is the least help you used, or more reps with the same help.",
       "Warm-up sets never count.",
     ],
   },

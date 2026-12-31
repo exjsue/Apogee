@@ -442,4 +442,7 @@
 - [ ] Verify on iPhone (0.167): an exercise that had no standard, like the cable fly, shows a rank of its own after a workout; long lift names in the Rankings list fit.
 
 ## Assisted machines (2026-12-31)
-- [ ] On assisted pull-up, chin-up and dip machines the weight entered is the help, so less is better, but records, estimated 1RM and volume treat more as better. Ranks already leave them out. Decide how to log and count them.
+- [x] Assisted pull-up, chin-up, dip and Nordic curl machines: less help is the record, with no estimated 1RM or volume (0.176).
+- [ ] Band-assisted pull-up, chin-up and dip still count the number as a load. A band is often logged as 0, which would read as no help.
+- [ ] A custom exercise for an assisted machine is counted like any weight.
+- [ ] The Strong import skips rows with a negative weight, which includes Strong's "Dip Assisted" (-40). They could come in as 40 lb of help.
