@@ -341,7 +341,7 @@ export default [
       },
     };
   },
-  // Diamond to Netherite: lava rises and takes the diamond. It drains away and the black armor stands in it. Then the line along its hem starts to glow.
+  // Diamond to Netherite: lava rises and takes the diamond. It drains away and the black armor stands in it. Then its seams start to glow.
   (K) => {
     const old = blocks(4),
       neu = blocks(5),
@@ -354,8 +354,10 @@ export default [
       q = dice(61),
       bubbles = Array.from({ length: 12 }, () => ({ x: 22 + q() * 76, y: 26 + q() * 60, at: 0.5 + q() * 1.5, r: 2 + q() * 3 })),
       drops = Array.from({ length: 12 }, () => ({ b: neu[Math.floor(q() * neu.length)], at: 0.35 + q() * 0.9 })),
-      seam = neu.filter((b) => b.tone === "e"),
-      later = (b) => Math.abs(b.x - 60) * 0.016, // the glow runs out from the middle
+      rows = Math.max(...neu.map((b) => b.row)),
+      hot = (b) => b.tone === "e" || b.tone === "f",
+      seam = neu.filter(hot),
+      later = (b) => Math.hypot(b.x - 60, b.y - 60) * 0.013, // the glow runs out from the middle
       light = whole(neu),
       ember = whole(seam);
     round.arc(60, 60, 51.6, 0, TAU);
@@ -377,10 +379,10 @@ export default [
           for (const b of neu) {
             // Each block glows as it comes out of the lava, then cools to black.
             const out = clamp((level - b.y) / 34),
-              cool = ss(0, 1, out) * ss(0, 0.9, v - (b.row / 9) * 0.6),
-              own = b.tone === "e" ? mixHex("#2a1d1c", b.c, ss(-0.05, 0.12, e - later(b))) : b.c,
+              cool = ss(0, 1, out) * ss(0, 0.9, v - (b.row / rows) * 0.6),
+              own = hot(b) ? mixHex("#2a1d1c", b.c, ss(-0.05, 0.12, e - later(b))) : b.c,
               g = sheen(neu, (e - 0.1) / 0.6)(b);
-            block(pen, b, { c: mixHex(mixHex("#ff7a22", own, cool), "#ffc79a", b.tone === "e" ? 0 : g * 0.45), o: rest });
+            block(pen, b, { c: mixHex(mixHex("#ff7a22", own, cool), "#ffc79a", hot(b) ? 0 : g * 0.45), o: rest });
           }
         // The lava: columns of blocks whose tops rise and fall in steps, inside the ring.
         if (level < 116) {
@@ -427,8 +429,10 @@ export default [
             inkOf(pen, new Path2D(`M${d.b.x - 1.1} ${y - 2}h2.2v4h-2.2z`), "#ff9a2e", ss(0, 0.08, w) * (1 - ss(0.35, 0.5, w)));
           }
         }
-        for (const b of seam) glare(pen, b.x, b.y, 12, "#ff8a2a", 0.75 * boom(e - later(b), 2.4));
+        for (const b of seam) glare(pen, b.x, b.y, 9, "#ff8a2a", 0.4 * boom(e - later(b), 2.4));
         halo(pen, e, "#ff8a2a", { from: 24, to: 60, w: 1.8 });
+        // The icon comes in under the drawn blocks, with the light behind it.
+        if (t < FIN) see(K.neu, ss(0.25, 0.7, e));
         K.jolt = e > 0 ? 2.6 * Math.exp(-e * 11) * Math.cos(e * 40) : 0;
         const heat = hump(t - 0.2, 0.8, 1.75, 2.55),
           l = hump(e, 0.15, 0.6, 1.5);

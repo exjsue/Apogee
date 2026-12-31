@@ -12,12 +12,13 @@ export const RIGS = {
       whole = { path: new Path2D(silhouette(list)) },
       still = el("g"),
       moving = el("g");
-    still.append(...art.childNodes);
+    const embers = art.querySelector('[data-m="embers"]');
+    still.append(...[...art.childNodes].filter((n) => n !== embers && n.tagName !== "radialGradient"));
     art.append(still, moving);
     const cells = list.map((b) => {
       const n = el("rect", { x: b.x - b.s / 2, y: b.y - b.s / 2, width: b.s + 0.15, height: b.s + 0.15, fill: b.c });
       moving.append(n);
-      return { n, at: 0.05 + (rows - b.row) * 0.045 + Math.abs(b.x - 60) * 0.0035 };
+      return { n, at: 0.05 + (rows - b.row) * (0.5 / rows) + Math.abs(b.x - 60) * 0.0035 };
     });
     let done = false;
     return {
@@ -35,6 +36,7 @@ export const RIGS = {
           still.setAttribute("opacity", done ? 1 : 0);
           if (done) moving.remove();
         }
+        embers?.setAttribute("opacity", ss(0.5, 1.3, t).toFixed(3));
         const l = hump(t - 0.45, 0.3, 0.8, 2);
         return { shapes: [{ ...whole, w: 1 }], rise: i === 5 ? 0.32 : 0.16, turb: 0.13, radial: 0.1, fade: mix(4.5, 2.6, l), emit: [1.4, 2.4, 3.2, 2.2, 3.6, 5][i] * l, flash: 0, front: 0.16 };
       },
