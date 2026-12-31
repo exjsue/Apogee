@@ -7,6 +7,7 @@ import { h } from "./dom.js";
 import { svgElement } from "./svg-icon.js";
 import { ore } from "./rank-ores.js";
 import { giant } from "./rank-giants.js";
+import { oceanIcon } from "./rank-ocean.js";
 import { royaleIcon } from "./rank-royale.js";
 import { piece } from "./rank-blocks.js";
 import { FIT, TONES, bust, who } from "./rank-busts.js";
@@ -461,6 +462,7 @@ const PICTURES = {
     hole,
   ],
   giants: [0, 1, 2, 3, 4, 5].map(giant),
+  ocean: [0, 1, 2, 3, 4, 5].map(oceanIcon),
   royale: [0, 1, 2, 3, 4, 5].map(royaleIcon),
   grades: [numeral("4"), numeral("3"), numeral("2"), numeral("1", true), numeral("1"), star([36], 19, 4)],
   threat: [human, wolf, claws, horns, wings, god],
