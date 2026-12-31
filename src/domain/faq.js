@@ -89,4 +89,14 @@ export const FAQ = Object.freeze([
     question: "Can I curl in the squat rack?",
     answer: ["Legally, yes."],
   },
+  {
+    id: "chicken",
+    question: "Why did the chicken cross the road?",
+    answer: ["We don\u2019t know. Apogee doesn\u2019t track location."],
+  },
+  {
+    id: "meaning-of-life",
+    question: "What is the meaning of life?",
+    answer: ["42. We don\u2019t know if that\u2019s reps or pounds."],
+  },
 ]);
