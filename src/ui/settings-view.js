@@ -5,6 +5,7 @@
 
 import { h, button } from "./dom.js";
 import { fold, segments } from "./fold.js";
+import { FAQ } from "../domain/faq.js";
 import { crossfade, flowKeys } from "./motion.js";
 import { WEIGHT_UNITS } from "../domain/model.js";
 import { renderBackupView } from "./backup-view.js";
@@ -14,7 +15,7 @@ import { CERTAINTY_NOTE, RANKINGS_NOTE, SOUND_NOTE, rankingsRows } from "./ranki
 import { STREAK_GOAL } from "../domain/streak.js";
 
 // Shown at the bottom of Settings. Change it with each release, to match the tag.
-export const APP_VERSION = "0.172";
+export const APP_VERSION = "0.173";
 
 const HEADING = '[data-region="hidden-exercises-heading"]';
 
@@ -232,6 +233,22 @@ function privacySection(ctx) {
   ));
 }
 
+// Frequently asked questions (src/domain/faq.js): one row, and under it a row for each question that opens its answer.
+function faqSection(ctx) {
+  const items = FAQ.map(({ id, question, answer }) => fold(ctx, `faq-${id}`, h(
+    "div",
+    { class: "card faq-item", "data-region": `faq-${id}` },
+    h("h2", {}, question),
+    answer.map((line) => h("p", {}, line)),
+  )));
+  return fold(ctx, "faq", h(
+    "section",
+    { class: "card faq", "aria-label": "FAQ", "data-region": "faq" },
+    h("h2", {}, "FAQ"),
+    items,
+  ));
+}
+
 // One group of the list: its label, its rows in one rounded box, and a line under it where a row needs explaining.
 function group(name, label, rows, { above = [], note = null } = {}) {
   const box = h("div", { class: "settings-box", "data-grows": "" }, rows);
@@ -308,7 +325,7 @@ export async function renderSettingsView(ctx) {
     group("rankings", "Rankings", rankingsRows(ctx), { note: `${state.rankings.on ? "Settings now opens from the top, beside the bell. " : "Adds a tab with a strength rank for each muscle, for your weight and age. "}${RANKINGS_NOTE}${state.rankings.on ? ` ${SOUND_NOTE} ${CERTAINTY_NOTE}` : ""}` }),
     group("look", "Look", themeSection(ctx)),
     group("data", "Your data", [backupRow, backup?.restore, strongRow(ctx), hiddenSection], { above: backup !== null && !backup.about ? backup.messages : [] }),
-    group("about", "About", [privacySection(ctx), feedbackRow(), backup?.storage, backup?.offline], { above: backup?.about ? backup.messages : [] }),
+    group("about", "About", [faqSection(ctx), privacySection(ctx), feedbackRow(), backup?.storage, backup?.offline], { above: backup?.about ? backup.messages : [] }),
     h("p", { class: "muted settings-note settings-credit" }, "The 3D body in the Body tab and on the rank-up screen is adapted from ecorche by Charleeh, BodyParts3D (DBCLS) and Z-Anatomy (Gauthier Kervyn), and reshaped for Apogee. ", h("a", { href: "./assets/body/rank-body-LICENSE.txt", target: "_blank", rel: "noopener" }, "CC BY-SA 4.0")),
     h("p", { class: "muted", "data-region": "app-version" }, `Apogee ${APP_VERSION}`),
     h("p", { class: "muted settings-note" }, "Your data stays on this phone."),
