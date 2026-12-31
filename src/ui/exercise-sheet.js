@@ -158,7 +158,7 @@ export function openExercise({ root, exercise, history, onClose, openRank = null
     const line = (label, text, at) => h("div", { class: "ex-line" }, h("dt", {}, label), h("dd", {}, h("strong", {}, text), h("span", {}, dayText(at, data.now))));
     return [
       card({ "data-region": "bests" }, head("Bests"), h("dl", {}, bests.map(({ label, text, at }) => line(label, text, at)))),
-      byReps.length === 0 ? null : card({ "data-region": "by-reps" }, head("Best weight for each rep count"), h("dl", {}, byReps.map(({ reps, weight, at }) => line(formatCount(reps, "rep"), `${weight} ${data.unit}`, at)))),
+      byReps.length === 0 ? null : card({ "data-region": "by-reps" }, head(measure === "help" ? "Least help for each rep count" : "Best weight for each rep count"), h("dl", {}, byReps.map(({ reps, weight, at }) => line(formatCount(reps, "rep"), measure === "help" ? measureText("help", weight, data.unit) : `${weight} ${data.unit}`, at)))),
       milestones.length < 2 ? null : card({ "data-region": "milestones" }, head("Each time you beat your best", h("span", { class: "trend-note" }, MEASURES[measure].words)),
         h("dl", {}, milestones.map(({ at, value }) => h("div", { class: "ex-line" }, h("dt", {}, dayText(at, data.now)), h("dd", {}, h("strong", {}, measureText(measure, value, data.unit))))))),
     ].filter(Boolean);

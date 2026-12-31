@@ -4,6 +4,11 @@
 
 export const CHANGELOG = [
   {
+    version: "0.176",
+    date: "2026-12-31",
+    lines: ["On assisted pull-up, chin-up, dip and Nordic curl machines, less help now counts as the better record. Enter the help as the weight, or 0 for none."],
+  },
+  {
     version: "0.174",
     date: "2026-12-31",
     lines: ["The screen now gives a short shake as your new rank lands."],
