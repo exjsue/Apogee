@@ -215,7 +215,8 @@ const backRow = (label, back) => button([svgIcon("back", { size: 16 }), label], 
 
 const REASONS = ["You logged the lift", null, null, "Stronger than 1 in 4 competitors", "Stronger than 3 in 4 competitors", "Top 5% of competitors"];
 
-const liftNote = (lift) => (LIFTS[lift].body ? "Your body weight counts too: the weights are what you add to it." : LIFTS[lift].each ? "The weights are for one dumbbell." : "");
+const EACH = { true: "one dumbbell", kettlebell: "one kettlebell", bell: "one dumbbell or kettlebell", side: "one side" };
+const liftNote = (lift) => (LIFTS[lift].body ? "Your body weight counts too: the weights are what you add to it." : LIFTS[lift].each ? `The weights are for ${EACH[LIFTS[lift].each]}.` : "");
 
 function musclePage(ctx, { muscle, lift, stale, result }, back, opened) {
   const { state: { rankings: prefs, ranks }, unit } = ctx;
