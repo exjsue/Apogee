@@ -54,10 +54,10 @@ test("rankings: a cutoff that is reached gives the rank, and just under it does 
 
 test("rankings: only a working set with reps, a weight and a date counts, of any length, whichever unit it was logged in", () => {
   const old = new Date(NOW - 366 * DAY).toISOString();
-  const none = build([set(BENCH, 300, 5, { isWarmup: true }), set(BENCH, 300, 5, { completedAt: old }), set(BENCH, 300, 5, { completedAt: null }), set(BENCH, 0, 5), set(BENCH, 300, 0), set("Cable_Crossover", 300, 5)]);
+  const none = build([set(BENCH, 300, 5, { isWarmup: true }), set(BENCH, 300, 5, { completedAt: old }), set(BENCH, 300, 5, { completedAt: null }), set(BENCH, 0, 5), set(BENCH, 300, 0), set("Svend_Press", 300, 5)]);
   assert.deepEqual([of(none, "chest").result.e1rm, of(none, "chest").stale], [350, true], "only the old set is left, as a last rank that counts for nothing");
   assert.equal(none.lifts, 0);
-  assert.equal(of(build([set(BENCH, 300, 5, { isWarmup: true }), set(BENCH, 300, 5, { completedAt: null }), set(BENCH, 0, 5), set(BENCH, 300, 0), set("Cable_Crossover", 300, 5)]), "chest").result, null);
+  assert.equal(of(build([set(BENCH, 300, 5, { isWarmup: true }), set(BENCH, 300, 5, { completedAt: null }), set(BENCH, 0, 5), set(BENCH, 300, 0), set("Svend_Press", 300, 5)]), "chest").result, null);
   assert.equal(of(build([set(BENCH, 300, 10)]), "chest").result.e1rm, 400, "a set of 10 counts");
   const kilos = build([set(BENCH, 100, 1, { weightUnit: "kg" }), set(BENCH, 185, 5)]);
   assert.equal(of(kilos, "chest").result.e1rm, 220.5);
@@ -99,8 +99,8 @@ test("rankings: an exercise's page shows its own rank, its muscle's rank, or say
   const kind = (exercise, prefs = man) => exerciseRank(all.get(exercise) ?? exercise, build(sets, prefs));
   assert.deepEqual([kind(BENCH).kind, kind(BENCH).result.rank], ["own", 3]);
   assert.deepEqual([kind("Wide-Grip_Barbell_Bench_Press").kind, kind("Wide-Grip_Barbell_Bench_Press").result.rank], ["own", 2], "from its own sets");
-  assert.deepEqual([kind("Dumbbell_Flyes").kind, kind("Dumbbell_Flyes").muscle], ["borrowed", "chest"]);
-  assert.deepEqual(kind("Good_Morning"), { kind: "unlogged", muscle: "hamstrings", lift: "romanian" });
+  assert.deepEqual([kind("Svend_Press").kind, kind("Svend_Press").muscle], ["borrowed", "chest"]);
+  assert.deepEqual(kind("apogee-cable-romanian-deadlift"), { kind: "unlogged", muscle: "hamstrings", lift: "romanian" });
   assert.equal(kind("Dumbbell_Bench_Press", { ...man, excluded: ["chest"] }).kind, "left-out");
   assert.deepEqual(kind("seed-dumbbell-lateral-raise"), { kind: "unlogged", muscle: "side_delts", lift: "lateralRaise" }, "a lift with a standard asks for itself");
   assert.equal(kind({ id: "x", primaryMuscles: [] }).kind, "no-data");

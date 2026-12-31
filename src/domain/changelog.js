@@ -4,11 +4,20 @@
 
 export const CHANGELOG = [
   {
-    version: "0.167",
+    version: "0.168",
     date: "2026-12-31",
     lines: [
       "A muscle's first rank now gets its own moment. When you finish the workout, one short screen lights up every newly ranked muscle and shows where each one starts.",
       "Your first overall rank, which takes three lifts, is on that screen too.",
+    ],
+  },
+  {
+    version: "0.167",
+    date: "2026-12-31",
+    lines: [
+      "Almost every weighted exercise can now earn a rank: over 800, up from 130. New ones include flies, lunges, incline and cable curls, one-arm rows, good mornings, Smith machine squats and Olympic lifts.",
+      "Most of the new standards are estimates, set on the hard side. A bench press, squat or deadlift you train still decides over them.",
+      "Bands, chains, assisted machines, carries, throws and holds have no standard, because the weight you log doesn't say how strong you are there.",
     ],
   },
   {
