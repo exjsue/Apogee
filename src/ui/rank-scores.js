@@ -46,7 +46,7 @@ const doom = (k, at, note) => {
 // last: the instrument of the last rank, where the set's own is too bright for it.
 const SETS = {
   ascension: { key: 62, steps: [0, 2, 4, 7, 9, 12], chord: MAJOR, play: horn, last: deep },
-  stars: { key: 57, steps: [0, 2, 4, 7, 9, 12], chord: OPEN, play: glass },
+  stars: { key: 57, steps: [0, 2, 4, 7, 9, 12], chord: OPEN, play: glass, last: deep },
   grades: { key: 60, steps: [0, 2, 3, 5, 7, 8], chord: MINOR, play: bell },
   threat: { key: 57, steps: [0, 3, 5, 7, 8, 12], chord: MINOR, play: horn },
   shinobi: { key: 62, steps: [0, 1, 5, 7, 8, 12], chord: BARE, play: string, last: deep },
@@ -61,7 +61,7 @@ const SETS = {
 const playOf = (id, rank) => (rank === 6 && SETS[id].last) || SETS[id].play;
 const notesOf = (id, rank) => {
   const { key, steps, chord } = SETS[id];
-  return (rank === 6 && id !== "stars" ? MINOR : chord).slice(0, Math.max(2, rank)).map((step) => hz(key + steps[rank - 1] + step));
+  return (rank === 6 ? MINOR : chord).slice(0, Math.max(2, rank)).map((step) => hz(key + steps[rank - 1] + step));
 };
 
 // The light that runs round the ring, and the chord when it closes.
@@ -162,17 +162,22 @@ const RISE = {
     k.sparkle(2, 1.8, 18, 0.05, 1300);
   },
   "stars-6": (k) => { // the star falls into itself, a point of light, the hole grows, the disk winds up, a glint runs along it
-    k.pad(0, 1.25, [220, 330, 440], 0.12, { low: [2600, 500], attack: 0.2 });
+    k.pad(0, 1.15, [110, 220, 261.6, 330], 0.14, { low: [2000, 300], attack: 0.2 });
     k.air(0.1, 1.05, 2600, 0.38, { to: 240, sharp: 1.4, swell: true, attack: 0.85, wet: 0.4 });
     k.tone(0.15, 740, 1.02, 0.2, { to: 58, swell: true, attack: 0.7, wet: 0.4 });
     k.many(18, 0.15, 0.85, (t) => k.tone(t, k.some(900, 2200), 0.3, 0.035, { to: 200, pan: k.some(-0.8, 0.8), wet: 0.5 }));
-    k.glass(1.17, 2093, 0.9, 0.16);
-    k.boom(1.3, 0.75, 3.2);
+    k.glass(1.17, 2093, 0.5, 0.1);
+    k.boom(1.3, 0.95, 3.2);
     k.tone(1.3, 55, 3.6, 0.42, { to: 41, swell: true, attack: 0.3, wet: 0.2 });
-    k.pad(1.3, 3.7, [82.4, 123.5, 164.8, 185], 0.24, { low: [260, 1100], attack: 0.4 });
+    k.bass(1.75, hz(33), 3.6, 0.42);
+    k.growl(1.45, 3, 0.5, 43.7);
+    k.growl(1.55, 2.6, 0.32, 65.4);
+    k.pad(1.3, 3.7, [55, 82.4, 87.3, 130.8], 0.28, { low: [260, 900], attack: 0.4 });
+    [57, 60, 64].forEach((note, j) => choir(k, 1.8 + 0.06 * j, hz(note), 3.6, 0.13)); // far away, and cold
     for (let j = 0; j < 11; j++) k.swish(1.85 + 1.55 * (j / 11) ** 0.75, 0.32, 420 + 70 * j, 1500 + 160 * j, 0.15 + 0.012 * j, { pan: Math.sin(j * 1.6) * 0.8 }); // round and round
     k.scrape(3.05, 0.95, 2400, 5200, 0.05, { pan: 0.3 });
-    for (let j = 0; j < 7; j++) k.glass(3.1 + j * 0.115, hz(81 + [0, 2, 7, 9, 14, 16, 21][j]), 0.8, 0.06, { pan: -0.7 + 0.23 * j });
+    for (let j = 0; j < 7; j++) k.glass(3.1 + j * 0.115, hz(69 + [15, 12, 8, 7, 3, 1, 0][j]), 0.8, 0.045 - 0.004 * j, { pan: -0.7 + 0.23 * j }); // the last light goes down with it
+    k.tone(3.1, 82.4, 2.4, 0.16, { to: 41.2, attack: 0.3, wet: 0.4 });
   },
   // ---- Grades ----
   "grades-2": (k) => { // one clean cut, the halves slide off, shut again along the same line
@@ -692,7 +697,7 @@ const RISE = {
 
 // How much each is turned up or down so that all are about equally loud, the last ranks a little louder (measured, not heard: DECISIONS.md, 2026-12-31).
 const LEVEL = { // rank 2 to 6
-  stars: [0.51, 0.63, 0.48, 0.51, 0.44],
+  stars: [0.51, 0.63, 0.48, 0.51, 0.62],
   ascension: [0.5, 0.5, 0.5, 0.62, 0.56],
   grades: [0.58, 0.59, 0.58, 0.54, 0.59],
   threat: [0.69, 0.6, 0.58, 0.54, 0.53],
