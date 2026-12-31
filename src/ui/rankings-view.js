@@ -36,7 +36,6 @@ const liftText = (lift) => { // as in "Log a squat"
   const name = LIFTS[lift].name;
   return `${/^[AEIOU]/.test(name) ? "an" : "a"} ${name.startsWith("EZ") ? name : name.charAt(0).toLowerCase() + name.slice(1)}`;
 };
-// temporary: exercises the check, reverted before merge
 export const logText = (lift) => `Log ${liftText(lift)} to rank it`;
 const noRankText = (muscle) => `Log a weighted ${formatLabel(muscle).toLowerCase().replace("calves", "calf").replace(/s$/, "")} exercise to get a rank`;
 const isHold = (lift) => LIFTS[lift].seconds !== undefined;
