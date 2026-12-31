@@ -1932,6 +1932,12 @@ h2.trend-title { font-size: 1.625rem; letter-spacing: -0.02em; margin-bottom: 10
 [data-rank="minecraft-4"] { --rank: #dfe6ec; --rank-deep: #6f7f90; }
 [data-rank="minecraft-5"] { --rank: #74f2e6; --rank-deep: #1296aa; }
 [data-rank="minecraft-6"] { --rank: #ff9a48; --rank-deep: #8a3312; }
+[data-rank="ores-1"] { --rank: #d3a366; --rank-deep: #7a5228; }
+[data-rank="ores-2"] { --rank: #a9b0bd; --rank-deep: #4a505c; }
+[data-rank="ores-3"] { --rank: #ff6a5a; --rank-deep: #b3141a; }
+[data-rank="ores-4"] { --rank: #5ff0a0; --rank-deep: #0f8a4a; }
+[data-rank="ores-5"] { --rank: #a886f5; --rank-deep: #4d3391; }
+[data-rank="ores-6"] { --rank: #eef2fa; --rank-deep: #7d8698; }
 [data-rank="meme-1"] { --rank: #9aa587; --rank-deep: #4c5540; }
 [data-rank="meme-2"] { --rank: #d9a67c; --rank-deep: #7d4f38; }
 [data-rank="meme-3"] { --rank: #8fb8ea; --rank-deep: #3c639c; }

@@ -2,10 +2,30 @@
 // parts of its icon for the time t since it was shown, and returns the light: which shapes glow and how it flows. i: rank - 1.
 import { blocks, silhouette } from "./rank-blocks.js";
 import { BUSTS, FIT, bust, who } from "./rank-busts.js";
+import { hexagon } from "./rank-ores.js";
 import { tailPath } from "./rank-emblem.js";
 import { Part, Spinner, about, clamp, el, hump, mix, outQ, shapeOf, spring, ss, uid } from "./rank-kit.js";
 
 export const RIGS = {
+  // The block drops in, squashes a little on the ground and settles.
+  ores(art, i) {
+    const whole = { path: new Path2D(hexagon) },
+      block = el("g");
+    block.append(...art.childNodes);
+    art.append(block);
+    return {
+      pose(t) {
+        const fall = clamp(t / 0.34),
+          u = t - 0.34,
+          squash = u > 0 ? 0.13 * Math.exp(-u * 7) * Math.cos(u * 21) * ss(0, 0.05, u) : -0.05 * fall,
+          y = -34 * (1 - fall * fall);
+        block.setAttribute("transform", `translate(60 ${(96 + y).toFixed(2)}) scale(${(1 + squash * 0.6).toFixed(4)} ${(1 - squash).toFixed(4)}) translate(-60 -96)`);
+        block.setAttribute("opacity", ss(0, 0.16, t).toFixed(3));
+        const l = hump(t - 0.42, 0.3, 0.8, 2);
+        return { shapes: [{ ...whole, w: 1 }], rise: 0.16, turb: 0.13, radial: 0.1, fade: mix(4.5, 2.6, l), emit: [1.2, 1.4, 4, 4, 4, 4.4][i] * l, flash: 0, front: 0.12 };
+      },
+    };
+  },
   // The bust comes up slouched, then stands up straight and squares its shoulders.
   meme(art, i) {
     const nodes = [...art.querySelector('[data-m="bust"]').children],

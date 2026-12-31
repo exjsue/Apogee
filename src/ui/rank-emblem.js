@@ -5,6 +5,7 @@
 
 import { h } from "./dom.js";
 import { svgElement } from "./svg-icon.js";
+import { ore } from "./rank-ores.js";
 import { piece } from "./rank-blocks.js";
 import { FIT, TONES, bust } from "./rank-busts.js";
 import { RANK_COUNT, rankSet } from "../domain/rank-names.js";
@@ -465,6 +466,7 @@ const PICTURES = {
   jutsu: [...["E", "D", "C", "B", "A"].map(scroll), sScroll],
   beasts: [...[1, 3, 5, 7, 9].map((n) => tails(n)), tails(10, true)],
   minecraft: [0, 1, 2, 3, 4, 5].map(piece),
+  ores: [0, 1, 2, 3, 4, 5].map(ore),
   meme: [0, 1, 2, 3, 4, 5].map(person),
 };
 
