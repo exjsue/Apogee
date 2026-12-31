@@ -4,6 +4,11 @@
 
 export const CHANGELOG = [
   {
+    version: "0.164",
+    date: "2026-12-31",
+    lines: ["Wide rank icons are no longer cut off at the sides: Black Hole's ring, Kage's hat, and Five-Tails to Ten-Tails."],
+  },
+  {
     version: "0.163",
     date: "2026-12-31",
     lines: ["The body on the rank-up screen now turns all the way round only when your overall rank goes up. For a single muscle it stays facing you with the muscle in view."],

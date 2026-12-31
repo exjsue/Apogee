@@ -1945,7 +1945,7 @@ h2.trend-title { font-size: 1.625rem; letter-spacing: -0.02em; margin-bottom: 10
 [data-rank="meme-5"] { --rank: #c39bff; --rank-deep: #6a3fc4; }
 [data-rank="meme-6"] { --rank: #ffd667; --rank-deep: #c47f18; }
 
-.rank-emblem { display: block; flex: none; }
+.rank-emblem { display: block; flex: none; overflow: visible; } /* a few pictures, such as the tails, are wider than their box */
 .rank-lit:not(.is-dyed), .rank-shut:not(.is-dyed) { fill: var(--rank); } /* .is-dyed: rank-kit.js gives it its colour while it changes */
 .rank-shade:not(.is-dyed) { fill: var(--rank-deep); }
 .rank-shut { fill-opacity: 0.13; }
@@ -2024,7 +2024,7 @@ button.rank-wide { display: block; width: 100%; margin-top: 14px; border: 0; bac
 .rank-near .rank-side b { display: block; font-size: 1.0625rem; font-weight: 600; }
 .rank-near .rank-side { white-space: nowrap; }
 .rank-target { position: relative; margin: 0 0 18px; padding: 18px; border-radius: 18px; overflow: hidden; background: linear-gradient(120deg, color-mix(in srgb, var(--rank-deep) 42%, var(--surface-raised)), var(--surface-raised) 80%); }
-.rank-target > .rank-emblem { position: absolute; top: 14px; right: 14px; width: 66px; height: 66px; }
+.rank-target > .rank-emblem { position: absolute; top: 14px; right: 20px; width: 66px; height: 66px; }
 .rank-target > p { margin: 0; color: var(--text-secondary); font-size: 0.9375rem; }
 .rank-target > h3 { margin: 0; padding-right: 76px; font-size: 1.25rem; font-weight: 700; }
 .rank-target-sets { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 10px 0 8px; font-variant-numeric: tabular-nums; }
@@ -2104,7 +2104,7 @@ button.rank-set + button.rank-set { border-top: 1px solid var(--divider); }
 button.rank-set::after { content: ""; box-sizing: border-box; position: absolute; top: 50%; right: 16px; width: 22px; height: 22px; margin-top: -11px; border: 1.5px solid var(--line-strong); border-radius: 50%; transition: border-width 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s; }
 button.rank-set[aria-pressed="true"]::after { border: 7px solid var(--accent); }
 .rank-names > .segments { margin-bottom: 12px; }
-.rank-minis { display: flex; gap: 10px; margin-top: 10px; }
+.rank-minis { display: flex; gap: 12px; margin-top: 10px; }
 .rank-minis .rank-emblem { width: 30px; height: 30px; }
 [data-region="rank-names"] .rank-sets { margin: 8px -16px 0; border-radius: 0; background: none; }
 
