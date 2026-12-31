@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.168",
+    date: "2026-12-31",
+    lines: [
+      "A muscle's first rank now gets its own moment. When you finish the workout, one short screen lights up every newly ranked muscle and shows where each one starts.",
+      "Your first overall rank, which takes three lifts, is on that screen too.",
+    ],
+  },
+  {
     version: "0.167",
     date: "2026-12-31",
     lines: [

@@ -7852,6 +7852,38 @@ rule("rank-up: finishing a workout that reaches a rank for the first time shows 
   }, { prepare });
 });
 
+rule("rank-up: the first ranks of several muscles come on one screen after the workout, once", async (ctx) => {
+  const prepare = async (store) => {
+    await store.setPreferredUnit("lb");
+    await store.setRankings({ on: true, names: "ascension", standards: "men", bodyWeight: { value: 176, unit: "lb" }, age: null, excluded: [] });
+  };
+  await withApp(ctx, async ({ root, store }) => {
+    const finish = async () => {
+      click(await waitFor(() => action(root, "finish") && !action(root, "finish").disabled && action(root, "finish"), "the Finish button"));
+      click(await waitFor(() => action(root, "confirm-finish-logged"), "the Finish question"));
+    };
+    await pickExercise(root, "bench", BENCH);
+    await logOneSet(root, "6", "205", "lb");
+    await finish();
+    const screen = await waitFor(() => region(root, "rank-up"), "the first rank", 10000);
+    await waitFor(() => !screen.classList.contains("is-before"), "the words", 10000);
+    ctx.assert.equal(screen.querySelector("h2").textContent, "Demigod");
+    ctx.assert.ok(screen.textContent.includes("First rank") && screen.textContent.includes("Chest") && screen.textContent.includes("205 lb × 6"));
+    ctx.assert.equal((await store.listWorkouts()).length, 1, "the workout was saved before the screen");
+    click(screen); // a tap ends the animation, with the icon left in place
+    ctx.assert.equal(screen.querySelectorAll(".rank-stage > .rank-emblem:not(.is-leaving)").length, 1);
+    click(action(screen, "rank-up-done"));
+    await waitFor(() => region(root, "rank-up") === null, "the screen gone");
+    await waitForText(root, "Workout finished. It is in History.");
+    await pickExercise(root, "bench", BENCH);
+    await logOneSet(root, "6", "205", "lb");
+    await finish();
+    await waitForText(root, "Workout finished. It is in History.");
+    ctx.assert.equal(region(root, "rank-up"), null, "only once");
+    ctx.assert.equal(errorText(root), "");
+  }, { prepare });
+});
+
 rule("rankings: a rank-up broken off by a tap leaves nothing on the icon", async (ctx) => {
   const prepare = async (store) => {
     const lifts = [[BENCH, 225], ["seed-barbell-squat", 200], ["seed-conventional-deadlift", 400]];
