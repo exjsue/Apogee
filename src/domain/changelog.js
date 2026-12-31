@@ -7,7 +7,7 @@ export const CHANGELOG = [
     version: "0.165",
     date: "2026-12-31",
     lines: [
-      "Rankings has sounds. Each of the 60 rank-ups has its own, made for what happens on the screen, and ends on a chord that is higher and fuller the higher the rank.",
+      "Rankings has sounds. Each of the 60 rank-ups has its own, made for what happens on the screen, and ends on a chord that is higher and fuller the higher the rank. The last rank of every set sounds like the end of the game.",
       "Icons have a short sound when they open, and a set that reaches a new rank rings as you check it.",
       "They are made on your phone, play over your music without stopping it, and stay quiet while your phone is on silent. The switch is in Settings, under Rankings.",
     ],

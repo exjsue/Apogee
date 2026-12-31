@@ -153,6 +153,22 @@ export function makeKit(ctx, out, zero) {
     pad: (at, long, notes, g = 0.1, { type = "sawtooth", low = [500, 1600], attack = 0.35, ...rest } = {}) => notes.forEach((f, j) => {
       for (const off of [-1, 1]) tone(at, f * (1 + off * 0.0028), long, g / Math.sqrt(notes.length), { type, low, attack, swell: true, pan: off * 0.35 * ((j % 2) * 0.6 + 0.4), wet: 0.5, ...rest });
     }),
+    // A long deep note. The two tones above it are what a phone's speaker gives of it; the first one is felt in headphones.
+    bass(at, f, long = 3, g = 0.4, { attack = 0.02 } = {}) {
+      tone(at, f * 1.5, long, g, { to: f, bend: 0.16, attack, wet: 0.15 });
+      tone(at, f * 2, long, g * 0.5, { type: "triangle", attack, wet: 0.25 });
+      for (const off of [0.994, 1.006]) tone(at, f * 2 * off, long * 0.9, g * 0.32, { type: "sawtooth", low: [1100, 160], attack, pan: (off - 1) * 80, wet: 0.35 });
+    },
+    // Low brass that opens up all at once.
+    brass(at, f, long = 2.2, g = 0.3) {
+      for (const [times, part] of [[1, 1], [1.5, 0.6], [2, 0.7]]) for (const off of [0.995, 1.005]) tone(at, f * times * off, long, g * part * 0.5, { type: "sawtooth", low: [2600, 260], attack: 0.05, pan: (off - 1) * 100, wet: 0.5 });
+    },
+    // A big drum in a big room.
+    drum(at, g = 0.7, f = 62) {
+      tone(at, f * 3, 0.9, g, { to: f, bend: 0.07, attack: 0.002, wet: 0.5 });
+      tone(at, f * 5, 0.3, g * 0.4, { to: f * 2.4, bend: 0.06, type: "triangle", attack: 0.002, wet: 0.5 });
+      air(at, 0.16, 900, g * 0.8, { to: 260, sharp: 0.6, attack: 0.001, wet: 0.6 });
+    },
     // moving air
     swish: (at, long = 0.4, f = 500, to = 2400, g = 0.35, rest) => air(at, long, f, g, { to, sharp: 1.1, swell: true, attack: 0.55, wet: 0.25, ...rest }),
     // It grows and is cut off: what pulls everything in before a hit.

@@ -5,6 +5,9 @@
 // Every rank-up ends on a chord, as every one closes its ring. The chord is the rank's own: its set gives the key and the
 // instrument, its number gives the pitch and how many notes there are, so a higher rank sounds higher and fuller. The same
 // notes, softer and one after the other, are the rank's figure when its icon opens.
+//
+// The last rank of every set should feel like the end of the game: all goes dark, a breath of nothing, a blow, and
+// something huge that growls under a minor chord. Never cheerful. (John's model for it is Ten-Tails.)
 import { hz, makeKit } from "./sound-kit.js";
 
 const MAJOR = [0, 7, 12, 16, 19, 24];
@@ -23,26 +26,42 @@ const glass = (k, at, f, long, g) => { k.glass(at, f, long, g * 0.75); k.tone(at
 const string = (k, at, f, long, g) => k.pluck(at, f, long, g);
 const wood = (k, at, f, long, g) => k.marimba(at, f, long * 0.7, g * 1.1);
 const chip = (k, at, f, long, g) => { k.blip(at, f, long * 0.45, g * 0.42); k.marimba(at, f, long * 0.6, g * 0.6); };
+const deep = (k, at, f, long, g) => horn(k, at, f / 2, long, g * 1.1);
+// What goes before the end and what it is, on a low note: 47 is the B of Ten-Tails.
+const dusk = (k, at, long, note) => {
+  k.air(at, long, 1700, 0.38, { to: 200, sharp: 1.3, swell: true, attack: 0.85, wet: 0.4 });
+  k.rumble(at, long, 0.42, 140);
+  k.pad(at, long, [note, note + 6, note + 12].map(hz), 0.24, { low: [240, 1000], attack: 0.95 });
+};
+const doom = (k, at, note) => {
+  k.boom(at, 0.95, 3);
+  k.thunder(at + 0.02, 0.34, 1.8);
+  k.growl(at + 0.1, 2.3, 0.55, hz(note - 4));
+  k.growl(at + 0.15, 1.9, 0.28, hz(note + 3));
+  k.bass(at, hz(note - 12), 3.6, 0.42);
+  k.pad(at + 0.05, 3.3, [note + 12, note + 15, note + 20].map(hz), 0.18, { low: [1100, 300], attack: 0.12 });
+};
 
 // key: the lowest rank's note (60 is middle C). steps: how far above it each rank stands. chord: the notes, lowest first.
+// last: the instrument of the last rank, where the set's own is too bright for it.
 const SETS = {
-  ascension: { key: 62, steps: [0, 2, 4, 7, 9, 12], chord: MAJOR, play: horn },
+  ascension: { key: 62, steps: [0, 2, 4, 7, 9, 12], chord: MAJOR, play: horn, last: deep },
   stars: { key: 57, steps: [0, 2, 4, 7, 9, 12], chord: OPEN, play: glass },
   grades: { key: 60, steps: [0, 2, 3, 5, 7, 8], chord: MINOR, play: bell },
   threat: { key: 57, steps: [0, 3, 5, 7, 8, 12], chord: MINOR, play: horn },
-  shinobi: { key: 62, steps: [0, 1, 5, 7, 8, 12], chord: BARE, play: string },
-  gates: { key: 62, steps: [0, 3, 5, 7, 10, 12], chord: BARE, play: bell },
+  shinobi: { key: 62, steps: [0, 1, 5, 7, 8, 12], chord: BARE, play: string, last: deep },
+  gates: { key: 62, steps: [0, 3, 5, 7, 10, 12], chord: BARE, play: bell, last: deep },
   eyes: { key: 61, steps: [0, 1, 3, 5, 7, 12], chord: MINOR, play: choir },
-  jutsu: { key: 64, steps: [0, 2, 3, 7, 8, 12], chord: OPEN, play: string },
+  jutsu: { key: 64, steps: [0, 2, 3, 7, 8, 12], chord: OPEN, play: string, last: deep },
   beasts: { key: 59, steps: [0, 3, 5, 7, 10, 12], chord: MINOR, play: horn },
-  minecraft: { key: 60, steps: [0, 2, 4, 7, 9, 12], chord: MAJOR, play: chip },
-  ores: { key: 55, steps: [0, 2, 4, 7, 9, 12], chord: OPEN, play: wood },
-  meme: { key: 65, steps: [0, 2, 4, 5, 7, 12], chord: MAJOR, play: wood },
+  minecraft: { key: 60, steps: [0, 2, 4, 7, 9, 12], chord: MAJOR, play: chip, last: deep },
+  ores: { key: 55, steps: [0, 2, 4, 7, 9, 12], chord: OPEN, play: wood, last: deep },
+  meme: { key: 65, steps: [0, 2, 4, 5, 7, 12], chord: MAJOR, play: wood, last: deep },
 };
+const playOf = (id, rank) => (rank === 6 && SETS[id].last) || SETS[id].play;
 const notesOf = (id, rank) => {
   const { key, steps, chord } = SETS[id];
-  const bright = id === "threat" && rank === 6 ? MAJOR : chord; // God is the one there that means well
-  return bright.slice(0, Math.max(2, rank)).map((step) => hz(key + steps[rank - 1] + step));
+  return (rank === 6 && id !== "stars" ? MINOR : chord).slice(0, Math.max(2, rank)).map((step) => hz(key + steps[rank - 1] + step));
 };
 
 // The light that runs round the ring, and the chord when it closes.
@@ -53,9 +72,10 @@ function arrive(k, id, rank, hit) {
     k.tone(hit - 0.6, notes[1], 0.62, 0.05, { to: notes[1] * 2, swell: true, attack: 0.9, wet: 0.6 });
     k.air(hit - 0.6, 0.62, 1800, 0.06, { to: 6400, sharp: 2.5, swell: true, attack: 0.9, wet: 0.4 });
   }
-  notes.forEach((f, j) => SETS[id].play(k, hit + 0.012 * j, f, long, 0.42 / Math.sqrt(notes.length)));
+  const play = playOf(id, rank);
+  notes.forEach((f, j) => play(k, hit + 0.012 * j, f, long, 0.42 / Math.sqrt(notes.length)));
   k.glass(hit + 0.03, notes[1] * 4, 0.9, 0.035);
-  if (rank > 4) SETS[id].play(k, hit, notes[0] / 2, long, 0.2);
+  if (rank > 4) play(k, hit, notes[0] / 2, long, 0.2);
   if (rank > 3) k.tone(hit, notes[0], long, 0.16, { to: notes[0] / 2, bend: 0.12, wet: 0.2 });
 }
 
@@ -98,13 +118,15 @@ const RISE = {
     k.rocks(1.7, 0.9, 0.22, 14);
   },
   "ascension-6": (k) => { // dawn, the mountain opens, three plates are racked in, a gleam
-    k.pad(0, 1.7, [146.8, 220, 293.7, 370], 0.13, { low: [300, 2600], attack: 0.8 });
-    k.rumble(0.4, 1.7, 0.42);
-    k.rocks(0.95, 0.9, 0.24, 12);
-    k.pad(0.95, 3, [293.7, 440, 587.3, 740], 0.1, { low: [900, 3800], attack: 0.3 });
+    k.pad(0, 1.7, [73.4, 146.8, 174.6, 220], 0.2, { low: [300, 1300], attack: 0.8 });
+    k.rumble(0.4, 1.5, 0.5);
+    k.rocks(0.95, 0.9, 0.3, 14);
     [1.82, 1.98, 2.14].forEach((t, j) => { k.clang(t, 520 + 90 * j, 0.6, 0.17); k.thud(t, 0.42 + 0.08 * j, 80); });
     k.scrape(2.65, 0.7, 2400, 7600, 0.1);
-    k.sparkle(2.7, 1.1, 16, 0.06, 1760);
+    // drums climb with it, and the last plate is the summit: no one is above it and it is very quiet up there
+    [0.95, 1.2, 1.4, 1.56, 1.69].forEach((t, j) => k.drum(t, 0.3 + 0.09 * j, 74));
+    doom(k, 2.14, 38);
+    k.brass(2.16, hz(50), 2.8, 0.26);
   },
   // ---- Stars ----
   "stars-2": (k) => { // an ember falls, nearly dies, and catches
@@ -193,6 +215,12 @@ const RISE = {
     k.shatter(1.65, 0.5, 34);
     k.boom(1.66, 0.7, 1.8);
     k.sparkle(2.1, 1.3, 14, 0.045, 1700);
+    // the bass drops out under the glass, and a great bell tolls twice
+    k.draw(1.32, 0.33, 0.3);
+    k.bass(1.66, hz(32), 3.6, 0.5);
+    k.growl(1.75, 2.4, 0.5, 51.9);
+    k.growl(1.8, 2, 0.26, 77.8);
+    [1.95, 3.05].forEach((t, j) => { k.bell(t, hz(44), 2.6, 0.26 - 0.08 * j); k.drum(t, 0.6 - 0.2 * j, 52); });
   },
   // ---- Threat Level ----
   "threat-2": (k) => { // the moon comes up, eyes open, a howl
@@ -232,14 +260,21 @@ const RISE = {
     [1.75, 2.15].forEach((t, j) => { k.air(t, 0.42, 900, 0.75 + 0.15 * j, { to: 170, sharp: 0.7, swell: true, attack: 0.3, wet: 0.3 }); k.thud(t + 0.12, 0.75 + 0.15 * j, 50); });
     k.fire(2.25, 0.9, 0.18);
   },
-  "threat-6": (k) => { // the dragon bows and comes apart into gold; a sun opens quietly
-    k.growl(0.05, 0.6, 0.14, 70);
-    k.sparkle(0.45, 1.4, 34, 0.055, 1100);
-    k.pad(0.3, 2, [110, 165, 220, 277.2], 0.15, { low: [350, 2200], attack: 0.8 });
-    k.pad(1.6, 3.6, [220, 277.2, 330, 440, 554.4], 0.2, { low: [800, 3600], attack: 0.35 });
-    choir(k, 1.95, 880, 2.8, 0.1);
-    k.bell(2.05, 440, 2.8, 0.14);
-    k.sparkle(2.3, 1.7, 16, 0.045, 1760);
+  "threat-6": (k) => { // even the dragon bows; it comes apart into gold, the world holds its breath, and a sun opens that nothing can stand against
+    k.growl(0.05, 0.9, 0.36, 62);
+    k.sparkle(0.45, 1.1, 22, 0.035, 1100);
+    k.air(0.3, 1.5, 2200, 0.4, { to: 200, sharp: 1.3, swell: true, attack: 0.85, wet: 0.4 });
+    k.rumble(0.3, 1.5, 0.45, 140);
+    k.pad(0.3, 1.5, [55, 65.4, 82.4, 110], 0.28, { low: [240, 1000], attack: 0.95 });
+    k.tone(1.68, 640, 0.18, 0.22, { to: 50, wet: 0.2 }); // to a point, then nothing
+    k.boom(2.05, 1, 3.2);
+    k.thunder(2.07, 0.36, 1.8);
+    k.growl(2.15, 2.6, 0.5, 55);
+    k.growl(2.2, 2.2, 0.26, 82.4);
+    k.bass(2.05, hz(33), 3.8, 0.45);
+    k.pad(2.1, 3.6, [110, 130.8, 164.8, 174.6], 0.24, { low: [1300, 300], attack: 0.12 });
+    [57, 60, 64, 69].forEach((note, j) => choir(k, 2.1 + 0.05 * j, hz(note), 3.6, 0.2)); // voices, all in minor
+    [2.05, 3, 3.95].forEach((t, j) => k.bell(t, hz(45), 2.4, 0.26 - 0.06 * j)); // a bell tolls for the rest
   },
   // ---- Shinobi ----
   "shinobi-2": (k) => { // the kunai flies off, two come back and meet
@@ -284,6 +319,12 @@ const RISE = {
     k.thud(2.45, 0.85, 58);
     k.pluck(2.47, hz(74), 1.6, 0.16);
     k.air(2.5, 1.6, 900, 0.16, { to: 400, sharp: 1.2, swell: true, attack: 0.3, wet: 0.5 });
+    // big drums call the village out, and answer the seal
+    [0.7, 0.98, 1.2, 1.36, 1.5].forEach((t, j) => k.drum(t, 0.24 + 0.09 * j, 78));
+    k.drum(1.75, 0.9, 56);
+    k.bass(1.76, hz(38), 1.1, 0.4);
+    [2.05, 2.2].forEach((t) => k.drum(t, 0.4, 80));
+    doom(k, 2.45, 38);
   },
   // ---- Eight Gates ----
   "gates-2": (k) => { // two heartbeats pull the chain tight, the third snaps it
@@ -329,11 +370,21 @@ const RISE = {
     k.heart(0.28, 0.85);
     k.heart(0.98, 0.65);
     k.heart(1.85, 0.42);
-    k.tone(2.12, 880, 0.62, 0.05, { swell: true, attack: 0.1, wet: 0.5 }); // the flat line, then silence
-    for (let j = 0; j < 8; j++) k.clang(2.98 + j * 0.055, 190 + 26 * j, 0.7, 0.11, { pan: j % 2 ? 0.6 : -0.6 });
-    k.boom(2.95, 0.75, 1.4);
-    k.boom(3.43, 1, 2.4);
-    k.growl(3.4, 1.4, 0.34, 55);
+    // the light goes out of everything under the last beats
+    k.air(0.5, 1.7, 1500, 0.34, { to: 180, sharp: 1.3, swell: true, attack: 0.85, wet: 0.4 });
+    k.rumble(0.6, 1.6, 0.42, 130);
+    k.pad(0.4, 1.8, [73.4, 87.3, 110], 0.24, { low: [240, 950], attack: 0.92 });
+    k.tone(2.12, 880, 0.62, 0.07, { swell: true, attack: 0.1, wet: 0.5 }); // the flat line, then silence
+    for (let j = 0; j < 8; j++) k.clang(2.98 + j * 0.055, 190 + 26 * j, 0.7, 0.09, { pan: j % 2 ? 0.6 : -0.6 });
+    k.boom(2.95, 0.6, 0.8);
+    // and what stood behind the gate
+    k.boom(3.43, 1, 3);
+    k.thunder(3.45, 0.5, 1.8);
+    k.growl(3.5, 2.4, 0.6, 55);
+    k.growl(3.55, 2, 0.32, 77.8);
+    k.rocks(3.55, 1.5, 0.28, 18);
+    k.bass(3.43, hz(26), 3, 0.45);
+    k.pad(3.5, 2.9,[73.4, 87.3, 116.5, 146.8], 0.2, { low: [900, 300], attack: 0.15 });
     [3.8, 4.05, 4.75, 5].forEach((t, j) => k.thud(t, j % 2 ? 0.75 : 0.5, 48)); // it beats again
   },
   // ---- Eyes ----
@@ -382,6 +433,12 @@ const RISE = {
     k.pad(1.75, 3, [138.6, 207.7, 277.2, 311.1], 0.17, { type: "triangle", low: [500, 2400], attack: 0.4 });
     [1.86, 2.16, 2.5].forEach((t, j) => k.bell(t, hz(73 + [0, 3, 7][j]), 2.4 - 0.3 * j, 0.11, { pan: (j - 1) * 0.6 }));
     k.tone(1.7, 69.3, 2.6, 0.24, { wet: 0.3, attack: 0.2 });
+    // the drop is small and what it wakes is not: the deep opens right after it
+    k.boom(1.8, 0.7, 2.8);
+    k.bass(1.8, hz(25), 3.9, 0.62, { attack: 0.08 });
+    k.growl(1.95, 2.6, 0.42, 55.4);
+    [49, 56, 61, 64].forEach((note, j) => choir(k, 1.9 + 0.08 * j, hz(note), 3.4, 0.16));
+    [2.5, 3.2].forEach((t, j) => k.drum(t, 0.55 - 0.15 * j, 46));
   },
   // ---- Jutsu ----
   "jutsu-2": (k) => { // the scroll snaps shut, spins, opens, and a brush writes
@@ -428,6 +485,12 @@ const RISE = {
     k.boom(2.05, 1, 2.2);
     k.air(2.06, 1.5, 1000, 0.5, { to: 260, sharp: 0.5, attack: 0.02, wet: 0.5 });
     k.growl(2.1, 1.1, 0.2, 60);
+    // drums run round the seal as it burns, and a gong for what comes out of it
+    [0.62, 0.86, 1.1, 1.34, 1.54, 1.7, 1.83, 1.94].forEach((t, j) => k.drum(t, 0.18 + 0.06 * j, j % 2 ? 82 : 66));
+    k.bass(2.05, hz(28), 3.8, 0.6);
+    k.growl(2.15, 2.4, 0.5, 65.4);
+    k.growl(2.2, 2, 0.3, 98);
+    k.clang(2.06, 128, 3.2, 0.24);
   },
   // ---- Tailed Beasts ----
   "beasts-2": (k) => { // the tail slams down, sand jumps, two tails rise
@@ -515,10 +578,12 @@ const RISE = {
     k.air(1.6, 0.8, 900, 0.42, { to: 200, sharp: 1, swell: true, attack: 0.2, wet: 0.3 });
     k.hiss(1.7, 1.1, 0.26, 4200);
     k.thud(1.85, 0.6, 60);
-    k.pad(2.15, 0.7, [65.4, 98], 0.24, { low: [250, 1400], attack: 0.95 });
-    k.boom(2.8, 0.8, 1.6);
-    k.fire(2.8, 1.5, 0.32);
-    k.clang(2.8, 260, 1.4, 0.13);
+    k.pad(1.9, 0.7, [65.4, 92.5, 130.8], 0.28, { low: [250, 1000], attack: 0.95 });
+    k.bass(0.35, hz(31), 1.5, 0.3, { attack: 0.5 }); // the lava is heavy
+    k.drum(1.85, 0.7, 56);
+    doom(k, 2.8, 36); // whatever is in the armor wakes
+    k.fire(2.8, 1.5, 0.26);
+    k.clang(2.8, 131, 2.4, 0.16);
   },
   // ---- Minecraft ores ----
   "ores-2": (k) => { // the log catches fire and chars, then it is pressed to stone
@@ -561,14 +626,16 @@ const RISE = {
   "ores-6": (k) => { // the ground gives way; it falls through layer after layer and lands on what cannot be broken
     k.rocks(0.1, 0.4, 0.4, 14);
     k.click(0.43, 0.5, 900);
-    k.air(0.45, 1.72, 420, 0.6, { to: 2100, sharp: 1.1, swell: true, attack: 0.96, wet: 0.2 });
-    k.tone(0.45, 520, 1.7, 0.13, { to: 82, swell: true, attack: 0.85, wet: 0.3 });
+    dusk(k, 0.45, 1.5, 43);
+    k.tone(0.45, 520, 1.5, 0.13, { to: 82, swell: true, attack: 0.85, wet: 0.3 });
     let [t, gap] = [0.62, 0.24];
-    for (let j = 0; t < 2.08; j++) { k.knock(t, 320 - 11 * j, 0.24, { pan: j % 2 ? 0.5 : -0.5 }); t += gap; gap = Math.max(0.07, gap * 0.86); }
-    k.boom(2.15, 1, 2.6);
-    k.thud(2.15, 1, 46);
-    k.clang(2.16, 170, 1.6, 0.15);
-    k.rocks(2.2, 1, 0.35, 18);
+    for (let j = 0; t < 1.9; j++) { k.knock(t, 320 - 11 * j, 0.24, { pan: j % 2 ? 0.5 : -0.5 }); t += gap; gap = Math.max(0.07, gap * 0.86); }
+    doom(k, 2.15, 43);
+    k.thud(2.15, 0.9, 46);
+    k.clang(2.16, 98, 2.8, 0.2);
+    k.rocks(2.2, 1.3, 0.35, 20);
+    // it shakes twice more, and nothing answers
+    [2.75, 3.3].forEach((t, j) => { k.drum(t, 0.6 - 0.2 * j, 46); k.rocks(t, 0.3, 0.2, 6); });
   },
   // ---- Looks ----
   "meme-2": (k) => { // a deep breath, the hood falls back, the light is let in, the glasses drop on
@@ -614,26 +681,27 @@ const RISE = {
   "meme-6": (k) => { // the lights go out, four camera flashes, then the stage lights
     k.thud(0.15, 0.55, 70);
     k.tone(0.15, 300, 0.5, 0.12, { to: 70, wet: 0.3 });
-    k.pad(0.4, 1.8, [87.3, 130.8, 174.6], 0.18, { low: [250, 1500], attack: 0.95 });
+    dusk(k, 0.4, 1.55, 41);
     [1, 1.32, 1.58, 1.78].forEach((t, j) => { k.click(t, 0.8, 2600, { pan: [-0.6, 0.5, -0.3, 0.6][j] }); k.click(t + 0.045, 0.6, 1700, { pan: [-0.6, 0.5, -0.3, 0.6][j] }); k.tone(t + 0.05, 4200, 0.4, 0.025, { to: 7800, wet: 0.2 }); });
-    k.boom(2.2, 0.7, 1.4);
-    k.pad(2.2, 2.6, [174.6, 220, 261.6, 349.2, 440], 0.22, { low: [1200, 4200], attack: 0.12 });
-    k.sparkle(2.4, 1.9, 30, 0.055, 1400);
+    [1, 1.32, 1.58, 1.78].forEach((t, j) => k.drum(t, 0.34 + 0.1 * j, 66)); // each flash shows a little more of it
+    doom(k, 2.2, 41); // it is over for everyone else
+    [53, 56, 60, 65].forEach((note, j) => choir(k, 2.25 + 0.05 * j, hz(note), 3.4, 0.17));
+    [2.2, 3.4].forEach((t, j) => k.bell(t, hz(41), 2.4, 0.22 - 0.06 * j));
   },
 };
 
-// How much each is turned up or down so that all are about equally loud (measured, not heard: DECISIONS.md, 2026-12-31).
+// How much each is turned up or down so that all are about equally loud, the last ranks a little louder (measured, not heard: DECISIONS.md, 2026-12-31).
 const LEVEL = { // rank 2 to 6
   stars: [0.51, 0.63, 0.48, 0.51, 0.44],
-  ascension: [0.5, 0.5, 0.5, 0.62, 0.51],
-  grades: [0.58, 0.59, 0.58, 0.54, 0.63],
-  threat: [0.69, 0.6, 0.58, 0.54, 0.59],
+  ascension: [0.5, 0.5, 0.5, 0.62, 0.56],
+  grades: [0.58, 0.59, 0.58, 0.54, 0.59],
+  threat: [0.69, 0.6, 0.58, 0.54, 0.53],
   shinobi: [0.54, 0.49, 0.46, 0.54, 0.56],
-  gates: [0.57, 0.47, 0.57, 0.47, 0.5],
+  gates: [0.57, 0.47, 0.57, 0.47, 0.55],
   eyes: [0.93, 0.93, 0.67, 0.72, 0.67],
   jutsu: [0.42, 0.6, 0.52, 0.55, 0.5],
   beasts: [0.52, 0.62, 0.52, 0.48, 0.54],
-  minecraft: [0.53, 0.57, 0.72, 0.55, 0.55],
+  minecraft: [0.53, 0.57, 0.72, 0.55, 0.6],
   ores: [0.75, 0.63, 0.56, 0.55, 0.54],
   meme: [0.57, 0.53, 0.5, 0.44, 0.48],
 };
@@ -660,7 +728,7 @@ export const riseScore = (id, rank, hit) => score(hit + 5.5, LEVEL[id][rank - 2]
 export const calmScore = (id, rank) => score(5, 0.6, (k) => arrive(k, id, rank, 0.03));
 export const openScore = (id, rank) => score(3.5, 1, (k) => {
   const notes = notesOf(id, rank);
-  notes.forEach((f, j) => SETS[id].play(k, 0.06 + j * 0.075, f, 0.9 + 0.12 * rank, 0.34 / Math.sqrt(notes.length)));
+  notes.forEach((f, j) => playOf(id, rank)(k, 0.06 + j * 0.075, f, 0.9 + 0.12 * rank, 0.34 / Math.sqrt(notes.length)));
   k.air(0, 0.4, 1600, 0.05, { to: 5200, sharp: 2, swell: true, attack: 0.5, wet: 0.4 });
 });
 // A set was checked that reaches a rank: two quick notes up, to be heard over a gym but not to startle.
