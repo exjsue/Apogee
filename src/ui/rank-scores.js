@@ -1,4 +1,4 @@
-// What the ranks sound like: a score for each of the 60 rank-ups, a short figure for an icon that opens, and two small ones.
+// What the ranks sound like: a score for each of the 65 rank-ups, a short figure for an icon that opens, and two small ones.
 // They are played by src/ui/sound.js with the instruments of sound-kit.js. The times of a rank-up are those of its scene
 // (rank-scenes/): whoever moves a beat there moves it here too.
 //
@@ -33,12 +33,12 @@ const dusk = (k, at, long, note) => {
   k.rumble(at, long, 0.42, 140);
   k.pad(at, long, [note, note + 6, note + 12].map(hz), 0.24, { low: [240, 1000], attack: 0.95 });
 };
-const doom = (k, at, note) => {
+const doom = (k, at, note, long = 3.6) => {
   k.boom(at, 0.95, 3);
   k.thunder(at + 0.02, 0.34, 1.8);
   k.growl(at + 0.1, 2.3, 0.55, hz(note - 4));
   k.growl(at + 0.15, 1.9, 0.28, hz(note + 3));
-  k.bass(at, hz(note - 12), 3.6, 0.42);
+  k.bass(at, hz(note - 12), long, 0.42);
   k.pad(at + 0.05, 3.3, [note + 12, note + 15, note + 20].map(hz), 0.18, { low: [1100, 300], attack: 0.12 });
 };
 
@@ -47,6 +47,7 @@ const doom = (k, at, note) => {
 const SETS = {
   ascension: { key: 62, steps: [0, 2, 4, 7, 9, 12], chord: MAJOR, play: horn, last: deep },
   stars: { key: 57, steps: [0, 2, 4, 7, 9, 12], chord: OPEN, play: glass, last: deep },
+  giants: { key: 52, steps: [0, 3, 5, 7, 10, 12], chord: MINOR, play: horn, last: deep },
   grades: { key: 60, steps: [0, 2, 3, 5, 7, 8], chord: MINOR, play: bell },
   threat: { key: 57, steps: [0, 3, 5, 7, 8, 12], chord: MINOR, play: horn },
   shinobi: { key: 62, steps: [0, 1, 5, 7, 8, 12], chord: BARE, play: string, last: deep },
@@ -590,6 +591,54 @@ const RISE = {
     k.fire(2.8, 1.5, 0.26);
     k.clang(2.8, 131, 2.4, 0.16);
   },
+  // ---- Giants ----
+  "giants-2": (k) => { // the pile trembles, is thrown off, a slab grinds up and its seam lights
+    k.rumble(0.05, 1.7, 0.45);
+    k.rocks(0.15, 0.7, 0.18, 16);
+    k.thud(0.85, 0.7, 62);
+    k.rocks(0.86, 0.7, 0.45, 20);
+    k.scrape(1.0, 0.7, 260, 620, 0.22);
+    k.thud(1.7, 0.95, 50);
+    k.tone(1.82, 164.8, 0.9, 0.1, { to: 659.3, swell: true, attack: 0.7, wet: 0.6 });
+  },
+  "giants-3": (k) => { // it splits, the rubble circles, six blocks land one on the other, the gate lights
+    k.crackle(0.15, 0.6, 14, 0.24, 1800);
+    k.boom(0.75, 0.7, 1.1);
+    k.rocks(0.77, 0.7, 0.4, 20);
+    k.air(0.9, 1.4, 300, 0.25, { to: 900, swell: true, attack: 0.6, wet: 0.3 });
+    [1.45, 1.68, 1.8, 2.02, 2.16, 2.45].forEach((t, j) => { k.thud(t, 0.5 + 0.08 * j, 78 - 5 * j); k.knock(t, 190 - 8 * j, 0.25); });
+    k.fire(2.58, 1.1, 0.22);
+  },
+  "giants-4": (k) => { // the wind takes the fortress stone by stone, and the storm stands up
+    k.air(0, 2.15, 260, 0.6, { to: 1500, sharp: 1.8, swell: true, attack: 0.8, wet: 0.4 });
+    k.air(0.4, 1.8, 700, 0.3, { to: 2600, sharp: 3, swell: true, attack: 0.8, wet: 0.5 });
+    [0.5, 0.72, 0.86, 1.02, 1.12, 1.28].forEach((t, j) => { k.rocks(t, 0.35, 0.28, 8); k.knock(t, 240 - 14 * j, 0.22, { pan: j % 2 ? 0.6 : -0.6 }); });
+    k.boom(2.15, 0.8, 1.6);
+    k.air(2.15, 1.6, 1300, 0.35, { to: 240, wet: 0.4 });
+  },
+  "giants-5": (k) => { // the storm swells and opens; a mountain was behind it
+    k.air(0, 1.4, 300, 0.55, { to: 1200, sharp: 1.4, swell: true, attack: 0.8, wet: 0.4 });
+    k.thunder(0.75, 0.4, 1.2);
+    k.rumble(1.2, 1.5, 0.6, 130);
+    k.pad(1.3, 1.6, [40, 47, 52].map(hz), 0.22, { low: [200, 900], attack: 0.8 });
+    k.boom(2.4, 0.95, 2.2);
+    k.rocks(2.42, 0.9, 0.25, 14);
+    k.brass(2.42, hz(45), 2.4, 0.2);
+    k.air(2.6, 1.7, 3000, 0.08, { to: 1800, sharp: 1, wet: 0.6 });
+  },
+  "giants-6": (k) => { // the world grows small, the stars go out, two hands close, nothing; then it is over
+    k.tone(0, 660, 1.4, 0.1, { to: 82, wet: 0.6, attack: 0.1 });
+    dusk(k, 0.5, 1.9, 40);
+    k.growl(1.5, 0.95, 0.3, hz(35));
+    k.heart(1.6, 0.5);
+    k.heart(2.1, 0.6);
+    k.thud(2.45, 1, 44);
+    k.scrape(2.45, 0.2, 200, 120, 0.2);
+    doom(k, 2.95, 40, 3.3);
+    k.shatter(2.97, 0.25, 18);
+    k.bell(3.0, hz(28), 2.9, 0.3);
+    k.brass(3.0, hz(40), 3, 0.24);
+  },
   // ---- Minecraft ores ----
   "ores-2": (k) => { // the log catches fire and chars, then it is pressed to stone
     k.click(0.12, 0.35, 3600);
@@ -699,6 +748,7 @@ const RISE = {
 const LEVEL = { // rank 2 to 6
   stars: [0.51, 0.63, 0.48, 0.51, 0.62],
   ascension: [0.5, 0.5, 0.5, 0.62, 0.56],
+  giants: [0.55, 0.55, 0.52, 0.5, 0.52],
   grades: [0.58, 0.59, 0.58, 0.54, 0.59],
   threat: [0.69, 0.6, 0.58, 0.54, 0.53],
   shinobi: [0.54, 0.49, 0.46, 0.54, 0.56],

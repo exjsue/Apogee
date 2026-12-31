@@ -30,6 +30,7 @@ import { RANK_COUNT, rankSet } from "../domain/rank-names.js";
 const SCENES = {
   ascension: () => import("./rank-scenes/ascension.js"),
   stars: () => import("./rank-scenes/stars.js"),
+  giants: () => import("./rank-scenes/giants.js"),
   grades: () => import("./rank-scenes/grades.js"),
   threat: () => import("./rank-scenes/threat.js"),
   shinobi: () => import("./rank-scenes/shinobi.js"),

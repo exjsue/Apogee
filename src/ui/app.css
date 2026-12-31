@@ -1884,6 +1884,12 @@ h2.trend-title { font-size: 1.625rem; letter-spacing: -0.02em; margin-bottom: 10
 [data-rank="stars-4"] { --rank: #7ff2df; --rank-deep: #12a4a6; }
 [data-rank="stars-5"] { --rank: #ff86dc; --rank-deep: #9a35ea; }
 [data-rank="stars-6"] { --rank: #ffc27a; --rank-deep: #e2551b; }
+[data-rank="giants-1"] { --rank: #f0cc94; --rank-deep: #a06f3f; }
+[data-rank="giants-2"] { --rank: #8df0cb; --rank-deep: #1f8a70; }
+[data-rank="giants-3"] { --rank: #ff9a72; --rank-deep: #b83f2a; }
+[data-rank="giants-4"] { --rank: #7db8ff; --rank-deep: #2456d6; }
+[data-rank="giants-5"] { --rank: #c4b8ff; --rank-deep: #6a58d0; }
+[data-rank="giants-6"] { --rank: #e3edff; --rank-deep: #c22650; }
 [data-rank="grades-1"] { --rank: #a9bccf; --rank-deep: #5b7089; }
 [data-rank="grades-2"] { --rank: #63e6a8; --rank-deep: #109a63; }
 [data-rank="grades-3"] { --rank: #62cdff; --rank-deep: #1f6bf2; }
