@@ -142,17 +142,20 @@ function overallRank(set, { rank: own, progress }, lifts) {
   const ringOf = (rank) => (rank === own ? progress : rank < own ? 1 : 0);
 
   let shown = own;
-  let rising = false; // until the new rank is there, a tap does nothing
+  let at = own; // the rank that the words, the bar and the glow show: during a rank-up still the one before
+  let rising = 0; // the rank that is on its way up
   const write = (rank) => {
     const texts = [rankName(set, rank), rank === own ? toNext : `Rank ${rank} of ${RANK_COUNT}`, rank === own ? `Overall, from ${lifts} lifts in the last 2 months` : `You're at ${rankName(set, own)}`];
     words.forEach((word, i) => { word.textContent = texts[i]; });
   };
   const mark = (rank) => {
+    at = rank;
     steps.forEach((step, i) => step.setAttribute("aria-pressed", String(i + 1 === rank)));
     ladder.dataset.at = place(rank);
   };
   // The bar, the words and the glow go from one rank to another.
-  const change = (from, to) => {
+  const change = (to) => {
+    const from = at;
     write(to);
     mark(to);
     slideBar(bar, from - 1, to - 1, steps[1].offsetLeft - steps[0].offsetLeft);
@@ -164,21 +167,22 @@ function overallRank(set, { rank: own, progress }, lifts) {
     else before.forEach((one) => { play(one, { opacity: 0 }, 600, "ease", { fill: "forwards" }).onfinish = () => one.remove(); });
   };
   // A tap may come before the motion is loaded: then only the last thing asked for plays.
-  const open = (rank, from) => animate(stage, ({ openRank }) => (rising || rank !== shown ? null : openRank(stage, set, rank, { progress: ringOf(rank), words, glow, onChange: () => change(from, rank) })));
+  const open = (rank) => animate(stage, ({ openRank }) => (rank !== shown ? null : openRank(stage, set, rank, { progress: ringOf(rank), words, glow, onChange: () => change(rank) })));
   const raise = (rank) => {
-    rising = true;
-    return animate(stage, ({ raiseRank }) => raiseRank(stage, set, rank, {
+    rising = rank;
+    return animate(stage, ({ raiseRank }) => (rank !== shown ? null : raiseRank(stage, set, rank, {
       progress: ringOf(rank), from: ringOf(rank - 1), words, glow,
-      onChange: () => { rising = false; change(rank - 1, rank); play(steps[rank - 1].firstChild, { transform: ["none", "scale(1.22)", "none"] }, 620, "ease", { delay: 160 }); },
-    })).finally(() => { rising = false; });
+      onChange: () => { rising = 0; change(rank); play(steps[rank - 1].firstChild, { transform: ["none", "scale(1.22)", "none"] }, 620, "ease", { delay: 160 }); },
+    }))).finally(() => { if (rising === rank) rising = 0; });
   };
   const show = (rank) => {
-    if (rising || rank === shown) return;
+    if (rank === shown) return;
     const from = shown;
     shown = rank;
-    if (rank === from + 1) raise(rank); else open(rank, from);
+    if (rank === from + 1 && rising === 0) raise(rank);
+    else { rising = 0; open(rank); }
   };
-  stage.addEventListener("click", () => { if (!rising) open(shown, shown); });
+  stage.addEventListener("click", () => { if (rising === 0) open(shown); });
   write(own);
   mark(own);
 
@@ -196,7 +200,7 @@ function overallRank(set, { rank: own, progress }, lifts) {
         ctx.afterAttach(() => raise(own));
       } else {
         waiting(stage);
-        ctx.afterAttach(() => open(own, own));
+        ctx.afterAttach(() => open(own));
       }
     },
   };

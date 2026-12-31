@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.152",
+    date: "2026-12-30",
+    lines: [
+      "Rankings: tapping quickly between ranks no longer leaves pieces of an animation stuck on the screen.",
+      "Rankings: a tap on another rank now works at once, also in the middle of a rank-up.",
+    ],
+  },
+  {
     version: "0.151",
     date: "2026-12-30",
     lines: [
