@@ -434,10 +434,10 @@ const hole = () => {
   ];
 };
 
-// ---- Meme: a face in ink ----
+// ---- Meme: a bust without a face ----
 const person = (i) => () => {
   const g = svgElement("g", { transform: `translate(${FIT.x} ${FIT.y}) scale(${FIT.s})`, "data-m": "bust" });
-  g.append(...bust(i).map(({ d, fill, line, w, o = 1, dy = 0 }) => svgElement("path", { d, transform: `translate(0 ${dy})`, opacity: o, fill: fill ? TONES[i][fill] : "none", ...(line ? { stroke: TONES[i][line], "stroke-width": w, "stroke-linecap": "round", "stroke-linejoin": "round" } : {}) })));
+  g.append(...bust(i).map(({ d, tone, line, o = 1, dy = 0 }) => svgElement("path", { d, transform: `translate(0 ${dy})`, opacity: o, ...(line ? { fill: "none", stroke: TONES[i][tone], "stroke-width": line } : { fill: TONES[i][tone] }) })));
   return [g];
 };
 

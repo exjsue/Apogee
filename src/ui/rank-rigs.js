@@ -26,7 +26,7 @@ export const RIGS = {
       },
     };
   },
-  // The face pops up from below with its eyes shut, then opens them and blinks once.
+  // The bust comes up slouched, then stands up straight and squares its shoulders.
   meme(art, i) {
     const nodes = [...art.querySelector('[data-m="bust"]').children],
       full = BUSTS[who()][i],
@@ -36,16 +36,15 @@ export const RIGS = {
       pose(t) {
         const up = outQ(t / 0.6),
           k = spring(t - 0.3, 1.35, 0.55) * (t > 0.3 ? 1 : 0),
-          awake = ss(0.5, 0.72, t) * (1 - hump(t - 1.5, 0.07, 0.09, 0.18)),
-          p = { ...full, dy: full.dy + 6 * (1 - k), eyeH: full.eyeH * mix(0.06, 1, awake), sw: full.sw * mix(0.86, 1, k), browY: full.browY + 1.5 * (1 - awake) },
+          p = { ...full, dy: full.dy + 7 * (1 - k), sw: full.sw * mix(0.84, 1, k), sy: full.sy + 5 * (1 - k), trap: full.trap + 3 * (1 - k) },
           rise = 16 * (1 - up),
           path = new Path2D();
         g.setAttribute("transform", `translate(${FIT.x} ${(FIT.y + rise).toFixed(2)}) scale(${FIT.s})`);
         g.setAttribute("opacity", ss(0, 0.25, t).toFixed(3));
-        bust(i, p).forEach(({ d, dy = 0, solid }, j) => {
+        bust(i, p).forEach(({ d, dy = 0, line }, j) => {
           nodes[j].setAttribute("d", d);
           nodes[j].setAttribute("transform", `translate(0 ${dy.toFixed(2)})`);
-          if (solid) path.addPath(new Path2D(d), fit.translate(0, dy + rise));
+          if (!line) path.addPath(new Path2D(d), fit.translate(0, dy + rise));
         });
         const l = hump(t - 0.45, 0.3, 0.8, 2);
         return { shapes: [{ path, w: 1 }], rise: 0.2, turb: 0.12, radial: 0.1, fade: mix(4.5, 2.6, l), emit: [0.8, 1.6, 2.6, 3.2, 4, 5][i] * l, flash: 0, front: 0.14 };
