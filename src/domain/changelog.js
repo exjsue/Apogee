@@ -4,6 +4,15 @@
 
 export const CHANGELOG = [
   {
+    version: "0.159",
+    date: "2026-12-31",
+    lines: [
+      "Smoother animations in every tab. Settings sections, workout cards and muscle panels now grow and shrink together with what is under them.",
+      "Tapping again before an animation has finished carries on from where it is, instead of jumping.",
+      "Adding a set to a past workout no longer closes the number pad.",
+    ],
+  },
+  {
     version: "0.158",
     date: "2026-12-31",
     lines: ["The glow around the icon on a share card is no longer cut off in a square."],

@@ -10,7 +10,7 @@
 // What's new was last read (default: localStorage, src/ui/inbox-view.js), `stopwatch` the running
 // stopwatch of a timed set (default: localStorage too, src/ui/stopwatch.js).
 
-import { flow, leaveTab, making, measureFlow, measureTab } from "./motion.js";
+import { flow, leaveTab, making, measureFlow, measureTab, noteKnobs } from "./motion.js";
 import { h, button } from "./dom.js";
 import { renderLogView, freshLogState, releasePage } from "./workout-view.js";
 import { goBack, installBackSwipe } from "./back-gesture.js";
@@ -401,8 +401,11 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
       }
     }
     const entering = content.dataset.anim === "tab";
-    const before = entering ? null : measureFlow(view);
-    const leaving = entering ? measureTab(view) : null;
+    const swaps = content.dataset.swaps !== undefined; // one part of a tab for another, under the same heading (body-view.js)
+    noteKnobs(view);
+    const before = entering || swaps ? null : measureFlow(view);
+    const leaving = entering || swaps ? measureTab(view) : null;
+    if (swaps) leaving?.root.firstElementChild.classList.add("is-unseen"); // the heading is on the new one too
     const scroller = view.ownerDocument.scrollingElement;
     if (drawnTab !== state.tab && drawnTab !== null) places.set(drawnTab, scroller.scrollTop); // each tab keeps its place
     const note = [...content.querySelectorAll(".pop-note")].find((one) => one.closest(".sheet") === null); // floats over the tab bar instead of standing in the page; one in a sheet stays there

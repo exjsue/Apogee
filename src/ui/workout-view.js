@@ -1376,12 +1376,16 @@ function picker(ctx, lines) {
     drawRows(drawn.results, drawn.recent, drawn.lastUsed);
     list.scrollTop = top;
     const now = list.querySelector(".pick-open:not(.is-folding)");
-    foldRows(list, before, now === was ? null : now, was !== null && !was.isConnected ? was : null);
-    // Variations opened low on the screen glide up to where they can be seen.
+    // When the variations of a row above close for these, the tapped row stays under the finger, as far as the list allows.
+    const tapped = now?.previousElementSibling;
+    if (was !== null && now !== was && before.has(tapped)) list.scrollTop = top + tapped.getBoundingClientRect().top - before.get(tapped).top;
+    // Variations opened low on the screen come up to where they can be seen. Scrolled before the rows start to move, which
+    // makes it one movement: a scroll during it brought up a part of the list where no row had been moved.
     const head = list.querySelector('.pick-variations[aria-expanded="true"]')?.closest("li");
     const box = list.getBoundingClientRect();
     const under = head ? head.getBoundingClientRect().top - box.top : 0;
-    if (under > box.height * 0.6) list.scrollBy({ top: under - 60, behavior: isStill(list) ? "auto" : "smooth" });
+    if (under > box.height * 0.6) list.scrollTop += under - 60;
+    foldRows(list, before, now === was ? null : now, was !== null && !was.isConnected ? was : null);
   };
 
   // The scrollTop the last cache-eligible tap remembered. Taken now, so any other redraw (reuse false) or a changed

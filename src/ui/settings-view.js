@@ -14,7 +14,7 @@ import { CERTAINTY_NOTE, RANKINGS_NOTE, rankingsRows } from "./rankings-settings
 import { STREAK_GOAL } from "../domain/streak.js";
 
 // Shown at the bottom of Settings. Change it with each release, to match the tag.
-export const APP_VERSION = "0.158";
+export const APP_VERSION = "0.159";
 
 const HEADING = '[data-region="hidden-exercises-heading"]';
 
@@ -234,7 +234,7 @@ function privacySection(ctx) {
 
 // One group of the list: its label, its rows in one rounded box, and a line under it where a row needs explaining.
 function group(name, label, rows, { above = [], note = null } = {}) {
-  const box = h("div", { class: "settings-box" }, rows);
+  const box = h("div", { class: "settings-box", "data-grows": "" }, rows);
   flowKeys(box, `settings-${name}`);
   const part = h(
     "div",

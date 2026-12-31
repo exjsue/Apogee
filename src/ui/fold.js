@@ -1,5 +1,5 @@
 import { h } from "./dom.js";
-import { flowing, flowKeys } from "./motion.js";
+import { flowKeys, unfold } from "./motion.js";
 
 // Folds a section to one row: its heading becomes the row, the rest opens under it. What is open is remembered (memory
 // only) and anything used inside keeps it open, so a redraw never closes a section someone is working in.
@@ -14,8 +14,8 @@ export function fold(ctx, key, section, beside = null) {
   details.open = open.has(key);
   details.addEventListener("toggle", () => { if (details.open) open.add(key); else open.delete(key); });
   row.addEventListener("click", (event) => {
-    event.preventDefault(); // opened here instead, so that what is under it can slide
-    flowing(details, () => { details.open = !details.open; });
+    event.preventDefault(); // opened here instead, so that it can grow and shrink
+    unfold(section, details, body);
   });
   for (const type of ["click", "change", "input"]) {
     section.addEventListener(type, (event) => { if (!row.contains(event.target)) open.add(key); }, { capture: true });
