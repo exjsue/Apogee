@@ -4,11 +4,19 @@
 
 export const CHANGELOG = [
   {
-    version: "0.166",
+    version: "0.167",
     date: "2026-12-31",
     lines: [
       "A muscle's first rank now gets its own moment. When you finish the workout, one short screen lights up every newly ranked muscle and shows where each one starts.",
       "Your first overall rank, which takes three lifts, is on that screen too.",
+    ],
+  },
+  {
+    version: "0.166",
+    date: "2026-12-31",
+    lines: [
+      "A new set of rank names, Giants, is under Originals: Cairn, Monolith, Bastion, Maelstrom, Summit and Worldender.",
+      "Each giant is larger than the one before it, and each of the five rank-ups has its own scene and sounds. Choose it in Settings, under Rankings.",
     ],
   },
   {
