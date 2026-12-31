@@ -4,6 +4,11 @@
 
 export const CHANGELOG = [
   {
+    version: "0.171",
+    date: "2026-12-31",
+    lines: ["Temporary."],
+  },
+  {
     version: "0.170",
     date: "2026-12-31",
     lines: [

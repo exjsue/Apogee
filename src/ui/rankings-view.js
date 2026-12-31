@@ -36,6 +36,7 @@ const liftText = (lift) => { // as in "Log a squat"
   const name = LIFTS[lift].name;
   return `${/^[AEIOU]/.test(name) ? "an" : "a"} ${name.startsWith("EZ") ? name : name.charAt(0).toLowerCase() + name.slice(1)}`;
 };
+// temporary: exercises the check, reverted before merge
 export const logText = (lift) => `Log ${liftText(lift)} to rank it`;
 const isHold = (lift) => LIFTS[lift].seconds !== undefined;
 // A lift's cutoff or result: "175 lb", or a time for a hold.
