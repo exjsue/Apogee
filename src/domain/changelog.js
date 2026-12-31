@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.150",
+    date: "2026-12-30",
+    lines: [
+      "Settings, About has a new Privacy section: what stays on your phone, and what does not.",
+    ],
+  },
+  {
     version: "0.149",
     date: "2026-12-30",
     lines: [
