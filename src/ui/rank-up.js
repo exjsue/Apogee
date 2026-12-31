@@ -78,7 +78,7 @@ export function showRankUp({ root, ups, names, unit, onClose = () => {} }) {
     also.length === 0 ? null : h("p", { class: "muted" }, also.length > 2 ? `${also.slice(0, 2).join(". ")}. And ${also.length - 2} more` : also.join(". ")),
     list,
     h("div", { class: "rank-up-buttons" },
-      button("Share card", { "data-action": "rank-up-share", onClick: () => openShareCard({ root, rank, names, title: titleOf(main), how: howOf(main, unit) }) }),
+      button("Share card", { "data-action": "rank-up-share", onClick: () => openShareCard({ root, rank, names, title: titleOf(main), how: howOf(main, unit), ...(main.lift === null ? { showHow: "Show the number of lifts" } : {}) }) }),
       button("Done", { class: "primary", "data-action": "rank-up-done", onClick: () => close() })),
   ].filter((part) => part !== null);
   const buttons = words.at(-1);

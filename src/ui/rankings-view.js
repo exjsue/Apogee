@@ -10,7 +10,7 @@ import { svgIcon } from "./svg-icon.js";
 import { segments } from "./fold.js";
 import { rankEmblem, rankStage, rankName } from "./rank-emblem.js";
 import { standFor } from "./rank-busts.js";
-import { howOf, nearestBox, targetCard } from "./next-target.js";
+import { howOf, nearestBox, targetCard, titleOf } from "./next-target.js";
 import { MS, fadeAway, flowKeys, flowing, isStill, pictureOf, play, slideBar, slideIn, slideKnob } from "./motion.js";
 import { formatLabel, formatSetDuration, parseDecimal } from "../domain/format.js";
 import { dayText, setText } from "../domain/exercise-report.js";
@@ -87,7 +87,7 @@ export async function renderRankingsView(ctx) {
   const { overall } = built;
   const rows = built.muscles.filter(({ excluded }) => !excluded);
   const lifts = new Set(rows.map(({ lift }) => lift));
-  const top = overall === null ? null : overallRank(set, overall, `Overall, from ${built.lifts} lifts ${spanText(prefs, ranks.data.now, "in")}`);
+  const top = overall === null ? null : overallRank(set, overall, `Overall, from ${built.lifts} lifts ${spanText(prefs, ranks.data.now, "in")}`, { lifts: built.lifts, unit });
   const hero = h("div", { class: "rank-hero", "data-region": "overall-rank" },
     top === null
       ? [h("div", { class: "rank-empty", "aria-hidden": "true" }),
@@ -127,8 +127,8 @@ export async function renderRankingsView(ctx) {
 const place = (rank) => String(rank - 1);
 
 // The overall rank: its icon, its name and the ladder of all six. A step of the ladder shows that rank. One step up is shown
-// as the rank-up it would be.
-function overallRank(set, { rank: own, progress }, basis) {
+// as the rank-up it would be. Under the ladder, the full-screen rank-up of the rank held can be watched again, and its card shared.
+function overallRank(set, { rank: own, progress }, basis, { lifts, unit }) {
   const stage = rankStage(set, own, progress);
   const glow = h("div", { class: "rank-glow", "aria-hidden": "true" }, h("i", { "data-rank": `${set}-${own}` }));
   const words = [h("h3", {}), h("p", {}), h("p", { class: "muted" })];
@@ -187,8 +187,24 @@ function overallRank(set, { rank: own, progress }, basis) {
   write(own);
   mark(own);
 
+  // Both are loaded on a tap. What they need of the overall rank is what the screen after a workout is given.
+  const held = { muscles: null, lift: null, set: null, lifts, from: own - 1, start: 1, rank: own, progress };
+  const rootOf = (part) => part.closest("#view").parentElement;
+  const replay = button("Replay rank-up", { "data-action": "rank-replay", onClick: async (event) => {
+    const from = event.currentTarget;
+    const root = rootOf(from);
+    const { showRankUp } = await import("./rank-up.js");
+    if (!from.isConnected || root.querySelector('[data-region="rank-up"]') !== null) return; // left the page, or tapped twice
+    showRankUp({ root, ups: [held], names: set, unit, onClose: () => from.focus({ preventScroll: true }) });
+  } });
+  const share = button("Share card", { "data-action": "rank-share", onClick: async (event) => {
+    const root = rootOf(event.currentTarget);
+    const { openShareCard } = await import("./share-card.js");
+    openShareCard({ root, rank: own, names: set, title: titleOf(held), how: howOf(held, unit), showHow: "Show the number of lifts" });
+  } });
+
   return {
-    parts: [stage, words, ladder],
+    parts: [stage, words, ladder, h("div", { class: "rank-hero-buttons" }, replay, share)],
     glow,
     // The tab opens. rose: the rank went up since it was last seen.
     arrive(ctx, rose) {

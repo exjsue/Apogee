@@ -4,6 +4,11 @@
 
 export const CHANGELOG = [
   {
+    version: "0.184",
+    date: "2026-12-31",
+    lines: ["Under your overall rank in Rankings, Replay rank-up plays its full screen again and Share card makes a picture of it."],
+  },
+  {
     version: "0.182",
     date: "2026-12-31",
     lines: ["Plate-loaded machines logged as one total now say \u201cWeight of both sides added\u201d while you log them."],

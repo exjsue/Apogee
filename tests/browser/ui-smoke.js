@@ -7940,6 +7940,40 @@ rule("rank-up: the first ranks of several muscles come on one screen after the w
   }, { prepare });
 });
 
+rule("rankings: the overall rank-up can be replayed and its card opened, and neither stores anything", async (ctx) => {
+  const prepare = async (store) => {
+    const lifts = [[BENCH, 225], ["seed-barbell-squat", 200], ["seed-conventional-deadlift", 400]];
+    const { workout, entries, sets } = makeDetails("w1", lifts.length, 1);
+    const at = new Date(Date.now() - 24 * HOUR).toISOString();
+    await store.saveWorkoutWithDetails({ ...workout, startedAt: at, endedAt: at },
+      entries.map((entry, i) => ({ ...entry, exerciseId: lifts[i][0] })),
+      sets.map((set, i) => ({ ...set, reps: 1, weightValue: lifts[i][1], weightUnit: "lb", completedAt: at })));
+    await store.setRankings({ on: true, names: "ascension", standards: "men", bodyWeight: { value: 176, unit: "lb" }, age: null, excluded: [] });
+  };
+  await withApp(ctx, async ({ root, store }) => {
+    const stored = JSON.stringify(await store.getRankings());
+    await goToTab(root, "rankings");
+    await waitFor(() => region(root, "overall-rank"), "the overall rank");
+    for (const time of [1, 2]) {
+      click(action(root, "rank-replay"));
+      const screen = await waitFor(() => region(root, "rank-up"), `the rank-up, time ${time}`, 10000);
+      click(screen); // a tap ends the scene
+      await waitFor(() => !screen.classList.contains("is-before"), "the words", 10000);
+      ctx.assert.equal(screen.querySelector("h2").textContent, "Champion");
+      ctx.assert.ok(screen.textContent.includes("Overall") && screen.textContent.includes("Across 3 lifts"));
+      click(action(screen, "rank-up-done"));
+      await waitFor(() => region(root, "rank-up") === null, "the screen gone");
+      ctx.assert.equal($(root, "main").inert, false);
+    }
+    click(action(root, "rank-share"));
+    const card = await waitFor(() => region(root, "share-card"), "the card");
+    ctx.assert.equal(card.querySelector("canvas").getAttribute("aria-label"), "Champion, Overall");
+    ctx.assert.ok(!/176|Men/.test(card.textContent), "no body weight or standards");
+    click(action(card, "close-sheet"));
+    ctx.assert.equal(JSON.stringify(await store.getRankings()), stored, "nothing about it is stored");
+  }, { prepare });
+});
+
 rule("rankings: a rank-up broken off by a tap leaves nothing on the icon", async (ctx) => {
   const prepare = async (store) => {
     const lifts = [[BENCH, 225], ["seed-barbell-squat", 200], ["seed-conventional-deadlift", 400]];

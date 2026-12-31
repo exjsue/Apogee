@@ -80,8 +80,9 @@ export function drawCard(canvas, { emblem, title, how, name, tint, deep }, { hei
   pen.fillText("Apogee", middle - wide / 2 + 90, height - foot);
 }
 
-// The sheet with the card. rank, names: which icon. title: what the rank is of. how: the lift behind it.
-export function openShareCard({ root, rank, names, title, how }) {
+// The sheet with the card. rank, names: which icon. title: what the rank is of. how: the lift behind it, or for the overall rank how
+// many lifts. showHow: what the switch that puts it on the card is called.
+export function openShareCard({ root, rank, names, title, how, showHow = "Show the lift" }) {
   const doc = root.ownerDocument;
   const { classList } = doc.body;
   const wasHeld = classList.contains("demo-open");
@@ -130,7 +131,7 @@ export function openShareCard({ root, rank, names, title, how }) {
   const picks = segments("share-shape", "Shape of the card", shapes, shape);
   picks.classList.add("segments--wide");
   const lift = button(h("span", { class: "knob", "aria-hidden": "true" }), {
-    class: "switch", role: "switch", "aria-checked": "false", "aria-label": "Show the lift", "data-action": "share-lift", "data-knob": "share-lift", "data-at": "0",
+    class: "switch", role: "switch", "aria-checked": "false", "aria-label": showHow, "data-action": "share-lift", "data-knob": "share-lift", "data-at": "0",
     onClick: () => {
       withLift = !withLift;
       lift.setAttribute("aria-checked", String(withLift));
@@ -159,7 +160,7 @@ export function openShareCard({ root, rank, names, title, how }) {
     onClose: () => { if (wasHeld) classList.add("demo-open"); }, // the screen under it still holds the page
     content: [
       frame, picks,
-      h("div", { class: "rank-box" }, h("div", { class: "setting-row" }, h("div", {}, h("h3", {}, "Show the lift"), h("small", {}, how)), lift)),
+      h("div", { class: "rank-box" }, h("div", { class: "setting-row" }, h("div", {}, h("h3", {}, showHow), h("small", {}, how)), lift)),
       sheetButton("Share", { class: "sheet-button--main", "data-action": "share-send", onClick: share }), note,
       h("p", { class: "muted share-note" }, "Made on this phone. Your body weight and age are never on it."),
     ],
