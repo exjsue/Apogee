@@ -17,6 +17,8 @@ import { exerciseBlocks, startTicker, stopTicker, perform } from "./exercise-car
 import { showJoined, openWeeksOff, streakText } from "./workout-sheets.js";
 import { sheetFrame, sheetButton, sheetGroup, sheetRow, openSheet, closeSheetNow } from "./action-sheet.js";
 import { dropPad } from "./number-pad.js";
+import { musclesText, prepareRankUps, rankUpsOf, readTargets } from "./next-target.js";
+import { rankName } from "../domain/rank-names.js";
 import { hideToast } from "./toast.js";
 import { noteField } from "./note-field.js";
 import { swap, slideKnob, pulse, trackTouch, syncChildren, measureRows, arriveRows, foldRows, leaveBehind, scrollsIn, travel, placeOf, play, flowing, flowKeys, showError, clearsError, hold, stopMotion, isStill, exitMs, MS, OUT, SHEET } from "./motion.js";
@@ -62,6 +64,9 @@ export const freshLogState = () => ({
   activeSetId: null, // the unchecked set last typed in (activeSetId in exercise-cards.js)
   seen: null, // the rows of the last drawing, so only what changed animates
   seenRounds: null, // the same for the round in each superset's head
+  targets: null, // what the next-rank lines need from the finished workouts (next-target.js), read when the tab opens
+  rankUps: [], // the ranks that the workout just finished reached for the first time, until their screen opens
+  targetsShown: new Map(), // exerciseId -> the rank its line said is reached, or null
   timer: null, // the rest timer of the last drawing, for the sheet that changes it
   stopTicker: null,
   stopElapsed: null, // stops the elapsed-time clock of the open workout
@@ -192,6 +197,31 @@ function discardConfirm(ctx, setCount) {
   return question;
 }
 
+// Finishes the workout, and notes the ranks it raised: those for the first time are shown over the next drawing
+// (showRankUps), those that were held before are only named in the message.
+async function finishAndRank(ctx, options) {
+  const { state: { log, rankings }, services: { logger } } = ctx;
+  const { id } = await logger.finishWorkout(options);
+  const { shown, again } = await rankUpsOf(logger, id, rankings);
+  log.targets = null;
+  log.rankUps = shown;
+  log.notice = ["Workout finished. It is in History.", ...again.map(({ muscles, rank }) => `${rankName(rankings.names, rank)} again: ${muscles === null ? "overall" : musclesText(muscles).toLowerCase()}.`)].join(" ");
+}
+
+// The rank-up screen, once the finished workout is off the page. The message comes when it closes.
+async function showRankUps(ctx, root) {
+  const { log } = ctx.state;
+  const { rankUps: ups, notice } = log;
+  Object.assign(log, { rankUps: [], notice: null });
+  const say = () => { log.notice = notice; return ctx.rerender(); };
+  try {
+    const { showRankUp } = await import("./rank-up.js");
+    showRankUp({ root, ups, names: ctx.state.rankings.names, unit: ctx.unit, onClose: say });
+  } catch {
+    await say(); // its files could not be loaded
+  }
+}
+
 // The questions of the open workout, each a sheet from the bottom that is drawn from the state: discard, finish with sets
 // still unchecked, and finish. Closing one, in any way, keeps the workout and puts focus back on the button that asked.
 function workoutQuestion(ctx, session) {
@@ -229,7 +259,6 @@ function workoutQuestion(ctx, session) {
       ],
     });
   }
-  const finished = { notice: "Workout finished. It is in History." };
   if (log.confirmFinish && session.plannedCount > 0) {
     const notesGo = session.blocks.some((block) => block.note !== undefined && !block.rows.some((row) => row.kind === "logged"));
     return ask({
@@ -237,8 +266,8 @@ function workoutQuestion(ctx, session) {
       text: `${formatCount(session.plannedCount, "unchecked set")} will be removed. Only checked sets are kept.${notesGo ? " Notes on exercises with no checked sets go too." : ""}`,
       content: (keep) => [
         sheetButton("Finish and remove them", { class: "sheet-button--main", "data-action": "confirm-finish", onClick: leaving("cancel-finish", async () => {
-          await logger.finishWorkout({ removeUnchecked: true });
-          Object.assign(log, { confirmFinish: false, ...finished });
+          await finishAndRank(ctx, { removeUnchecked: true });
+          log.confirmFinish = false;
         }) }),
         sheetButton("Keep going", { "data-action": "cancel-finish", onClick: keep }),
       ],
@@ -252,8 +281,8 @@ function workoutQuestion(ctx, session) {
       text: `${formatCount(exercises, "exercise")}, ${formatCount(session.workingCount, "set")}`,
       content: (keep) => [
         sheetButton("Finish workout", { class: "sheet-button--main", "data-action": "confirm-finish-logged", onClick: leaving("keep-logging", async () => {
-          await logger.finishWorkout();
-          Object.assign(log, { confirmFinishLogged: false, ...finished });
+          await finishAndRank(ctx);
+          log.confirmFinishLogged = false;
         }) }),
         sheetButton("Keep logging", { "data-action": "keep-logging", onClick: keep }),
       ],
@@ -299,8 +328,7 @@ function staleCard(ctx, session) {
       "data-action": "finish-stale",
       disabled: setCount === 0,
       onClick: () => perform(ctx, async () => {
-        await logger.finishWorkout({ removeUnchecked: true }); // a stale workout's unchecked sets are not kept
-        log.notice = "Workout finished. It is in History.";
+        await finishAndRank(ctx, { removeUnchecked: true }); // a stale workout's unchecked sets are not kept
       }),
     }),
     button("Discard", {
@@ -388,6 +416,7 @@ function finishButton(ctx, session) {
     "aria-label": "Finish workout",
     disabled: session.loggedCount === 0,
     onClick: () => {
+      prepareRankUps(log);
       if (session.plannedCount > 0) {
         log.confirmFinish = true;
         ctx.state.focus = '[data-action="cancel-finish"]';
@@ -1552,6 +1581,7 @@ export async function renderLogView(ctx) {
   stopElapsed(ctx);
   if (log.titleSave !== null) await log.titleSave; // a title just typed is saved before the session is read
   const session = await ctx.services.logger.getSession();
+  await readTargets(ctx, session.blocks);
   // The nothing-planned Finish question is shown only while it still applies, worked out from this drawing's session:
   // an open (not stale) workout, at least one logged set, nothing planned, and no tab change since it opened. Once it
   // stops applying it is dropped, so it never comes back by itself.
@@ -1572,13 +1602,15 @@ export async function renderLogView(ctx) {
   // What is drawn here is used up only once it is on the page: a drawing that a newer one replaces (a number saved in the
   // same tap as the check after it) would take the message along unseen.
   const said = { notice: log.notice, error: log.error, offer: log.restoreOffer };
+  const ranked = log.rankUps.length > 0;
   ctx.afterAttach(() => {
+    if (ranked && log.rankUps.length > 0) return void showRankUps(ctx, view.closest("#view").parentElement);
     if (log.notice === said.notice) log.notice = null;
     if (log.error === said.error) log.error = null;
     if (log.restoreOffer === said.offer) log.restoreOffer = null;
   });
 
-  if (log.notice) {
+  if (log.notice && !ranked) {
     const offer = log.restoreOffer; // after a hide: the exercise can come straight back
     lines.push(h(
       "p",

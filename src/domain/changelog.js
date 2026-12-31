@@ -4,12 +4,21 @@
 
 export const CHANGELOG = [
   {
-    version: "0.157",
+    version: "0.158",
     date: "2026-12-31",
     lines: [
       "Smoother animations in every tab. Settings sections, workout cards and muscle panels now grow and shrink together with what is under them.",
       "Tapping again before an animation has finished carries on from where it is, instead of jumping.",
       "Adding a set to a past workout no longer closes the number pad.",
+    ],
+  },
+  {
+    version: "0.157",
+    date: "2026-12-31",
+    lines: [
+      "Rankings now shows the exact sets that reach your next ranks. A muscle's page has one too, and so does an exercise while you log it.",
+      "Finish a workout that reaches a rank for the first time and it gets the whole screen, with the muscle lit up on a new 3D body.",
+      "Share a rank as a picture, from that screen or a muscle's page. It is made on your phone, and your body weight and age are never on it.",
     ],
   },
   {

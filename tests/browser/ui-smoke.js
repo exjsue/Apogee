@@ -7780,6 +7780,43 @@ rule("rankings: a name set from another tab is stored once chosen, and looking a
   }, { prepare });
 });
 
+rule("rank-up: finishing a workout that reaches a rank for the first time shows it over the app, once, and the workout is saved as ever", async (ctx) => {
+  const prepare = async (store) => {
+    const { workout, entries, sets } = makeDetails("w1", 1, 1);
+    const at = new Date(Date.now() - 24 * HOUR).toISOString();
+    await store.saveWorkoutWithDetails({ ...workout, startedAt: at, endedAt: at }, entries.map((entry) => ({ ...entry, exerciseId: BENCH })), sets.map((set) => ({ ...set, reps: 6, weightValue: 195, weightUnit: "lb", completedAt: at })));
+    await store.setPreferredUnit("lb");
+    await store.setRankings({ on: true, names: "ascension", standards: "men", bodyWeight: { value: 176, unit: "lb" }, age: null, excluded: [] });
+  };
+  await withApp(ctx, async ({ root, store }) => {
+    const stored = JSON.stringify(await store.getRankings());
+    const finish = async () => {
+      await pickExercise(root, "bench", BENCH);
+      await waitFor(() => region(root, "target-line")?.textContent.includes("reaches"), "the line under the exercise");
+      await logOneSet(root, "6", "205", "lb");
+      click(await waitFor(() => action(root, "finish") && !action(root, "finish").disabled && action(root, "finish"), "the Finish button"));
+      click(await waitFor(() => action(root, "confirm-finish-logged"), "the Finish question"));
+    };
+    await finish();
+    const screen = await waitFor(() => region(root, "rank-up"), "the rank-up", 10000);
+    click(screen); // a tap ends the scene
+    await waitFor(() => !screen.classList.contains("is-before"), "the words", 10000);
+    ctx.assert.equal(screen.querySelector("h2").textContent, "Demigod");
+    ctx.assert.ok(screen.textContent.includes("Chest") && screen.textContent.includes("205 lb × 6"));
+    ctx.assert.equal((await store.listWorkouts()).length, 2, "the workout was saved before the screen");
+    click(action(screen, "rank-up-share"));
+    const card = await waitFor(() => region(root, "share-card"), "the card");
+    ctx.assert.ok(!/176|24|Men/.test(card.textContent + card.querySelector("canvas").getAttribute("aria-label")), "no body weight, age or standards");
+    click(action(card, "close-sheet"));
+    click(action(screen, "rank-up-done"));
+    await waitFor(() => region(root, "rank-up") === null, "the screen gone");
+    await waitForText(root, "Workout finished. It is in History.");
+    ctx.assert.equal($(root, "main").inert, false);
+    ctx.assert.equal(document.body.classList.contains("demo-open"), false);
+    ctx.assert.equal(JSON.stringify(await store.getRankings()), stored, "nothing about it is stored");
+  }, { prepare });
+});
+
 rule("rankings: a rank-up broken off by a tap leaves nothing on the icon", async (ctx) => {
   const prepare = async (store) => {
     const lifts = [[BENCH, 225], ["seed-barbell-squat", 200], ["seed-conventional-deadlift", 400]];

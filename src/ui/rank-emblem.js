@@ -496,5 +496,15 @@ export function rankEmblem(setId, rank, { progress = null, className = "" } = {}
   return svg;
 }
 
+// A rank's two colours, lit and deep, as app.css has them. host: an element on the page.
+export function rankColours(host, setId, rank) {
+  const probe = h("i", { hidden: true, "data-rank": `${setId}-${rank}` });
+  host.append(probe);
+  const style = getComputedStyle(probe);
+  const colours = ["--rank", "--rank-deep"].map((name) => style.getPropertyValue(name).trim());
+  probe.remove();
+  return colours;
+}
+
 // The same picture with its ring in a box that rank-motion.js can play on: it lays its light over and under the picture.
 export const rankStage = (setId, rank, progress) => h("div", { class: "rank-stage" }, rankEmblem(setId, rank, { progress }));

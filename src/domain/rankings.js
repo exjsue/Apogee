@@ -46,7 +46,7 @@ export const RANKED_MUSCLES = Object.freeze(Object.keys(MUSCLE_LIFTS));
 // muscle -> the lifts that train it directly
 const DIRECT_LIFTS = Object.fromEntries(RANKED_MUSCLES.map((muscle) => [muscle, Object.keys(LIFTS).filter((lift) => LIFTS[lift].direct.includes(muscle))]));
 const isRough = (lift) => LIFTS[lift].trust === "inferred";
-const liftOfExercise = new Map(Object.entries(LIFTS).flatMap(([id, { exercises }]) => exercises.map((exercise) => [exercise, id])));
+export const liftOfExercise = new Map(Object.entries(LIFTS).flatMap(([id, { exercises }]) => exercises.map((exercise) => [exercise, id])));
 
 // ---- what the person chose ----
 // { on, names, standards, bodyWeight, age, excluded }: whether the tab is shown, the rank name set, "men" or "women",
@@ -133,7 +133,7 @@ export function rankFor(e1rm, cutoffs) {
 
 // What a set shows of its lift: an estimated 1RM in the unit (body weight included where it is part of the load), for a lift
 // with reps the weight for a set of that many, a hold's seconds, or null if it doesn't count.
-function measure(lift, set, prefs, unit) {
+export function measure(lift, set, prefs, unit) {
   const { seconds, body, reps } = LIFTS[lift];
   if (seconds !== undefined) return !set.isWarmup && isTimedSet(set) && set.durationSeconds > 0 ? set.durationSeconds : null;
   if (!isCountableSet(set) || !Number.isInteger(set.reps) || !["kg", "lb"].includes(set.weightUnit)) return null;
