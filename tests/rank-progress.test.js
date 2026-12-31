@@ -1,0 +1,90 @@
+// The next target and the rank-ups of a finished workout (src/domain/rank-progress.js).
+import test from "node:test";
+import assert from "node:assert/strict";
+import { LIFTS, STANDARDS, buildRankings, cutoffsFor, normalizeRankings, rankFor } from "../src/domain/rankings.js";
+import { nearestTargets, nextTarget, rankUps, targetFor } from "../src/domain/rank-progress.js";
+
+const NOW = Date.parse("2026-12-30T12:00:00Z");
+const DAY = 24 * 60 * 60 * 1000;
+const man = normalizeRankings({ on: true, standards: "men", bodyWeight: { value: 176, unit: "lb" }, age: "24-39" });
+let id = 0;
+const set = (lift, weightValue, reps, days = 5, more = {}) => ({ id: `s${++id}`, workoutId: `w${days}`, exerciseId: LIFTS[lift].exercises[0], reps, weightValue, weightUnit: "lb", isWarmup: false, completedAt: new Date(NOW - days * DAY).toISOString(), ...more });
+const build = (sets, prefs = man, unit = "lb") => buildRankings({ sets, prefs, unit, now: NOW });
+const of = (built, muscle) => built.muscles.find((row) => row.muscle === muscle);
+const ups = (sets, prefs = man) => rankUps({ sets, workoutId: "w0", prefs, unit: "lb", now: NOW });
+const named = (list) => list.map(({ muscles, from, rank }) => [muscles?.join(" ") ?? "overall", from, rank]);
+
+test("next target: more weight for the same reps, or a few more reps, and never under 5 reps", () => {
+  const { result } = of(build([set("bench", 195, 6)]), "chest");
+  assert.deepEqual(nextTarget("bench", result, man, "lb"), { rank: 4, options: [{ weight: 205, reps: 6 }, { weight: 195, reps: 8 }], best: { weight: 195, reps: 6 }, first: null });
+  const single = nextTarget("bench", of(build([set("bench", 230, 1)]), "chest").result, man, "lb");
+  assert.deepEqual(single.options, [{ weight: 210, reps: 5 }], "a heavy single is answered with a set of 5");
+  const far = nextTarget("bench", of(build([set("bench", 205, 6)]), "chest").result, man, "lb");
+  assert.deepEqual([far.options, far.first], [[{ weight: 260, reps: 6 }], { weight: 205, reps: 7 }]);
+  assert.equal(nextTarget("bench", of(build([set("bench", 400, 1)]), "chest").result, man, "lb"), null, "nothing above the top rank");
+});
+
+test("next target: for every lift, standard and unit, doing what it says gives exactly the promised rank", () => {
+  for (const { id: standards } of STANDARDS) for (const unit of ["lb", "kg"]) for (const [lift, { seconds, body, exercises }] of Object.entries(LIFTS)) {
+    const prefs = { ...man, standards };
+    const cutoffs = cutoffsFor(lift, prefs, unit);
+    for (const reps of [1, 8, 14, 20]) for (const share of [0.7, 1.15, 1.6]) {
+      const mine = seconds !== undefined ? { reps: null, weightValue: null, weightUnit: null, durationSeconds: Math.round(cutoffs[1] * share) }
+        : { reps, weightUnit: unit, weightValue: body ? 0 : Math.max(1, Math.round(cutoffs[1] * share * 0.7)) };
+      const before = build([set(lift, 0, 1, 5, mine)], prefs, unit).exercises.get(exercises[0])?.result;
+      if (before === undefined || before.next === null) continue;
+      const target = nextTarget(lift, before, prefs, unit);
+      for (const option of target.options) {
+        const done = seconds !== undefined ? { ...mine, durationSeconds: option.seconds } : { reps: option.reps, weightValue: option.weight, weightUnit: unit };
+        const after = build([set(lift, 0, 1, 5, done)], prefs, unit).exercises.get(exercises[0]).result;
+        assert.ok(after.rank >= target.rank, `${lift} ${standards} ${unit} ${JSON.stringify(option)}: ${after.rank}, not ${target.rank}`);
+        assert.ok(option.reps === undefined || (option.reps >= 5 && option.reps <= 20), lift);
+      }
+    }
+  }
+});
+
+test("nearest targets: the closest first, one row for a lift that ranks several muscles, and none that is stale, provisional or left out", () => {
+  const built = build([set("bench", 195, 6), set("deadlift", 460, 5), set("squat", 200, 3, 90)], { ...man, excluded: ["lower_back"] });
+  assert.deepEqual(nearestTargets(built, man, "lb").map(({ lift, muscles }) => [lift, muscles]), [["deadlift", ["glutes", "hamstrings"]], ["bench", ["chest"]]]);
+});
+
+test("target while logging: it says when a checked set reaches the rank, and is silent for a lift that ranks nothing", () => {
+  const past = [set("bench", 195, 6)];
+  const data = { built: build(past), sets: past, prefs: man, unit: "lb", now: NOW };
+  const at = (...sets) => targetFor(LIFTS.bench.exercises[0], sets, data);
+  assert.equal(at().reached, null);
+  assert.equal(at(set("bench", 200, 6, 0)).reached, null);
+  assert.equal(at(set("bench", 205, 6, 0, { isWarmup: true })).reached, null, "a warm-up counts for no rank");
+  assert.equal(at(set("bench", 205, 6, 0)).reached, 4);
+  assert.equal(at(set("bench", 320, 3, 0)).reached, rankFor(352, cutoffsFor("bench", man, "lb")).rank);
+  assert.equal(targetFor(LIFTS.squat.exercises[0], [], data), null);
+});
+
+test("rank-ups: only what this workout raised, by the same rules for before and after", () => {
+  const past = [set("bench", 195, 6), set("squat", 200, 5), set("deadlift", 380, 5)];
+  assert.deepEqual(named(ups([...past, set("bench", 205, 6, 0)]).shown), [["chest", 3, 4]]);
+  assert.deepEqual(ups([...past, set("bench", 185, 6, 0)]), { shown: [], again: [] }, "nothing rose");
+  assert.deepEqual(ups([...past, set("bench", 205, 6, 0)], { ...man, excluded: ["chest"] }), { shown: [], again: [] }, "left out");
+  assert.deepEqual(ups([...past, set("bench", 205, 6, 0)], { ...man, bodyWeight: null }), { shown: [], again: [] }, "no details, no ranks");
+  assert.deepEqual(named(ups([...past, set("deadlift", 480, 5, 0)]).shown).at(-1), ["lower_back glutes hamstrings", 4, 5], "one lift, one rise for its three muscles");
+});
+
+test("rank-ups: the first rank of a muscle and one that comes back after 60 days are no rise", () => {
+  assert.deepEqual(ups([set("bench", 250, 5, 0)]), { shown: [], again: [] });
+  assert.deepEqual(ups([set("bench", 185, 5, 70), set("bench", 250, 5, 0)]), { shown: [], again: [] });
+});
+
+test("rank-ups: a rank that was held before and lost is not shown as new", () => {
+  const sets = [set("bench", 205, 6, 100), set("bench", 185, 6, 20), set("bench", 205, 6, 0)];
+  const { shown, again } = ups(sets);
+  assert.deepEqual([named(shown), named(again)], [[], [["chest", 3, 4]]]);
+  assert.deepEqual(named(ups(sets.slice(1)).shown), [["chest", 3, 4]], "without the old set it is the first time");
+});
+
+test("rank-ups: the overall rank comes first, and stands beside the muscles that raised it", () => {
+  const past = [set("bench", 240, 1), set("squat", 355, 1), set("deadlift", 430, 1)];
+  const { shown } = ups([...past, set("bench", 250, 1, 0), set("squat", 370, 1, 0), set("deadlift", 440, 1, 0)]);
+  assert.deepEqual(named(shown)[0], ["overall", 3, 4]);
+  assert.equal(shown.length, 4);
+});

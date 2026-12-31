@@ -5,6 +5,7 @@
 
 import { h, button, exerciseHeading } from "./dom.js";
 import { noteField } from "./note-field.js";
+import { targetLine } from "./next-target.js";
 import { svgIcon } from "./svg-icon.js";
 import { pulse, flowing, play, isStill, MS, OUT, SHEET } from "./motion.js";
 import { isTimedRow } from "../domain/workout-plan.js";
@@ -446,6 +447,7 @@ export function exerciseBlocks(ctx, drawn, lastExerciseId = null) {
     block.lastNote === undefined ? null
       : h("p", { class: "muted last-note", "data-region": "last-note" }, `Last note, ${formatDateTime(block.lastNote.at)}: ${block.lastNote.text}`),
     h("ol", { class: "sets" }, block.rows.map((row) => setRow(ctx, act, row, block, row.id === active))),
+    targetLine(ctx, block),
     block.superset !== undefined ? null : button("Add set", {
       class: "add-set",
       "data-action": "add-set",

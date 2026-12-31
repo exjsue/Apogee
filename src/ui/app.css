@@ -2001,6 +2001,28 @@ button.rank-wide { display: block; width: 100%; margin-top: 14px; border: 0; bac
 .rank-big > div:not(.rank-stage) { position: relative; }
 .rank-big h3 { margin: 0; font-size: 1.625rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
 .rank-big p { margin: 4px 0 0; color: var(--text-secondary); }
+/* The set that reaches the next rank: the nearest three, a card on a muscle's page, a line under an exercise. */
+.rank-near .settings-label, .rankings > .rank-near + .settings-label { font-size: 0.875rem; }
+.rank-near .settings-label { margin-top: 4px; }
+.rank-near .rank-side b { display: block; font-size: 1.0625rem; font-weight: 600; }
+.rank-near .rank-side { white-space: nowrap; }
+.rank-target { position: relative; margin: 0 0 18px; padding: 18px; border-radius: 18px; overflow: hidden; background: linear-gradient(120deg, color-mix(in srgb, var(--rank-deep) 42%, var(--surface-raised)), var(--surface-raised) 80%); }
+.rank-target > .rank-emblem { position: absolute; top: 14px; right: 14px; width: 66px; height: 66px; }
+.rank-target > p { margin: 0; color: var(--text-secondary); font-size: 0.9375rem; }
+.rank-target > h3 { margin: 0; padding-right: 76px; font-size: 1.25rem; font-weight: 700; }
+.rank-target-sets { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 10px 0 8px; font-variant-numeric: tabular-nums; }
+.rank-target-sets > b { font-size: 2.125rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+.rank-target-sets > span { color: var(--text-secondary); font-size: 1.1875rem; font-weight: 600; }
+.workout .entry > .target-line { padding: 4px 12px 12px; background: var(--card); }
+.target-line > div { position: relative; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 12px 6px 8px; border-radius: 12px; background: var(--surface-active); color: var(--text-secondary); font-size: 0.9375rem; overflow: hidden; }
+.target-line i { position: absolute; inset: 0; background: color-mix(in srgb, var(--rank-deep) 48%, var(--surface-raised)); }
+.target-line:not(.is-reached) i { display: none; }
+.target-line > div > :not(i) { position: relative; }
+.target-line .rank-emblem { width: 34px; height: 34px; }
+.target-line:not(.is-reached) .rank-emblem { opacity: 0.6; }
+.target-line b { color: var(--text); font-weight: 600; }
+.target-line.is-reached > div { color: var(--text); }
+
 .rank-facts > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 6px 16px; }
 .rank-facts dt { font-size: 1.0625rem; font-weight: 500; }
 .rank-facts dd { flex: none; margin: 0; font-size: 0.9375rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; }

@@ -17,6 +17,7 @@ import { exerciseBlocks, startTicker, stopTicker, perform } from "./exercise-car
 import { showJoined, openWeeksOff, streakText } from "./workout-sheets.js";
 import { sheetFrame, sheetButton, sheetGroup, sheetRow, openSheet, closeSheetNow } from "./action-sheet.js";
 import { dropPad } from "./number-pad.js";
+import { readTargets } from "./next-target.js";
 import { hideToast } from "./toast.js";
 import { noteField } from "./note-field.js";
 import { swap, slideKnob, pulse, trackTouch, syncChildren, measureRows, arriveRows, foldRows, leaveBehind, scrollsIn, travel, placeOf, play, flowing, flowKeys, showError, clearsError, hold, stopMotion, isStill, exitMs, MS, OUT, SHEET } from "./motion.js";
@@ -62,6 +63,8 @@ export const freshLogState = () => ({
   activeSetId: null, // the unchecked set last typed in (activeSetId in exercise-cards.js)
   seen: null, // the rows of the last drawing, so only what changed animates
   seenRounds: null, // the same for the round in each superset's head
+  targets: null, // what the next-rank lines need from the finished workouts (next-target.js), read when the tab opens
+  targetsShown: new Map(), // exerciseId -> the rank its line said is reached, or null
   timer: null, // the rest timer of the last drawing, for the sheet that changes it
   stopTicker: null,
   stopElapsed: null, // stops the elapsed-time clock of the open workout
@@ -1548,6 +1551,7 @@ export async function renderLogView(ctx) {
   stopElapsed(ctx);
   if (log.titleSave !== null) await log.titleSave; // a title just typed is saved before the session is read
   const session = await ctx.services.logger.getSession();
+  await readTargets(ctx, session.blocks);
   // The nothing-planned Finish question is shown only while it still applies, worked out from this drawing's session:
   // an open (not stale) workout, at least one logged set, nothing planned, and no tab change since it opened. Once it
   // stops applying it is dropped, so it never comes back by itself.

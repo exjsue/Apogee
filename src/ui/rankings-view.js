@@ -9,6 +9,7 @@ import { h, button } from "./dom.js";
 import { svgIcon } from "./svg-icon.js";
 import { segments } from "./fold.js";
 import { rankEmblem, rankStage } from "./rank-emblem.js";
+import { nearestBox, targetCard } from "./next-target.js";
 import { flowKeys, flowing, isStill, play, slideBar, slideIn, slideKnob } from "./motion.js";
 import { formatLabel, formatSetDuration, parseDecimal } from "../domain/format.js";
 import { dayText, setText } from "../domain/exercise-report.js";
@@ -108,9 +109,10 @@ export async function renderRankingsView(ctx) {
     ], { class: `rank-row${stale ? " is-stale" : ""}`, "data-action": "rank-open", "data-muscle": muscle, onClick: () => go(muscle, '[data-action="rank-back"]') }));
   }));
 
+  const near = nearestBox(built, { prefs, unit, arriving: state.enter === true, afterAttach: ctx.afterAttach, onOpen: (muscle) => go(muscle, '[data-action="rank-back"]') });
   const view = page(null, top?.glow ?? null,
     h("h2", {}, "Rankings"),
-    hero, list,
+    hero, near, near === null ? null : h("h3", { class: "settings-label" }, "Your muscles"), list,
     button("Choose muscles", { class: "rank-wide", "data-action": "rank-choose", onClick: () => go("choose", '[data-action="rank-back"]') }),
     h("p", { class: "muted rank-note" }, `Based on your weight${prefs.age === null ? "" : " and age"}: ${whoText(prefs, unit)}. Worked out on this phone, and never compared with other people who use Apogee.`));
   if (top !== null) {
@@ -267,6 +269,7 @@ function musclePage(ctx, { muscle, lift, provisional, stale, result }, back, ope
     h("div", { class: `rank-big${stale ? " is-stale" : ""}`, "data-region": "muscle-rank" }, stage,
       h("div", {}, h("h3", {}, rankName(set, result.rank)), h("p", {}, toNextText(lift, result, unit, set), trustTag(lift, provisional)))),
     stale ? h("p", { class: "rank-intro", "data-region": "stale-rank" }, "Your last rank. You haven't trained this directly in the last 2 months, so it doesn't count toward your overall rank until you do.") : null,
+    stale || provisional ? null : targetCard(lift, result, { prefs, unit, arriving: opened, afterAttach: ctx.afterAttach }),
     h("dl", { class: "rank-box rank-facts" },
       h("div", {}, h("dt", {}, LIFTS[lift].name), h("dd", {}, `${setText(result.set, unit)}, ${dayText(Date.parse(result.set.completedAt), ranks.data.now)}`)),
       h("div", {}, h("dt", {}, isHold(lift) ? "Longest hold" : LIFTS[lift].body ? "Estimated one-rep max, with your body weight" : reps === 1 ? "Estimated one-rep max" : `As a set of ${reps}`), h("dd", {}, amountText(lift, result.e1rm, unit)))),
