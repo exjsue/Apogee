@@ -422,8 +422,9 @@
 - [ ] Verify on iPhone (0.144): turn on Rankings in Settings, answer the questions, open a muscle and swipe back, leave a muscle out, switch the rank names, and see that the answers are still there after closing the app.
 - [ ] Verify on iPhone (0.146): Rankings shows 20 muscles; open a Provisional one, a Rough estimate one and Abs after a plank; leave Neck out.
 - [ ] Verify on iPhone (0.147): Rankings reads lower; a muscle not trained for 2 months is dimmed and says Not counted; a small lift shows what each rank takes for 12 reps.
+- [ ] Verify on iPhone (0.151): rank animations run smoothly (also after coming back from the Body tab and from the lock screen); switch name sets under each tab; tap the ranks under the big icon; with Reduce Motion on nothing moves.
 
 ## Rankings, later (2026-12-30)
-- [ ] More rank name sets, grouped in tabs by `category` in src/domain/rank-names.js (owner: as much customizability as possible without overwhelming people; Naruto-style ranks among them). Only generic words and our own pictures, no series names or artwork.
+- [x] More rank name sets, grouped in tabs by `category` in src/domain/rank-names.js (0.151).
 - [ ] Replace the inferred shares in src/domain/rank-lifts.js wherever a study or open data turns up (rear delts, traps, forearms, calves, hip machines and neck have none).
 - [ ] A judged-quality lift of their own for hamstrings, glutes and lower back, if solid open data turns up. The leg curl data found covers 34 athletes and did not hold for women.

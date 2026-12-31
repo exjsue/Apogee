@@ -2,6 +2,7 @@
 // person's details. The switch is off until someone turns it on. Turning it off keeps the answers; Clear removes them.
 
 import { h, button } from "./dom.js";
+import { MS, play } from "./motion.js";
 import { fold } from "./fold.js";
 import { svgIcon } from "./svg-icon.js";
 import { rankSet } from "../domain/rank-names.js";
@@ -31,11 +32,16 @@ export function rankingsRows(ctx) {
       onClick: () => change({ on: !prefs.on }, '[data-action="set-rankings"]'),
     }))];
   if (!prefs.on) return rows;
+  const chosen = h("p", {}, rankSet(prefs.names).name);
   rows.push(fold(ctx, "rank-names", h("section", { class: "card", "aria-label": "Rank names", "data-region": "rank-names" },
     h("h2", {}, "Rank names"),
     h("p", { class: "muted" }, "Only the names and pictures change, never your rank."),
-    nameSetRows(prefs.names, (names) => change({ names }, `[data-action="set-rank-names"][data-names="${names}"]`)),
-  ), h("p", {}, rankSet(prefs.names).name)));
+    nameSetRows(prefs.names, async (names) => { // nothing else here depends on it, so nothing is redrawn
+      state.rankings = await logger.setRankings({ names });
+      chosen.textContent = rankSet(names).name;
+      play(chosen, { opacity: [0, 1] }, MS.menu);
+    }),
+  ), chosen));
   if (!hasDetails(prefs)) return rows;
   const details = [STANDARDS.find(({ id }) => id === prefs.standards).name, bodyWeightText(prefs.bodyWeight, unit), prefs.age === null ? null : ageText(prefs.age)].filter(Boolean).join(", ");
   rows.push(

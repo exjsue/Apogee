@@ -7687,6 +7687,39 @@ rule("exercises tab: lists only what finished workouts hold; an exercise's sheet
   }, { width: 390, height: 800, prepare });
 });
 
+rule("rankings: a name set from another tab is stored once chosen, and looking at other ranks changes nothing", async (ctx) => {
+  const prepare = async (store) => {
+    const lifts = [[BENCH, 225], ["seed-barbell-squat", 200], ["seed-conventional-deadlift", 400]];
+    const { workout, entries, sets } = makeDetails("w1", lifts.length, 1);
+    const at = new Date(Date.now() - 24 * HOUR).toISOString();
+    await store.saveWorkoutWithDetails({ ...workout, startedAt: at, endedAt: at },
+      entries.map((entry, i) => ({ ...entry, exerciseId: lifts[i][0] })),
+      sets.map((set, i) => ({ ...set, reps: 1, weightValue: lifts[i][1], weightUnit: "lb", completedAt: at })));
+    await store.setRankings({ on: true, names: "ascension", standards: "men", bodyWeight: { value: 176, unit: "lb" }, age: null, excluded: [] });
+  };
+  await withApp(ctx, async ({ root, store }) => {
+    await goToTab(root, "settings");
+    click($(root, '[data-region="rank-names"] summary'));
+    ctx.assert.equal($(root, '[data-names="gates"]'), null, "it opens on the tab of the chosen set");
+    click($(root, '[data-action="rank-tab"][data-tab-id="ninja"]'));
+    ctx.assert.equal((await store.getRankings()).names, "ascension", "a tab alone chooses nothing");
+    click($(root, '[data-names="gates"]'));
+    await waitFor(() => $(root, '[data-names="gates"]').getAttribute("aria-pressed") === "true", "the choice");
+    const stored = await store.getRankings();
+    ctx.assert.equal(stored.names, "gates");
+    await goToTab(root, "rankings");
+    const name = () => $(root, '[data-region="overall-rank"] h3').textContent;
+    await waitFor(() => region(root, "overall-rank") !== null && name() === "Limit", "the overall rank in its new name");
+    click($(root, '[data-step="4"]')); // one step up: the rank-up scene
+    await waitFor(() => name() === "View", "the next rank", 10000);
+    click($(root, '[data-step="1"]'));
+    await waitFor(() => name() === "Life", "the first rank", 10000);
+    ctx.assert.equal(root.querySelectorAll(".rank-stage > .rank-emblem:not(.is-leaving)").length, 1, "one icon");
+    ctx.assert.deepEqual(await store.getRankings(), stored);
+    ctx.assert.equal(errorText(root), "");
+  }, { prepare });
+});
+
 rule("rankings: off until turned on in Settings; the answers give the ranks, a muscle can be left out, and turning it off keeps the answers", async (ctx) => {
   const prepare = async (store) => {
     const lifts = [[BENCH, 225], ["seed-barbell-squat", 200], ["seed-conventional-deadlift", 400]];

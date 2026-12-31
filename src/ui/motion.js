@@ -38,6 +38,21 @@ export function slideKnob(knob, from, to) {
   play(knob, { transform: [`translateX(${from * 100}%)`, `translateX(${(from + to) * 50}%) scaleX(1.12)`, `translateX(${to * 100}%)`] }, MS.move, MOVE);
 }
 
+// A marker that slides between equal places by itself, `step` px apart: its front edge leaves first and the back edge catches
+// up, so it stretches over the way and never jumps. Where it rests is set by the stylesheet, as for a knob.
+export function slideBar(bar, from, to, step) {
+  const width = bar.offsetWidth;
+  if (from === to || width === 0) return;
+  const quick = (x) => 1 - (1 - x) ** 4;
+  const slow = (x) => x * x * (3 - 2 * x);
+  const at = (part) => (from + (to - from) * part) * step;
+  const frames = Array.from({ length: 25 }, (_, i) => {
+    const [left, right] = to > from ? [at(slow(i / 24)), at(quick(i / 24)) + width] : [at(quick(i / 24)), at(slow(i / 24)) + width];
+    return `translateX(${left.toFixed(2)}px) scaleX(${((right - left) / width).toFixed(4)})`;
+  });
+  play(bar, { transform: frames }, 380 + Math.min(160, Math.abs(to - from) * step * 0.5), "linear");
+}
+
 // New content beside what stays comes in from one side (1: the right, -1: the left), as a tab does (app.css).
 export function slideIn(parts, side) {
   for (const part of parts) play(part, { opacity: [0, 1], transform: [`translateX(${side * 24}px)`, "none"] }, 280, OUT, { delay: 50, fill: "backwards" });

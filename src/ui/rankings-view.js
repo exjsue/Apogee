@@ -8,19 +8,25 @@
 import { h, button } from "./dom.js";
 import { svgIcon } from "./svg-icon.js";
 import { segments } from "./fold.js";
-import { rankEmblem } from "./rank-emblem.js";
-import { flowKeys, play, slideKnob, SHEET, OUT } from "./motion.js";
+import { rankEmblem, rankStage } from "./rank-emblem.js";
+import { flowKeys, flowing, isStill, play, slideBar, slideIn, slideKnob } from "./motion.js";
 import { formatLabel, formatSetDuration, parseDecimal } from "../domain/format.js";
 import { dayText, setText } from "../domain/exercise-report.js";
-import { RANK_COUNT, RANK_SETS, rankName } from "../domain/rank-names.js";
+import { RANK_COUNT, RANK_SETS, RANK_TABS, rankName, rankSet } from "../domain/rank-names.js";
 import {
   AGE_BRACKETS, LIFTS, MUSCLE_LIFTS, OVERALL_MIN_LIFTS, RANKED_MUSCLES, SETTLED, STANDARDS, buildRankings, hasDetails, isBodyWeight, isCapped, isEstimated,
 } from "../domain/rankings.js";
 import { round1, weightIn } from "../domain/strength.js";
 
 // page: null (the ranks), "choose", "details" or a muscle. from: the tab that "details" and "choose" go back to.
-// data: what was read, kept while the tab is open. draft: the answers not saved yet.
-export const freshRanksState = () => ({ page: null, from: null, data: null, draft: null, scroll: 0 });
+// data: what was read, kept while the tab is open. draft: the answers not saved yet. seen: the overall rank that was last on
+// the screen, and the answers it was worked out from. opened: the page was opened just now, so its icon may move.
+export const freshRanksState = () => ({ page: null, from: null, data: null, draft: null, scroll: 0, seen: null, opened: false });
+
+// The icons' motion is a lot of code, so it is loaded when an icon is about to move. If that fails the icon is just there.
+const animate = (stage, start) => import("./rank-motion.js").then(start).catch(() => stage.classList.remove("is-waiting"));
+// An icon that is to open waits unseen until its motion is loaded.
+const waiting = (stage) => { if (!isStill(stage)) stage.classList.add("is-waiting"); };
 
 export const ageText = (age) => age.replace("-", "–");
 export const bodyWeightText = ({ value, unit }, shown) => `${unit === shown ? round1(value) : weightIn({ weightValue: value, weightUnit: unit }, shown)} ${shown}`;
@@ -63,6 +69,7 @@ export async function renderRankingsView(ctx) {
     if (ranks.page === null) ranks.scroll = window.scrollY;
     const to = page === null ? ranks.scroll : 0;
     ranks.page = page;
+    ranks.opened = true;
     state.focus = focus;
     ctx.state.ranks.jump = to;
     return ctx.rerender();
@@ -72,27 +79,25 @@ export async function renderRankingsView(ctx) {
     if (from !== null) { ranks.from = null; ranks.page = null; return ctx.selectTab(from); }
     return go(null, page === "choose" ? '[data-action="rank-choose"]' : `[data-action="rank-open"][data-muscle="${page}"]`);
   };
-  const { jump } = ranks;
-  ranks.jump = null;
+  const { jump, opened } = ranks;
+  Object.assign(ranks, { jump: null, opened: false });
   if (jump !== null && jump !== undefined) ctx.afterAttach(() => window.scrollTo(0, jump));
 
   if (ranks.page === "choose") return choosePage(ctx, back);
-  if (ranks.page !== null) return musclePage(ctx, built.muscles.find(({ muscle }) => muscle === ranks.page), back);
+  if (ranks.page !== null) return musclePage(ctx, built.muscles.find(({ muscle }) => muscle === ranks.page), back, opened);
 
   const { overall } = built;
   const rows = built.muscles.filter(({ excluded }) => !excluded);
   const lifts = new Set(rows.map(({ muscle, lift, provisional }) => (provisional ? MUSCLE_LIFTS[muscle].ask : lift)));
+  const top = overall === null ? null : overallRank(set, overall, built.lifts);
   const hero = h("div", { class: "rank-hero", "data-region": "overall-rank" },
-    overall === null
+    top === null
       ? [h("div", { class: "rank-empty", "aria-hidden": "true" }),
         h("h3", {}, "No overall rank yet"),
-        h("p", {}, lifts.size < OVERALL_MIN_LIFTS ? `Include muscles from at least ${OVERALL_MIN_LIFTS} lifts to get one.` : `It needs ${OVERALL_MIN_LIFTS} lifts from the last 2 months that train a muscle directly.`)]
-      : [rankEmblem(set, overall.rank, { progress: overall.progress }),
-        h("h3", {}, rankName(set, overall.rank)),
-        h("p", {}, overall.rank === RANK_COUNT ? "The highest rank there is" : `${Math.floor(overall.progress * 100)}% of the way to ${rankName(set, overall.rank + 1)}`),
-        h("p", { class: "muted" }, `Overall, from ${built.lifts} lifts in the last 2 months`)],
-    h("div", { class: "rank-ladder", role: "img", "aria-label": `Six ranks, from ${rankName(set, 1)} to ${rankName(set, RANK_COUNT)}` },
-      Array.from({ length: RANK_COUNT }, (_, i) => h("span", { class: overall === null || i + 1 > overall.rank ? "is-ahead" : i + 1 === overall.rank ? "is-now" : null }, rankEmblem(set, i + 1)))));
+        h("p", {}, lifts.size < OVERALL_MIN_LIFTS ? `Include muscles from at least ${OVERALL_MIN_LIFTS} lifts to get one.` : `It needs ${OVERALL_MIN_LIFTS} lifts from the last 2 months that train a muscle directly.`),
+        h("div", { class: "rank-ladder", role: "img", "aria-label": `Six ranks, from ${rankName(set, 1)} to ${rankName(set, RANK_COUNT)}` },
+          Array.from({ length: RANK_COUNT }, (_, i) => h("span", { class: "is-ahead" }, rankEmblem(set, i + 1))))]
+      : top.parts);
 
   const list = h("ul", { class: "rank-box", "data-region": "muscle-ranks" }, rows.map(({ muscle, lift, provisional, stale, result }) => {
     const words = (small) => h("span", { class: "rank-words" }, h("span", { class: "rank-muscle" }, formatLabel(muscle)), small);
@@ -105,31 +110,106 @@ export async function renderRankingsView(ctx) {
     ], { class: `rank-row${stale ? " is-stale" : ""}`, "data-action": "rank-open", "data-muscle": muscle, onClick: () => go(muscle, '[data-action="rank-back"]') }));
   }));
 
-  const view = page(null, overall === null ? null : `${set}-${overall.rank}`,
+  const view = page(null, top?.glow ?? null,
     h("h2", {}, "Rankings"),
     hero, list,
     button("Choose muscles", { class: "rank-wide", "data-action": "rank-choose", onClick: () => go("choose", '[data-action="rank-back"]') }),
     h("p", { class: "muted rank-note" }, `Based on your weight${prefs.age === null ? "" : " and age"}: ${whoText(prefs, unit)}. Worked out on this phone, and never compared with other people who use Apogee.`));
-  if (state.enter === true) ctx.afterAttach(() => arrive(hero));
+  if (top !== null) {
+    // A rank that rose since it was last on the screen, from the same answers, is shown rising.
+    const answers = JSON.stringify([prefs.standards, prefs.bodyWeight, prefs.age, prefs.excluded]);
+    const rose = ranks.seen !== null && ranks.seen.answers === answers && ranks.seen.rank < overall.rank;
+    ranks.seen = { rank: overall.rank, answers };
+    if (state.enter === true) top.arrive(ctx, rose);
+  }
   return view;
 }
 
-// One page of the tab. tint: the rank whose colour glows behind it.
-function page(name, tint, ...children) {
-  const view = h("section", { class: `view rankings${name === null ? "" : " rankings--page"}`, "aria-label": "Rankings", "data-flows": "", "data-page": `ranks:${name ?? "list"}`, "data-depth": name === null ? "0" : "1", "data-rank": tint }, children);
+const place = (rank) => String(rank - 1);
+
+// The overall rank: its icon, its name and the ladder of all six. A step of the ladder shows that rank. One step up is shown
+// as the rank-up it would be.
+function overallRank(set, { rank: own, progress }, lifts) {
+  const stage = rankStage(set, own, progress);
+  const glow = h("div", { class: "rank-glow", "aria-hidden": "true" }, h("i", { "data-rank": `${set}-${own}` }));
+  const words = [h("h3", {}), h("p", {}), h("p", { class: "muted" })];
+  const toNext = own === RANK_COUNT ? "The highest rank there is" : `${Math.floor(progress * 100)}% of the way to ${rankName(set, own + 1)}`;
+  const steps = Array.from({ length: RANK_COUNT }, (_, i) => button(rankEmblem(set, i + 1), {
+    class: i + 1 > own ? "is-ahead" : null, "aria-label": `${rankName(set, i + 1)}, rank ${i + 1} of ${RANK_COUNT}${i + 1 === own ? ", yours" : ""}`, "data-action": "rank-step", "data-step": String(i + 1), onClick: () => show(i + 1),
+  }));
+  const bar = h("span", { class: "rank-bar", "aria-hidden": "true" });
+  const ladder = h("div", { class: "rank-ladder", role: "group", "aria-label": "All six ranks" }, steps, bar);
+  const ringOf = (rank) => (rank === own ? progress : rank < own ? 1 : 0);
+
+  let shown = own;
+  let rising = false; // until the new rank is there, a tap does nothing
+  const write = (rank) => {
+    const texts = [rankName(set, rank), rank === own ? toNext : `Rank ${rank} of ${RANK_COUNT}`, rank === own ? `Overall, from ${lifts} lifts in the last 2 months` : `You're at ${rankName(set, own)}`];
+    words.forEach((word, i) => { word.textContent = texts[i]; });
+  };
+  const mark = (rank) => {
+    steps.forEach((step, i) => step.setAttribute("aria-pressed", String(i + 1 === rank)));
+    ladder.dataset.at = place(rank);
+  };
+  // The bar, the words and the glow go from one rank to another.
+  const change = (from, to) => {
+    write(to);
+    mark(to);
+    slideBar(bar, from - 1, to - 1, steps[1].offsetLeft - steps[0].offsetLeft);
+    if (from === to) return;
+    const before = [...glow.children]; // more than one while quick taps overlap
+    const next = h("i", { "data-rank": `${set}-${to}` });
+    glow.append(next);
+    if (play(next, { opacity: [0, 1] }, 600, "ease") === null) before.forEach((one) => one.remove());
+    else before.forEach((one) => { play(one, { opacity: 0 }, 600, "ease", { fill: "forwards" }).onfinish = () => one.remove(); });
+  };
+  // A tap may come before the motion is loaded: then only the last thing asked for plays.
+  const open = (rank, from) => animate(stage, ({ openRank }) => (rising || rank !== shown ? null : openRank(stage, set, rank, { progress: ringOf(rank), words, glow, onChange: () => change(from, rank) })));
+  const raise = (rank) => {
+    rising = true;
+    return animate(stage, ({ raiseRank }) => raiseRank(stage, set, rank, {
+      progress: ringOf(rank), from: ringOf(rank - 1), words, glow,
+      onChange: () => { rising = false; change(rank - 1, rank); play(steps[rank - 1].firstChild, { transform: ["none", "scale(1.22)", "none"] }, 620, "ease", { delay: 160 }); },
+    })).finally(() => { rising = false; });
+  };
+  const show = (rank) => {
+    if (rising || rank === shown) return;
+    const from = shown;
+    shown = rank;
+    if (rank === from + 1) raise(rank); else open(rank, from);
+  };
+  stage.addEventListener("click", () => { if (!rising) open(shown, shown); });
+  write(own);
+  mark(own);
+
+  return {
+    parts: [stage, words, ladder],
+    glow,
+    // The tab opens. rose: the rank went up since it was last seen.
+    arrive(ctx, rose) {
+      if (rose) {
+        stage.replaceChildren(rankEmblem(set, own - 1, { progress: 1 }));
+        write(own - 1);
+        words[1].textContent = words[2].textContent = "";
+        mark(own - 1);
+        glow.firstChild.setAttribute("data-rank", `${set}-${own - 1}`);
+        ctx.afterAttach(() => raise(own));
+      } else {
+        waiting(stage);
+        ctx.afterAttach(() => open(own, own));
+      }
+    },
+  };
+}
+
+// One page of the tab. glow: the rank whose colour glows behind it, or the element that does.
+function page(name, glow, ...children) {
+  const view = h("section", { class: `view rankings${name === null ? "" : " rankings--page"}`, "aria-label": "Rankings", "data-flows": "", "data-page": `ranks:${name ?? "list"}`, "data-depth": name === null ? "0" : "1" }, children);
   flowKeys(view, `ranks-${name ?? "list"}`);
+  if (glow !== null) view.append(typeof glow === "string" ? h("div", { class: "rank-glow", "aria-hidden": "true" }, h("i", { "data-rank": glow })) : glow);
   return view;
 }
 const backRow = (label, back) => button([svgIcon("back", { size: 16 }), label], { class: "trend-back", "data-action": "rank-back", onClick: back });
-
-// The tab opens: the emblem settles and its ring fills.
-function arrive(hero) {
-  const emblem = hero.querySelector(".rank-emblem");
-  const ring = hero.querySelector(".rank-ring");
-  if (ring === null) return;
-  play(emblem, { opacity: [0, 1], transform: ["scale(0.9)", "none"] }, 420, SHEET);
-  play(ring, { strokeDasharray: ["0 339.3", ring.getAttribute("stroke-dasharray")] }, 900, OUT);
-}
 
 // ---- one muscle ----
 
@@ -158,7 +238,7 @@ function sourceText(muscle, lift, provisional) {
   return `${source}${load}${own}${shared}`;
 }
 
-function musclePage(ctx, { muscle, lift, provisional, stale, result }, back) {
+function musclePage(ctx, { muscle, lift, provisional, stale, result }, back, opened) {
   const { state: { rankings: prefs, ranks }, unit } = ctx;
   const set = prefs.names;
   if (result === null) { // its sets went away while the page was open
@@ -172,10 +252,15 @@ function musclePage(ctx, { muscle, lift, provisional, stale, result }, back) {
       h("span", { class: "rank-words" }, h("b", {}, rankName(set, rank)), reason === null ? null : h("small", {}, reason)),
       h("span", { class: "rank-cutoff" }, rank === 1 ? "Any" : rank === RANK_COUNT && isCapped(lift) ? `Needs ${betterText(lift)}` : amountText(lift, result.cutoffs[rank - 2], unit)));
   });
+  const stage = rankStage(set, result.rank, result.progress);
+  if (opened && !stale) {
+    waiting(stage);
+    ctx.afterAttach(() => animate(stage, ({ openRank }) => openRank(stage, set, result.rank, { progress: result.progress })));
+  }
   return page(muscle, `${set}-${result.rank}`,
     backRow("Rankings", back),
     h("h2", { class: "page-title" }, formatLabel(muscle)),
-    h("div", { class: `rank-big${stale ? " is-stale" : ""}`, "data-region": "muscle-rank" }, rankEmblem(set, result.rank, { progress: result.progress }),
+    h("div", { class: `rank-big${stale ? " is-stale" : ""}`, "data-region": "muscle-rank" }, stage,
       h("div", {}, h("h3", {}, rankName(set, result.rank)), h("p", {}, toNextText(lift, result, unit, set), trustTag(lift, provisional)))),
     stale ? h("p", { class: "rank-intro", "data-region": "stale-rank" }, "Your last rank. You haven't trained this directly in the last 2 months, so it doesn't count toward your overall rank until you do.") : null,
     h("dl", { class: "rank-box rank-facts" },
@@ -214,12 +299,38 @@ function choosePage(ctx, back) {
 
 // ---- the questions ----
 
-// A row for each name set, with its six pictures. chosen: the id; onChoose(id).
+// The name sets under their tabs, a row for each with its six pictures. It opens on the tab of the chosen one. chosen: the id;
+// onChoose(id) stores it, and the row is marked once that is done.
 export function nameSetRows(chosen, onChoose) {
-  return h("div", { class: "rank-sets", role: "group", "aria-label": "Rank names" }, RANK_SETS.map(({ id, name, ranks }) => button([
+  const rowsOf = (tab) => RANK_SETS.filter(({ category }) => category === tab).map(({ id, name, ranks }) => button([
     h("span", { class: "rank-words" }, h("b", {}, name), h("small", {}, `${ranks[0]} to ${ranks.at(-1)}`)),
     h("span", { class: "rank-minis", "aria-hidden": "true" }, ranks.map((_, i) => rankEmblem(id, i + 1))),
-  ], { class: "rank-set", "aria-pressed": String(id === chosen), "data-action": "set-rank-names", "data-names": id, onClick: () => onChoose(id) })));
+  ], {
+    class: "rank-set", "aria-pressed": String(id === chosen), "data-action": "set-rank-names", "data-names": id,
+    onClick: async () => {
+      await onChoose(id);
+      chosen = id;
+      for (const row of list.children) row.setAttribute("aria-pressed", String(row.dataset.names === id));
+    },
+  }));
+  let at = RANK_TABS.findIndex(({ id }) => id === rankSet(chosen).category);
+  const list = h("div", { class: "rank-sets", role: "group", "aria-label": "Rank names" }, rowsOf(RANK_TABS[at].id));
+  const buttons = RANK_TABS.map(({ id, name }, i) => button(name, {
+    "aria-pressed": String(i === at), "data-action": "rank-tab", "data-tab-id": id,
+    onClick: () => {
+      if (i === at) return;
+      const from = at;
+      at = i;
+      buttons.forEach((one, j) => one.setAttribute("aria-pressed", String(j === i)));
+      tabs.dataset.at = String(i);
+      slideKnob(tabs.querySelector(".knob"), from, i);
+      flowing(list, () => list.replaceChildren(...rowsOf(id))); // what is under it moves with its height
+      slideIn([...list.children], i > from ? 1 : -1);
+    },
+  }));
+  const tabs = segments("rank-tab", "Kinds of rank names", buttons, at);
+  tabs.classList.add("segments--wide");
+  return h("div", { class: "rank-names" }, tabs, list);
 }
 
 function detailsPage(ctx) {
@@ -266,12 +377,7 @@ function detailsPage(ctx) {
     "aria-pressed": String(draft.age === age), "data-action": "rank-age", "data-age": age,
     onClick: () => { draft.age = draft.age === age ? null : age; press(ages, draft.age === null ? -1 : i); },
   }));
-  const names = h("div", {});
-  const drawNames = (focus = false) => {
-    names.replaceChildren(nameSetRows(draft.names, (id) => { draft.names = id; drawNames(true); }));
-    if (focus) names.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
-  };
-  drawNames();
+  const names = nameSetRows(draft.names, (id) => { draft.names = id; });
 
   const problem = h("p", { class: "error", role: "alert", hidden: true });
   const save = button(first ? "Show my ranks" : "Save", {

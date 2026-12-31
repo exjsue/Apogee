@@ -1267,7 +1267,7 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 .body-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; margin-bottom: 8px; }
 .body-head h2 { margin-bottom: 0; }
 .body-head .segments { flex: 0 1 200px; max-width: 200px; }
-.segments[data-knob="trend-range"] { --places: 3; }
+.segments:is([data-knob="trend-range"], [data-knob="rank-tab"]) { --places: 3; }
 .segments[data-knob="exercise-pane"] { --places: 4; }
 [data-at=""] > .knob { opacity: 0; }
 [data-at="1"] > .knob { transform: translateX(100%); }
@@ -1871,7 +1871,7 @@ h2.trend-title { font-size: 1.625rem; letter-spacing: -0.02em; margin-bottom: 10
 
 /* ---- Rankings ----
    Rank colours: a lit and a deep tone for each rank of each name set (src/domain/rank-names.js), the same in every theme.
-   data-rank sets them on an emblem, a rank's name, a row or a whole page. */
+   data-rank sets them on an emblem, a rank's name, a row or the glow behind a page. */
 [data-rank="ascension-1"] { --rank: #a9bccf; --rank-deep: #5b7089; }
 [data-rank="ascension-2"] { --rank: #ff8266; --rank-deep: #c23a2e; }
 [data-rank="ascension-3"] { --rank: #ffd34d; --rank-deep: #e08e00; }
@@ -1883,42 +1883,101 @@ h2.trend-title { font-size: 1.625rem; letter-spacing: -0.02em; margin-bottom: 10
 [data-rank="stars-3"] { --rank: #ffde55; --rank-deep: #eda200; }
 [data-rank="stars-4"] { --rank: #7ff2df; --rank-deep: #12a4a6; }
 [data-rank="stars-5"] { --rank: #ff86dc; --rank-deep: #9a35ea; }
-[data-rank="stars-6"] { --rank: #ffffff; --rank-deep: #ff9ad5; }
+[data-rank="stars-6"] { --rank: #ffc27a; --rank-deep: #e2551b; }
 [data-rank="grades-1"] { --rank: #a9bccf; --rank-deep: #5b7089; }
 [data-rank="grades-2"] { --rank: #63e6a8; --rank-deep: #109a63; }
 [data-rank="grades-3"] { --rank: #62cdff; --rank-deep: #1f6bf2; }
 [data-rank="grades-4"] { --rank: #c793ff; --rank-deep: #7431e6; }
 [data-rank="grades-5"] { --rank: #ff7a72; --rank-deep: #d3263c; }
 [data-rank="grades-6"] { --rank: #ffffff; --rank-deep: #ff9ad5; }
+[data-rank="threat-1"] { --rank: #a9bccf; --rank-deep: #5b7089; }
+[data-rank="threat-2"] { --rank: #62cdff; --rank-deep: #1f6bf2; }
+[data-rank="threat-3"] { --rank: #ffa347; --rank-deep: #e85a12; }
+[data-rank="threat-4"] { --rank: #ff7a72; --rank-deep: #d3263c; }
+[data-rank="threat-5"] { --rank: #63e6a8; --rank-deep: #109a63; }
+[data-rank="threat-6"] { --rank: #ffdf6b; --rank-deep: #c98a06; }
+[data-rank="shinobi-1"] { --rank: #a9bccf; --rank-deep: #5b7089; }
+[data-rank="shinobi-2"] { --rank: #63e6a8; --rank-deep: #109a63; }
+[data-rank="shinobi-3"] { --rank: #7ff2df; --rank-deep: #12a4a6; }
+[data-rank="shinobi-4"] { --rank: #62cdff; --rank-deep: #1f6bf2; }
+[data-rank="shinobi-5"] { --rank: #ffa347; --rank-deep: #e85a12; }
+[data-rank="shinobi-6"] { --rank: #ff5a68; --rank-deep: #a50d22; }
+[data-rank="gates-1"] { --rank: #63e6a8; --rank-deep: #109a63; }
+[data-rank="gates-2"] { --rank: #7ff2df; --rank-deep: #12a4a6; }
+[data-rank="gates-3"] { --rank: #62cdff; --rank-deep: #1f6bf2; }
+[data-rank="gates-4"] { --rank: #c793ff; --rank-deep: #7431e6; }
+[data-rank="gates-5"] { --rank: #ffa347; --rank-deep: #e85a12; }
+[data-rank="gates-6"] { --rank: #ff3b55; --rank-deep: #8d0418; }
+[data-rank="eyes-1"] { --rank: #ff5a68; --rank-deep: #8d0418; }
+[data-rank="eyes-2"] { --rank: #ff5a68; --rank-deep: #8d0418; }
+[data-rank="eyes-3"] { --rank: #ff5a68; --rank-deep: #8d0418; }
+[data-rank="eyes-4"] { --rank: #ff5a68; --rank-deep: #8d0418; }
+[data-rank="eyes-5"] { --rank: #ff5a68; --rank-deep: #8d0418; }
+[data-rank="eyes-6"] { --rank: #c0a8f4; --rank-deep: #7257b8; }
+[data-rank="jutsu-1"] { --rank: #a9bccf; --rank-deep: #5b7089; }
+[data-rank="jutsu-2"] { --rank: #63e6a8; --rank-deep: #109a63; }
+[data-rank="jutsu-3"] { --rank: #62cdff; --rank-deep: #1f6bf2; }
+[data-rank="jutsu-4"] { --rank: #c793ff; --rank-deep: #7431e6; }
+[data-rank="jutsu-5"] { --rank: #ffd34d; --rank-deep: #e08e00; }
+[data-rank="jutsu-6"] { --rank: #ff5a68; --rank-deep: #a50d22; }
+[data-rank="beasts-1"] { --rank: #f0d9a0; --rank-deep: #a8833c; }
+[data-rank="beasts-2"] { --rank: #7ff2df; --rank-deep: #12a4a6; }
+[data-rank="beasts-3"] { --rank: #62cdff; --rank-deep: #1f6bf2; }
+[data-rank="beasts-4"] { --rank: #ffa347; --rank-deep: #e85a12; }
+[data-rank="beasts-5"] { --rank: #ff8a5c; --rank-deep: #d62a1c; }
+[data-rank="beasts-6"] { --rank: #ff5a55; --rank-deep: #a50d1c; }
 
 .rank-emblem { display: block; flex: none; }
-.rank-lit { fill: var(--rank); }
-.rank-shade { fill: var(--rank-deep); }
+.rank-lit:not(.is-dyed), .rank-shut:not(.is-dyed) { fill: var(--rank); } /* .is-dyed: rank-kit.js gives it its colour while it changes */
+.rank-shade:not(.is-dyed) { fill: var(--rank-deep); }
+.rank-shut { fill-opacity: 0.13; }
+.rank-line { fill: none; stroke: var(--rank); stroke-width: 2.8; }
+.rank-hole { fill: var(--bg); }
 .rank-stop-lit { stop-color: var(--rank); }
 .rank-stop-shade { stop-color: var(--rank-deep); }
 .rank-track { stroke: var(--rank); stroke-opacity: 0.16; }
-.rank-numeral { font-family: inherit; font-size: 51px; font-weight: 500; }
-.rank-numeral--line { fill: none; stroke: var(--rank); stroke-width: 2.6; font-weight: 600; }
+.rank-numeral { font-family: inherit; }
+
+/* An icon that can move (rank-motion.js). The light lies in canvases over and under it, wider than the icon and a little up. */
+.rank-stage { position: relative; }
+.rank-stage > .rank-emblem { position: relative; width: 100%; height: 100%; overflow: visible; }
+.rank-stage > .is-leaving { position: absolute; inset: 0; }
+.rank-stage.is-waiting { opacity: 0; }
+.rank-light { position: absolute; top: -43.333%; left: -33.333%; width: 166.667%; height: 166.667%; pointer-events: none; }
+.rank-light--front { mix-blend-mode: screen; }
 .rank-name { color: var(--rank); font-weight: 600; }
 .rank-tag { display: inline-block; margin-left: 7px; padding: 0 7px; border-radius: var(--radius-pill); background: var(--surface-active); color: var(--text-secondary); font-size: 0.8125rem; font-weight: 500; }
 
 /* The page's glow, in the rank's colour. It scrolls with the page and lies under everything on it. */
 .rankings { position: relative; isolation: isolate; }
-.rankings[data-rank]::before { content: ""; position: absolute; z-index: -1; top: calc(-1 * env(safe-area-inset-top, 0px) - 14px); right: calc(-1 * var(--gutter)); left: calc(-1 * var(--gutter)); height: 540px; background: radial-gradient(ellipse 78% 56% at 50% 40%, color-mix(in srgb, var(--rank-deep) 36%, transparent), transparent); pointer-events: none; }
-.rankings--page[data-rank]::before { height: 420px; background: radial-gradient(ellipse 90% 70% at 20% 36%, color-mix(in srgb, var(--rank-deep) 34%, transparent), transparent); }
+.rank-glow { position: absolute; z-index: -1; top: calc(-1 * env(safe-area-inset-top, 0px) - 14px); right: calc(-1 * var(--gutter)); left: calc(-1 * var(--gutter)); height: 540px; opacity: 0.8; pointer-events: none; }
+.rank-glow > i { position: absolute; inset: 0; background: radial-gradient(ellipse 78% 56% at 50% 40%, color-mix(in srgb, var(--rank-deep) 45%, transparent), transparent); }
+.rankings--page > .rank-glow { height: 420px; }
+.rankings--page > .rank-glow > i { background: radial-gradient(ellipse 90% 70% at 20% 36%, color-mix(in srgb, var(--rank-deep) 42.5%, transparent), transparent); }
 .rankings.rankings > .is-flowing { background: none !important; box-shadow: none; }
 .rank-hero { padding: 4px 0 22px; text-align: center; }
-.rank-hero > .rank-emblem { width: 188px; height: 188px; margin: 0 auto; }
+.rank-hero > .rank-stage { width: 188px; height: 188px; margin: 0 auto; }
+.rank-hero > :is(h3, p, .rank-ladder) { position: relative; }
 .rank-hero > .rank-empty { width: 170px; height: 170px; margin: 9px auto; }
 .rank-hero h3 { margin: 14px 0 0; font-size: 2.125rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
 .rank-hero > .rank-empty + h3 { font-size: 1.625rem; }
 .rank-hero p { margin: 6px 0 0; color: var(--text-secondary); }
 .rank-hero p.muted { margin-top: 10px; font-size: 0.875rem; color: var(--muted); }
 .rank-ladder { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-top: 20px; }
-.rank-ladder > span { padding: 4px 0 7px; border-bottom: 2px solid transparent; }
-.rank-ladder > .is-now { border-color: var(--text); }
+.rank-ladder > :is(button, span:not(.rank-bar)) { min-height: 0; padding: 4px 0 9px; border: 0; border-radius: 0; background: none; }
+.rank-ladder > button { min-height: 48px; }
+.rank-ladder > button:active { transform: none; }
+.rank-ladder > button:active .rank-emblem { transform: scale(0.94); }
+.rank-ladder button .rank-emblem { transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s; }
+/* The white bar under the rank that is shown: one sixth of the row without its five gaps. */
+.rank-bar { position: absolute; bottom: 0; left: 0; width: calc((100% - 20px) / 6); height: 2px; border-radius: 1px; background: var(--text); transform-origin: 0 50%; pointer-events: none; }
+[data-at="1"] > .rank-bar { transform: translateX(calc(100% + 4px)); }
+[data-at="2"] > .rank-bar { transform: translateX(calc(200% + 8px)); }
+[data-at="3"] > .rank-bar { transform: translateX(calc(300% + 12px)); }
+[data-at="4"] > .rank-bar { transform: translateX(calc(400% + 16px)); }
+[data-at="5"] > .rank-bar { transform: translateX(calc(500% + 20px)); }
 .rank-ladder .rank-emblem { width: 100%; max-width: 36px; height: auto; margin: 0 auto; }
-.rank-ladder .is-ahead .rank-emblem { opacity: 0.38; }
+.rank-ladder .is-ahead:not([aria-pressed="true"]) .rank-emblem { opacity: 0.38; }
 .rank-empty { flex: none; border: 1.5px solid var(--line-strong); border-radius: 50%; opacity: 0.5; }
 
 .rank-box { margin: 0; padding: 0; border-radius: 16px; background: var(--surface-raised); list-style: none; overflow: hidden; }
@@ -1938,7 +1997,8 @@ button.rank-wide { display: block; width: 100%; margin-top: 14px; border: 0; bac
 .rank-intro { margin: 0 0 18px; color: var(--text-secondary); }
 
 .rank-big { display: flex; align-items: center; gap: 14px; margin: 0 0 18px; }
-.rank-big > .rank-emblem { width: 104px; height: 104px; }
+.rank-big > .rank-stage { flex: none; width: 104px; height: 104px; }
+.rank-big > div:not(.rank-stage) { position: relative; }
 .rank-big h3 { margin: 0; font-size: 1.625rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
 .rank-big p { margin: 4px 0 0; color: var(--text-secondary); }
 .rank-facts > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 6px 16px; }
@@ -1967,8 +2027,9 @@ button.rank-save { width: 100%; min-height: 52px; margin-top: 26px; }
 button.rank-set { position: relative; display: block; width: 100%; padding: 14px 48px 14px 16px; border: 0; border-radius: 0; background: none; font-weight: 400; text-align: left; }
 button.rank-set:active { transform: none; }
 button.rank-set + button.rank-set { border-top: 1px solid var(--divider); }
-button.rank-set::after { content: ""; box-sizing: border-box; position: absolute; top: 50%; right: 16px; width: 22px; height: 22px; margin-top: -11px; border: 1.5px solid var(--line-strong); border-radius: 50%; }
+button.rank-set::after { content: ""; box-sizing: border-box; position: absolute; top: 50%; right: 16px; width: 22px; height: 22px; margin-top: -11px; border: 1.5px solid var(--line-strong); border-radius: 50%; transition: border-width 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s; }
 button.rank-set[aria-pressed="true"]::after { border: 7px solid var(--accent); }
+.rank-names > .segments { margin-bottom: 12px; }
 .rank-minis { display: flex; gap: 10px; margin-top: 10px; }
 .rank-minis .rank-emblem { width: 30px; height: 30px; }
 [data-region="rank-names"] .rank-sets { margin: 8px -16px 0; border-radius: 0; background: none; }

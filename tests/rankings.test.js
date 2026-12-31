@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { AGE_BRACKETS, LIFTS, MUSCLE_LIFTS, RANKED_MUSCLES, STANDARDS, buildRankings, cutoffsFor, exerciseRank, normalizeRankings, rankFor } from "../src/domain/rankings.js";
-import { RANK_COUNT, RANK_SETS } from "../src/domain/rank-names.js";
+import { DEFAULT_RANK_SET, RANK_COUNT, RANK_SETS, RANK_TABS, rankSet } from "../src/domain/rank-names.js";
 import { CATALOG, MUSCLE_IDS } from "../src/catalog/catalog.js";
 import { SEED_EXERCISES } from "../src/domain/seed.js";
 
@@ -124,6 +124,19 @@ test("rankings: every ranking exercise and muscle exists, no exercise ranks two 
     assert.equal(ranks.length, RANK_COUNT);
     assert.match(pictures, new RegExp(`^  ${name}: \\[`, "m"));
     for (let rank = 1; rank <= RANK_COUNT; rank += 1) assert.ok(css.includes(`[data-rank="${name}-${rank}"]`), `${name}-${rank} has a colour`);
+  }
+});
+
+test("rankings: every name set can be reached and has its rank-ups, and a stored choice keeps its meaning", () => {
+  const ids = RANK_SETS.map(({ id }) => id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.deepEqual(ids.slice(0, 3), ["ascension", "stars", "grades"], "ids that phones have stored since 0.144 stay");
+  assert.equal(rankSet("from-a-newer-version").id, DEFAULT_RANK_SET);
+  for (const { id } of RANK_TABS) assert.ok(RANK_SETS.some(({ category }) => category === id), `${id} has a set`);
+  const motion = fs.readFileSync(new URL("../src/ui/rank-motion.js", import.meta.url), "utf8");
+  for (const { id, category } of RANK_SETS) {
+    assert.ok(RANK_TABS.some((tab) => tab.id === category), `${id} is under a tab that exists`);
+    assert.ok(motion.includes(`${id}: () => import("./rank-scenes/${id}.js")`), `${id} has its scenes`);
   }
 });
 
