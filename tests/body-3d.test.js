@@ -4,7 +4,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import zlib from "node:zlib";
-import { statusFromDetails, meshesOf, muscleOfMesh, parseGlb, decodePng, joinParts } from "../src/ui/body-3d.js";
+import { statusFromDetails, meshesOf, muscleOfMesh, parseGlb, decodePng, joinParts, splitBody } from "../src/ui/body-3d.js";
+import { unpack } from "../src/ui/rank-body.js";
+import { RANK_BODY_BASE64 } from "../assets/body/rank-body.js";
 import { MUSCLE_ROUTE } from "../src/ui/body-view.js";
 import { BODY_GLB_BASE64 } from "../assets/body/body-alloy-glb.js";
 import { LIGHTING_PNG_BASE64 } from "../assets/body/body-alloy-lighting.js";
@@ -91,4 +93,20 @@ test("body 3d: the arrows' route has every muscle of the model once, and each st
     const apart = Math.hypot(...middles[id].map((v, k) => v - middles[next][k]));
     assert.ok(apart < 0.4, `${id} to ${next}: ${apart.toFixed(2)} of a figure 2 tall`);
   });
+});
+
+test("body 3d: the satin body, split for a colour per muscle, keeps every triangle in place, and every muscle of the arrows' route owns points on it, so a tap can open it", () => {
+  const raw = zlib.gunzipSync(Buffer.from(RANK_BODY_BASE64, "base64"));
+  const model = unpack(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
+  const before = model.distance.slice();
+  const { source, index, pair, inside } = splitBody(model);
+  assert.ok(index.length === model.index.length && index.every((at, k) => source[at] === model.index[k]), "the same triangles");
+  const shown = new Map(); // muscle -> triangles that are wholly its own
+  for (let t = 0; t < index.length; t += 3) {
+    const at = [index[t], index[t + 1], index[t + 2]];
+    assert.ok(at.every((i) => pair[2 * i] === pair[2 * at[0]] && pair[2 * i + 1] === pair[2 * at[0] + 1]), "one pair of muscles in a triangle");
+    if (pair[2 * at[0]] === pair[2 * at[0] + 1] && at.every((i) => inside[2 * i] > 0)) shown.set(model.apps[pair[2 * at[0]]], (shown.get(model.apps[pair[2 * at[0]]]) ?? 0) + 1);
+  }
+  for (const muscle of [...MUSCLE_ROUTE, "neck"]) assert.ok((shown.get(muscle) ?? 0) > 300, `${muscle}: ${shown.get(muscle)} triangles`);
+  assert.deepEqual(model.distance, before, "the rank-up screen's copy is untouched");
 });

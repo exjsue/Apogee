@@ -1,8 +1,8 @@
-// The Body tab's 3D muscle figure: the Apogee Alloy model (assets/body/body-alloy-glb.js, CC BY-SA 4.0, see
-// assets/body/body-alloy-LICENSE.txt) and its lighting lookup (assets/body/body-alloy-lighting.js, lighting.png as it was
-// supplied), drawn with the vendored part of three.js (vendor/three-bundle.min.js, built by tools/build-body-3d.mjs).
-// All three are loaded with import() the first time the Body tab opens; the page makes no request of its own (its
-// policy has connect-src 'none'), and the service worker list finds them from the import() calls below.
+// The Body tab's 3D muscle figure: the satin body of the rank-up screen (assets/body/rank-body.js, CC BY-SA 4.0, see
+// assets/body/rank-body-LICENSE.txt), drawn with its own surface (rank-body.js, MANY) and the vendored part of three.js
+// (vendor/three-bundle.min.js, built by tools/build-body-3d.mjs). Both are loaded with import() the first time the Body
+// tab opens; the page makes no request of its own (its policy has connect-src 'none'), and the service worker list finds
+// them from the import() calls. The exercise demos (demo-3d.js) still use the older Alloy body, whose files are read here.
 //
 // One viewer, one WebGL context, for the app's lifetime (loadBody3d). Each drawing of the Body tab attaches the same
 // canvas to its new stage. Drawing stops when the canvas leaves the page (another tab) or the page is hidden, and the
@@ -10,16 +10,15 @@
 // diagram; a lost context is waited for LOST_GIVE_UP_MS, and only then reported as gone for good (onGone), so the caller
 // can switch to 2D for the rest of the session.
 //
-// What it shows: one mesh per app muscle id plus ctx_* context meshes (head, hands, shins, feet, core, joints: drawn,
-// never selectable). Status comes from the caller (statusFromDetails): under, in range, over, or none. The neck mesh is
-// drawn but belongs to "traps" here, as everywhere in the app: it takes the traps status, a tap on it selects traps, and
-// selecting traps outlines and frames both.
+// What it shows: one mesh. Every point belongs to a muscle or to the rest (head, hands, feet, joints: drawn, never
+// selectable). Status comes from the caller (statusFromDetails): under, in range, over, or none. The neck is drawn but
+// belongs to "traps" here, as everywhere in the app: it takes the traps status, a tap on it selects traps, and selecting
+// traps lights and frames both.
 //
-// The look follows the Alloy README (shader below): camera-fixed lighting from the lookup, status colour from
-// STATUS_EDGE at a muscle's border to full by _FADE, a soft highlight shoulder, then _AO and _SEAM; with a muscle
-// selected the others fade to silver and dim; the stage gradient and floor shadows are drawn in
-// the same pass. Two passes per frame: mesh ids into an offscreen target (also used for taps and the selection
-// outline), then the stage and the shaded surface.
+// The look: a muscle takes its status colour, grey without sets, and spreads it from its middle; the rest is dark satin.
+// With a muscle selected the others go dark and it alone is lit, throwing some light on what is beside it. The stage
+// gradient and floor shadows are drawn in the same pass. One pass per frame; a second, of muscle codes, only for a tap.
+// While the view moves it is drawn at MOVING pixels a point, and once it stands at up to DPR_CAP.
 //
 // Layout: the canvas fills the stage. The "body area" is the part of the stage the figure is framed in: all of it with
 // nothing selected, the part left of the caller's sidebar with a muscle selected (attach's areaWidth). With a
@@ -33,6 +32,8 @@
 // a one-finger drag turns (sideways) and tilts (up and down, more gently), almost to straight above and below; two
 // fingers zoom, and what is between them stays between them; Front/Back also level the tilt and end the zoom. Every change starts from the current value. Reduced motion makes all of it
 // immediate and turns the idle spin off.
+
+import { FAR, FRAG, VERT, linear, loadSatinModel } from "./rank-body.js";
 
 export const STATUS_OF_POSITION = Object.freeze({ below: "under", within: "in", above: "over" });
 
@@ -152,15 +153,17 @@ export async function decodePng(bytes) {
   return { width, height, rgba };
 }
 
-// Alloy README colours, sRGB hex; the shader mixes in linear RGB and encodes to sRGB once at the end.
-const STATUS_COLOURS = { under: "467ED0", in: "22B6A0", over: "A55E88" };
+// The status colours of the satin body, [tint, deep] as the rank-up screen has them.
+const STATUS_COLOURS = { under: ["#5fcaff", "#1f6bf5"], in: ["#7df2e6", "#12a3a3"], over: ["#ffa6dc", "#a8478f"] };
+const PLAIN = ["#c4ccd8", "#77808e"], PLAIN_OPEN = ["#ffffff", "#c3ccd9"]; // no sets, and with that muscle open
+const OPEN_GAIN = 2.4; // so that grey stands out as the colours do
+const PLAIN_LAMP = 0.2; // and its light on the muscles beside it stays below its own
+const ALL_LIT = 0.8; // how strongly the muscles are lit with none selected
+// The older body's colours, for the exercise demos.
 export const SILVER = "D2D7DE";
 // Everything that is not a muscle to train (head, hands, feet, shins, joints, core): clearly darker than an untrained
 // muscle, so that nobody expects a tap on it to do something.
 export const CONTEXT = "3E444D";
-const STATUS_EDGE = 0.75; // the status share at a muscle's border; full from _FADE 1/6 in (the README's softer rim)
-const DIM = 0.855;
-const SILVER_FADE = 0.8; // with a muscle selected, the others fade this far to silver (and back on close)
 // The stage: a radial gradient in linear RGB, and floor shadows (cx, cy, rx, ry, strength) in body-area coordinates
 // (0 to 1 from the top left), for the level (front, back) and the angled (three-quarter) camera.
 const SHADOWS = {
@@ -172,8 +175,8 @@ const ANGLE_YAW = 31; // degrees: the angled shadow set's camera
 const DEG = Math.PI / 180;
 const FOV = 28;
 const REF_DISTANCE = 4.64; // the closed view puts the feet where this distance, looking at the figure's middle, does
-const TOP_CLEAR = 56; // CSS px kept above the closed view's head for "Choose a muscle" (6 + 44 px) and a 6 px gap
-const REACH = 0.4169; // the model's largest horizontal distance from the turning axis
+const TOP_CLEAR = 66; // CSS px kept above the closed view's head for "Choose a muscle" (6 + 44 px) and a 16 px gap; with less, the broad thighs would not come closer when opened
+const REACH = 0.5333; // the model's largest horizontal distance from the turning axis
 const FIT_MARGIN = 9; // CSS px around a selected muscle
 const HEAD_GAP = 24; // CSS px: with a muscle selected, the most room left above the head
 const PICK_REACH = 22; // CSS px: a tap that misses takes the nearest visible muscle this close
@@ -198,6 +201,10 @@ const PINCH_MAX = 4, PINCH_MIN_OPEN = 0.6; // how far two fingers zoom, against 
 // otherwise turn the shortest way to the nearest yaw with at least SHOW_SHARE.
 const VISIBLE_SHARE = 0.5, SHOW_SHARE = 0.8;
 const DPR_CAP = 3;
+const MOVING = 2; // pixels a point, at most, while the view moves
+const SHARPEN_MS = 140; // how long it stands before it is drawn sharp again
+const FIT_BELOW = { lower_back: 1.3 }; // metres: above this it runs on, unseen, under the muscles over it
+const HEAD_FROM = 1.62; // metres: what is no muscle above this is the head
 const LOST_GIVE_UP_MS = 3000;
 
 // cubic-bezier(x1, y1, x2, y2) as a function of time 0..1, solved by bisection.
@@ -211,12 +218,102 @@ const FOCUS = bezier(0.22, 1, 0.36, 1);
 const STANDARD = bezier(0.2, 0, 0, 1);
 const SMOOTH = bezier(0.4, 0, 0.2, 1);
 
-const linear = (hex) => hex.match(/../g).map((k) => { const x = parseInt(k, 16) / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
-export const vec = (hex) => `vec3(${linear(hex).map((v) => v.toFixed(9)).join(", ")})`;
+export const vec = (hex) => `vec3(${linear(`#${hex}`).map((v) => v.toFixed(9)).join(", ")})`;
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
-// The selection outline's 12 taps on a circle of r device px, in top-left pixel coordinates, rounded as the reference
-// (id.cjs) rounds them; the shader flips y for WebGL's bottom-left fragment coordinates.
-const taps = (r) => Array.from({ length: 12 }, (_, k) => [Math.round(r * Math.cos(k * Math.PI / 6)), -Math.round(r * Math.sin(k * Math.PI / 6))]);
+
+// The model was joined from pieces, and at the seam between the lats and the lower back the distances jump from one point to
+// the next, which drew a border of teeth. In a narrow band around it they are averaged with their neighbours'. A copy: the
+// rank-up screen has its own way with that seam (MELTS in rank-body.js).
+const SEAM_RINGS = 7, SEAM_PASSES = 14, SEAM_MOST = 14; // points to each side; how often; mm
+function healSeam(given, index, count, one, other) {
+  const distance = Float32Array.from(given);
+  const nearest = (i) => {
+    let best = 0;
+    for (let j = 1; j < count; j += 1) if (given[i * count + j] < given[i * count + best]) best = j;
+    return best;
+  };
+  const around = []; // the triangles that can be in the band, by three points
+  for (let t = 0; t < index.length; t += 3) if (Math.min(given[index[t] * count + one], given[index[t] * count + other]) < 24) around.push(t);
+  const owners = new Map();
+  const ownerOf = (i) => owners.get(i) ?? owners.set(i, nearest(i)).get(i);
+  const neighbours = new Map();
+  let edge = new Set();
+  for (const t of around) {
+    const points = [index[t], index[t + 1], index[t + 2]];
+    for (const i of points) for (const k of points) if (i !== k) (neighbours.get(i) ?? neighbours.set(i, new Set()).get(i)).add(k);
+    const own = points.map(ownerOf);
+    if (own.includes(one) && own.includes(other)) for (const i of points) edge.add(i);
+  }
+  const band = new Set(edge);
+  for (let ring = 0; ring < SEAM_RINGS; ring += 1) {
+    edge = new Set([...edge].flatMap((i) => [...neighbours.get(i)]).filter((i) => !band.has(i)));
+    for (const i of edge) band.add(i);
+  }
+  for (const i of band) for (let j = 0; j < count; j += 1) distance[i * count + j] = Math.min(SEAM_MOST, distance[i * count + j]);
+  for (let pass = 0; pass < SEAM_PASSES; pass += 1) {
+    const next = new Map();
+    for (const i of band) {
+      const row = distance.slice(i * count, (i + 1) * count);
+      for (const k of neighbours.get(i)) for (let j = 0; j < count; j += 1) row[j] += Math.min(SEAM_MOST, distance[k * count + j]);
+      next.set(i, row.map((x) => x / (neighbours.get(i).size + 1)));
+    }
+    for (const [i, row] of next) distance.set(row, i * count);
+  }
+  return distance;
+}
+
+// Every triangle of the satin body with the two muscles that can own it. Each point knows its distance to every muscle; a
+// pixel belongs to the one it is deepest inside, and that has to be blended across a triangle for a clean border, so a
+// point on a border is there once for each pair of muscles that meet at it. `inside` is how far inside each of the pair a
+// point is (as dress in rank-body.js: a soft minimum rounds the corners), traps and neck counting as one. Pure: no DOM.
+export function splitBody({ verts, apps, index, distance: given }) {
+  const count = apps.length, rest = apps.indexOf("ctx");
+  const distance = healSeam(given, index, count, apps.indexOf("lats"), apps.indexOf("lower_back"));
+  const [traps, neck] = [apps.indexOf("traps"), apps.indexOf("neck")];
+  const sums = new Float32Array(verts), owner = new Uint8Array(verts);
+  const far = (d) => Math.max(0, Math.exp(-d / 3) - FAR);
+  // How far inside a muscle (or several as one) a point is, in mm.
+  const depth = (i, muscles) => {
+    let own = Infinity, others = sums[i];
+    for (const j of muscles) { const d = distance[i * count + j]; own = Math.min(own, d); others -= far(d); }
+    return Math.max(-60, Math.min(60, (1 - 3 * Math.log(Math.max(0, others) + FAR) - own) / 1.4 - 1.5 * Math.max(0, own - 8)));
+  };
+  const together = apps.map((_, j) => (j === traps || j === neck ? [traps, neck] : [j]));
+  for (let i = 0; i < verts; i += 1) {
+    let own = rest, least = Infinity;
+    for (let j = 0; j < count; j += 1) {
+      const d = distance[i * count + j];
+      sums[i] += far(d);
+      if (d < least) [own, least] = [j, d];
+    }
+    owner[i] = own;
+  }
+  const source = [], pairs = [], first = new Int32Array(verts).fill(-1), more = new Map();
+  const split = new Uint32Array(index.length);
+  for (let t = 0; t < index.length; t += 3) {
+    const [a, b, c] = [owner[index[t]], owner[index[t + 1]], owner[index[t + 2]]];
+    const other = b === a ? c : b;
+    const pair = Math.min(a, other) * 32 + Math.max(a, other);
+    for (let k = t; k < t + 3; k += 1) {
+      const i = index[k];
+      let at = first[i];
+      if (at < 0) first[i] = at = source.push(i) - 1;
+      else if (pairs[at] !== pair) {
+        const key = i * 1024 + pair;
+        at = more.get(key) ?? source.push(i) - 1;
+        more.set(key, at);
+      }
+      pairs[at] = pair;
+      split[k] = at;
+    }
+  }
+  const pair = new Float32Array(source.length * 2), inside = new Float32Array(source.length * 2);
+  source.forEach((i, at) => {
+    const both = [Math.floor(pairs[at] / 32), pairs[at] % 32];
+    both.forEach((j, k) => { pair[2 * at + k] = j; inside[2 * at + k] = depth(i, together[j]); });
+  });
+  return { source: Uint32Array.from(source), index: split, pair, inside, owner, depth };
+}
 
 // The files both 3D figures use (this one and the exercise demos, src/ui/demo-3d.js), loaded and read once.
 let files = null;
@@ -236,103 +333,77 @@ export const fromBase64 = (text) => Uint8Array.from(atob(text), (c) => c.charCod
 let loading = null;
 let renderers = 0; // WebGL contexts made, for the tests: one for the app's lifetime
 
-// The one viewer, made on the first call. Rejects if WebGL, a PNG decoder or the files cannot be had; the caller then
-// draws 2D.
+// The one viewer, made on the first call. Rejects if WebGL or the files cannot be had; the caller then draws 2D.
 export function loadBody3d() {
-  loading ??= (async () => {
-    const { THREE, parts, lookup } = await loadBodyFiles();
-    return createViewer(THREE, parts, lookup);
-  })();
+  loading ??= loadSatinModel().then(({ THREE, body }) => createViewer(THREE, body));
   return loading;
 }
 
-function createViewer(THREE, parts, lookup) {
+function createViewer(THREE, model) {
   const renderer = new THREE.WebGLRenderer({ antialias: true }); // throws without WebGL: the loader rejects
   renderers += 1;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, DPR_CAP)); // capped for fill cost; the outline follows the ratio used
+  const sharpest = () => Math.min(devicePixelRatio, DPR_CAP); // capped for fill cost
+  renderer.setPixelRatio(sharpest());
   const canvas = renderer.domElement;
   canvas.setAttribute("role", "img");
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
   const idTarget = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true });
-  // The lookup as linear data: no colour space, bilinear, clamped, no mipmaps, top row up (flipY). The bundle has no
-  // Texture export, so the class comes from the render target's own texture.
-  const Texture = idTarget.texture.constructor;
-  const lut = new Texture(new ImageData(new Uint8ClampedArray(lookup.rgba.buffer), lookup.width, lookup.height));
-  Object.assign(lut, { minFilter: 1006, magFilter: 1006, generateMipmaps: false, flipY: true, needsUpdate: true }); // 1006: LinearFilter
 
-  // Uniforms every mesh shares: the pass, the lookup, the id target (null during the id pass, so it is never read
-  // while drawn into), one over its size, the dimming of unselected muscles, the spread clock and the outline taps.
-  const shared = {
-    idPass: { value: 0 }, lut: { value: lut }, ids: { value: null }, invSize: { value: new THREE.Vector2(1, 1) }, dim: { value: 0 },
-    spreadU: { value: 0 }, tapsWhite: { value: [] }, tapsKey: { value: [] },
+  // The figure: one mesh, the shader's uniforms, and what is known of each muscle. A muscle's code in the id target is its
+  // place in the model's list + 1; then the rest of the body, and the head.
+  const { apps, position: points } = model;
+  const { source, index, pair, inside, owner, depth } = splitBody(model);
+  const muscles = new Map(apps.filter((id) => id !== "ctx").map((id) => [id, { id, at: apps.indexOf(id), status: null, mix: { value: 1 }, from: null, to: null, selected: { value: 0 } }]));
+  const codeOf = new Map([...muscles.values()].map(({ id, at }) => [id, at + 1]));
+  codeOf.set("ctx", apps.length).set("ctx_head", apps.length + 1);
+  const vector = () => new THREE.Vector3();
+  const colours = Object.fromEntries(Object.entries({ ...STATUS_COLOURS, none: PLAIN, open: PLAIN_OPEN }).map(([kind, pairOf]) => [kind, pairOf.map(linear)]));
+  colours.open = colours.open.map((colour) => colour.map((v) => v * OPEN_GAIN));
+  const uniforms = {
+    tints: { value: apps.map(vector) }, deeps: { value: apps.map(vector) }, power: { value: apps.map(() => 0) }, plain: { value: colours.none.map((c) => vector().fromArray(c)) },
+    lampTint: { value: vector() }, lampDeep: { value: vector() }, lampLight: { value: 0 }, lamp: { value: [vector(), vector()] },
+    idPass: { value: 0 }, spread: { value: 0 }, headFrom: { value: HEAD_FROM }, matte: { value: 0 }, fibre: { value: 1 },
   };
-  const setTaps = () => {
-    const px = renderer.getPixelRatio();
-    shared.tapsWhite.value = taps(2 * px).map(([x, y]) => new THREE.Vector2(x, y));
-    shared.tapsKey.value = taps(3 * px).map(([x, y]) => new THREE.Vector2(x, y));
+  const beside = new THREE.BufferAttribute(new Float32Array(source.length).fill(-60), 1);
+  const lamps = [vector(), vector()]; // the middle of the open muscle, left and right
+  const figure = (() => {
+    const geometry = new THREE.BufferGeometry();
+    const spreadOut = (values, size) => {
+      const all = new Float32Array(source.length * size);
+      source.forEach((i, at) => { for (let k = 0; k < size; k += 1) all[at * size + k] = values[i * size + k]; });
+      return new THREE.BufferAttribute(all, size);
+    };
+    for (const [name, values, size] of [["position", points, 3], ["normal", model.normal, 3], ["ao", model.ao, 1], ["fib", model.fibre, 3]]) geometry.setAttribute(name, spreadOut(values, size));
+    geometry.setAttribute("pair", new THREE.BufferAttribute(pair, 2));
+    geometry.setAttribute("inside2", new THREE.BufferAttribute(inside, 2));
+    geometry.setAttribute("beside", beside);
+    geometry.setIndex(new THREE.BufferAttribute(index, 1));
+    return new THREE.Mesh(geometry, new THREE.ShaderMaterial({ defines: { MANY: apps.length }, uniforms, vertexShader: VERT, fragmentShader: FRAG }));
+  })();
+  // The points of one muscle, or of the head, as positions.
+  const pointsWhere = (test) => {
+    const found = [];
+    for (let i = 0; i < model.verts; i += 1) if (test(i)) found.push(points[3 * i], points[3 * i + 1], points[3 * i + 2]);
+    return Float32Array.from(found);
   };
-  setTaps();
-
-  // One mesh. kind: 0 muscle, 1 context. Its code in the id target is its index + 1.
-  const material = (code, kind, group) => new THREE.ShaderMaterial({
-    uniforms: {
-      ...shared, code: { value: code }, kind: { value: kind }, group: { value: new THREE.Vector2(...group) },
-      selected: { value: 0 }, fromColor: { value: new THREE.Vector3() }, fromOn: { value: 0 }, toColor: { value: new THREE.Vector3() },
-      toOn: { value: 0 }, statusMix: { value: 1 },
-    },
-    vertexShader: `attribute float ao; attribute float fade; attribute float seam;
-      varying vec3 vNormal; varying float vAo; varying float vFade; varying float vSeam;
-      void main() {
-        vNormal = normalMatrix * normal; vAo = ao; vFade = fade; vSeam = seam;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }`,
-    fragmentShader: `uniform float idPass; uniform sampler2D lut; uniform sampler2D ids; uniform vec2 invSize; uniform float dim;
-      uniform float spreadU; uniform vec2 tapsWhite[12]; uniform vec2 tapsKey[12];
-      uniform float code; uniform float kind; uniform vec2 group; uniform float selected;
-      uniform vec3 fromColor; uniform float fromOn; uniform vec3 toColor; uniform float toOn; uniform float statusMix;
-      varying vec3 vNormal; varying float vAo; varying float vFade; varying float vSeam;
-      float sat(float x) { return clamp(x, 0.0, 1.0); }
-      float H(float t) { t = sat(t); return t * t * (3.0 - 2.0 * t); }
-      vec3 statusBase(vec3 colour, float on, float spread) {
-        if (on < 0.5) return ${vec(SILVER)};
-        return mix(${vec(SILVER)}, colour, spread * mix(${STATUS_EDGE.toFixed(2)}, 1.0, sat(6.0 * vFade)));
-      }
-      bool inGroup(vec2 frag) { // outside the target counts as background
-        vec2 uv = frag * invSize;
-        if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return false;
-        float c = floor(texture2D(ids, uv).r * 255.0 + 0.5);
-        return c == group.x || c == group.y;
-      }
-      void main() {
-        if (idPass > 0.5) { gl_FragColor = vec4(code / 255.0, 0.0, 0.0, 1.0); return; }
-        vec3 L = texture2D(lut, 0.5 + 0.496 * normalize(vNormal).xy).rgb;
-        vec3 base;
-        if (kind > 0.5) base = ${vec(CONTEXT)};
-        else {
-          float spread = H((H(spreadU) - 0.74 * (1.0 - vFade)) / 0.26);
-          base = mix(statusBase(fromColor, fromOn, spread), statusBase(toColor, toOn, spread), statusMix);
-          base = mix(base, ${vec(SILVER)}, ${SILVER_FADE.toFixed(2)} * dim * (1.0 - selected));
-        }
-        vec3 light = base * (1.25 * L.r) + ${vec("FFF9F1")} * (0.25 * L.g) + ${vec("C2E3FC")} * L.b;
-        vec3 excess = max(light - 0.78, 0.0);
-        vec3 color = (min(light, vec3(0.78)) + 0.22 * (1.0 - exp(-excess / 0.22))) * max(0.26, 1.0 - 1.27 * vAo) * (1.0 - 0.32 * vSeam);
-        if (kind < 0.5) {
-          color *= mix(1.0, ${DIM}, dim * (1.0 - selected));
-          if (selected > 0.0) {
-            bool white = false, key = false;
-            for (int k = 0; k < 12; k++) {
-              if (!inGroup(gl_FragCoord.xy + tapsWhite[k])) white = true;
-              if (!inGroup(gl_FragCoord.xy + tapsKey[k])) key = true;
-            }
-            if (white) color = mix(color, vec3(1.0), selected);
-            else if (key) color = mix(color, ${vec("0B0B0C")}, selected);
-          }
-        }
-        gl_FragColor = vec4(color, 1.0);
-        #include <colorspace_fragment>
-      }`,
-  });
+  const headPoints = pointsWhere((i) => apps[owner[i]] === "ctx" && points[3 * i + 1] > HEAD_FROM);
+  // What is beside the open muscle takes some of its light. It walks every point, so only when another one is opened.
+  function placeLamps(muscle) {
+    const group = meshesOf(muscle).map((id) => muscles.get(id).at);
+    const sums = [[0, 0, 0, 0], [0, 0, 0, 0]];
+    const deep = new Float32Array(model.verts);
+    for (let i = 0; i < model.verts; i += 1) {
+      deep[i] = depth(i, group);
+      if (deep[i] <= 4) continue;
+      const side = sums[points[3 * i] > 0 ? 1 : 0];
+      for (let axis = 0; axis < 3; axis += 1) side[axis] += points[3 * i + axis];
+      side[3] += 1;
+    }
+    source.forEach((i, at) => { beside.array[at] = deep[i]; });
+    beside.needsUpdate = true;
+    sums.forEach(([x, y, z, n], i) => lamps[i].set(x / (n || 1), y / (n || 1), z / (n || 1)));
+  }
 
   // The stage, drawn first in the main pass over the whole canvas, in body-area coordinates.
   const stageUniforms = {
@@ -364,32 +435,13 @@ function createViewer(THREE, parts, lookup) {
   scene.add(stage);
   const body = new THREE.Group();
   scene.add(body);
-  const meshes = new Map(); // id -> mesh
-  const codeOf = new Map(parts.map(({ id }, index) => [id, index + 1]));
-  parts.forEach((part, index) => {
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.BufferAttribute(part.position, 3));
-    geometry.setAttribute("normal", new THREE.BufferAttribute(part.normal, 3));
-    geometry.setAttribute("ao", new THREE.BufferAttribute(part.ao, 1));
-    geometry.setAttribute("fade", new THREE.BufferAttribute(part.fade, 1));
-    geometry.setAttribute("seam", new THREE.BufferAttribute(part.seam, 1));
-    geometry.setIndex(new THREE.BufferAttribute(part.index, 1));
-    const group = meshesOf(muscleOfMesh(part.id)).map((id) => codeOf.get(id) ?? -1);
-    const kind = part.id.startsWith("ctx_") ? 1 : 0;
-    const mesh = new THREE.Mesh(geometry, material(index + 1, kind, [group[0], group[1] ?? group[0]]));
-    mesh.name = part.id;
-    mesh.userData.status = null; // the status shown: "under", "in", "over" or null
-    mesh.userData.mix = { value: 1 };
-    body.add(mesh);
-    meshes.set(part.id, mesh);
-  });
-  const selectable = [...meshes.values()].filter((mesh) => !mesh.name.startsWith("ctx_"));
+  body.add(figure);
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 50);
   const tanHalf = Math.tan((FOV / 2) * DEG);
 
-  // The soles: the centre of each foot's lowest vertices, for the floor shadows.
+  // The soles: the centre of each foot's lowest points, for the floor shadows.
   const soles = (() => {
-    const p = parts.find(({ id }) => id === "ctx_feet").position;
+    const p = points;
     const sums = [[0, 0, 0, 0], [0, 0, 0, 0]]; // left (x < 0), right: x, y, z, count
     for (let i = 0; i < p.length; i += 3) if (p[i + 1] < 0.01) { const s = sums[p[i] < 0 ? 0 : 1]; s[0] += p[i]; s[1] += p[i + 1]; s[2] += p[i + 2]; s[3]++; }
     return sums.map(([x, y, z, n]) => [x / n, y / n, z / n]);
@@ -432,6 +484,8 @@ function createViewer(THREE, parts, lookup) {
   function endPinch(ms) {
     for (const [v, to] of [[pinch.zoom, 1], [pinch.x, 0], [pinch.y, 0]]) if (v.value !== to || motion.has(v)) animate(v, to, ms, FOCUS);
   }
+  const dim = { value: 0 }; // 1 with a muscle selected: the others are dark
+  let movedAt = -Infinity; // when the view last moved
   const loadIn = { value: 0 }; // 0 to 1: yaw ENTER_YAW to 0 and scale ENTER_SCALE to 1
   const area = { value: 1 }; // the body area's width, CSS px
   // The framing moves from where it was (origin: { t, d }) to the goal of the moment (the selection's fit at the current
@@ -474,13 +528,11 @@ function createViewer(THREE, parts, lookup) {
   }
   // The camera that fits the selected meshes in the body area: their projected rectangle centred in what is left after
   // FIT_MARGIN on every side and the caller's reserveBelow, as large as fits, at most MAX_ZOOM times the closed view.
-  const selectionVertices = new Map(); // muscle -> Float32Array of all its meshes' positions
+  const selectionVertices = new Map(); // muscle -> Float32Array of its points
   function fitView(muscle, yaw, width) {
     if (!selectionVertices.has(muscle)) {
-      const lists = meshesOf(muscle).map((id) => meshes.get(id).geometry.attributes.position.array);
-      const all = new Float32Array(lists.reduce((n, list) => n + list.length, 0));
-      lists.reduce((at, list) => { all.set(list, at); return at + list.length; }, 0);
-      selectionVertices.set(muscle, all);
+      const group = meshesOf(muscle).map((id) => muscles.get(id).at);
+      selectionVertices.set(muscle, pointsWhere((i) => group.includes(owner[i]) && depth(i, group) > 0 && points[3 * i + 1] < (FIT_BELOW[muscle] ?? Infinity)));
     }
     const vertices = selectionVertices.get(muscle);
     const focal = stageH / 2 / tanHalf;
@@ -501,9 +553,8 @@ function createViewer(THREE, parts, lookup) {
     }
     // A head top more than HEAD_GAP below the stage top leaves dead space: the figure moves up (same zoom) until the
     // gap is HEAD_GAP, but never so far that the muscle passes FIT_MARGIN. A framing that hides the head is left as is.
-    const head = meshes.get("ctx_head").geometry.attributes.position.array;
     for (let i = 0; i < 3; i++) { // a few passes: the head and the muscle sit at slightly different depths
-      const lift = Math.min(rectOf(head, yaw, view, width)[1] - HEAD_GAP, rectOf(vertices, yaw, view, width)[1] - FIT_MARGIN);
+      const lift = Math.min(rectOf(headPoints, yaw, view, width)[1] - HEAD_GAP, rectOf(vertices, yaw, view, width)[1] - FIT_MARGIN);
       if (!(lift > 0.01)) break;
       const scale = view.d / focal;
       view.t = [view.t[0], view.t[1] - lift * scale * cp, view.t[2] + lift * scale * sp];
@@ -617,31 +668,53 @@ function createViewer(THREE, parts, lookup) {
     const dt = Math.min(100, frameGap);
     lastTick = t;
     // Before advancing, so the frame where a motion or the spread ends is drawn too, at its final value.
-    const moved = [...motion].some((v) => v !== idle) || shared.spreadU.value < 1;
+    const moved = [...motion].some((v) => v !== idle) || uniforms.spread.value < 1;
+    if ([turn, lean, loadIn, area, framing, ...Object.values(pinch)].some((v) => motion.has(v))) movedAt = t;
     for (const v of [...motion]) advance(v, t);
     if (!canIdle()) settle(idle, 0);
     else if (idle.to === 0 && t - lastInteraction >= IDLE_AFTER_MS) animate(idle, 1, IDLE_RAMP_MS, SMOOTH);
     turn.value += IDLE_SPEED * idle.value * dt / 1000; // from elapsed time, so the speed holds at any frame rate
     reportSide();
-    const busy = dirty || moved || [...motion].some((v) => v !== idle) || spreadAt(t) < 1;
+    // Lighter while the view moves; sharp once it has stood for SHARPEN_MS (the slow idle spin stays sharp).
+    const ratio = t - movedAt < SHARPEN_MS ? Math.min(sharpest(), MOVING) : sharpest();
+    const resharpen = ratio !== renderer.getPixelRatio();
+    if (resharpen) setRatio(ratio);
+    const busy = dirty || resharpen || moved || [...motion].some((v) => v !== idle) || spreadAt(t) < 1;
     const spinning = idle.to === 1;
     if (busy) { idleFrame = 0; render(); }
     else if (spinning && idleFrame++ % 2 === 0) render(); // idle alone: every second frame
-    if (busy || spinning) wake();
+    if (busy || spinning || renderer.getPixelRatio() !== sharpest()) wake();
     else if (canIdle()) { clearTimeout(idleTimer); if (testTime === null) idleTimer = setTimeout(wake, lastInteraction + IDLE_AFTER_MS - now()); }
   }
 
-  // The id pass: mesh codes, 0 for the background, at drawing-buffer size, before the main pass.
+  // The id pass: muscle codes, 0 for the background, for a tap (and the tests).
   function renderIds(target = idTarget) {
     stage.visible = false;
-    shared.idPass.value = 1;
-    shared.ids.value = null; // never bound while it is the target
+    uniforms.idPass.value = 1;
     renderer.setRenderTarget(target);
     renderer.setClearColor(0x000000, 1);
     renderer.render(scene, camera);
-    shared.idPass.value = 0;
+    uniforms.idPass.value = 0;
     renderer.setRenderTarget(null);
     stage.visible = true;
+  }
+  // Every muscle's colour, and how strongly it is lit: all of them, or only the open one.
+  function dressAll() {
+    let lit = 0;
+    for (const { at, status, mix, from, to, selected: chosen } of muscles.values()) {
+      [uniforms.tints, uniforms.deeps].forEach(({ value }, k) => value[at].fromArray(lerp(lerp(from[k], to[k], mix.value), status === null ? colours.open[k] : to[k], chosen.value)));
+      uniforms.power.value[at] = ALL_LIT * (1 - dim.value) + (1 - ALL_LIT * (1 - dim.value)) * chosen.value;
+    }
+    if (selected !== null) {
+      const { at, status, selected: chosen } = muscles.get(selected);
+      uniforms.lampTint.value.copy(uniforms.tints.value[at]);
+      uniforms.lampDeep.value.copy(uniforms.deeps.value[at]);
+      lit = chosen.value * (status === null ? PLAIN_LAMP : 1);
+    } else {
+      uniforms.lampTint.value.copy(uniforms.plain.value[0]);
+    }
+    uniforms.lampLight.value = lit;
+    lamps.forEach((lamp, i) => uniforms.lamp.value[i].copy(lamp).applyMatrix4(figure.matrixWorld).applyMatrix4(camera.matrixWorldInverse));
   }
   function render() {
     const started = performance.now();
@@ -649,10 +722,8 @@ function createViewer(THREE, parts, lookup) {
     if (!loaded) spreadStart = now();
     applyView();
     placeShadows();
-    shared.spreadU.value = spreadAt(now());
-    for (const mesh of selectable) mesh.material.uniforms.statusMix.value = mesh.userData.mix.value;
-    renderIds();
-    shared.ids.value = idTarget.texture;
+    uniforms.spread.value = spreadAt(now());
+    dressAll();
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     const k = size.x / stageW;
     stageUniforms.area.value = reference !== null ? [0, 0, size.x, size.y] : [0, 0, area.value * k, stageH * k];
@@ -668,23 +739,26 @@ function createViewer(THREE, parts, lookup) {
   }
 
   let container = null;
+  function setRatio(ratio) {
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(stageW, stageH, false);
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+    idTarget.setSize(size.x, size.y); // pixel for pixel
+  }
   const resize = () => {
     if (container === null) return;
     const { width, height } = container.getBoundingClientRect();
     if (width < 1 || height < 1) return;
     [stageW, stageH] = [width, height];
-    renderer.setSize(width, height, false);
-    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-    shared.invSize.value.set(1 / size.x, 1 / size.y); // the id target matches the canvas pixel for pixel
-    idTarget.setSize(size.x, size.y);
+    setRatio(renderer.getPixelRatio());
     soleOffsets = null;
     settle(area, selected === null ? stageW : areaWidth());
     requestRender();
   };
   const observer = new ResizeObserver(resize);
 
-  // How much of each mesh the id pass shows at each 10 degree yaw (closed view, tilt 0), on a small target; measured
-  // once, at the first selection. [yaw step][mesh index] -> pixels.
+  // How much of each muscle the id pass shows at each 10 degree yaw (closed view, tilt 0), on a small target; measured
+  // once, at the first selection. [yaw step][code - 1] -> pixels.
   let coverage = null;
   function measureCoverage() {
     const w = 96, h = Math.round(96 * stageH / stageW);
@@ -697,8 +771,8 @@ function createViewer(THREE, parts, lookup) {
       applyView(step * 10 * DEG, closedView(stageW), stageW);
       renderIds(target);
       renderer.readRenderTargetPixels(target, 0, 0, w, h, pixels);
-      const row = new Array(parts.length).fill(0);
-      for (let i = 0; i < pixels.length; i += 4) if (pixels[i] >= 1 && pixels[i] <= parts.length) row[pixels[i] - 1]++;
+      const row = new Array(apps.length + 1).fill(0);
+      for (let i = 0; i < pixels.length; i += 4) if (pixels[i] >= 1) row[pixels[i] - 1]++;
       counts.push(row);
     }
     target.dispose();
@@ -740,33 +814,28 @@ function createViewer(THREE, parts, lookup) {
     animate(turn, yaw + turnBy, ms, FOCUS);
   }
 
-  // Status per mesh: the previous and the new base colour crossfade, 200 ms standard (180 ms to none). The first status
-  // is shown at once: the spread brings the colour in.
+  // Status per muscle: the previous and the new colour crossfade, 200 ms standard (180 ms to none). The first status is
+  // shown at once: the spread brings the colour in.
   let statusShown = false;
   function setStatus(map) {
     let changed = !statusShown;
-    for (const mesh of selectable) {
-      const kind = map[mesh.name] ?? null;
-      const { uniforms } = mesh.material;
-      if (statusShown && kind === mesh.userData.status) continue;
+    for (const muscle of muscles.values()) {
+      const kind = map[muscle.id] ?? null;
+      if (statusShown && kind === muscle.status) continue;
       changed = true;
-      const colour = (k) => (k === null ? [0, 0, 0] : linear(STATUS_COLOURS[k]));
-      if (statusShown) {
-        uniforms.fromColor.value.fromArray(colour(mesh.userData.status));
-        uniforms.fromOn.value = mesh.userData.status === null ? 0 : 1;
-      }
-      uniforms.toColor.value.fromArray(colour(kind));
-      uniforms.toOn.value = kind === null ? 0 : 1;
-      mesh.userData.status = kind;
-      if (statusShown) { settle(mesh.userData.mix, 0); animate(mesh.userData.mix, 1, kind === null ? CLEAR_MS : STATUS_MS, STANDARD); }
-      else { uniforms.fromColor.value.copy(uniforms.toColor.value); uniforms.fromOn.value = uniforms.toOn.value; settle(mesh.userData.mix, 1); }
+      const colour = colours[kind ?? "none"];
+      muscle.from = statusShown ? [0, 1].map((k) => lerp(muscle.from[k], muscle.to[k], muscle.mix.value)) : colour;
+      muscle.to = colour;
+      muscle.status = kind;
+      settle(muscle.mix, statusShown ? 0 : 1);
+      if (statusShown) animate(muscle.mix, 1, kind === null ? CLEAR_MS : STATUS_MS, STANDARD);
     }
     statusShown = true;
     if (changed) requestRender(); // the same colours: nothing to draw (a target changes tap by tap)
   }
 
   // Select an app muscle (or nothing). Open: the camera, the body area and the caller's sidebar move together, 340 ms
-  // focus, with the outline and the dimming in 180 ms; switch: 210 ms to the new fit; close: 260 ms back to the whole
+  // focus, with the lighting in 180 ms; switch: 210 ms to the new fit; close: 260 ms back to the whole
   // figure at the current side, the brightness back in 260 ms.
   function select(muscle) {
     if (muscle === selected) return;
@@ -774,13 +843,13 @@ function createViewer(THREE, parts, lookup) {
     selected = muscle;
     stopIdle();
     const on = new Set(muscle === null ? [] : meshesOf(muscle));
-    for (const mesh of selectable) {
-      const { uniforms } = mesh.material;
-      const value = on.has(mesh.name) ? 1 : 0;
-      if ((uniforms.selected.to ?? uniforms.selected.value) === value) continue;
-      animate(uniforms.selected, value, value ? SELECT_IN_MS : SELECT_OUT_MS, STANDARD);
+    for (const { id, selected: chosen } of muscles.values()) {
+      const value = on.has(id) ? 1 : 0;
+      if ((chosen.to ?? chosen.value) === value) continue;
+      animate(chosen, value, value ? SELECT_IN_MS : SELECT_OUT_MS, STANDARD);
     }
-    animate(shared.dim, muscle === null ? 0 : 1, muscle === null ? SELECT_OUT_MS : SELECT_IN_MS, STANDARD);
+    animate(dim, muscle === null ? 0 : 1, muscle === null ? SELECT_OUT_MS : SELECT_IN_MS, STANDARD);
+    if (muscle !== null) placeLamps(muscle);
     const ms = muscle === null ? CLOSE_MS : was === null ? OPEN_MS : SWITCH_MS;
     endPinch(ms);
     if (muscle !== null) {
@@ -819,7 +888,7 @@ function createViewer(THREE, parts, lookup) {
     for (let j = 0; j < h; j++) {
       for (let i = 0; i < w; i++) {
         const code = pixels[(j * w + i) * 4];
-        if (code === 0 || code > parts.length || parts[code - 1].id.startsWith("ctx_")) continue;
+        if (code === 0 || code >= apps.length) continue; // the background, or no muscle
         const distance = (x0 + i - x) ** 2 + (y1 - j - y) ** 2; // row j counts up from the bottom
         if (distance <= r * r && distance < bestDistance) [best, bestDistance] = [code, distance];
       }
@@ -828,7 +897,7 @@ function createViewer(THREE, parts, lookup) {
   }
   const pick = (clientX, clientY) => {
     const code = codeNear(clientX, clientY, PICK_REACH);
-    return code === 0 ? null : muscleOfMesh(parts[code - 1].id);
+    return code === 0 ? null : muscleOfMesh(apps[code - 1]);
   };
 
   // One finger: a sideways drag turns and an up-and-down drag tilts (DRAG_TILT_PER_PX, TILT_DEAD); a press that moves
@@ -870,6 +939,7 @@ function createViewer(THREE, parts, lookup) {
       const at = fingers();
       const zoom = Math.max(selected === null ? 1 : PINCH_MIN_OPEN, Math.min(PINCH_MAX, spread.zoom * at.apart / spread.apart));
       setPinch(zoom, at.x - spread.x * zoom, at.y - spread.y * zoom);
+      movedAt = now();
       requestRender();
       return;
     }
@@ -879,6 +949,7 @@ function createViewer(THREE, parts, lookup) {
     press.dragged = true;
     settle(turn, press.angle + dx * DRAG_RADIANS_PER_PX);
     settle(lean, clampTilt(press.pitch + Math.sign(dy) * Math.max(0, Math.abs(dy) - TILT_DEAD * Math.abs(dx)) * DRAG_TILT_PER_PX));
+    movedAt = now();
     reportSide();
     requestRender();
   });
@@ -975,13 +1046,13 @@ function createViewer(THREE, parts, lookup) {
     side: sideNow,
     // ---- for the browser tests and the preview page ----
     stats: () => ({ renderers, draws, drawing: scheduled, loaded, frameGap, drawMs }),
-    // zoom: against the closed view, as of now; framed: the meshes the camera fits; status: [under, in range, over].
+    // zoom: against the closed view, as of now; framed: the muscles the camera fits; status: [under, in range, over].
     state: () => ({
-      loadIn: loadIn.value, turn: turn.value / DEG, tilt: lean.value / DEG, pinch: [pinch.zoom.value, pinch.x.value, pinch.y.value], area: area.value, idle: idle.value, selected, dim: shared.dim.value, spread: spreadAt(now()),
+      loadIn: loadIn.value, turn: turn.value / DEG, tilt: lean.value / DEG, pinch: [pinch.zoom.value, pinch.x.value, pinch.y.value], area: area.value, idle: idle.value, selected, dim: dim.value, spread: spreadAt(now()),
       zoom: closedView(stageW).d / currentView(turn.value).d, zoomTarget: closedView(stageW).d / goal(turnGoal()).d,
       framed: selected === null ? null : meshesOf(selected).sort(),
-      weights: Object.fromEntries(selectable.map((m) => [m.name, m.material.uniforms.selected.value]).filter(([, w]) => w > 0)),
-      status: Object.fromEntries(selectable.map((m) => [m.name, ["under", "in", "over"].map((k) => (k === m.userData.status ? 1 : 0))])),
+      weights: Object.fromEntries([...muscles.values()].map((m) => [m.id, m.selected.value]).filter(([, w]) => w > 0)),
+      status: Object.fromEntries([...muscles.values()].map((m) => [m.id, ["under", "in", "over"].map((k) => (k === m.status ? 1 : 0))])),
     }),
     // The clock stands still until step(ms) moves it; each step is one frame. false hands it back to the browser.
     useTestClock(on) { testTime = on ? now() : null; lastTick = null; if (!on) requestRender(); },
@@ -992,7 +1063,7 @@ function createViewer(THREE, parts, lookup) {
     },
     // Starts the entrance and the status spread again, as at the first frame.
     replayEntrance() { spreadStart = now(); settle(loadIn, 0); animate(loadIn, 1, ENTER_MS, FOCUS); requestRender(); },
-    // A point in client coordinates where a tap picks the given mesh (inside it, near the middle of what shows), or null.
+    // A point in client coordinates where a tap picks the given muscle (inside it, near the middle of what shows), or null.
     pointOn(id) {
       const code = codeOf.get(id);
       const { size, k, at } = idPixels([code]);
@@ -1011,8 +1082,7 @@ function createViewer(THREE, parts, lookup) {
     },
     // A point in client coordinates in the body area where a tap finds no muscle (none within the pick reach), or null.
     emptyPoint() {
-      const muscles = selectable.map((m) => codeOf.get(m.name));
-      const { size, k, has } = idPixels(muscles);
+      const { size, k, has } = idPixels([...muscles.values()].map(({ at }) => at + 1));
       const sums = new Int32Array((size.x + 1) * (size.y + 1)); // muscle pixels above and left of each corner
       for (let y = 0; y < size.y; y++) for (let x = 0; x < size.x; x++) {
         sums[(y + 1) * (size.x + 1) + x + 1] = (has(x, y) ? 1 : 0) + sums[y * (size.x + 1) + x + 1] + sums[(y + 1) * (size.x + 1) + x] - sums[y * (size.x + 1) + x];
@@ -1025,7 +1095,7 @@ function createViewer(THREE, parts, lookup) {
       }
       return null;
     },
-    // The rectangle (CSS px from the stage's top left) the given meshes cover in the id pass, or null.
+    // The rectangle (CSS px from the stage's top left) the given muscles (or ctx_head) cover in the id pass, or null.
     boundsOf(ids) {
       const { size, k, has } = idPixels(ids.map((id) => codeOf.get(id)));
       const rect = [Infinity, Infinity, -Infinity, -Infinity];
@@ -1037,7 +1107,7 @@ function createViewer(THREE, parts, lookup) {
     // For checking the look against the reference renders: a fixed camera ({ position, target, shadow } as in the
     // release's views.json) over the whole stage, or null for the app's own camera.
     referenceView(view) { reference = view; requestRender(); },
-    // For the diagnostics (inner surfaces, the lookup upload): the three.js objects themselves.
-    internals: () => ({ THREE, renderer, scene, camera, body, meshes, codeOf, lut, applyView, renderIds, idTarget }),
+    // For the diagnostics : the three.js objects themselves.
+    internals: () => ({ THREE, renderer, scene, camera, body, figure, codeOf, applyView, renderIds, idTarget }),
   };
 }

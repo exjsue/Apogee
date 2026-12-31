@@ -1,5 +1,5 @@
 // Draws an exercise demo: the app's 3D body doing the movement, with its equipment, the working muscles in colour. The
-// body and its lighting are the Body tab's own (loadBodyFiles in src/ui/body-3d.js); how the body follows its skeleton
+// body and its lighting are the older Alloy ones (loadBodyFiles in src/ui/body-3d.js); how the body follows its skeleton
 // is in assets/body/body-rig.js, the movements are in src/domain/exercise-demos.js. Everything is worked out on the
 // device; the page makes no request of its own.
 //

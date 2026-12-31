@@ -425,6 +425,8 @@
 - [ ] Verify on iPhone (0.151): rank animations run smoothly (also after coming back from the Body tab and from the lock screen); switch name sets under each tab; tap the ranks under the big icon; with Reduce Motion on nothing moves.
 - [ ] Verify on iPhone (0.152): tap fast between the six ranks, also in the middle of a rank-up; nothing stays on the icon.
 - [ ] Verify on iPhone (0.157): finish a workout that reaches a rank; the rank-up runs smoothly and the body turns once; tap to skip; Share card opens the phone's share sheet with the picture; with Reduce Motion on there is only the finished screen. Speed: tests/browser/rank-up-preview.html.
+- [ ] Verify on iPhone (0.158): the Body tab's new body turns, tilts and zooms at 60 frames a second, whole and with a muscle open; every muscle opens with a tap; the picture sharpens once it stands. Speed: tests/browser/body-preview.html?debug=1.
+- [ ] The exercise demos on the new body: it needs a skeleton and skin that bends first, then every demo checked again. The owner decides after a small test.
 
 ## Rankings, later (2026-12-30)
 - [x] More rank name sets, grouped in tabs by `category` in src/domain/rank-names.js (0.151).
