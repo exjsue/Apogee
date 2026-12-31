@@ -14,7 +14,7 @@ import { formatLabel, formatSetDuration, parseDecimal } from "../domain/format.j
 import { dayText, setText } from "../domain/exercise-report.js";
 import { RANK_COUNT, RANK_SETS, RANK_TABS, rankName, rankSet } from "../domain/rank-names.js";
 import {
-  AGE_BRACKETS, LIFTS, MUSCLE_LIFTS, OVERALL_MIN_LIFTS, RANKED_MUSCLES, SETTLED, STANDARDS, buildRankings, hasDetails, isBodyWeight, isCapped, isEstimated,
+  AGE_BRACKETS, LIFTS, MUSCLE_LIFTS, OVERALL_MIN_LIFTS, RANKED_MUSCLES, STANDARDS, buildRankings, hasDetails, isBodyWeight, isEstimated,
 } from "../domain/rankings.js";
 import { round1, weightIn } from "../domain/strength.js";
 
@@ -45,12 +45,10 @@ export const trustTag = (lift, provisional) => {
 const isHold = (lift) => LIFTS[lift].seconds !== undefined;
 // A lift's cutoff or result: "175 lb", or a time for a hold.
 const amountText = (lift, value, unit) => (isHold(lift) ? formatSetDuration(Math.round(value)) : `${value} ${unit}`);
-// The better lift that the top rank needs, when a rough estimate can't give it.
-const betterText = (lift) => liftText(MUSCLE_LIFTS[LIFTS[lift].direct[0]].ask);
 const toGoText = (lift, { next, e1rm }, unit) => amountText(lift, Math.ceil(next - e1rm), unit);
 
 // "21 lb to Demigod"; both numbers rounded the way that never promises too much.
-export const toNextText = (lift, result, unit, set) => (result.rank === RANK_COUNT ? "The highest rank" : result.next === null ? `${rankName(set, RANK_COUNT)} needs ${betterText(lift)}` : `${toGoText(lift, result, unit)} to ${rankName(set, result.rank + 1)}`);
+export const toNextText = (lift, result, unit, set) => (result.next === null ? "The highest rank" : `${toGoText(lift, result, unit)} to ${rankName(set, result.rank + 1)}`);
 
 const whoText = (prefs, unit) => `${prefs.standards} at ${bodyWeightText(prefs.bodyWeight, unit)}${prefs.age === null ? "" : `, aged ${prefs.age === "70+" ? "70 or over" : prefs.age.replace("-", " to ")}`}`;
 
@@ -106,7 +104,7 @@ export async function renderRankingsView(ctx) {
       rankEmblem(set, result.rank, { progress: result.progress }),
       words([h("small", {}, LIFTS[lift].name), stale ? h("small", {}, `Last trained ${dayText(Date.parse(result.set.completedAt), ranks.data.now)}`) : trustText(lift, provisional) === null ? null : h("small", {}, trustText(lift, provisional))]),
       h("span", { class: "rank-side" }, h("span", { class: "rank-name", "data-rank": `${set}-${result.rank}` }, rankName(set, result.rank)),
-        h("small", {}, stale ? "Not counted" : result.rank === RANK_COUNT ? "Top rank" : result.next === null ? "Highest here" : `${toGoText(lift, result, unit)} to go`)),
+        h("small", {}, stale ? "Not counted" : result.rank === RANK_COUNT ? "Top rank" : `${toGoText(lift, result, unit)} to go`)),
     ], { class: `rank-row${stale ? " is-stale" : ""}`, "data-action": "rank-open", "data-muscle": muscle, onClick: () => go(muscle, '[data-action="rank-back"]') }));
   }));
 
@@ -225,6 +223,8 @@ const STUDIES = {
   smithBench: "in a study of 12 trained men, it came to 97% of the bench press",
   lateralRaise: "in a study of 13 trained men, a pair of dumbbells came to 31% of the bench press",
   row: "in two small studies, rows came close to the bench press",
+  chestDip: "it rests on the results of 444 competitors in weighted dips and pull-ups",
+  pullUp: "it rests on the results of 444 competitors in weighted dips and pull-ups",
   plank: "the times come from 471 college students",
   sidePlank: "the times come from 75 healthy adults",
 };
@@ -235,7 +235,7 @@ function sourceText(muscle, lift, provisional) {
   const { trust, from, body, each } = LIFTS[lift];
   const source = trust === "judged" ? "From judged results of drug-tested competitors."
     : trust === "studied" ? `Estimated: ${STUDIES[lift] ?? COLLEGE}.`
-      : `A rough estimate: we found no study that fits this lift, so its cutoffs are our own judgement of how it compares with the ${BASES[from]}. It can be off by a rank, and machines differ from gym to gym.${isCapped(lift) ? ` So it can give every rank but the top one, and ${betterText(lift)} takes over once you log one, or after ${SETTLED} workouts if the first is far easier.` : ""}`;
+      : `A rough estimate: we found no study that fits this lift, so its cutoffs are our own judgement of how it compares with the ${BASES[from]}. It can be off by a rank, and machines differ from gym to gym. A lift with better data takes over if you train one.`;
   const load = body ? " Your body weight counts as part of the load." : each ? " The weights are for one dumbbell." : "";
   const own = provisional ? ` It only stands in for now: log ${liftText(MUSCLE_LIFTS[muscle].ask)} to rank your ${formatLabel(muscle).toLowerCase()} directly.` : "";
   const shared = !provisional && lift === "deadlift" ? " The deadlift trains your glutes, hamstrings and lower back together, so it can rank all three. It counts once toward your overall rank." : "";
@@ -254,7 +254,7 @@ function musclePage(ctx, { muscle, lift, provisional, stale, result }, back, ope
     return h("li", { class: rank === result.rank ? "is-now" : rank > result.rank ? "is-ahead" : null, "data-rank": `${set}-${rank}`, "aria-current": rank === result.rank ? "true" : null },
       rankEmblem(set, rank),
       h("span", { class: "rank-words" }, h("b", {}, rankName(set, rank)), reason === null ? null : h("small", {}, reason)),
-      h("span", { class: "rank-cutoff" }, rank === 1 ? "Any" : rank === RANK_COUNT && isCapped(lift) ? `Needs ${betterText(lift)}` : amountText(lift, result.cutoffs[rank - 2], unit)));
+      h("span", { class: "rank-cutoff" }, rank === 1 ? "Any" : amountText(lift, result.cutoffs[rank - 2], unit)));
   });
   const stage = rankStage(set, result.rank, result.progress);
   if (opened && !stale) {

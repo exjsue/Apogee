@@ -11,7 +11,7 @@
 // standard (HANDICAP). A rough estimate decides only while no lift with a judged or studied standard was logged, or while
 // the one that was is not settled (trained in SETTLED workouts) and is a whole rank or more behind: then it was most likely
 // one easy set. So that set costs a muscle less than a rank, and a machine that reads high has little room to win.
-// A rough estimate can't give the top rank where a better standard exists (isCapped). With no direct lift logged, the closest
+// Every lift can give every rank. With no direct lift logged, the closest
 // related one gives a provisional rank until there is one.
 //
 // How far back. Only the last RANK_DAYS days count. A muscle trained directly before that, but not since, keeps the rank of
@@ -45,9 +45,7 @@ export const RANKED_MUSCLES = Object.freeze(Object.keys(MUSCLE_LIFTS));
 
 // muscle -> the lifts that train it directly
 const DIRECT_LIFTS = Object.fromEntries(RANKED_MUSCLES.map((muscle) => [muscle, Object.keys(LIFTS).filter((lift) => LIFTS[lift].direct.includes(muscle))]));
-// A rough estimate can't give the top rank when its (first) muscle has a lift with a better standard.
 const isRough = (lift) => LIFTS[lift].trust === "inferred";
-export const isCapped = (lift) => isRough(lift) && DIRECT_LIFTS[LIFTS[lift].direct[0]].some((other) => !isRough(other));
 const liftOfExercise = new Map(Object.entries(LIFTS).flatMap(([id, { exercises }]) => exercises.map((exercise) => [exercise, id])));
 
 // ---- what the person chose ----
@@ -125,9 +123,7 @@ export function cutoffsFor(lift, prefs, unit) {
 // The rank a measured value reaches: { rank (1 to 6), progress (0 to 1, the way to the next one; 1 at the top), next
 // (that rank's cutoff, or null), position }. position is what the overall rank averages: the rank plus the way to the next
 // one; past the top cutoff it goes on up to just under 7, so a very strong lift makes up for a slightly weaker one.
-// capped: it stops just short of the top rank (isCapped), and there is no next cutoff to reach.
-export function rankFor(e1rm, cutoffs, capped = false) {
-  if (capped && e1rm >= cutoffs[4]) return { rank: RANK_COUNT - 1, progress: 1, next: null, position: RANK_COUNT - 0.001 };
+export function rankFor(e1rm, cutoffs) {
   const rank = 1 + cutoffs.filter((cutoff) => e1rm >= cutoff).length;
   const from = rank === 1 ? 0 : cutoffs[rank - 2];
   const top = rank === RANK_COUNT;
@@ -169,8 +165,8 @@ function countedSets(sets, prefs, unit, now) {
 // result: null until a lift is logged, else { rank, progress, next, position, e1rm, set, cutoffs, stale }; stale: from
 // before the last RANK_DAYS days. overall: { rank, progress }, the average over the `lifts` lifts that rank a muscle
 // directly and are not stale or an easy set, or null with fewer than OVERALL_MIN_LIFTS. A lift counts there once, however many muscles it
-// ranks, by OVERALL_WEIGHT, and only while one of them is not left out; the rough ones together by ROUGH_LIMIT at most, and without
-// a judged one it stops short of the top rank. exercises: exercise id -> { lift, result } for the lifts themselves.
+// ranks, by OVERALL_WEIGHT, and only while one of them is not left out; the rough ones together by ROUGH_LIMIT at
+// most. exercises: exercise id -> { lift, result } for the lifts themselves.
 export function buildRankings({ sets, prefs, unit, now }) {
   if (!hasDetails(prefs)) return null;
   const found = countedSets(sets, prefs, unit, now);
@@ -179,7 +175,7 @@ export function buildRankings({ sets, prefs, unit, now }) {
   // The best of these sets in the RANK_DAYS days up to `end`, as a result, or null.
   const resultOf = (lift, all, end = now) => {
     const best = all?.find(({ at }) => at >= end - RANK_DAYS * DAY_MS && (end === now || at <= end));
-    return best === undefined ? null : { ...rankFor(best.e1rm, limits.get(lift), isCapped(lift)), e1rm: best.e1rm, set: best.set, cutoffs: limits.get(lift), stale: end < start };
+    return best === undefined ? null : { ...rankFor(best.e1rm, limits.get(lift)), e1rm: best.e1rm, set: best.set, cutoffs: limits.get(lift), stale: end < start };
   };
   // In how many workouts of those days a lift was trained, by a set not marked as easy.
   const workoutsOf = (lift, end = now) => new Set((found.get(lift) ?? []).filter(({ at }) => at >= end - RANK_DAYS * DAY_MS && (end === now || at <= end)).filter(({ set }) => !(set.rir >= EASY_RIR)).map(({ set }) => set.workoutId)).size;
@@ -226,9 +222,8 @@ export function buildRankings({ sets, prefs, unit, now }) {
   const usual = settled.length >= OVERALL_MIN_LIFTS ? averageOf(settled) : 0;
   const used = lifts.filter((lift) => settled.includes(lift) || counted.get(lift).position > usual - EASY_GAP);
   const average = averageOf(used);
-  const reached = used.some((lift) => LIFTS[lift].trust === "judged") ? average : Math.min(average, RANK_COUNT - 0.001);
-  const rank = Math.floor(reached + 1e-9);
-  const overall = lifts.length < OVERALL_MIN_LIFTS ? null : { rank, progress: rank === RANK_COUNT ? 1 : Math.max(0, reached - rank) };
+  const rank = Math.floor(average + 1e-9);
+  const overall = lifts.length < OVERALL_MIN_LIFTS ? null : { rank, progress: rank === RANK_COUNT ? 1 : Math.max(0, average - rank) };
   return { muscles, overall, lifts: used.length, exercises };
 }
 
