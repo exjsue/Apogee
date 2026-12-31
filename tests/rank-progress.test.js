@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { LIFTS, STANDARDS, buildRankings, cutoffsFor, normalizeRankings, rankFor } from "../src/domain/rankings.js";
-import { nearestTargets, nextTarget, rankUps, targetFor } from "../src/domain/rank-progress.js";
+import { firstRanks, mayBeFirst, nearestTargets, nextTarget, rankUps, targetFor } from "../src/domain/rank-progress.js";
 
 const NOW = Date.parse("2026-12-30T12:00:00Z");
 const DAY = 24 * 60 * 60 * 1000;
@@ -12,6 +12,7 @@ const set = (lift, weightValue, reps, days = 5, more = {}) => ({ id: `s${++id}`,
 const build = (sets, prefs = man, unit = "lb") => buildRankings({ sets, prefs, unit, now: NOW });
 const of = (built, muscle) => built.muscles.find((row) => row.muscle === muscle);
 const ups = (sets, prefs = man) => rankUps({ sets, workoutId: "w0", prefs, unit: "lb", now: NOW });
+const firsts = (sets, prefs = man) => firstRanks({ sets, workoutId: "w0", prefs, unit: "lb", now: NOW });
 const named = (list) => list.map(({ muscles, from, rank }) => [muscles?.join(" ") ?? "overall", from, rank]);
 
 test("next target: more weight for the same reps, or a few more reps, and never under 5 reps", () => {
@@ -90,4 +91,39 @@ test("rank-ups: the overall rank comes first, and stands beside the muscles that
   const { shown } = ups([...past, set("bench", 250, 1, 0), set("squat", 370, 1, 0), set("deadlift", 440, 1, 0)]);
   assert.deepEqual(named(shown)[0], ["overall", 3, 4]);
   assert.equal(shown.length, 4);
+});
+
+test("first ranks: every muscle this workout ranked for the first time ever, one entry for each rank, and the first overall rank before them", () => {
+  const list = (found) => found.map(({ muscles, rank, lifts, lift }) => [muscles?.join(" ") ?? "overall", rank, lifts, lift]);
+  assert.deepEqual(list(firsts([set("bench", 205, 6, 0)])), [["chest", 4, 1, "bench"]]);
+  const three = [set("bench", 205, 6, 0), set("squat", 200, 5, 0), set("deadlift", 380, 5, 0)];
+  const found = firsts(three);
+  const built = build(three);
+  assert.deepEqual([found[0].muscles, found[0].rank, found[0].lifts], [null, built.overall.rank, 3]);
+  const rest = found.slice(1);
+  assert.deepEqual(rest.map(({ rank }) => rank), [...new Set(rest.map(({ rank }) => rank))].sort((a, b) => b - a), "each rank once, the highest first");
+  assert.deepEqual(rest.flatMap(({ muscles }) => muscles).sort(), built.muscles.filter(({ result }) => result !== null).map(({ muscle }) => muscle).sort());
+  assert.ok(rest.every(({ rank, muscles }) => muscles.every((muscle) => of(built, muscle).result.rank === rank)));
+  assert.ok(rest.every(({ lifts, lift, set: best }) => (lifts === 1) === (lift !== null && best !== null)));
+});
+
+test("first ranks: happen once, so none for a muscle ranked before, also long ago, left out, or without the details", () => {
+  const today = set("bench", 250, 5, 0);
+  assert.deepEqual(firsts([set("bench", 185, 5, 5), today]), []);
+  assert.deepEqual(firsts([set("bench", 185, 5, 400), today]), [], "back after more than 60 days");
+  assert.deepEqual(firsts([today], { ...man, excluded: ["chest"] }), []);
+  assert.deepEqual(firsts([today], { ...man, bodyWeight: null }), []);
+  assert.deepEqual(firsts([set("bench", 250, 5, 0, { isWarmup: true })]), [], "a warm-up counts for no rank");
+  const old = ["bench", "squat", "deadlift"].map((lift) => set(lift, 200, 5, 100));
+  assert.deepEqual(firsts([...old, ...["bench", "squat", "deadlift"].map((lift) => set(lift, 200, 5, 0))]), [], "an overall rank that came back is no first");
+  const two = [set("bench", 205, 6), set("squat", 200, 5)];
+  assert.deepEqual(firsts([...two, set("uprightRow", 100, 8, 0)]).map(({ muscles }) => muscles === null), [true, false], "the third lift brings the first overall rank");
+});
+
+test("first ranks: the hint while logging covers every lift that can give one", () => {
+  for (const [lift, { exercises, seconds }] of Object.entries(LIFTS)) {
+    const done = seconds === undefined ? set(lift, 100, 5, 0) : set(lift, null, undefined, 0, { weightUnit: null, durationSeconds: 60 });
+    assert.ok(firsts([done]).length > 0 && mayBeFirst(build([]), [exercises[0]]), lift);
+  }
+  assert.equal(mayBeFirst(build([set("bench", 205, 6)]), [LIFTS.bench.exercises[0], "seed-none"]), false);
 });
