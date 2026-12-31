@@ -6,6 +6,7 @@
 import { h } from "./dom.js";
 import { svgElement } from "./svg-icon.js";
 import { piece } from "./rank-blocks.js";
+import { FIT, TONES, bust } from "./rank-busts.js";
 import { RANK_COUNT, rankSet } from "../domain/rank-names.js";
 
 const LIT = "rank-lit";
@@ -432,6 +433,13 @@ const hole = () => {
   ];
 };
 
+// ---- Meme: a bust without a face ----
+const person = (i) => () => {
+  const g = svgElement("g", { transform: `translate(${FIT.x} ${FIT.y}) scale(${FIT.s})`, "data-m": "bust" });
+  g.append(...bust(i).map(({ d, tone, line, o = 1, dy = 0 }) => svgElement("path", { d, transform: `translate(0 ${dy})`, opacity: o, ...(line ? { fill: "none", stroke: TONES[i][tone], "stroke-width": line } : { fill: TONES[i][tone] }) })));
+  return [g];
+};
+
 const PICTURES = {
   ascension: [
     halves("M60 60L41 34H60ZM60 60L41 86H60Z", "M60 60L79 34H60ZM60 60L79 86H60Z"),
@@ -457,6 +465,7 @@ const PICTURES = {
   jutsu: [...["E", "D", "C", "B", "A"].map(scroll), sScroll],
   beasts: [...[1, 3, 5, 7, 9].map((n) => tails(n)), tails(10, true)],
   minecraft: [0, 1, 2, 3, 4, 5].map(piece),
+  meme: [0, 1, 2, 3, 4, 5].map(person),
 };
 
 // The shaded tone and ring of the top rank in these sets. In the others it keeps its own colours.

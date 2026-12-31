@@ -1932,6 +1932,12 @@ h2.trend-title { font-size: 1.625rem; letter-spacing: -0.02em; margin-bottom: 10
 [data-rank="minecraft-4"] { --rank: #dfe6ec; --rank-deep: #6f7f90; }
 [data-rank="minecraft-5"] { --rank: #74f2e6; --rank-deep: #1296aa; }
 [data-rank="minecraft-6"] { --rank: #ff9a48; --rank-deep: #8a3312; }
+[data-rank="meme-1"] { --rank: #9aa587; --rank-deep: #4c5540; }
+[data-rank="meme-2"] { --rank: #d9a67c; --rank-deep: #7d4f38; }
+[data-rank="meme-3"] { --rank: #8fb8ea; --rank-deep: #3c639c; }
+[data-rank="meme-4"] { --rank: #6fe0bb; --rank-deep: #1f8069; }
+[data-rank="meme-5"] { --rank: #c39bff; --rank-deep: #6a3fc4; }
+[data-rank="meme-6"] { --rank: #ffd667; --rank-deep: #c47f18; }
 
 .rank-emblem { display: block; flex: none; }
 .rank-lit:not(.is-dyed), .rank-shut:not(.is-dyed) { fill: var(--rank); } /* .is-dyed: rank-kit.js gives it its colour while it changes */
