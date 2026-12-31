@@ -5,24 +5,29 @@ import { BUSTS, FIT, bust, who } from "./rank-busts.js";
 import { FIT as FIT_GIANT } from "./rank-giants.js";
 import { hexagon } from "./rank-ores.js";
 import { tailPath } from "./rank-emblem.js";
-import { Part, Spinner, about, clamp, el, hump, mix, outQ, shapeOf, spring, ss, uid } from "./rank-kit.js";
+import { Part, Spinner, about, clamp, el, hump, inC, mix, outQ, shapeOf, spring, ss, uid } from "./rank-kit.js";
+
+// For the sets drawn as cut pieces. move(t): where the icon is. foot: the height it turns and grows about.
+function cutRig(art, move, foot = 89) {
+  const nodes = [...art.childNodes], path = new Path2D(), g = el("g");
+  for (const n of art.querySelectorAll("path")) if (n.getAttribute("fill") !== "none") path.addPath(new Path2D(n.getAttribute("d")), new DOMMatrix(FIT_GIANT));
+  g.append(...nodes);
+  art.append(g);
+  return {
+    pose(t) {
+      const l = hump(t - 0.4, 0.3, 0.8, 2), { y, r = 0, s } = move(t);
+      g.setAttribute("transform", `translate(60 ${(foot + y).toFixed(2)}) rotate(${r.toFixed(3)}) scale(${s.toFixed(4)}) translate(-60 ${-foot})`);
+      g.setAttribute("opacity", ss(0, 0.3, t).toFixed(3));
+      return { shapes: [{ path, w: 1 }], rise: 0, turb: 0.02, radial: 0, fade: 4.6, emit: 2.4 * l, flash: 0, front: 0.1 };
+    },
+  };
+}
 
 export const RIGS = {
   // It comes up from below, slowly for its size, and stands.
-  giants(art, i) {
-    const nodes = [...art.childNodes], path = new Path2D(), g = el("g");
-    for (const n of art.querySelectorAll("path")) if (n.getAttribute("fill") !== "none") path.addPath(new Path2D(n.getAttribute("d")), new DOMMatrix(FIT_GIANT));
-    g.append(...nodes);
-    art.append(g);
-    return {
-      pose(t) {
-        const k = outQ(t / (0.7 + 0.08 * i)), l = hump(t - 0.4, 0.3, 0.8, 2), s = mix(0.9, 1, k), y = 14 * (1 - k);
-        g.setAttribute("transform", `translate(60 ${(89 + y).toFixed(2)}) scale(${s.toFixed(4)}) translate(-60 -89)`);
-        g.setAttribute("opacity", ss(0, 0.3, t).toFixed(3));
-        return { shapes: [{ path, w: 1 }], rise: 0, turb: 0.02, radial: 0, fade: 4.6, emit: 2.4 * l, flash: 0, front: 0.1 };
-      },
-    };
-  },
+  giants: (art, i) => cutRig(art, (t) => { const k = outQ(t / (0.7 + 0.08 * i)); return { y: 14 * (1 - k), s: mix(0.9, 1, k) }; }),
+  // It is set down hard, like a medal on a table.
+  royale: (art) => cutRig(art, (t) => { const u = t - 0.2; return { y: 0, s: u < 0 ? mix(1.3, 1, inC(t / 0.2)) : 1 - 0.05 * Math.exp(-u * 9) * Math.cos(u * 26) * ss(0, 0.04, u) }; }, 60),
   // The block drops in, squashes a little on the ground and settles.
   ores(art, i) {
     const whole = { path: new Path2D(hexagon) },

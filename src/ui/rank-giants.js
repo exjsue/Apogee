@@ -6,7 +6,7 @@ const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 export const blend = (a, b, k) => { const [p, q] = [hex(a), hex(b)]; return `#${p.map((v, j) => Math.round(v + (q[j] - v) * Math.min(1, Math.max(0, k))).toString(16).padStart(2, "0")).join("")}`; };
 const f = (v) => +v.toFixed(2);
 export const way = (points) => `M${points.map(([x, y]) => `${f(x)} ${f(y)}`).join("L")}Z`;
-const flip = (points) => points.map(([x, y]) => [120 - x, y]).reverse();
+export const flip = (points) => points.map(([x, y]) => [120 - x, y]).reverse();
 const middle = (points) => points.reduce(([a, b], [x, y]) => [a + x / points.length, b + y / points.length], [0, 0]);
 
 // A cut stone: facets that take the light from the upper left. Points run clockwise. fall: how much darker its foot is, for the
@@ -24,10 +24,10 @@ export function stone(points, [light, base, dark, rim], part, k = 0.62, fall = 0
   if (edge.length) out.push({ part, d: edge.join(""), c: rim, w: 0.8 });
   return out;
 }
-const cut = (points, tones, part, k) => stone(points, tones, part, k, 0.6);
-const both = (points, tones, part, k) => [...cut(points, tones, `${part}L`, k), ...cut(flip(points), tones, `${part}R`, k)];
+export const cut = (points, tones, part, k) => stone(points, tones, part, k, 0.6);
+export const both = (points, tones, part, k) => [...cut(points, tones, `${part}L`, k), ...cut(flip(points), tones, `${part}R`, k)];
 // A soft light: x, y, radius.
-const glow = (part, x, y, r, c, o) => ({ part, glow: [x, y, r], c, o });
+export const glow = (part, x, y, r, c, o) => ({ part, glow: [x, y, r], c, o });
 
 // What each giant carries in its chest is where its light comes from.
 const SAND = ["#ffdda3", "#b07f4a", "#3a2215", "#fff0cf"], MOSS = ["#cfe67c", "#6f8a3c", "#26351a", "#efffb8"];
@@ -180,6 +180,11 @@ const worldender = [
 export const GIANTS = [cairn, monolith, bastion, maelstrom, summit, worldender];
 export const BODY = way(OUTLINE);
 
+// The same pieces, k times as large about the middle, and a point that goes with them.
+export const near = ([x, y], k) => [60 + (x - 60) * k, 58 + (y - 58) * k];
+const nearWay = (d, k) => d.replace(/(-?[\d.]+) +(-?[\d.]+)/g, (_, x, y) => near([+x, +y], k).map(f).join(" "));
+export const sized = (list, k) => list.map((one) => ({ ...one, ...(one.d && { d: nearWay(one.d, k) }), ...(one.w && { w: one.w * k }), ...(one.glow && { glow: [...near(one.glow, k), one.glow[2] * k] }) }));
+
 // The picture of a rank. Pieces lie edge to edge, so each has a hairline of its own colour that closes the gaps.
 let made = 0; // gradients need names of their own in the page
 function halo([cx, cy, r], c, o) {
@@ -190,12 +195,13 @@ function halo([cx, cy, r], c, o) {
 // Giants are drawn on a wider grid than an icon has room for. This puts all of them inside the ring, by the same measure, so
 // that each stays larger than the one before.
 export const FIT = [0.76, 0, 0, 0.76, 60 * 0.24, 60 - 58 * 0.76];
-export const giant = (rank) => () => {
+export const picture = (list) => () => {
   const whole = svgElement("g", { transform: `matrix(${FIT.join(" ")})` });
-  whole.append(...drawn(rank));
+  whole.append(...drawn(list));
   return [whole];
 };
-const drawn = (rank) => GIANTS[rank].flatMap(({ d, c, w, o = 1, glow: light }) => {
+export const giant = (rank) => picture(GIANTS[rank]);
+const drawn = (list) => list.flatMap(({ d, c, w, o = 1, glow: light }) => {
   if (light) return halo(light, c, o);
   return [svgElement("path", w ? { d, fill: "none", stroke: c, "stroke-width": w, "stroke-opacity": o, "stroke-linejoin": "round", "stroke-linecap": "round" } : { d, fill: c, stroke: c, "stroke-width": 0.25 })];
 });

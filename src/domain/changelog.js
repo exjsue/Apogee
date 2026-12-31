@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.179",
+    date: "2026-12-31",
+    lines: [
+      "A new set of rank names, Battle Royale, is under Gaming: Bronze, Silver, Gold, Diamond, Champion and Unreal.",
+      "Each of the five rank-ups has its own scene and sounds. Choose it in Settings, under Rankings.",
+    ],
+  },
+  {
     version: "0.178",
     date: "2026-12-31",
     lines: ["The screen now stays on while a rest runs, so you hear it end. It needs iOS 18.4 or later, and not Low Power Mode. With sounds off the screen locks as usual."],
