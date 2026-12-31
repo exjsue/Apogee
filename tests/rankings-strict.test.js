@@ -128,3 +128,19 @@ test("ranks: the squat ranks the glutes only while they have no lift of their ow
   assert.equal(of(build(...squats, set("deadlift", 135, 1)), "glutes").lift, "squat", "one easy deadlift");
   assert.equal(of(build(...squats, ...twice(set("deadlift", 315, 1))), "glutes").lift, "deadlift");
 });
+
+test("ranks: no lift is ranked by a load that isn't there, like the help of a band or a machine", () => {
+  const known = new Map([...CATALOG, ...SEED_EXERCISES].map((exercise) => [exercise.id, exercise]));
+  for (const [lift, { exercises }] of Object.entries(LIFTS)) for (const id of exercises) {
+    const exercise = known.get(id);
+    assert.ok(!exercise.equipmentTags.includes("resistance_band") && !/assisted|chain|\bband/i.test(exercise.name), `${lift}: ${id}`);
+  }
+});
+
+test("ranks: weighted variations rank their muscles by their own standard, and a studied lift that is trained still decides", () => {
+  const one = (exerciseId, weight, reps) => ({ ...set("bench", weight, reps), exerciseId });
+  for (const [exercise, muscle] of [["Incline_Dumbbell_Curl", "biceps"], ["Cable_Crossover", "chest"], ["Good_Morning", "hamstrings"], ["Dumbbell_Lunges", "glutes"], ["Trap_Bar_Deadlift", "quads"], ["Smith_Machine_Squat", "glutes"]]) {
+    assert.notEqual(of(build(one(exercise, 60, 10)), muscle).result, null, `${exercise}: ${muscle}`);
+  }
+  assert.equal(of(build(...twice(set("bench", 200, 1)), one("Cable_Crossover", 200, 12)), "chest").lift, "bench");
+});
