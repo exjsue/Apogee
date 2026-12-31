@@ -1,4 +1,4 @@
-// What the ranks sound like: a score for each of the 65 rank-ups, a short figure for an icon that opens, and two small ones.
+// What the ranks sound like: a score for each of the 70 rank-ups, a short figure for an icon that opens, and two small ones.
 // They are played by src/ui/sound.js with the instruments of sound-kit.js. The times of a rank-up are those of its scene
 // (rank-scenes/): whoever moves a beat there moves it here too.
 //
@@ -57,6 +57,7 @@ const SETS = {
   beasts: { key: 59, steps: [0, 3, 5, 7, 10, 12], chord: MINOR, play: horn },
   minecraft: { key: 60, steps: [0, 2, 4, 7, 9, 12], chord: MAJOR, play: chip, last: deep },
   ores: { key: 55, steps: [0, 2, 4, 7, 9, 12], chord: OPEN, play: wood, last: deep },
+  royale: { key: 57, steps: [0, 2, 4, 7, 9, 12], chord: MAJOR, play: horn, last: deep },
   meme: { key: 65, steps: [0, 2, 4, 5, 7, 12], chord: MAJOR, play: wood, last: deep },
 };
 const playOf = (id, rank) => (rank === 6 && SETS[id].last) || SETS[id].play;
@@ -639,6 +640,55 @@ const RISE = {
     k.bell(3.0, hz(28), 2.9, 0.3);
     k.brass(3.0, hz(40), 3, 0.24);
   },
+  // ---- Battle Royale ----
+  "royale-2": (k) => { // the shield heats, three blows, two swords go in behind
+    k.fire(0.05, 0.9, 0.3);
+    [0.75, 1.05, 1.35].forEach((t, j) => { k.clang(t, 520 + 70 * j, 0.8, 0.22); k.thud(t, 0.5, 90); });
+    k.hiss(1.4, 0.6, 0.14, 4200);
+    k.scrape(1.55, 0.25, 2400, 5600, 0.14);
+    k.clang(1.8, 880, 0.8, 0.16);
+    k.scrape(1.76, 0.24, 2600, 6200, 0.14);
+    k.clang(2.0, 1040, 1.1, 0.2);
+  },
+  "royale-3": (k) => { // swords out, a coin spinning, wings
+    k.scrape(0, 0.45, 2200, 6400, 0.2);
+    k.swish(0.05, 0.45, 600, 3200, 0.3);
+    [0.7, 0.88, 1.02, 1.14, 1.25, 1.36, 1.48, 1.62, 1.78].forEach((t, j) => k.glass(t, 1500 + 70 * j, 0.25, 0.07, { pan: j % 2 ? 0.5 : -0.5 }));
+    k.swish(0.9, 1.05, 500, 2600, 0.25);
+    [2.0, 2.08, 2.16, 2.24].forEach((t, j) => k.swish(t, 0.3, 700 + 150 * j, 2600, 0.26, { pan: j % 2 ? 0.5 : -0.5 }));
+    k.sparkle(2.0, 0.9, 16, 0.07, 1500, 2);
+  },
+  "royale-4": (k) => { // folded, pressed into a point, silence, and the stone snaps open
+    [0.1, 0.25, 0.4].forEach((t) => k.swish(t, 0.3, 1600, 500, 0.24));
+    k.draw(0.5, 0.9, 0.42, 160, 3600);
+    k.rumble(0.5, 0.95, 0.4);
+    k.glass(1.45, 3136, 0.4, 0.05);
+    k.boom(1.9, 0.8, 1.6);
+    k.shatter(1.9, 0.36, 26);
+    [0, 0.05, 0.1, 0.15, 0.2].forEach((d, j) => k.glass(1.94 + d, hz(81 + 4 * j), 1.1, 0.07));
+    k.glass(2.7, 2637, 1.2, 0.08);
+  },
+  "royale-5": (k) => { // the crown is set up piece by piece round the stone
+    k.glass(0.1, 1760, 1.2, 0.08);
+    k.swish(0.1, 0.8, 500, 2200, 0.25);
+    [0.95, 1.25, 1.5, 1.75, 2.0].forEach((t, j) => { k.clang(t, 440 + 60 * j, 0.7, 0.15); k.drum(t, 0.3 + 0.07 * j, 66); });
+    k.air(1.5, 0.8, 900, 0.22, { to: 3400, swell: true, attack: 0.95, wet: 0.4 });
+    k.boom(2.3, 0.75, 1.6);
+    k.brass(2.3, hz(54), 2.4, 0.2);
+    k.sparkle(2.4, 1.1, 18, 0.06, 1400, 2);
+  },
+  "royale-6": (k) => { // the storm closes until there is nothing; a line in the dark; the picture breaks
+    k.air(0, 1.75, 300, 0.6, { to: 1900, sharp: 1.6, swell: true, attack: 0.92, wet: 0.4 });
+    [0.55, 0.95, 1.25, 1.5].forEach((t, j) => k.zap(t, 0.22, 0.2 + 0.03 * j));
+    k.rumble(0.2, 1.6, 0.5, 140);
+    dusk(k, 0.7, 1.1, 39);
+    k.thud(1.75, 0.9, 44);
+    k.crackle(2.35, 0.6, 20, 0.3, 3200);
+    k.glass(2.36, 3520, 0.6, 0.06);
+    k.scrape(2.5, 0.48, 700, 4200, 0.16);
+    k.shatter(3.0, 0.42, 30);
+    doom(k, 3.0, 45, 3.4);
+  },
   // ---- Minecraft ores ----
   "ores-2": (k) => { // the log catches fire and chars, then it is pressed to stone
     k.click(0.12, 0.35, 3600);
@@ -746,6 +796,7 @@ const RISE = {
 
 // How much each is turned up or down so that all are about equally loud, the last ranks a little louder (measured, not heard: DECISIONS.md, 2026-12-31).
 const LEVEL = { // rank 2 to 6
+  royale: [0.56, 0.58, 0.54, 0.56, 0.56],
   stars: [0.51, 0.63, 0.48, 0.51, 0.62],
   ascension: [0.5, 0.5, 0.5, 0.62, 0.56],
   giants: [0.55, 0.55, 0.52, 0.5, 0.52],

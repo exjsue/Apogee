@@ -28,6 +28,7 @@ export const RANK_SETS = Object.freeze([
   { id: "beasts", category: "anime", name: "Tailed Beasts", ranks: ["One-Tail", "Three-Tails", "Five-Tails", "Seven-Tails", "Nine-Tails", "Ten-Tails"] },
   { id: "minecraft", category: "gaming", name: "Armor", ranks: ["Leather", "Copper", "Gold", "Iron", "Diamond", "Netherite"] },
   { id: "ores", category: "gaming", name: "Ores", ranks: ["Wood", "Coal", "Redstone", "Emerald", "Obsidian", "Bedrock"] },
+  { id: "royale", category: "gaming", name: "Battle Royale", ranks: ["Bronze", "Silver", "Gold", "Diamond", "Champion", "Unreal"] },
   { id: "meme", category: "meme", name: "Looks", ranks: ["Sub 3", "Sub 5", "LTN", "MTN", "HTN", "Adam"], women: ["Sub 3", "Sub 5", "LTB", "MTB", "HTB", "Stacy"] },
 ]);
 
