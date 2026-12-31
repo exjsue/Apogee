@@ -4,6 +4,11 @@
 
 export const CHANGELOG = [
   {
+    version: "0.173",
+    date: "2026-12-31",
+    lines: ["New under Settings, About: FAQ, with answers on what weight to enter for machines, bars and dumbbells, how ranks and records work, and keeping your data."],
+  },
+  {
     version: "0.171",
     date: "2026-12-31",
     lines: ["In Rankings, a muscle with no rank now says to log a weighted exercise for it, instead of naming one lift."],

@@ -440,3 +440,6 @@
 - [ ] Replace the inferred shares in src/domain/rank-lifts.js wherever a study or open data turns up (rear delts, traps, forearms, calves, hip machines and neck have none).
 - [ ] A judged-quality lift of their own for hamstrings, glutes and lower back, if solid open data turns up. The leg curl data found covers 34 athletes and did not hold for women.
 - [ ] Verify on iPhone (0.167): an exercise that had no standard, like the cable fly, shows a rank of its own after a workout; long lift names in the Rankings list fit.
+
+## Assisted machines (2026-12-31)
+- [ ] On assisted pull-up, chin-up and dip machines the weight entered is the help, so less is better, but records, estimated 1RM and volume treat more as better. Ranks already leave them out. Decide how to log and count them.
