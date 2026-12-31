@@ -18,6 +18,9 @@
 //     lateralRaise         13 trained men (PMC7706677): 31% of the bench press, taken as both dumbbells together
 //     row                  the bench pull was 92% of the bench press in 28 adults (PMC10343053), and the bent-over row 4% to
 //                          11% above the bench pull in 28 others (Sports 2023, 11(11), 220)
+//     chestDip, pullUp     444 streetlifting competitors in France, 2025-2026 (streetliftings.com, "Anatomy of a Streetlifting
+//                          Total"): added load as a share of their squat, plus body weight, set against the bench press of
+//                          powerlifters with the same squat. The top quarter's average (120 and 73 kg added) lands on rank 5
 //     plank                hold times of 471 students (PMC4096102, CC BY)
 //     sidePlank            means and spreads of 75 healthy adults (McGill 1999)
 //     The two planks are set where the students of the 10RM norms would stand on the bench press's cutoffs.
@@ -43,7 +46,7 @@ export const LIFTS = Object.freeze({
   inclineDumbbell: heavy("Incline dumbbell press", "bench", 0.35, "inferred", ["chest"], ["seed-incline-dumbbell-press"], { each: true }),
   chestMachine: heavy("Machine chest press", "bench", 1.15, "inferred", ["chest"], ["Machine_Bench_Press", "Leverage_Chest_Press"]),
   chestFlyMachine: small("Machine chest fly", "bench", 0.95, "inferred", ["chest"], ["Butterfly", "apogee-pec-deck-forearm-pads"], { women: 1 }),
-  chestDip: heavy("Dip", "bench", 1.1, "inferred", ["chest", "triceps"], ["Dips_-_Chest_Version", "Dips_-_Triceps_Version", "Parallel_Bar_Dip", "apogee-weighted-dip"], { body: true }),
+  chestDip: heavy("Dip", "bench", 1.4, "studied", ["chest", "triceps"], ["Dips_-_Chest_Version", "Dips_-_Triceps_Version", "Parallel_Bar_Dip", "apogee-weighted-dip"], { women: 1.2, body: true }),
 
   // triceps
   closeGrip: heavy("Close-grip bench press", "bench", 0.948, "studied", ["triceps"], ["Close-Grip_Barbell_Bench_Press"]),
@@ -69,7 +72,7 @@ export const LIFTS = Object.freeze({
 
   // back
   pulldown: heavy("Lat pulldown", "bench", 0.943, "studied", ["lats"], ["seed-lat-pulldown", "Wide-Grip_Lat_Pulldown"], { slope: -0.279, women: 1.31 }),
-  pullUp: heavy("Pull-up", "bench", 0.94, "inferred", ["lats"], ["seed-pull-up", "Chin-Up", "Weighted_Pull_Ups", "apogee-weighted-chin-up", "apogee-neutral-grip-pull-up", "apogee-weighted-neutral-grip-pull-up"], { slope: -0.279, women: 1.25, body: true }),
+  pullUp: heavy("Pull-up", "bench", 1.1, "studied", ["lats"], ["seed-pull-up", "Chin-Up", "Weighted_Pull_Ups", "apogee-weighted-chin-up", "apogee-neutral-grip-pull-up", "apogee-weighted-neutral-grip-pull-up"], { slope: -0.15, women: 1.3, body: true }),
   row: heavy("Barbell row", "bench", 0.96, "studied", ["upper_back"], ["seed-barbell-row", "apogee-pendlay-row", "Smith_Machine_Bent_Over_Row"], { women: 1.25 }),
   cableRow: heavy("Seated cable row", "bench", 1, "inferred", ["upper_back", "lats"], ["Seated_Cable_Rows", "apogee-seated-cable-row-wide-grip"], { women: 1.25 }),
   machineRow: heavy("Machine row", "bench", 1.1, "inferred", ["upper_back"], ["apogee-machine-row-horizontal-grip", "apogee-machine-upper-back-row"], { women: 1.25 }),
@@ -106,7 +109,7 @@ export const LIFTS = Object.freeze({
   cableCrunch: small("Cable crunch", "bench", 0.9, "inferred", ["abs"], ["Cable_Crunch", "Rope_Crunch"]),
   crunchMachine: small("Ab crunch machine", "bench", 1, "inferred", ["abs"], ["Ab_Crunch_Machine"]),
   sidePlank: { name: "Side plank", trust: "studied", direct: ["obliques"], exercises: ["Side_Bridge"], seconds: { men: [46, 69, 124, 164, 199], women: [40, 74, 117, 153, 181] } },
-  sideBend: small("Dumbbell side bend", "bench", 0.42, "inferred", ["obliques"], ["Dumbbell_Side_Bend"], { each: true }),
+  sideBend: small("Dumbbell side bend", "bench", 0.5, "inferred", ["obliques"], ["Dumbbell_Side_Bend"], { each: true }),
   torsoMachine: small("Rotary torso machine", "bench", 0.7, "inferred", ["obliques"], ["apogee-rotary-torso-machine"]),
   neckCurl: small("Neck curl", "bench", 0.2, "inferred", ["neck"], ["Lying_Face_Up_Plate_Neck_Resistance", "apogee-neck-curl-head-harness"]),
   neckExtension: small("Neck extension", "bench", 0.3, "inferred", ["neck"], ["Seated_Head_Harness_Neck_Resistance", "Lying_Face_Down_Plate_Neck_Resistance"]),

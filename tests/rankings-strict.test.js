@@ -25,20 +25,20 @@ test("strict ranks: sets older than 60 days keep a muscle's last rank, marked st
   assert.deepEqual([back.stale, back.result.set.weightValue], [false, 200], "one new set brings it back, at what it shows");
 });
 
-test("strict ranks: a rough estimate never decides over a better standard trained in two workouts, and alone can't give the top rank where one exists", () => {
+test("strict ranks: a rough estimate never decides over a better standard trained in two workouts, and alone can give the top rank", () => {
   const fly = of(build(...twice(set("bench", 200, 1)), set("chestFlyMachine", 900, 12)), "chest");
   assert.deepEqual([fly.lift, fly.result.rank], ["bench", 3]);
   const alone = of(build(set("chestFlyMachine", 900, 12)), "chest").result;
-  assert.deepEqual([alone.rank, alone.next], [5, null]);
+  assert.deepEqual([alone.rank, alone.next], [6, null]);
   assert.equal(of(build(set("standingCalf", 900, 12)), "calves").result.rank, 6, "nothing better exists for calves, so the top stays in reach");
 });
 
-test("strict ranks: many rough lifts can't carry the overall rank, and without a judged lift it stops short of the top", () => {
+test("strict ranks: many rough lifts can't carry the overall rank over the judged ones, and without any they can reach the top", () => {
   const rough = Object.keys(LIFTS).filter((lift) => LIFTS[lift].trust === "inferred").map((lift) => set(lift, 2000, 12));
   const big = twice(set("bench", 200, 1), set("squat", 300, 1), set("deadlift", 350, 1));
   assert.equal(build(...big).overall.rank, 3);
   assert.ok(build(...big, ...rough).overall.rank <= 4);
-  assert.equal(build(...rough).overall.rank, 5);
+  assert.equal(build(...rough).overall.rank, 6);
 });
 
 test("strict ranks: a longer set never reads lower, reads below Epley past 10 reps, and stops growing at 20", () => {
@@ -82,4 +82,14 @@ test("strict ranks: sets logged as easy (RIR 4 or more) never settle a lift, and
   assert.equal(quads(light(4, 5), light(5, 12), light(4, 20)).lift, "legExtension");
   assert.equal(quads(light(4, 5), light(3, 12), light(2, 20)).lift, "squat");
   assert.equal(of(build({ ...set("squat", 200, 5), rir: 5 }), "quads").result.e1rm, of(build(set("squat", 200, 5)), "quads").result.e1rm);
+});
+
+test("ranks: every lift can give the top rank by itself, at the cutoff that is shown, and just under it says how much is missing", () => {
+  for (const [lift, { reps, seconds, body, direct }] of Object.entries(LIFTS)) {
+    const top = cutoffsFor(lift, man, "lb")[4];
+    const one = (amount) => (seconds === undefined ? set(lift, amount - (body ? 176 : 0), reps) : { ...set(lift, 0, undefined), durationSeconds: amount });
+    assert.equal(of(build(one(top)), direct[0]).result.rank, 6, lift);
+    const under = of(build(one(top - 0.5)), direct[0]).result;
+    assert.deepEqual([under.rank, under.next], [5, top], lift);
+  }
 });

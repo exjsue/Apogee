@@ -4,6 +4,15 @@
 
 export const CHANGELOG = [
   {
+    version: "0.153",
+    date: "2026-12-31",
+    lines: [
+      "Rankings: every lift can now give the top rank. None of them needs a bench press or any other exercise, and neither does your overall rank.",
+      "Dips and pull-ups now rest on the results of 444 competitors in weighted dips and pull-ups. They take more weight than before, so those ranks can go down.",
+      "Dumbbell side bends take a bit more weight.",
+    ],
+  },
+  {
     version: "0.152",
     date: "2026-12-30",
     lines: [
