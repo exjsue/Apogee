@@ -287,6 +287,37 @@ export function flowing(part, change) {
   if (before !== null) flow(host, before);
 }
 
+// A row that opens in place (fold.js): `section` holds `details`, and `body` is what opens in it. The section's own height
+// moves, the one place where a height does: its card, the rows and notes under it and the groups below all follow from the
+// layout, so nothing slides over anything. (By transforms, the card had its new size at once while the rest was on its way:
+// notes ran over the card, and closing left a hole in it.) A tap on the way goes on from the height it has.
+const UNFOLD = "unfold";
+export function unfold(section, details, body) {
+  const was = section.getBoundingClientRect().height;
+  const running = [section, body].flatMap((part) => part.getAnimations()).filter(({ id }) => id === UNFOLD);
+  const seen = running.length > 0 ? Number(windowOf(body).getComputedStyle(body).opacity) : Number(details.open);
+  const rest = () => {
+    section.classList.remove("is-flowing", "is-unfolding");
+    body.inert = false;
+    if (body.parentElement !== details) details.append(body);
+  };
+  for (const old of running) old.cancel();
+  rest();
+  details.open = !details.open;
+  if (isStill(section)) return;
+  const { height } = section.getBoundingClientRect();
+  if (!details.open) { // closed details show nothing, so until it is covered the body stands under them
+    body.inert = true;
+    section.append(body);
+  }
+  section.classList.add("is-flowing", "is-unfolding");
+  play(body, { opacity: [seen, Number(details.open)] }, MS.flow, details.open ? OUT : SHEET, { id: UNFOLD, fill: "forwards" });
+  play(section, { height: [`${was}px`, `${height}px`] }, MS.flow, SHEET, { id: UNFOLD }).onfinish = () => {
+    for (const faded of body.getAnimations()) if (faded.id === UNFOLD) faded.cancel();
+    rest();
+  };
+}
+
 // Keys for the parts of a view that have none, so that a redraw can carry them over. The same part gets the same key in
 // every drawing, whatever comes or goes around it.
 export function flowKeys(parent, prefix) {

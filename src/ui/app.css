@@ -2548,6 +2548,11 @@ button.switch[aria-checked="true"] > .knob::before { background: var(--bg); }
 .fold > summary strong { font-weight: 400; }
 .fold > summary::after { content: ""; position: absolute; top: 50%; right: 6px; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: translateY(-70%) rotate(45deg); }
 .fold[open] > summary::after { transform: translateY(-30%) rotate(225deg); }
+.is-unfolding { overflow: hidden; } /* its height is moving, see unfold in motion.js */
+.settings-group { background: var(--bg); } /* solid, whatever passes behind it */
+@media (prefers-reduced-motion: no-preference) {
+  .fold > summary::after { transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+}
 [data-region="app-version"] { margin: 14px 16px 0; font-size: 0.8125rem; }
 
 /* Settings, Import from Strong: a row that leads to a page of its own. */
