@@ -16,6 +16,7 @@ const of = (built, muscle) => built.muscles.find((row) => row.muscle === muscle)
 const BENCH = "seed-barbell-bench-press";
 const CLOSE = "Close-Grip_Barbell_Bench_Press";
 const SQUAT = "seed-barbell-squat";
+const UPRIGHT = LIFTS.uprightRow.exercises[0];
 const DEADLIFT = "seed-conventional-deadlift";
 
 test("rankings: the cutoffs match the fitted data for a known man, in both units, and an estimate is its share of the bench", () => {
@@ -63,9 +64,9 @@ test("rankings: only a working set with reps, a weight and a date counts, of any
   assert.equal(of(kilos, "chest").result.rank, 3);
 });
 
-test("rankings: triceps use the bench press until a close-grip bench is logged, then only that", () => {
+test("rankings: the bench press gives triceps no rank; a close-grip bench does", () => {
   const before = build([set(BENCH, 225, 1)]);
-  assert.deepEqual([of(before, "triceps").lift, of(before, "triceps").result.rank], ["bench", 3]);
+  assert.deepEqual([of(before, "triceps").lift, of(before, "triceps").result, of(before, "chest").result.rank], ["closeGrip", null, 3]);
   const after = build([set(BENCH, 225, 1), set(CLOSE, 130, 1)]);
   assert.deepEqual([of(after, "triceps").lift, of(after, "triceps").result.rank, of(after, "chest").result.rank], ["closeGrip", 2, 3]);
   assert.equal(of(build([]), "triceps").lift, "closeGrip", "with neither, the page asks for the close-grip bench");
@@ -83,11 +84,12 @@ test("rankings: the overall rank needs three lifts and counts a lift once, howev
 });
 
 test("rankings: a muscle left out counts for nothing; its lift still counts while another of its muscles is in", () => {
-  const sets = [set(BENCH, 225, 1), set(DEADLIFT, 600, 1), set(SQUAT, 200, 1)];
+  const sets = [set(BENCH, 225, 1), set(SQUAT, 200, 1), set(UPRIGHT, 95, 8)];
   const without = (...excluded) => build(sets, { ...man, excluded });
-  assert.deepEqual(without("glutes", "hamstrings").overall, build(sets).overall);
-  assert.equal(without("glutes", "hamstrings", "lower_back").lifts, 2);
-  assert.equal(without("glutes", "hamstrings", "lower_back").overall, null);
+  assert.deepEqual(without("traps").overall, build(sets).overall);
+  assert.notEqual(build(sets).overall, null);
+  assert.equal(without("traps", "side_delts").lifts, 2);
+  assert.equal(without("traps", "side_delts").overall, null);
   assert.equal(build(sets, { ...man, standards: null }), null, "no details, no ranks");
 });
 
@@ -98,7 +100,7 @@ test("rankings: an exercise's page shows its own rank, its muscle's rank, or say
   assert.deepEqual([kind(BENCH).kind, kind(BENCH).result.rank], ["own", 3]);
   assert.deepEqual([kind("Wide-Grip_Barbell_Bench_Press").kind, kind("Wide-Grip_Barbell_Bench_Press").result.rank], ["own", 2], "from its own sets");
   assert.deepEqual([kind("Dumbbell_Flyes").kind, kind("Dumbbell_Flyes").muscle], ["borrowed", "chest"]);
-  assert.deepEqual(kind("Good_Morning"), { kind: "unlogged", muscle: "hamstrings", lift: "deadlift" });
+  assert.deepEqual(kind("Good_Morning"), { kind: "unlogged", muscle: "hamstrings", lift: "romanian" });
   assert.equal(kind("Dumbbell_Bench_Press", { ...man, excluded: ["chest"] }).kind, "left-out");
   assert.deepEqual(kind("seed-dumbbell-lateral-raise"), { kind: "unlogged", muscle: "side_delts", lift: "lateralRaise" }, "a lift with a standard asks for itself");
   assert.equal(kind({ id: "x", primaryMuscles: [] }).kind, "no-data");
@@ -112,11 +114,11 @@ test("rankings: every ranking exercise and muscle exists, no exercise ranks two 
   assert.deepEqual(ids.filter((exercise) => !known.has(exercise)), []);
   assert.equal(new Set(ids).size, ids.length);
   assert.deepEqual([...RANKED_MUSCLES].sort(), [...MUSCLE_IDS].sort(), "every muscle of the app");
-  const trains = new Map([...CATALOG, ...SEED_EXERCISES].map((exercise) => [exercise.id, [...exercise.primaryMuscles, ...exercise.secondaryMuscles]]));
+  const trains = new Map([...CATALOG, ...SEED_EXERCISES].map((exercise) => [exercise.id, exercise.primaryMuscles]));
   for (const [lift, { direct, exercises }] of Object.entries(LIFTS)) for (const exercise of exercises) for (const muscle of direct) assert.ok(trains.get(exercise).includes(muscle), `${lift}: ${exercise} trains ${muscle}`);
-  for (const [muscle, { ask, until }] of Object.entries(MUSCLE_LIFTS)) {
+  for (const [muscle, { ask, also }] of Object.entries(MUSCLE_LIFTS)) {
     assert.ok(LIFTS[ask].direct.includes(muscle), `${muscle}: ${ask} ranks it`);
-    for (const lift of until) assert.ok(LIFTS[lift] !== undefined && !LIFTS[lift].direct.includes(muscle), `${muscle}: ${lift} only stands in`);
+    for (const lift of also) assert.ok(LIFTS[lift] !== undefined && !LIFTS[lift].direct.includes(muscle), `${muscle}: ${lift} comes second`);
   }
   const css = fs.readFileSync(new URL("../src/ui/app.css", import.meta.url), "utf8");
   const pictures = fs.readFileSync(new URL("../src/ui/rank-emblem.js", import.meta.url), "utf8");
@@ -140,14 +142,19 @@ test("rankings: every name set can be reached and has its rank-ups, and a stored
   }
 });
 
-test("rankings: a bench press, squat and deadlift give every muscle a rank, provisional until a lift that trains it is logged", () => {
+test("rankings: a bench press, squat and deadlift rank chest, quads and glutes; every other muscle names the lift that ranks it", () => {
   const big = [set(BENCH, 225, 1), set(SQUAT, 200, 1), set(DEADLIFT, 400, 1)];
   const built = build(big);
-  assert.ok(built.muscles.every(({ result }) => result !== null));
-  assert.deepEqual(built.muscles.filter(({ provisional }) => !provisional).map(({ muscle }) => muscle).sort(), ["chest", "glutes", "hamstrings", "lower_back", "quads"]);
-  assert.equal(built.lifts, 3, "a rank that stands in adds nothing to the overall one");
+  assert.deepEqual(built.muscles.filter(({ result }) => result !== null).map(({ muscle }) => muscle).sort(), ["chest", "glutes", "quads"]);
+  assert.ok(built.muscles.every(({ muscle, lift }) => LIFTS[lift].direct.includes(muscle)));
+  assert.equal(built.lifts, 3);
+  for (const muscle of RANKED_MUSCLES) {
+    const { reps, ...rest } = set(LIFTS[MUSCLE_LIFTS[muscle].ask].exercises[0], 100, 5);
+    const logged = LIFTS[MUSCLE_LIFTS[muscle].ask].seconds === undefined ? { ...rest, reps } : { ...rest, weightValue: 0, durationSeconds: 60 };
+    assert.notEqual(of(build([logged]), muscle).result, null, `${muscle}: the lift it asks for ranks it`);
+  }
   const raised = build([...big, set("seed-dumbbell-lateral-raise", 10, 12)]);
-  assert.deepEqual([of(raised, "side_delts").provisional, of(raised, "side_delts").lift, of(raised, "side_delts").result.rank], [false, "lateralRaise", 1], "its own lift takes over, also when it is lower");
+  assert.deepEqual([of(raised, "side_delts").lift, of(raised, "side_delts").result.rank], ["lateralRaise", 1]);
 });
 
 test("rankings: a studied standard decides only when it beats a judged one by its handicap, a rough one never does once the better lift was trained in two workouts, and light work never lowers a rank", () => {

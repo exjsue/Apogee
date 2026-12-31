@@ -35,17 +35,10 @@ const liftText = (lift) => { // as in "Log a squat"
   return `${/^[AEIOU]/.test(name) ? "an" : "a"} ${name.startsWith("EZ") ? name : name.charAt(0).toLowerCase() + name.slice(1)}`;
 };
 export const logText = (lift) => `Log ${liftText(lift)} to rank it`;
-const TRUST_TEXT = { studied: "Estimated", inferred: "Rough estimate" };
-// How far a rank can be trusted, or null for a judged lift: "Provisional" while the lift only stands in for a direct one.
-export const trustText = (lift, provisional = false) => (provisional ? "Provisional" : TRUST_TEXT[LIFTS[lift].trust] ?? null);
-export const trustTag = (lift, provisional) => {
-  const text = trustText(lift, provisional);
-  return text === null ? null : h("span", { class: "rank-tag" }, text);
-};
 const isHold = (lift) => LIFTS[lift].seconds !== undefined;
 // A lift's cutoff or result: "175 lb", or a time for a hold.
 const amountText = (lift, value, unit) => (isHold(lift) ? formatSetDuration(Math.round(value)) : `${value} ${unit}`);
-const toGoText = (lift, { next, e1rm }, unit) => amountText(lift, Math.ceil(next - e1rm), unit);
+const toGoText = (lift, { toGo }, unit) => amountText(lift, toGo, unit);
 
 // "21 lb to Demigod"; both numbers rounded the way that never promises too much.
 export const toNextText = (lift, result, unit, set) => (result.next === null ? "The highest rank" : `${toGoText(lift, result, unit)} to ${rankName(set, result.rank + 1)}`);
@@ -86,7 +79,7 @@ export async function renderRankingsView(ctx) {
 
   const { overall } = built;
   const rows = built.muscles.filter(({ excluded }) => !excluded);
-  const lifts = new Set(rows.map(({ muscle, lift, provisional }) => (provisional ? MUSCLE_LIFTS[muscle].ask : lift)));
+  const lifts = new Set(rows.map(({ lift }) => lift));
   const top = overall === null ? null : overallRank(set, overall, built.lifts);
   const hero = h("div", { class: "rank-hero", "data-region": "overall-rank" },
     top === null
@@ -97,12 +90,12 @@ export async function renderRankingsView(ctx) {
           Array.from({ length: RANK_COUNT }, (_, i) => h("span", { class: "is-ahead" }, rankEmblem(set, i + 1))))]
       : top.parts);
 
-  const list = h("ul", { class: "rank-box", "data-region": "muscle-ranks" }, rows.map(({ muscle, lift, provisional, stale, result }) => {
+  const list = h("ul", { class: "rank-box", "data-region": "muscle-ranks" }, rows.map(({ muscle, lift, stale, result }) => {
     const words = (small) => h("span", { class: "rank-words" }, h("span", { class: "rank-muscle" }, formatLabel(muscle)), small);
     if (result === null) return h("li", { class: "rank-row", "data-muscle": muscle }, h("span", { class: "rank-empty", "aria-hidden": "true" }), words(h("small", {}, logText(lift))));
     return h("li", {}, button([
       rankEmblem(set, result.rank, { progress: result.progress }),
-      words([h("small", {}, LIFTS[lift].name), stale ? h("small", {}, `Last trained ${dayText(Date.parse(result.set.completedAt), ranks.data.now)}`) : trustText(lift, provisional) === null ? null : h("small", {}, trustText(lift, provisional))]),
+      words([h("small", {}, LIFTS[lift].name), stale ? h("small", {}, `Last trained ${dayText(Date.parse(result.set.completedAt), ranks.data.now)}`) : null]),
       h("span", { class: "rank-side" }, h("span", { class: "rank-name", "data-rank": `${set}-${result.rank}` }, rankName(set, result.rank)),
         h("small", {}, stale ? "Not counted" : result.rank === RANK_COUNT ? "Top rank" : `${toGoText(lift, result, unit)} to go`)),
     ], { class: `rank-row${stale ? " is-stale" : ""}`, "data-action": "rank-open", "data-muscle": muscle, onClick: () => go(muscle, '[data-action="rank-back"]') }));
@@ -217,44 +210,24 @@ const backRow = (label, back) => button([svgIcon("back", { size: 16 }), label], 
 
 const REASONS = ["You logged the lift", null, null, "Stronger than 1 in 4 competitors", "Stronger than 3 in 4 competitors", "Top 5% of competitors"];
 
-const STUDIES = {
-  closeGrip: "in small studies, lifters managed about 95% of their bench press with a close grip",
-  dumbbellBench: "in a study of 12 trained men, a pair of dumbbells came to 83% of the bench press",
-  smithBench: "in a study of 12 trained men, it came to 97% of the bench press",
-  lateralRaise: "in a study of 13 trained men, a pair of dumbbells came to 31% of the bench press",
-  row: "in two small studies, rows came close to the bench press",
-  chestDip: "it rests on the results of 444 competitors in weighted dips and pull-ups",
-  pullUp: "it rests on the results of 444 competitors in weighted dips and pull-ups",
-  plank: "the times come from 471 college students",
-  sidePlank: "the times come from 75 healthy adults",
-};
-const COLLEGE = "about 1,050 college men and 370 college women tested both it and the bench press";
-const BASES = { bench: "bench press", squat: "squat", deadlift: "deadlift" };
+const liftNote = (lift) => (LIFTS[lift].body ? "Your body weight counts too: the weights are what you add to it." : LIFTS[lift].each ? "The weights are for one dumbbell." : "");
 
-function sourceText(muscle, lift, provisional) {
-  const { trust, from, body, each } = LIFTS[lift];
-  const source = trust === "judged" ? "From judged results of drug-tested competitors."
-    : trust === "studied" ? `Estimated: ${STUDIES[lift] ?? COLLEGE}.`
-      : `A rough estimate: we found no study that fits this lift, so its cutoffs are our own judgement of how it compares with the ${BASES[from]}. It can be off by a rank, and machines differ from gym to gym. A lift with better data takes over if you train one.`;
-  const load = body ? " Your body weight counts as part of the load." : each ? " The weights are for one dumbbell." : "";
-  const own = provisional ? ` It only stands in for now: log ${liftText(MUSCLE_LIFTS[muscle].ask)} to rank your ${formatLabel(muscle).toLowerCase()} directly.` : "";
-  const shared = !provisional && lift === "deadlift" ? " The deadlift trains your glutes, hamstrings and lower back together, so it can rank all three. It counts once toward your overall rank." : "";
-  return `${source}${load}${own}${shared}`;
-}
-
-function musclePage(ctx, { muscle, lift, provisional, stale, result }, back, opened) {
+function musclePage(ctx, { muscle, lift, stale, result }, back, opened) {
   const { state: { rankings: prefs, ranks }, unit } = ctx;
   const set = prefs.names;
   if (result === null) { // its sets went away while the page was open
     return page(muscle, null, backRow("Rankings", back), h("h2", { class: "page-title" }, formatLabel(muscle)), h("p", { class: "muted" }, `${logText(lift)}.`));
   }
-  const { reps } = LIFTS[lift];
+  const own = result.set.reps;
+  // "245 lb"; a lift done with body weight alone has no weight to show.
+  const targetText = (rank) => (LIFTS[lift].body && result.targets[rank - 2] === 0 ? "Body weight" : `${LIFTS[lift].body ? "+" : ""}${amountText(lift, result.targets[rank - 2], unit)}`);
+  const moreReps = result.repsToGo === null ? null : `or ${setText({ ...result.set, reps: result.repsToGo }, unit)}`;
   const steps = Array.from({ length: RANK_COUNT }, (_, i) => RANK_COUNT - i).map((rank) => {
-    const reason = (provisional || isEstimated(lift)) && rank > 1 ? null : REASONS[rank - 1];
+    const reason = isEstimated(lift) && rank > 1 ? null : REASONS[rank - 1];
     return h("li", { class: rank === result.rank ? "is-now" : rank > result.rank ? "is-ahead" : null, "data-rank": `${set}-${rank}`, "aria-current": rank === result.rank ? "true" : null },
       rankEmblem(set, rank),
       h("span", { class: "rank-words" }, h("b", {}, rankName(set, rank)), reason === null ? null : h("small", {}, reason)),
-      h("span", { class: "rank-cutoff" }, rank === 1 ? "Any" : amountText(lift, result.cutoffs[rank - 2], unit)));
+      h("span", { class: "rank-cutoff" }, rank === 1 ? "Any" : [targetText(rank), rank === result.rank + 1 && moreReps !== null ? h("small", {}, moreReps) : null]));
   });
   const stage = rankStage(set, result.rank, result.progress);
   if (opened && !stale) {
@@ -265,14 +238,13 @@ function musclePage(ctx, { muscle, lift, provisional, stale, result }, back, ope
     backRow("Rankings", back),
     h("h2", { class: "page-title" }, formatLabel(muscle)),
     h("div", { class: `rank-big${stale ? " is-stale" : ""}`, "data-region": "muscle-rank" }, stage,
-      h("div", {}, h("h3", {}, rankName(set, result.rank)), h("p", {}, toNextText(lift, result, unit, set), trustTag(lift, provisional)))),
+      h("div", {}, h("h3", {}, rankName(set, result.rank)), h("p", {}, toNextText(lift, result, unit, set)))),
     stale ? h("p", { class: "rank-intro", "data-region": "stale-rank" }, "Your last rank. You haven't trained this directly in the last 2 months, so it doesn't count toward your overall rank until you do.") : null,
     h("dl", { class: "rank-box rank-facts" },
-      h("div", {}, h("dt", {}, LIFTS[lift].name), h("dd", {}, `${setText(result.set, unit)}, ${dayText(Date.parse(result.set.completedAt), ranks.data.now)}`)),
-      h("div", {}, h("dt", {}, isHold(lift) ? "Longest hold" : LIFTS[lift].body ? "Estimated one-rep max, with your body weight" : reps === 1 ? "Estimated one-rep max" : `As a set of ${reps}`), h("dd", {}, amountText(lift, result.e1rm, unit)))),
-    h("h3", { class: "settings-label" }, `${LIFTS[lift].name}: what each rank takes${reps > 1 ? `, for ${reps} reps` : ""}`),
+      h("div", {}, h("dt", {}, LIFTS[lift].name), h("dd", {}, `${setText(result.set, unit)}, ${dayText(Date.parse(result.set.completedAt), ranks.data.now)}`))),
+    h("h3", { class: "settings-label" }, `${LIFTS[lift].name}: what each rank takes${isHold(lift) ? "" : ` for ${own} ${own === 1 ? "rep" : "reps"}`}`),
     h("ol", { class: "rank-box rank-steps", reversed: true }, steps),
-    h("p", { class: "muted rank-note" }, `${sourceText(muscle, lift, provisional)} For ${isHold(lift) ? `${prefs.standards}, at any age and weight. Holds` : `${whoText(prefs, unit)}. ${reps > 1 ? "Shorter and longer sets are converted" : "Sets over 10 reps count, with a more careful estimate"}. Sets`} from the last 2 months count.`));
+    h("p", { class: "muted rank-note" }, `${liftNote(lift)} For ${isHold(lift) ? `${prefs.standards}, at any age and weight. Holds` : `${whoText(prefs, unit)}. Sets of any length`} from the last 2 months count.`.trim()));
 }
 
 // ---- which muscles ----

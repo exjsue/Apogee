@@ -1,7 +1,9 @@
 // The rules of 0.147 that keep ranks honest: what counts, what decides, and what a rank may not do.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { LIFTS, buildRankings, cutoffsFor, normalizeRankings, repFactor } from "../src/domain/rankings.js";
+import { CATALOG } from "../src/catalog/catalog.js";
+import { SEED_EXERCISES } from "../src/domain/seed.js";
+import { LIFTS, MUSCLE_LIFTS, buildRankings, cutoffsFor, normalizeRankings, repFactor } from "../src/domain/rankings.js";
 
 const NOW = Date.parse("2026-12-30T12:00:00Z");
 const DAY = 24 * 60 * 60 * 1000;
@@ -17,7 +19,7 @@ test("strict ranks: sets older than 60 days keep a muscle's last rank, marked st
   const current = [set("bench", 225, 1), set("squat", 300, 1), set("deadlift", 400, 1)];
   const built = build(...current, set("standingCalf", 400, 12, 61), set("standingCalf", 600, 12, 200));
   const calves = of(built, "calves");
-  assert.deepEqual([calves.stale, calves.provisional, calves.lift, calves.result.set.weightValue], [true, false, "standingCalf", 400], "the last 60 days of training it, not its best ever");
+  assert.deepEqual([calves.stale, calves.lift, calves.result.set.weightValue], [true, "standingCalf", 400], "the last 60 days of training it, not its best ever");
   assert.deepEqual(built.overall, build(...current).overall);
   assert.equal(built.lifts, 3);
   assert.equal(of(build(set("standingCalf", 400, 12, 59)), "calves").stale, false);
@@ -92,4 +94,37 @@ test("ranks: every lift can give the top rank by itself, at the cutoff that is s
     const under = of(build(one(top - 0.5)), direct[0]).result;
     assert.deepEqual([under.rank, under.next], [5, top], lift);
   }
+});
+
+test("ranks: the weight and the reps shown for a rank do reach it, and a little less does not", () => {
+  for (const unit of ["lb", "kg"]) for (const [lift, { seconds, body }] of Object.entries(LIFTS)) if (seconds === undefined) for (const reps of [1, 5, 9, 14]) {
+    const rankAt = (weightValue, count) => buildRankings({ sets: [{ ...set(lift, weightValue, count), weightUnit: unit }], prefs: man, unit, now: NOW }).exercises.get(LIFTS[lift].exercises[0]).result;
+    const scale = unit === "kg" ? 0.45 : 1;
+    for (const weight of [body ? 0 : 10, 22.5, 90, 205].map((value) => value * scale)) {
+      const { rank, targets, toGo, repsToGo } = rankAt(weight, reps);
+      const about = `${lift} ${weight} ${unit} x ${reps}`;
+      targets.forEach((target, i) => assert.ok((target === 0 && !body) || rankAt(target, reps).rank >= i + 2 || (i + 2 <= rank && target === 0), `${about}: rank ${i + 2} at ${target}`));
+      if (rank === 6) { assert.deepEqual([toGo, repsToGo], [null, null]); continue; }
+      const next = targets[rank - 1];
+      assert.ok(next > weight && rankAt(next - (weight < 40 && !body ? 0.5 : 1), reps).rank === rank, `${about}: ${next} is the least`);
+      assert.ok(Math.abs(toGo - (next - weight)) < 0.06, about);
+      if (repsToGo !== null) assert.deepEqual([rankAt(weight, repsToGo).rank > rank, rankAt(weight, repsToGo - 1).rank], [true, rank], about);
+    }
+  }
+});
+
+test("ranks: a muscle is ranked only by exercises that have it as a primary muscle", () => {
+  const primary = new Map([...CATALOG, ...SEED_EXERCISES].map((exercise) => [exercise.id, exercise.primaryMuscles]));
+  for (const [lift, { direct, exercises }] of Object.entries(LIFTS)) for (const exercise of exercises) for (const muscle of direct) assert.ok(primary.get(exercise).includes(muscle), `${lift}: ${exercise}, ${muscle}`);
+  for (const [muscle, { also }] of Object.entries(MUSCLE_LIFTS)) for (const lift of also) for (const exercise of LIFTS[lift].exercises) assert.ok(primary.get(exercise).includes(muscle), `${lift}: ${exercise}, ${muscle}`);
+  const dips = build(set("tricepsDip", 90, 7), set("closeGrip", 185, 5));
+  assert.deepEqual([of(dips, "triceps").result === null, of(dips, "chest").result, of(dips, "front_delts").result], [false, null, null]);
+});
+
+test("ranks: the squat ranks the glutes only while they have no lift of their own", () => {
+  const squats = twice(set("squat", 300, 1));
+  assert.equal(of(build(...squats), "glutes").lift, "squat");
+  assert.equal(build(...squats).lifts, 1, "one lift, though it ranks two muscles");
+  assert.equal(of(build(...squats, set("deadlift", 135, 1)), "glutes").lift, "squat", "one easy deadlift");
+  assert.equal(of(build(...squats, ...twice(set("deadlift", 315, 1))), "glutes").lift, "deadlift");
 });
