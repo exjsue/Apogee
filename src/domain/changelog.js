@@ -4,6 +4,11 @@
 
 export const CHANGELOG = [
   {
+    version: "0.163",
+    date: "2026-12-31",
+    lines: ["The body on the rank-up screen now turns all the way round only when your overall rank goes up. For a single muscle it stays facing you with the muscle in view."],
+  },
+  {
     version: "0.162",
     date: "2026-12-31",
     lines: [

@@ -1,6 +1,6 @@
 // The full-screen rank-up, after a workout that reached a rank for the first time (rankUps in src/domain/rank-progress.js).
 // The old rank's icon turns into the new one (rank-motion.js); as it does, the muscle on the body behind it lights up and
-// the words arrive. Then the body turns once.
+// the words arrive. For the overall rank the body then turns once; for a muscle it stays facing the side that shows it.
 //
 // Speed. The icon's scene and a drawing of the body each take most of a frame on a phone, so they never share one: while the
 // scene runs, the body is two still pictures, dark and lit, that cross. It is drawn live only once the scene is over.
@@ -177,7 +177,7 @@ export function showRankUp({ root, ups, names, unit, onClose = () => {} }) {
     reach(); // should the scene have been stopped before its moment
     over = true;
     const figureThere = await standing;
-    if (figureThere === null || closed) return;
+    if (figureThere === null || closed || main.muscles !== null) return; // only the overall rank is on every side of the body
     element.dataset.part = "turn";
     await turn(figureThere);
   }
