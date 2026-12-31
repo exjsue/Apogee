@@ -1,7 +1,8 @@
 // The Body preview page: the real app (mountApp, the real 3D figure) opened on the Body tab with made-up workouts, for
 // looking at the figure on a phone (node tools/serve.js 8098 --lan, then http://<LAN address>:8098/tests/browser/body-preview.html).
 // With ?debug=1 a small box in the corner shows the time between the last two frames and the last frame's draw time
-// (the CPU time of the viewer's render call). This page only.
+// (the CPU time of the viewer's render call), and Speed test turns the figure as a finger would for 4 seconds, whole and
+// with the chest open, and gives the frames a second and the slowest frame. This page only.
 // Everything is in memory (the memory adapter): no IndexedDB database is opened, so the app's real data can never be
 // touched, and nothing is kept after the page closes. Not a test and not part of the app.
 //
@@ -87,4 +88,36 @@ if (new URLSearchParams(location.search).get("debug") === "1") {
     const { frameGap, drawMs, draws } = viewer.stats();
     box.textContent = `frame gap ${frameGap.toFixed(1)} ms\ndraw ${drawMs.toFixed(2)} ms\nframes ${draws}`;
   }, 250);
+  const test = document.createElement("button");
+  test.textContent = "Speed test";
+  Object.assign(test.style, { position: "fixed", left: "8px", bottom: "calc(var(--tab-bar) + 60px)", zIndex: "10", padding: "10px 14px", borderRadius: "10px", border: "0", background: "#e2e7ef", color: "#111" });
+  document.body.append(test);
+  const frame = () => new Promise(requestAnimationFrame);
+  const turned = async (ms) => { // a finger going round in small circles, so that it never leaves the figure
+    const send = (type, x, y) => viewer.canvas.dispatchEvent(new PointerEvent(type, { pointerId: 31, isPrimary: true, clientX: x, clientY: y, bubbles: true }));
+    const gaps = [];
+    const start = await frame();
+    send("pointerdown", 100, 400);
+    for (let last = start, now = start; now - start < ms; last = now) {
+      send("pointermove", 100 + 260 * Math.sin((now - start) / 600), 400);
+      now = await frame();
+      gaps.push(now - last);
+    }
+    send("pointercancel", 100, 400);
+    return `${Math.round(1000 * gaps.length / gaps.reduce((a, b) => a + b, 0))} a second, slowest ${Math.round(Math.max(...gaps.slice(2)))} ms`;
+  };
+  test.addEventListener("click", async (event) => {
+    event.stopPropagation();
+    test.textContent = "Testing…";
+    const open = (muscle) => root.querySelector(`[data-action="muscle-open"][data-muscle="${muscle}"]`).click();
+    const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+    viewer.turnTo("front");
+    await pause(600);
+    const whole = await turned(4000);
+    open("chest");
+    await pause(800);
+    const one = await turned(4000);
+    open("chest");
+    test.textContent = `Whole: ${whole}. Chest: ${one}`;
+  });
 }

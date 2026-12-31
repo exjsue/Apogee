@@ -28,7 +28,8 @@ Nothing above limits what those terms allow.
 
 - The 3D body model and files adapted from it: assets/body/ (including the
   lighting lookup and the body rig data). CC BY-SA 4.0. See
-  assets/body/body-alloy-LICENSE.txt for credits and terms.
+  assets/body/body-alloy-LICENSE.txt and assets/body/rank-body-LICENSE.txt
+  for credits and terms.
 - Exercise catalog entries with origin "upstream" in src/catalog/catalog.js, and
   the test sample taken from the same source in tests/fixtures/exercise-catalog/.
   Unlicense. See the NOTICE.md in each of those two places. Entries with origin
