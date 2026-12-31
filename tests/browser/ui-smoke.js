@@ -27,12 +27,14 @@ import { loadBody3d } from "../../src/ui/body-3d.js";
 import { graphDates, MUSCLE_ROUTE } from "../../src/ui/body-view.js";
 import { CHANGELOG, compareVersions } from "../../src/domain/changelog.js";
 import { createStopwatchStore } from "../../src/ui/stopwatch.js";
+import { demos } from "../../src/ui/demo-view.js";
 
 export const uiRules = [];
 const rule = (name, run) => uiRules.push({ name, run });
 
 const HOUR = 60 * 60 * 1000;
 const BENCH = "seed-barbell-bench-press";
+demos.paused = false; // the app ships with the 3D demos paused; the rules here still check them, for when they return
 
 // ---- helpers ----
 
@@ -7563,6 +7565,27 @@ rule("new tab: the bar under a demo stops the movement where the finger is; Play
     await waitFor(() => doc.querySelector('[data-region="demo-sheet"]') === null, "the demo to go");
     ctx.assert.equal(errorText(root), "");
   }, { width: 390, height: 800 });
+});
+
+rule("new tab: with the 3D demos paused, How to do it shows a note and the written steps, and no figure", async (ctx) => {
+  demos.paused = true;
+  try {
+    await withApp(ctx, async ({ root, frame }) => {
+      const doc = frame.contentDocument, SQ = "seed-barbell-squat";
+      await pickExercise(root, "squat", SQ);
+      click(await waitFor(() => $(root, `[data-action="exercise-menu"][data-exercise-id="${SQ}"]`), "the three dots"));
+      click(await waitFor(() => $(root, `[data-action="show-demo"][data-exercise-id="${SQ}"]`), "How to do it"));
+      const sheet = await waitFor(() => doc.querySelector('[data-region="demo-sheet"]'), "the sheet");
+      ctx.assert.equal(sheet.querySelector('[data-region="demo-paused"]').textContent, "3D demos will be back shortly!");
+      ctx.assert.ok(sheet.querySelectorAll(".demo-steps li").length > 0, "the steps");
+      ctx.assert.equal(sheet.querySelector('[data-region="demo-stage"], [data-action="demo-play"], canvas'), null);
+      click(sheet.querySelector('[data-action="demo-close"]'));
+      await waitFor(() => doc.querySelector('[data-region="demo-sheet"]') === null, "the sheet to go");
+      ctx.assert.equal(errorText(root), "");
+    }, { width: 390, height: 800 });
+  } finally {
+    demos.paused = false;
+  }
 });
 
 rule("new tab: Discard is a trash icon beside Finish in the bar at the top, in sight after scrolling, and its question opens over the page, in sight", async (ctx) => {

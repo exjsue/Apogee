@@ -1,6 +1,7 @@
 // "How to do it": the About pane of an exercise's sheet (exercise-sheet.js). It shows the exercise's 3D demo
 // (src/ui/demo-3d.js) with its working muscles and written steps (src/domain/exercise-demos.js), or, without a demo, the
 // muscles on the body diagram. Nothing is stored.
+// While the demos are paused (`demos.paused`), a note stands where the 3D figure was; the muscles and steps stay.
 
 import { h, button } from "./dom.js";
 import { svgIcon } from "./svg-icon.js";
@@ -15,12 +16,16 @@ const THUMB = 22; // its width in pixels, as in app.css
 
 const names = (ids) => ids.map(formatLabel).join(", ");
 
+// The one switch for the 3D demos (the owner paused them, 2026-12-31, to polish them). false brings them back.
+export const demos = { paused: true };
+
 // The parts of the pane. root is the app's element; load gives the viewer (loadDemo3d). show(on) is called when the pane
 // comes into sight or leaves it: the figure is loaded the first time it is seen and stands still while it is not.
 export function aboutPane({ root, exercise, load }) {
   const demo = DEMOS[exercise.id];
   const works = musclesOf(exercise);
   if (demo === undefined) return { parts: [diagrams(exercise), works, h("p", { class: "muted" }, exercise.isCustom ? "Your own exercise: no demo or steps." : "No 3D demo for this one yet.")], show: () => {}, close: () => {} };
+  if (demos.paused) return { parts: [h("p", { class: "demo-paused", "data-region": "demo-paused" }, "3D demos will be back shortly!"), works, ...instructions(demo)], show: () => {}, close: () => {} };
   let viewer = null, closed = false, asked = false, playing = !isStill(root); // Reduce Motion: it waits for a tap on Play
 
   const playButton = button([], { class: "demo-play", "data-action": "demo-play", hidden: true, onClick: () => {
@@ -101,13 +106,8 @@ export function aboutPane({ root, exercise, load }) {
       stage,
       controls,
       works,
-      demo.strapsRecommended === true ? h("p", { class: "demo-tag", "data-region": "demo-straps-tag" }, "Lifting straps recommended") : null,
-      demo.warning === undefined ? null : h("div", { class: "demo-warning", role: "note" },
-        svgIcon("warning", { size: 22 }),
-        h("p", {}, h("strong", {}, "Warning"), demo.warning)),
-      h("h3", {}, "How to do it"),
-      h("ol", { class: "demo-steps" }, demo.steps.map((step) => h("li", {}, step))),
-    ].filter((part) => part !== null),
+      ...instructions(demo),
+    ],
     show(on) {
       seen = on;
       if (on && !asked) { asked = true; start(); }
@@ -115,6 +115,18 @@ export function aboutPane({ root, exercise, load }) {
     },
     close() { closed = true; },
   };
+}
+
+// What is written about the movement: the straps tag, the warning and the steps.
+function instructions(demo) {
+  return [
+    demo.strapsRecommended === true ? h("p", { class: "demo-tag", "data-region": "demo-straps-tag" }, "Lifting straps recommended") : null,
+    demo.warning === undefined ? null : h("div", { class: "demo-warning", role: "note" },
+      svgIcon("warning", { size: 22 }),
+      h("p", {}, h("strong", {}, "Warning"), demo.warning)),
+    h("h3", {}, "How to do it"),
+    h("ol", { class: "demo-steps" }, demo.steps.map((step) => h("li", {}, step))),
+  ].filter((part) => part !== null);
 }
 
 // "Works Chest  Helps Triceps, Front delts"
