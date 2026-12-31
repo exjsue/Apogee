@@ -2,6 +2,7 @@
 // picture or sound of the game is used, and nothing is fetched.
 
 import { TAU, boom, clamp, dice, glare, halo, hump, inkOf, io, jagged, line, mix, mixHex, outQ, puff, see, sparks, spring, ss } from "../rank-kit.js";
+import { AURA } from "../rank-effects.js";
 import { blocks, silhouette } from "../rank-blocks.js";
 
 const G = 330; // how fast a loose block falls
@@ -102,7 +103,7 @@ export default [
         }
         K.jolt = shake;
         const lit = hump(t - LAND - 0.7, 0.4, 0.5, 1.5);
-        return { shapes: [{ ...light, w: lit }], rise: 0.14, turb: 0.1, radial: 0.1, fade: 3.4, emit: 3.2 * lit, front: 0.14 };
+        return { shapes: [{ ...light, w: lit }], ...AURA, emit: 3.2 * lit };
       },
     };
   },
@@ -167,7 +168,7 @@ export default [
         K.jolt = u > 0 ? 3.4 * Math.exp(-u * 10) * Math.cos(u * 42) : 0;
         K.sky = 1 - 0.45 * ss(0.6, 1.4, t) * (1 - ss(-0.02, 0.06, u)) + 0.5 * boom(u, 5);
         const l = hump(u - 0.1, 0.35, 0.7, 1.7);
-        return { shapes: [{ ...(u < 0.5 ? before : light), w: l }], rise: 0.2, turb: 0.13, radial: 0.9 * boom(u, 5), fade: 3, emit: 5 * l, front: 0.18, lit: "#ffe27a", deep: "#dc9400" };
+        return { shapes: [{ ...(u < 0.5 ? before : light), w: l }], ...AURA, emit: 5 * l, lit: "#ffe27a", deep: "#dc9400" };
       },
     };
   },
@@ -244,7 +245,7 @@ export default [
         K.jolt = (u > 0 ? 4.4 * Math.exp(-u * 11) * Math.cos(u * 38) : 0) + (v > 0 ? 1.4 * Math.exp(-v * 9) * Math.cos(v * 30) : 0);
         const l = hump(v, 0.15, 0.4, 1.5),
           c = ss(0.4, 1.2, v);
-        return { shapes: [{ ...light, w: l }], rise: 0.26, turb: 0.13, radial: 0.5 * boom(v, 5), fade: 3, emit: 4.5 * l, front: 0.18, lit: mixHex("#ffb45a", "#dfe6ec", c), deep: mixHex("#d6521a", "#6f7f90", c) };
+        return { shapes: [{ ...light, w: l }], ...AURA, emit: 4.5 * l, lit: mixHex("#ffb45a", "#dfe6ec", c), deep: mixHex("#d6521a", "#6f7f90", c) };
       },
     };
   },
@@ -337,7 +338,7 @@ export default [
         halo(pen, u, "#9ffcf2", { from: 16, to: 60, w: 2 });
         K.jolt = jolt;
         const l = hump(u, 0.2, 0.7, 1.7);
-        return { shapes: [{ ...light, w: l }], rise: 0.14, turb: 0.12, radial: 0.8 * boom(u, 4), fade: 2.9, emit: 4.6 * l, front: 0.18 };
+        return { shapes: [{ ...light, w: l }], ...AURA, emit: 4.6 * l };
       },
     };
   },

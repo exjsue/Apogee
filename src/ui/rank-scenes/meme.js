@@ -2,6 +2,7 @@
 // and after no real person; nothing is fetched.
 
 import { TAU, boom, clamp, dice, disc, glare, halo, hump, inkOf, io, line, mix, mixHex, outQ, poly, puff, see, sparks, spring, ss } from "../rank-kit.js";
+import { AURA } from "../rank-effects.js";
 import { BUSTS, FIT, GLASSES, HOOD, TONES, bodyOf, hair, headOf, who } from "../rank-busts.js";
 
 const between = (a, b, k) => Object.fromEntries(Object.keys(a).map((name) => [name, mix(a[name], b[name], k)]));
@@ -99,7 +100,6 @@ const settle = (K, t, from) => {
   see(K.neu, t >= from ? 1 : 0);
   return 1 - ss(from, from + 0.18, t);
 };
-const RISE = { rise: 0.2, turb: 0.13, fade: 3, front: 0.16 };
 
 export default [
   // Sub 3 to Sub 5: a deep breath, then the head comes up, the hood falls back and the light is let in. The glasses drop onto the nose.
@@ -160,7 +160,7 @@ export default [
         K.jolt = -1.2 * hump(u, 0.12, 0.2, 0.5);
         K.sky = 1 - 0.4 * sigh * (1 - ss(0, 0.4, u)) + 0.3 * day;
         const l = hump(u - 0.1, 0.4, 0.9, 1.9);
-        return { ...RISE, shapes: [{ path: B.shape(p, clamp(k)), w: l }], radial: 0.1, emit: 2.6 * l };
+        return { ...AURA, shapes: [{ path: B.shape(p, clamp(k)), w: l }], emit: 2.6 * l };
       },
     };
   },
@@ -252,7 +252,7 @@ export default [
         glare(pen, 60, 50, 44, "#dcebff", 0.55 * boom(u, 6));
         K.jolt = (land > 0 ? 2.6 * Math.exp(-land * 12) * Math.cos(land * 40) : 0) + (u > 0 ? 1.2 * Math.exp(-u * 12) * Math.cos(u * 40) : 0);
         const l = hump(u, 0.3, 0.8, 1.8);
-        return { ...RISE, shapes: [{ path: B.shape(p, 1), w: l }], radial: 0.3 * boom(u, 5), emit: 3.2 * l };
+        return { ...AURA, shapes: [{ path: B.shape(p, 1), w: l }], emit: 3.2 * l };
       },
     };
   },
@@ -304,7 +304,7 @@ export default [
         K.jolt = u > 0 ? 2 * Math.exp(-u * 11) * Math.cos(u * 38) : 0;
         K.sky = 1 - 0.3 * hump(t - 0.3, 0.6, 1.1, 1.35) + 0.35 * boom(u, 4);
         const l = hump(u, 0.25, 0.8, 1.9);
-        return { ...RISE, shapes: [{ path: B.shape(p, cut), w: l }], radial: 0.6 * boom(u, 5), emit: 4 * l };
+        return { ...AURA, shapes: [{ path: B.shape(p, cut), w: l }], emit: 4 * l };
       },
     };
   },
@@ -359,7 +359,7 @@ export default [
         const l = hump(u, 0.2, 0.8, 1.8),
           shape = new Path2D();
         shape.addPath(B.shape(p, clamp(k)), new DOMMatrix([1, 0, 0, 1, 0, down + hop]));
-        return { ...RISE, shapes: [{ path: shape, w: Math.max(l, 0.35 * strain) }], rise: 0.26, radial: 0.6 * boom(u, 5), emit: 4.8 * l + 1.4 * strain };
+        return { ...AURA, shapes: [{ path: shape, w: Math.max(l, 0.35 * strain) }], emit: 4.8 * l + 1.4 * strain };
       },
     };
   },
@@ -433,7 +433,7 @@ export default [
         K.jolt = u > 0 ? 3 * Math.exp(-u * 10) * Math.cos(u * 38) : 0;
         K.sky = 1 - 0.85 * dark + 0.4 * flash + 0.6 * boom(u, 3);
         const l = hump(u, 0.2, 0.9, 2);
-        return { ...RISE, shapes: [{ path: B.shape(p, cut), w: l }], rise: 0.28, radial: 0.8 * boom(u, 4), emit: 6 * l, lit: "#ffe08a", deep: "#d08a1c" };
+        return { ...AURA, shapes: [{ path: B.shape(p, cut), w: l }], emit: 6 * l, lit: "#ffe08a", deep: "#d08a1c" };
       },
     };
   },

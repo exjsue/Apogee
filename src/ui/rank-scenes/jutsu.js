@@ -34,6 +34,7 @@ import {
   swell,
   uid,
 } from "../rank-kit.js";
+import { AURA } from "../rank-effects.js";
 
 const book = (K, g) => {
   const c = [...g.childNodes],
@@ -347,10 +348,7 @@ export default [
         }
         return {
           shapes: u > 0 ? lit(n.glyph, new DOMMatrix(), 1) : [],
-          rise: 0.08,
-          turb: 0.2,
-          radial: 0.9 * boom(u, 3),
-          fade: 3,
+          ...AURA,
           emit: 6 * boom(u, 2),
           front: 0.2,
         };
@@ -558,11 +556,8 @@ export default [
         }
         return {
           shapes: v > 0 ? lit(n.glyph, new DOMMatrix(), 1) : [],
-          rise: 0.26,
-          turb: 0.2,
-          fade: 2.4,
+          ...AURA,
           emit: v > 0 ? 6 * (1 - ss(0.4, 1.1, v)) : 0,
-          radial: 0.6 * boom(v, 4),
           front: 0.16,
           lit: "#ff5a4a",
           deep: "#a50d22",

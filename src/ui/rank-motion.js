@@ -19,6 +19,7 @@
 import { rankEmblem } from "./rank-emblem.js";
 import { isStill, play } from "./motion.js";
 import { clamp, el, ember, io, mix, outQ, rgb, ss } from "./rank-kit.js";
+import { AURA, BURNS, closeRing, effectOf } from "./rank-effects.js";
 import { makeLight } from "./rank-light.js";
 import { RIGS } from "./rank-rigs.js";
 import { RANK_COUNT, rankSet } from "../domain/rank-names.js";
@@ -194,15 +195,19 @@ export async function openRank(stage, setId, rank, options = {}) {
   const around = surroundings(options);
   show(stage, picture, false);
   const { pose } = (RIGS[id] ?? RIGS.plain)(picture.querySelector(".rank-art"), rank - 1, { id });
+  const [burns, effect] = [BURNS.has(`${id}-${rank}`), effectOf(id, rank)];
+  const after = id === "gates" ? 1 : 0.5; // the gates open one by one first
   const heard = cut ? said : 1;
   const named = onChange?.(heard) === true ? heard : 0; // the same name goes on from where it is
   let t = 0;
   const step = (dt) => {
     t += dt;
-    const flow = pose(t);
+    const flow = burns ? pose(t) : { ...pose(t), rise: AURA.rise, turb: AURA.turb, radial: AURA.radial };
     fill(ring, progress * outQ((t - 0.1) / 1.3));
     around.words(mix(named, 1, ss(0.05, 0.5, t)), t - 0.05 + named);
     const calm = 1 - ss(OPEN_SECONDS - 0.7, OPEN_SECONDS - 0.05, t);
+    glows.wipe();
+    effect(glows.pen, t - after, calm, flow.shapes);
     const glow = 0.8 + (0.03 * flow.emit + 0.3 * (flow.flash ?? 0)) * calm;
     around.sky(dim === null ? glow : mix(dim, glow, ss(0, 0.5, t)));
     glows.step(t, dt, flow.shapes, { ...flow, gain: calm }, lit, deep);
@@ -253,6 +258,7 @@ export async function raiseRank(stage, setId, rank, options = {}) {
   // A copy of the old icon at rest covers the first moment, so a scene may start from a slightly different pose.
   const rest = old.cloneNode(true);
   const scene = scenes[i - 1](K);
+  const effect = effectOf(id, rank);
   see(rest, 1);
   neu.after(rest);
   scene.step(0);
@@ -278,7 +284,9 @@ export async function raiseRank(stage, setId, rank, options = {}) {
     if (covered > 0) see(rest, covered); else rest.remove();
     const u = t - scene.hit;
     const [lit, deep] = flow.lit === undefined ? tones[changed ? 1 : 0] : [flow.lit, flow.deep].map(rgb);
-    fill(oldRing, mix(from, 1, io((u + 0.7) / 0.6)), 1 - ss(-0.05, 0.12, u));
+    const full = mix(from, 1, io((u + 0.7) / 0.6));
+    closeRing(glows.pen, full, u, hue[changed ? i : i - 1][0] || "#ffffff"); // white where there is no style sheet
+    fill(oldRing, full, 1 - ss(-0.05, 0.12, u));
     fill(ring, u <= 0 ? 0 : progress * outQ((u - 0.1) / 1.3));
     see(track, ss(-0.3, 0.4, u));
     see(oldTrack, 1 - ss(-0.3, 0.4, u));
@@ -286,6 +294,7 @@ export async function raiseRank(stage, setId, rank, options = {}) {
     bright = mix(bright, K.sky, 1 - Math.exp(-dt * 15));
     jolt = mix(jolt, K.jolt, 1 - Math.exp(-dt * 48));
     const calm = 1 - ss(end - 0.55, end - 0.03, t);
+    if (u > 0) effect(glows.pen, u, calm, flow.shapes);
     shaken.setAttribute("transform", `translate(0 ${(jolt * calm / 1.4).toFixed(3)})`);
     around.sky(0.8 * mix(1, bright, calm));
     glows.step(t, dt, flow.shapes, { ...flow, gain: calm }, lit, deep);

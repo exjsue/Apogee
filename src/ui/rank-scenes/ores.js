@@ -2,6 +2,7 @@
 // rank-ores.js; no picture or sound of the game is used, and nothing is fetched.
 
 import { TAU, boom, clamp, dice, glare, halo, hump, inkOf, io, mix, mixHex, outQ, poly, puff, see, sparks, spring, ss } from "../rank-kit.js";
+import { AURA } from "../rank-effects.js";
 import { SIDES, cells, hexagon } from "../rank-ores.js";
 
 const FOOT = 96; // where a block stands
@@ -89,7 +90,7 @@ export default [
         const fire = hump(t - 0.25, 0.5, 1.0, 1.55),
           l = hump(u, 0.2, 0.6, 1.5);
         K.sky = 1 + 0.45 * fire;
-        return u < 0 ? { ...FLOW, shapes: [{ ...shape, w: fire }], rise: 0.34, turb: 0.18, emit: 5 * fire, radial: 0.05, lit: "#ffb13c", deep: "#d8400c" } : { ...FLOW, shapes: [{ ...shape, w: l }], radial: 0.4 * boom(u, 5), emit: 1.8 * l };
+        return u < 0 ? { ...FLOW, shapes: [{ ...shape, w: fire }], rise: 0.34, turb: 0.18, emit: 5 * fire, radial: 0.05, lit: "#ffb13c", deep: "#d8400c" } : { ...AURA, shapes: [{ ...shape, w: l }], emit: 1.8 * l };
       },
     };
   },
@@ -143,7 +144,7 @@ export default [
         K.jolt = u > 0 ? 2 * Math.exp(-u * 11) * Math.cos(u * 38) : 0;
         K.sky = 1 + 0.4 * power * (1 - ss(0, 0.9, u));
         const l = Math.max(0.5 * power * (1 - ss(0, 0.4, u)), hump(u + 0.06, 0.2, 0.8, 1.7));
-        return { ...FLOW, shapes: [{ ...shape, w: l * 0.6 }, { path: gems, w: l }], radial: 0.6 * boom(u, 5), emit: 5 * l, lit: "#ff6a5a", deep: "#b3141a" };
+        return { ...AURA, shapes: [{ ...shape, w: l * 0.6 }, { path: gems, w: l }], emit: 5 * l, lit: "#ff6a5a", deep: "#b3141a" };
       },
     };
   },
@@ -215,7 +216,7 @@ export default [
         K.sky = 1 + 0.6 * boom(b1, 5) + 0.4 * boom(u, 4);
         const l = hump(u, 0.2, 0.8, 1.7),
           blast = hump(b1, 0.05, 0.08, 0.35);
-        return { ...FLOW, shapes: [{ ...shape, w: Math.max(l, blast) }], radial: 1.1 * boom(b1, 4) + 0.6 * boom(u, 5), emit: 5 * l + 4 * blast, ...(u < 0 ? { lit: "#ff8a5a", deep: "#c2201a" } : {}) };
+        return { ...AURA, shapes: [{ ...shape, w: Math.max(l, blast) }], emit: 5 * l + 4 * blast, ...(u < 0 ? { lit: "#ff8a5a", deep: "#c2201a" } : {}) };
       },
     };
   },
@@ -284,7 +285,7 @@ export default [
         const heat = hump(a - 0.1, 0.4, 1.0, 1.5),
           l = hump(u - 0.2, 0.25, 0.8, 1.6);
         K.sky = 1 + 0.4 * heat;
-        return w < 0.2 ? { ...FLOW, shapes: [{ ...shape, w: heat }], rise: 0.28, emit: 4 * heat, radial: 0.1, lit: "#ffb13c", deep: "#d8400c" } : { ...FLOW, shapes: [{ ...shape, w: l }], radial: 0.3 * boom(u - 0.25, 4), emit: 4.6 * l };
+        return w < 0.2 ? { ...FLOW, shapes: [{ ...shape, w: heat }], rise: 0.28, emit: 4 * heat, radial: 0.1, lit: "#ffb13c", deep: "#d8400c" } : { ...AURA, shapes: [{ ...shape, w: l }], emit: 4.6 * l };
       },
     };
   },
@@ -370,7 +371,7 @@ export default [
         K.jolt = 0.5 * fast * Math.sin(t * 52) + (u > 0 ? 5 * Math.exp(-u * 8) * Math.cos(u * 36) : 0);
         K.sky = mix(1, 0.4, seen) + 0.6 * boom(u, 3);
         const l = hump(u, 0.2, 0.9, 1.9);
-        return { ...FLOW, shapes: [{ ...shape, w: l }], rise: 0.24, radial: 0.9 * boom(u, 4), emit: 4.6 * l };
+        return { ...AURA, shapes: [{ ...shape, w: l }], emit: 4.6 * l };
       },
     };
   },

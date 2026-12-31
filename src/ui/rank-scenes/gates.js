@@ -28,6 +28,7 @@ import {
   stain,
   swell,
 } from "../rank-kit.js";
+import { AURA } from "../rank-effects.js";
 
 const gateOf = (j, r0 = 17, r1 = 36, gap = 0.05) => {
   const a = -Math.PI / 2 + (j * Math.PI) / 4 + gap,
@@ -136,10 +137,7 @@ export default [
         }
         return {
           shapes: u > 0 ? [...W.glow(0.5), { path: W.shape, w: 1 }] : W.glow(p > 0.2 ? 1 : 0),
-          radial: 0.7 * (u > 0 ? Math.exp(-u * 2) : 0.3),
-          rise: 0.1,
-          turb: 0.12,
-          fade: 3.2,
+          ...AURA,
           emit: 3 * Math.min(1, p) + 5 * boom(u, 2.2),
           front: 0.15,
         };
@@ -218,10 +216,7 @@ export default [
         return {
           shapes: u > 0 ? [{ path: W.shape, w: 1 }, ...W.glow(0.35)] : W.glow(s),
           at: W.mid,
-          radial: 1.1 * boom(u, 3),
-          rise: 0.2,
-          turb: 0.2,
-          fade: 2.7,
+          ...AURA,
           emit: u > 0 ? 6 * Math.exp(-u * 1.7) : 2.5 * s,
           front: 0.2,
         };
@@ -357,10 +352,7 @@ export default [
         return {
           shapes: u > 0 ? [{ path: W.shape, w: 1 }] : [],
           at: W.mid,
-          rise: 0.06,
-          radial: 0.7 * boom(u, 1.6),
-          turb: 0.08,
-          fade: 2.6,
+          ...AURA,
           emit: u > 0 ? 6 * hump(u, 0.2, 0.8, 1.7) : 0,
           front: 0.25,
         };
@@ -565,10 +557,10 @@ export default [
         const b = u - 0.48;
         return {
           shapes: u > 0 ? ns.map((g, j) => g.glow(t > when(j) ? 1 : 0)).flat() : [],
-          rise: b > 0 ? 0.34 : 0.05,
-          radial: 1.5 * boom(b, 2.5),
-          turb: 0.24,
-          fade: u > 0 ? 1.9 : 5,
+          rise: 0,
+          radial: 0.45 * boom(b, 1.2),
+          turb: 0.05,
+          fade: u > 0 ? 3.2 : 5,
           emit: b > 0 ? 9 * (1 - ss(0.8, 1.8, b)) : 0,
           front: 0.12,
           lit: "#ff2f45",

@@ -34,6 +34,7 @@ import {
   tinted,
   uid,
 } from "../rank-kit.js";
+import { AURA } from "../rank-effects.js";
 
 export default [
   // Human to Wolf: the moon comes up, the figure turns to shadow, and something in it opens its eyes.
@@ -178,9 +179,7 @@ export default [
         see(K.neu, 1);
         return {
           shapes: parts.map(({ shape }, j) => ({ ...shape, w: t > hit(j) + 0.1 ? 1 : 0 })),
-          rise: 0.12,
-          turb: 0.12,
-          fade: 3.6,
+          ...AURA,
           emit: 4 * hump(t - 0.6, 0.1, 0.6, 1.6),
           front: 0.2,
         };
@@ -233,9 +232,7 @@ export default [
         K.sky = mix(1, 0.35, ss(0.3, 1.2, t) * (1 - ss(1.6, 2.3, t)));
         return {
           shapes: m.map((f) => ({ path: f(k), w: 1 })),
-          rise: mix(0.2, 0.34, k),
-          turb: 0.2,
-          fade: 2.9,
+          ...AURA,
           emit: 5.5 * hump(t, 0.8, 1.9, 2.9),
           front: 0.3,
           lit: "#ff8a4a",

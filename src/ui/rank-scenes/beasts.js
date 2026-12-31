@@ -27,6 +27,7 @@ import {
   ss,
   swell,
 } from "../rank-kit.js";
+import { AURA } from "../rank-effects.js";
 
 // The new icon is posed as the old one, then the tails it does not have yet grow in.
 const brood = (K) => {
@@ -132,9 +133,7 @@ export default [
           }
         return {
           shapes: sh,
-          rise: 0.12,
-          turb: 0.14,
-          fade: 2.8,
+          ...AURA,
           emit: 3.5 * hump(t - 1.1, 0.4, 1.2, 2.2),
           front: 0.18,
           at: [60, 82],
@@ -215,10 +214,7 @@ export default [
         return {
           shapes: u < 0 ? [T.ball[0].glow(1)] : sh,
           at: [60, 84],
-          rise: 0.4,
-          turb: 0.2,
-          radial: 0.8 * boom(u, 3),
-          fade: 2.4,
+          ...AURA,
           emit: u < 0 ? 5 * boil : 6 * (1 - ss(0.6, 1.7, u)),
           front: 0.2,
         };
@@ -319,10 +315,7 @@ export default [
         return {
           shapes: sh.map((s) => ({ ...s, m: new DOMMatrix().translate(0, lift) })),
           at: [60, 80],
-          rise: 0.1,
-          radial: 0.5 * on,
-          turb: 0.1,
-          fade: 3.2,
+          ...AURA,
           emit: t < ST ? 2 * on : 5.5 * (1 - ss(0.5, 1.5, t - ST)),
           front: 0.18,
         };
@@ -557,10 +550,7 @@ export default [
         return {
           shapes: u > 0 ? sh : [],
           at: [60, 78],
-          rise: 0.26,
-          turb: 0.26,
-          radial: 1.4 * boom(u, 2.6),
-          fade: 1.9,
+          ...AURA,
           emit: u > 0 ? 7 * (1 - ss(1.4, 2.6, u)) : 0,
           front: 0.14,
           lit: "#ff3b50",
