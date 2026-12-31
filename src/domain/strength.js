@@ -164,3 +164,15 @@ export function timeHistory(sets) {
   }
   return history;
 }
+
+// Whether the set `setId`, one of `sets`, beat a record that `earlier` (the sets of finished workouts) held: the heaviest
+// weight, the est. 1RM, the most reps, the least help or the longest time, as History marks them "PR". Volume never
+// counts. An exercise with no finished set yet has no record to beat.
+export function beatsRecord(earlier, sets, setId, unit) {
+  const set = sets.find((candidate) => candidate.id === setId);
+  if (set === undefined) return false;
+  const mine = (list) => list.filter((candidate) => candidate.exerciseId === set.exerciseId);
+  const records = (list) => [...prHistory(list, unit).history, ...timeHistory(list)].filter(({ type }) => type !== "volume");
+  const held = new Set(records(mine(earlier)).map(({ type }) => type));
+  return records([...mine(earlier), ...mine(sets)]).some((record) => record.setId === setId && held.has(record.type));
+}
