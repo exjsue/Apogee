@@ -5,7 +5,7 @@ import { rankEmblem } from "./rank-emblem.js";
 import { formatLabel } from "../domain/format.js";
 import { rankName } from "../domain/rank-names.js";
 import { LIFTS, buildRankings, exerciseRank } from "../domain/rankings.js";
-import { logText, toNextText, trustTag } from "./rankings-view.js";
+import { logText, toNextText } from "./rankings-view.js";
 
 // Opens a muscle's page in the Rankings tab.
 export const openRankPage = (ctx) => (muscle) => {
@@ -33,7 +33,7 @@ export function exerciseRankCard(exercise, data, onOpen) {
   if (kind === "own" || kind === "borrowed") {
     const names = prefs.names;
     const text = kind === "own"
-      ? [result.stale ? "Your last rank, from over 2 months ago" : toNextText(lift, result, unit, names), trustTag(lift, false)]
+      ? (result.stale ? "Your last rank, from over 2 months ago" : toNextText(lift, result, unit, names))
       : `This is your ${formatLabel(muscle).toLowerCase()} rank, from your ${lower(LIFTS[lift].name)}. This exercise has no standard of its own.`;
     return card(rankEmblem(names, result.rank, { progress: result.progress }), rankName(names, result.rank), text, `${names}-${result.rank}`);
   }

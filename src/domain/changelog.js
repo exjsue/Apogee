@@ -4,6 +4,25 @@
 
 export const CHANGELOG = [
   {
+    version: "0.157",
+    date: "2026-12-31",
+    lines: [
+      "Smoother animations in every tab. Settings sections, workout cards and muscle panels now grow and shrink together with what is under them.",
+      "Tapping again before an animation has finished carries on from where it is, instead of jumping.",
+      "Adding a set to a past workout no longer closes the number pad.",
+    ],
+  },
+  {
+    version: "0.156",
+    date: "2026-12-31",
+    lines: [
+      "Rankings: a muscle's page now shows what each rank takes in the reps of your own best set, and how many reps would get you the next one.",
+      "A muscle is now ranked only by exercises that mainly train it. Triceps dips no longer rank your chest, and the deadlift no longer ranks your hamstrings and lower back.",
+      "Related lifts no longer stand in: a muscle you haven't trained with a lift of its own says what to log. New for the lower back: back extensions and rack pulls.",
+      "The Estimated, Rough estimate and Provisional labels are gone. How sure the ranks are is now a note under Rankings in Settings.",
+    ],
+  },
+  {
     version: "0.155",
     date: "2026-12-31",
     lines: [
