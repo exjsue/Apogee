@@ -4,9 +4,14 @@
 
 export const CHANGELOG = [
   {
-    version: "0.174",
+    version: "0.175",
     date: "2026-12-31",
     lines: ["The FAQ has two new questions that have nothing to do with the gym."],
+  },
+  {
+    version: "0.174",
+    date: "2026-12-31",
+    lines: ["The screen now gives a short shake as your new rank lands."],
   },
   {
     version: "0.173",

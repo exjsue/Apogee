@@ -45,6 +45,9 @@ const SHARP = 3; // pixels a point, at most, while it stands
 const MOVING = 2; // and while it turns
 const TURN_MS = 7200;
 const BODY_WAIT_MS = 1200; // how long the scene waits for a body that is still loading
+// The jolt as the new rank lands: points to the side and down at each step, dying out.
+const SHAKE = ["0 0", "-6px 3px", "5px -3px", "-4px 2px", "3px -1px", "-2px 1px", "1px 0", "0 0"];
+const SHAKE_MS = 420;
 
 // Gets the body ready ahead of time, so that the screen opens with it.
 export const prepareRankUp = () => loadRankBody().then(() => true, () => false);
@@ -120,6 +123,8 @@ export function showRankUp({ root, ups, names, unit, onClose = () => {} }) {
     sky.append(flash);
     const fading = play(flash, { opacity: [0, 0.9, 0] }, 1100, "ease-out");
     if (fading === null) flash.remove(); else fading.onfinish = () => flash.remove();
+    // The whole screen: each layer by the same amount, so the screen itself stays put and the app never shows at an edge.
+    for (const layer of element.children) play(layer, { translate: SHAKE }, SHAKE_MS, "linear");
     light(380);
     words.forEach((word, i) => play(word, { opacity: [0, 1], transform: ["translateY(14px)", "none"] }, 700, OUT, { delay: 60 + i * 110, fill: "backwards" }));
     list?.childNodes.forEach((row, i) => play(row.firstChild, { opacity: [0, 1], transform: ["scale(0.6)", "none"] }, 480, OUT, { delay: 480 + i * 90, fill: "backwards" }));
