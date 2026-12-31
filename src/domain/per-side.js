@@ -13,6 +13,9 @@ const ONE_FOR_BOTH = /goblet|pullover|plie|dumbbell swing|two-arm kettlebell swi
 const SINGLE = /concentration curl|kickback(?!.*two arms)|side bend|dumbbell snatch|leaning dumbbell|side-lying incline|suitcase|get-up|bent press|^(advanced )?kettlebell windmill|calf raise \(one leg\)|one-leg.*calf raise|one-leg kettlebell|cross-body triceps/;
 // Both sides at once, each with its own weight.
 const TWO_STACKS = /iso-lateral|cable.*(fly|iron cross|y-raise)|cross-cable|two-arm cable|two-arm bayesian/;
+// Machines that take plates and are typed as one total. The catalog only says "machine", so this goes by name, and a
+// machine that also comes with a weight stack is left out (a plain "Leg Press" may be either).
+const PLATES = /plate-loaded|hack squat|pendulum (squat|leg press)|linear leg press|v-squat|super squat|d\.y\. row|viking press/;
 
 const NONE = Object.freeze({ weight: null, eachSide: false, times: 1 });
 
@@ -45,7 +48,11 @@ const WEIGHT_NOTES = { dumbbell: "Weight of one dumbbell", kettlebell: "Weight o
 // The line shown with the exercise while logging, or null. timed: its sets are logged as times, so reps go unsaid.
 export function weightNote(exercise, { timed = false } = {}) {
   const { weight, eachSide } = weightEntry(exercise);
-  const parts = [weight === null ? null : WEIGHT_NOTES[weight], eachSide && !timed ? "reps are each side" : null].filter(Boolean);
+  const name = exercise?.name.toLowerCase() ?? "";
+  // A plate-loaded machine worked one limb at a time may hold plates for that limb only, unless both feet share a sled.
+  const bothSides = weight === null && exercise?.equipment === "machine" && exercise.isCustom !== true
+    && PLATES.test(name) && (!eachSide || !name.startsWith("plate-loaded") && !ONE_ARM.test(name));
+  const parts = [bothSides ? "Weight of both sides added" : weight === null ? null : WEIGHT_NOTES[weight], eachSide && !timed ? "reps are each side" : null].filter(Boolean);
   if (parts.length === 0) return null;
   const text = parts.join(" · ");
   return text[0].toUpperCase() + text.slice(1);
