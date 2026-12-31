@@ -522,6 +522,14 @@ function coverIn(root, { part, rect }) {
   card.append(part);
   hold(part, { top: `${rect.top - box.top}px`, left: `${rect.left - box.left}px`, width: `${rect.width}px`, height: `${rect.height}px` });
   if (part.matches(".rest-line")) for (const inner of part.children) play(inner, { opacity: [1, 0] }, 180, OUT, { fill: "forwards" });
+  // A deleted set's red goes before the card closes over it, and its lower corners round like the card's: left solid and
+  // square, it shrinks as a box and shows outside the card's corners.
+  const red = part.querySelector(":scope > .set-swipe");
+  if (red !== null) {
+    play(red, { backgroundColor: [windowOf(card).getComputedStyle(red).backgroundColor, "rgba(0, 0, 0, 0)"] }, 180, OUT, { fill: "forwards" });
+    const round = ["0px", "var(--card-radius)"];
+    play(part, { borderBottomLeftRadius: round, borderBottomRightRadius: round }, 180, OUT, { fill: "forwards" });
+  }
   windowOf(card).setTimeout(() => part.remove(), MS.flow);
   return true;
 }
