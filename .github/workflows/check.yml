@@ -1,0 +1,44 @@
+# Runs on every pull request: rebuilds sw-manifest.js (the file list that tells phones there is an update), runs the Node
+# tests and, if they pass and the list changed, commits it to the pull request's branch. The browser tests are not run here.
+name: Check
+
+on:
+  pull_request:
+
+permissions:
+  contents: write
+  statuses: write
+
+concurrency:
+  group: check-${{ github.head_ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    # A fork's branch cannot be written to from here.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.head_ref }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Rebuild the file list
+        run: node tools/build-sw-manifest.js
+      - name: Run the tests
+        run: node --test
+      # A commit made here starts no new run, so its pass mark is set by hand.
+      - name: Save the file list
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          if git diff --quiet -- sw-manifest.js; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add sw-manifest.js
+          git commit -m "Rebuild sw-manifest.js"
+          git push origin "HEAD:refs/heads/$BRANCH"
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$(git rev-parse HEAD)" -f state=success -f context=Check -f description="Tests passed"
