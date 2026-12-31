@@ -5078,8 +5078,8 @@ rule("body 3d: the figure replaces the diagram; a tap picks the muscle by its id
     ctx.assert.equal(viewer.canvas.getAttribute("role"), "img");
     ctx.assert.ok(viewer.canvas.getAttribute("aria-label").includes("last 7 days"), "the canvas has an accessible label");
     const credit = region(root, "body-credit").querySelector("a");
-    ctx.assert.equal(credit.textContent, "3D model: Z-Anatomy, BodyParts3D · CC BY-SA 4.0");
-    ctx.assert.ok(credit.getAttribute("href") === "./assets/body/body-alloy-LICENSE.txt" && credit.target === "_blank", "the credit opens the local licence in a new tab");
+    ctx.assert.equal(credit.textContent, "3D model: ecorche, Z-Anatomy, BodyParts3D · CC BY-SA 4.0");
+    ctx.assert.ok(credit.getAttribute("href") === "./assets/body/rank-body-LICENSE.txt" && credit.target === "_blank", "the credit opens the local licence in a new tab");
     const point = viewer.pointOn("quads");
     ctx.assert.ok(point !== null, "the quads are on screen");
     tap3d(viewer, point);
@@ -5770,12 +5770,12 @@ rule("body 3d: two fingers zoom and do nothing else: the point between them stay
     };
     const box = viewer.canvas.getBoundingClientRect();
     const middle = (ids) => { const b = viewer.boundsOf(ids); return { x: box.left + (b.left + b.right) / 2, y: box.top + (b.top + b.bottom) / 2 }; };
-    const core = middle(["ctx_core"]); // small and in the middle of the stage: no part of it leaves the screen when it is twice as large
+    const core = middle(["abs"]); // in the middle of the stage: no part of it leaves the screen when it is twice as large
     const [tilt, turn] = [viewer.state().tilt, viewer.state().turn];
     pinch({ x: core.x, y: core.y + 40 }, 30, 60);
     viewer.step(16);
     ctx.assert.deepEqual([viewer.state().pinch[0], viewer.state().tilt, viewer.state().turn], [2, tilt, turn], "twice as large, not turned or tilted");
-    const now = middle(["ctx_core"]);
+    const now = middle(["abs"]);
     ctx.assert.ok(Math.abs(now.x - core.x) < 2 && Math.abs(now.y - (core.y - 40)) < 2, `what was between the fingers still is (${JSON.stringify([core, now])})`);
     viewer.step(6000);
     viewer.step(1000);

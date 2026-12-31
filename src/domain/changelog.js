@@ -4,12 +4,20 @@
 
 export const CHANGELOG = [
   {
-    version: "0.160",
+    version: "0.161",
     date: "2026-12-31",
     lines: [
       "Rank names have a new Gaming tab with two Minecraft sets: armor from Leather to Netherite, and ores from Wood to Bedrock.",
       "A new Meme tab has one set, Looks, from Sub 3 to Adam or Stacy. Its names and pictures follow the standards you chose.",
       "Each of the fifteen new rank-ups has its own scene.",
+    ],
+  },
+  {
+    version: "0.160",
+    date: "2026-12-31",
+    lines: [
+      "The Body tab has the new 3D body from the rank-up screen, in the same blue, teal and pink as before: below, in or above your target.",
+      "Open a muscle and it alone lights up, while the rest of the body goes dark.",
     ],
   },
   {

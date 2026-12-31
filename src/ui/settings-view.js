@@ -14,7 +14,7 @@ import { CERTAINTY_NOTE, RANKINGS_NOTE, rankingsRows } from "./rankings-settings
 import { STREAK_GOAL } from "../domain/streak.js";
 
 // Shown at the bottom of Settings. Change it with each release, to match the tag.
-export const APP_VERSION = "0.160";
+export const APP_VERSION = "0.161";
 
 const HEADING = '[data-region="hidden-exercises-heading"]';
 
@@ -306,10 +306,10 @@ export async function renderSettingsView(ctx) {
       streakCard,
     ], { note: "The unit sets how weights are shown. Weights are stored as you entered them and never change." }),
     group("rankings", "Rankings", rankingsRows(ctx), { note: `${state.rankings.on ? "Settings now opens from the top, beside the bell. " : "Adds a tab with a strength rank for each muscle, for your weight and age. "}${RANKINGS_NOTE}${state.rankings.on ? ` ${CERTAINTY_NOTE}` : ""}` }),
-    state.rankings.on ? h("p", { class: "muted settings-note settings-credit" }, "The body on the rank-up screen is adapted from ecorche by Charleeh, BodyParts3D (DBCLS) and Z-Anatomy (Gauthier Kervyn), and reshaped for Apogee. ", h("a", { href: "./assets/body/rank-body-LICENSE.txt", target: "_blank", rel: "noopener" }, "CC BY-SA 4.0")) : null,
     group("look", "Look", themeSection(ctx)),
     group("data", "Your data", [backupRow, backup?.restore, strongRow(ctx), hiddenSection], { above: backup !== null && !backup.about ? backup.messages : [] }),
     group("about", "About", [privacySection(ctx), feedbackRow(), backup?.storage, backup?.offline], { above: backup?.about ? backup.messages : [] }),
+    h("p", { class: "muted settings-note settings-credit" }, "The 3D body in the Body tab and on the rank-up screen is adapted from ecorche by Charleeh, BodyParts3D (DBCLS) and Z-Anatomy (Gauthier Kervyn), and reshaped for Apogee. ", h("a", { href: "./assets/body/rank-body-LICENSE.txt", target: "_blank", rel: "noopener" }, "CC BY-SA 4.0")),
     h("p", { class: "muted", "data-region": "app-version" }, `Apogee ${APP_VERSION}`),
     h("p", { class: "muted settings-note" }, "Your data stays on this phone."),
   );

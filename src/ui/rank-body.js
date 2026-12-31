@@ -1,12 +1,30 @@
-// The body on the rank-up screen: one satin surface (assets/body/rank-body.js, CC BY-SA 4.0, see rank-body-LICENSE.txt there)
+// The body on the rank-up screen, and the surface of the Body tab's figure (body-3d.js): one satin surface (assets/body/rank-body.js, CC BY-SA 4.0, see rank-body-LICENSE.txt there)
 // drawn with the vendored part of three.js. Every point knows its distance to every muscle, so any set of muscles can light
 // up without a cut line. It is drawn only when asked: one drawing takes most of a frame on a phone.
 
 import { fromBase64 } from "./body-3d.js";
 
-const VERT = `attribute float ao; attribute float lit; attribute float fade; varying float vFade; attribute vec3 fib; varying vec3 vFib; varying vec3 vN; varying vec3 vP; varying float vAo; varying float vLit; varying vec3 vM;
-void main(){ vM = position; vN = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(position,1.0); vP = p.xyz; vAo = ao; vLit = lit; vFade = fade; vFib = fib; gl_Position = projectionMatrix * p; }`;
-const FRAG = `uniform vec3 tint; uniform vec3 deep; uniform float matte; uniform float fibre; uniform float bloom; uniform float light;
+// With MANY defined (the Body tab) every muscle has its own colour and strength, by its place in the model's list: `pair` holds
+// the two muscles that can own a triangle, `inside2` how far inside each of them a point is, `beside` how far inside the open one.
+export const VERT = `attribute float ao; attribute float lit; attribute float fade; varying float vFade; attribute vec3 fib; varying vec3 vFib;
+#ifdef MANY
+attribute vec2 inside2; attribute vec2 pair; attribute float beside; varying vec2 vInside; flat varying vec2 vPair; varying float vBeside;
+#endif
+ varying vec3 vN; varying vec3 vP; varying float vAo; varying float vLit; varying vec3 vM;
+void main(){
+#ifdef MANY
+  vInside = inside2; vPair = pair; vBeside = beside;
+#endif
+  vM = position; vN = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(position,1.0); vP = p.xyz; vAo = ao; vLit = lit; vFade = fade; vFib = fib; gl_Position = projectionMatrix * p; }`;
+export const FRAG = `
+#ifdef MANY
+uniform vec3 tints[MANY]; uniform vec3 deeps[MANY]; uniform float power[MANY]; uniform vec3 plain[2]; uniform vec3 lampTint; uniform vec3 lampDeep;
+uniform float lampLight; uniform float idPass; uniform float spread; uniform float headFrom; varying vec2 vInside; flat varying vec2 vPair; varying float vBeside;
+vec3 tint, deep;
+#else
+uniform vec3 tint; uniform vec3 deep;
+#endif
+uniform float matte; uniform float fibre; uniform float bloom; uniform float light;
 uniform vec3 lamp[2]; varying vec3 vN; varying vec3 vP; varying float vAo; varying float vLit; varying float vFade; varying vec3 vM; varying vec3 vFib;
 float hash(vec3 p){ p = fract(p*0.3183+0.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float noise(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f); return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z); }
@@ -32,18 +50,28 @@ float s = 0.0;
   if (px < 0.6) s += (n2(q/vec2(1.25,34.0)+7.0)-0.5)*0.55*(1.0-smoothstep(0.25,0.6,px));
   return s; }
 void main(){
+#ifdef MANY
+  bool first = vInside.x >= vInside.y; float g = first ? vInside.x : vInside.y; int own = int((first ? vPair.x : vPair.y) + 0.5);
+  if (idPass > 0.5) { gl_FragColor = vec4((g > 0.0 && own < MANY - 1 ? float(own + 1) : vM.y > headFrom ? float(MANY + 1) : float(MANY)) / 255.0, 0.0, 0.0, 1.0); return; }
+  float on = power[own], by = vBeside, glow = lampLight, lampOn = lampLight, coloured = smoothstep(0.0, 1.0, sat((spread - 0.74*(1.0 - smoothstep(0.0, 20.0, g)))/0.26));
+  tint = mix(lampTint, mix(plain[0], tints[own], coloured), on); deep = mix(plain[1], deeps[own], coloured);
+#else
+  float g = vLit, on = light*vFade, by = vLit, glow = on, lampOn = light; vec3 lampTint = tint, lampDeep = deep;
+#endif
   vec3 n0 = normalize(vN), v = normalize(-vP);
+#ifndef MANY
   if (bloom > 0.5) { float k = pow(sat(dot(n0,v)),1.3); gl_FragColor = vec4(tint*smoothstep(-1.0,1.6,vLit)*light*vFade*(0.10+0.30*smoothstep(0.0,24.0,vLit)*k)*(1.0-sat(3.2*vAo)), 1.0);
   #include <colorspace_fragment>
     return; }
+#endif
   float px = length(fwidth(vM))*878.0;                     // mm covered by one pixel
   float h = strands(vFib.xy,max(px,fwidth(vFib.x)))*vFib.z*fibre;              // height of the fibres, mm
   vec3 dx = dFdx(vP)*878.0, dy = dFdy(vP)*878.0, r1 = cross(dy,n0), r2 = cross(n0,dx); float det = dot(dx,r1);
   vec3 grad = sign(det)*(dFdx(h)*r1 + dFdy(h)*r2);
   vec3 n = normalize(n0 - 0.34*grad/max(abs(det),1e-6)*smoothstep(0.05,0.35,dot(n0,v)));
   vec3 r = reflect(-v,n); float nv = sat(dot(n0,v));
-  float F = 0.045 + 0.55*pow(1.0-nv,5.0), groove = 1.0 - sat(3.2*vAo), g = vLit, valley = sat(0.5-h);
-  float inside = smoothstep(-1.0,1.6,g)*light*vFade;
+  float F = 0.045 + 0.55*pow(1.0-nv,5.0), groove = 1.0 - sat(3.2*vAo), valley = sat(0.5-h);
+  float inside = smoothstep(-1.0,1.6,g)*on;
   float key = sat((dot(n,normalize(vec3(-0.66,0.58,0.48)))+0.12)/1.12), fill = sat(dot(n,normalize(vec3(0.85,0.10,0.35))));
   float up = 0.5+0.5*n.y, shade = mix(0.18,1.0,groove);
   float gloss = 1.0-matte;
@@ -53,10 +81,10 @@ void main(){
   skin += mix(vec3(0.75,0.85,1.0),tint,0.45)*pow(1.0-nv,3.0)*(0.35+0.65*up)*0.13*groove;   // a soft edge light, so the shape reads against the dark
   float grain = px < 0.72 ? (noise(vM*1100.0)-0.5)*(1.0-smoothstep(0.35,0.9,px*1.25)) : 0.0; skin *= 1.0 + 0.22*grain;
   // light leaving the lit muscle: through the groove beside it, and as a lamp on whatever faces it
-  float near = pow(smoothstep(-9.0,0.5,g),2.2)*(1.0-inside)*vFade;
-  vec3 spill = tint*near*0.06*light;
+  float near = pow(smoothstep(-9.0,0.5,by),2.2)*(1.0-inside)*glow;
+  vec3 spill = lampTint*near*0.06;
   for (int i=0;i<2;i++){ vec3 to = lamp[i]-vP; float d2 = dot(to,to); float wrap = sat((dot(n,to)/sqrt(d2)+0.40)/1.40);
-    spill += (tint*0.7+deep*0.3)*wrap*light*0.0016/(0.010+d2*1.6)*groove*1.7; }
+    spill += (lampTint*0.7+lampDeep*0.3)*wrap*lampOn*0.0016/(0.010+d2*1.6)*groove*1.7; }
   // the same satin, coloured, with a light under the fibres: strongest in the belly, showing most between the strands
   float belly = smoothstep(0.0,24.0,g), face = pow(nv,1.3);
   // deep blue that takes the light the way the satin around it does: dark where the muscle turns away or meets its neighbour
@@ -64,14 +92,14 @@ void main(){
   vec3 body = mix(deep,tint,0.04+0.24*smoothstep(0.5,1.5,bright))*dif*mix(0.40,1.0,smoothstep(0.15,1.15,bright))*mix(0.33,0.40,matte)*shade*round*(1.0-0.5*(valley-0.5));
   vec3 under = (deep*0.05 + mix(deep,tint,0.3)*0.06*belly*face*face)*(0.75+0.9*(valley-0.5))*mix(0.45,1.0,groove);
   vec3 lit = (body + under)*mix(0.34,0.98,smoothstep(-0.6,0.6,n.y))*(1.0+0.12*grain) + sheen*mix(vec3(1.0),tint,0.25)*1.1;
-  float crease = 1.0 - 0.5*exp(-g*g/0.8)*light*vFade;
+  float crease = 1.0 - 0.5*exp(-g*g/0.8)*on;
   vec3 c = mix(skin+spill, lit, inside)*crease;
   gl_FragColor = vec4(film(c*1.45), 1.0);
   #include <colorspace_fragment>
 }`;
 
-const FAR = Math.exp(-18 / 3);
-const linear = (hex) => hex.slice(1).match(/../g).map((part) => {
+export const FAR = Math.exp(-18 / 3);
+export const linear = (hex) => hex.slice(1).match(/../g).map((part) => {
   const x = parseInt(part, 16) / 255;
   return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
 });
@@ -117,14 +145,22 @@ const MELTS = [
 const DIMMEST = 0.11; // how bright the deep colour of a lit muscle is at least
 const TALL = 1.1377; // the model's units in one of the units of MELTS
 
+// The model, read once for both figures. Rejects without an unzipper.
+let model = null;
+export function loadSatinModel() {
+  model ??= (async () => {
+    const [THREE, { RANK_BODY_BASE64 }] = await Promise.all([import("../../vendor/three-bundle.min.js"), import("../../assets/body/rank-body.js")]);
+    const zipped = Uint8Array.fromBase64?.(RANK_BODY_BASE64) ?? fromBase64(RANK_BODY_BASE64);
+    return { THREE, body: unpack(await new Response(new Blob([zipped]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()) };
+  })();
+  model.catch(() => { model = null; });
+  return model;
+}
+
 // The one body, made on the first call. Rejects without WebGL or an unzipper; the screen then goes on without it.
 let loading = null;
 export function loadRankBody() {
-  loading ??= (async () => {
-    const [THREE, { RANK_BODY_BASE64 }] = await Promise.all([import("../../vendor/three-bundle.min.js"), import("../../assets/body/rank-body.js")]);
-    const zipped = Uint8Array.fromBase64?.(RANK_BODY_BASE64) ?? fromBase64(RANK_BODY_BASE64);
-    return createFigure(THREE, unpack(await new Response(new Blob([zipped]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()));
-  })();
+  loading ??= loadSatinModel().then(({ THREE, body }) => createFigure(THREE, body));
   loading.catch(() => { loading = null; });
   return loading;
 }

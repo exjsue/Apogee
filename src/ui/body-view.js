@@ -87,7 +87,7 @@ export const MUSCLE_ROUTE = Object.freeze([
 const LISTED_MUSCLES = [...new Set([...BODY_REGIONS.front.regions, ...BODY_REGIONS.back.regions].map(({ muscle }) => muscle))];
 const STATUS_WORDS = { below: "below target", within: "in target range", above: "above target" };
 const statusWords = (position) => STATUS_WORDS[position] ?? `no sets in the last ${WINDOW_DAYS} days`;
-const CREDIT = "3D model: Z-Anatomy, BodyParts3D · CC BY-SA 4.0"; // the full credit is in the licence it links to
+const CREDIT = "3D model: ecorche, Z-Anatomy, BodyParts3D · CC BY-SA 4.0"; // the full credit is in the licence it links to
 // A drag that starts on the stage never scrolls the page, unless the screen is too short to leave this much of the
 // page outside the stage to scroll by (landscape): then a vertical swipe on the figure scrolls the page.
 const ROOM_OUTSIDE_PX = 80;
@@ -790,7 +790,7 @@ export async function renderBodyView(ctx) {
     "section",
     { class: "view", "aria-label": "Body" },
     stage !== null
-      ? [bodyTabs(ctx), stage, h("p", { class: "body-credit", "data-region": "body-credit" }, h("a", { href: "./assets/body/body-alloy-LICENSE.txt", target: "_blank", rel: "noopener" }, CREDIT)), notes]
+      ? [bodyTabs(ctx), stage, h("p", { class: "body-credit", "data-region": "body-credit" }, h("a", { href: "./assets/body/rank-body-LICENSE.txt", target: "_blank", rel: "noopener" }, CREDIT)), notes]
       : [bodyTabs(ctx), toggle, notes, svg === null ? h("p", { class: "muted" }, "The diagram could not be drawn here. The list below has the same information.") : svg, slot],
     list,
   );
