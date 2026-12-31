@@ -33,6 +33,7 @@ import {
   swell,
   uid,
 } from "../rank-kit.js";
+import { AURA } from "../rank-effects.js";
 
 export default [
   // 4 to 3: one clean cut. The halves slide off, and 3 closes along the same line.
@@ -257,7 +258,7 @@ export default [
         put(K.neu, about(60, 60, { s: 1 + (u > 0 ? 0.13 * Math.exp(-u * 5) * Math.cos(u * 15) : 0) }), 1);
         paint(pen, f, about(60, 60), "#ffffff", 0.85 * boom(u, 5));
         glare(pen, 60, 60, 54, "#ff5a5a", 0.7 * boom(u, 3));
-        return { shapes: lit(f, new DOMMatrix(), u > 0 ? 1 : 0), rise: 0.24, turb: 0.15, fade: 3, radial: 0.6 * boom(u, 3), emit: 6 * boom(u, 2), front: 0.25 };
+        return { shapes: lit(f, new DOMMatrix(), u > 0 ? 1 : 0), ...AURA, emit: 5 * boom(u, 2) };
       },
     };
   },

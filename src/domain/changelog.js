@@ -4,6 +4,15 @@
 
 export const CHANGELOG = [
   {
+    version: "0.162",
+    date: "2026-12-31",
+    lines: [
+      "Rank-ups no longer all end in flames. 27 ranks have a new effect of their own, like steam for Five-Tails, a portal for Obsidian and falling gold for Adam and Stacy.",
+      "Only ranks about fire still burn: Flame, Dragon, Wonder, Nine-Tails and Netherite.",
+      "Every rank-up now closes its ring the same way: a light runs round it, and it flashes as the new rank arrives.",
+    ],
+  },
+  {
     version: "0.161",
     date: "2026-12-31",
     lines: [
