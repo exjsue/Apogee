@@ -41,3 +41,23 @@ test("rest sound: at the end of the rest, never for one that ran out while the a
   run(5000);
   assert.equal(played, 1);
 });
+
+test("rest sound: the screen is held on only while a rest with a sound to come is running", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let on = false;
+  let sounds = true;
+  const arm = (timer) => armRestSound(timer, { now: () => 1000, play: () => {}, hidden: () => false, awake: (value) => { on = value; }, wanted: () => sounds });
+
+  arm({ endsAt: 4000 });
+  assert.equal(on, true);
+  t.mock.timers.tick(3000);
+  assert.equal(on, true, "still on while the sound rings");
+  t.mock.timers.tick(5000);
+  assert.equal(on, false, "let go afterwards");
+  arm({ endsAt: 4000 });
+  arm(null); // skipped, or the workout ended
+  assert.equal(on, false);
+  sounds = false;
+  arm({ endsAt: 4000 });
+  assert.equal(on, false, "sounds off");
+});

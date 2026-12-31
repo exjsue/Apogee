@@ -66,7 +66,7 @@
 - [ ] The rest time parser and pie of the old screen (parseRestEntry, previewRestEntry, restToDigits, pieGeometry in src/domain/rest-timer.js) are used only by their tests since 0.107. Remove them with their tests if typing a rest does not come back.
 - [ ] Profile model (age bracket, height, body weight)
 - [ ] Consider optional passphrase encryption for exports (requires owner approval)
-- [ ] Rest timer extras, feature-detected: Wake Lock while a timer runs, so the sound at its end (0.177) is not missed when the screen locks; vibration is documented as unsupported on iOS Safari
+- [ ] Rest timer extras: vibration is documented as unsupported on iOS Safari (Wake Lock while a timer runs was done in 0.178)
 - [ ] Verify on iPhone (0.177): with music playing, check a set, wait out a short rest and finish a workout: each is heard and the music goes on. Wait out a 3:00 rest without touching the phone (screen kept awake): the sound still plays. Ring switch on silent: nothing.
 - [ ] Rest timer: +30 s and Skip while a rest is running (idea from the 2026-12-16 redesign).
 - [x] (passed on John's iPhone, 2026-12-16) **Verify on iPhone (new look):** the bottom bar clears the home indicator, the page does not jump when the keyboard opens, and Finish stays at the top while scrolling.
