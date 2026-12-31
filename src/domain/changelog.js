@@ -4,6 +4,11 @@
 
 export const CHANGELOG = [
   {
+    version: "0.172",
+    date: "2026-12-31",
+    lines: ["A muscle's first rank now plays the full rank-up, from the rank just below it. Only the lowest rank, which has none below it, keeps the short opening."],
+  },
+  {
     version: "0.171",
     date: "2026-12-31",
     lines: ["In Rankings, a muscle with no rank now says to log a weighted exercise for it, instead of naming one lift."],
