@@ -4,10 +4,17 @@
 
 export const CHANGELOG = [
   {
-    version: "0.154",
+    version: "0.155",
     date: "2026-12-31",
     lines: [
       "Apogee now asks once whether to turn on Rankings, unless you have already chosen.",
+    ],
+  },
+  {
+    version: "0.154",
+    date: "2026-12-31",
+    lines: [
+      "Rank names in Settings now has two tabs: Originals and Anime. The Ninja sets are under Anime, and your choice stays as it was.",
     ],
   },
   {
