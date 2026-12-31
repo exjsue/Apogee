@@ -9,6 +9,11 @@ export const CHANGELOG = [
     lines: ["New under Settings, About: FAQ, with answers on what weight to enter for machines, bars and dumbbells, how ranks and records work, and keeping your data."],
   },
   {
+    version: "0.172",
+    date: "2026-12-31",
+    lines: ["A muscle's first rank now plays the full rank-up, from the rank just below it. Only the lowest rank, which has none below it, keeps the short opening."],
+  },
+  {
     version: "0.171",
     date: "2026-12-31",
     lines: ["In Rankings, a muscle with no rank now says to log a weighted exercise for it, instead of naming one lift."],

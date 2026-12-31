@@ -33,6 +33,7 @@ function meter() {
 // First ranks after one workout: a muscle, or a whole body with an overall rank.
 const FIRSTS = {
   one: [[["chest"], 3]],
+  lowest: [[["chest"], 1]],
   three: [[["chest"], 3], [["front_delts", "triceps"], 2]],
   back: [[["lats", "upper_back"], 4], [["biceps"], 2]],
   body: [[null, 2], [["quads"], 4], [["chest", "side_delts", "traps"], 3], [["lats", "glutes", "hamstrings", "lower_back"], 2], [["biceps", "calves"], 1]],
@@ -71,7 +72,7 @@ listenForTaps(document, () => true); // the Play tap opens the sound
 prepareRankUp(); // as the app does while its Finish question is read
 app.append(h("main", { class: "view" },
   h("h2", {}, "Rank-up check"),
-  pick("what", "What went up", () => [...RANKED_MUSCLES.map((muscle) => [muscle, formatLabel(muscle)]), ["overall", "Overall"], ["one", "First rank, chest"], ["three", "First ranks, a push day"], ["back", "First ranks, a pull day"], ["body", "First ranks, whole body"]]),
+  pick("what", "What went up", () => [...RANKED_MUSCLES.map((muscle) => [muscle, formatLabel(muscle)]), ["overall", "Overall"], ["one", "First rank, chest"], ["lowest", "First rank, the lowest"], ["three", "First ranks, a push day"], ["back", "First ranks, a pull day"], ["body", "First ranks, whole body"]]),
   pick("names", "Rank names", () => RANK_SETS.map(({ id, name }) => [id, name])),
   pick("rank", "Rank reached", () => Array.from({ length: RANK_COUNT - 1 }, (_, i) => [String(i + 2), `${i + 2}, such as ${rankName("ascension", i + 2)}`])),
   h("p", {}, button("Play", { class: "primary", id: "play", onClick: start })),

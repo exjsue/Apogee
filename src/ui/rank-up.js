@@ -5,8 +5,9 @@
 // Speed. The icon's scene and a drawing of the body each take most of a frame on a phone, so they never share one: while the
 // scene runs, the body is two still pictures, dark and lit, that cross. It is drawn live only once the scene is over.
 //
-// A muscle's first rank has nothing to climb from, so when a workout has only those (firstRanks), the screen is a shorter one:
-// every new muscle lights up at once, the highest rank's icon opens, and the others stand under it in a list.
+// When a workout has only first ranks (firstRanks), one screen shows them all: every new muscle lights up at once, the highest
+// rank stands on top and the others under it in a list. That highest one is climbed to from the rank below it, like any other;
+// only the lowest rank has nothing below it, so its icon just opens.
 //
 // A tap ends the scene at once. Under Reduce Motion there is only the finished screen. Without WebGL there is no body.
 
@@ -55,13 +56,15 @@ const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 export function showRankUp({ root, ups, names, unit, onClose = () => {} }) {
   const [main, ...others] = ups;
   const { rank, progress, first = false } = main;
+  const climbs = rank > 1; // from the rank below, which a first rank never held: its ring starts empty
+  const start = main.start ?? 0;
   const still = isStill(root);
   const doc = root.ownerDocument;
 
-  const sky = h("div", { class: "rank-up-sky", "aria-hidden": "true" }, h("i", first ? {} : { "data-rank": `${names}-${rank - 1}` }));
+  const sky = h("div", { class: "rank-up-sky", "aria-hidden": "true" }, h("i", !climbs ? {} : { "data-rank": `${names}-${rank - 1}` }));
   const figure = h("div", { class: "rank-up-body", "aria-hidden": "true" });
-  const stage = first ? rankStage(names, rank, progress) : rankStage(names, still ? rank : rank - 1, still ? progress : main.start);
-  if (first && !still) stage.classList.add("is-waiting"); // nothing stands there until the icon opens
+  const stage = still || !climbs ? rankStage(names, rank, progress) : rankStage(names, rank - 1, start);
+  if (!climbs && !still) stage.classList.add("is-waiting"); // nothing stands there until the icon opens
   const also = first ? [] : others.map((one) => (one.first ? `First rank for ${titleOf(one).toLowerCase()}: ${rankName(names, one.rank)}` : `${titleOf(one)} reached ${rankName(names, one.rank)}`));
   const list = !first || others.length === 0 ? null : h("ul", { class: "rank-up-firsts" }, others.map((one) => h("li", {}, rankEmblem(names, one.rank), h("div", {}, h("b", {}, rankName(names, one.rank)), h("small", {}, titleOf(one))))));
   const words = [
@@ -195,12 +198,12 @@ export function showRankUp({ root, ups, names, unit, onClose = () => {} }) {
     await Promise.race([Promise.all([standing, wait(420)]), wait(BODY_WAIT_MS)]);
     if (closed) return;
     element.dataset.part = "scene"; // the parts, for tests/browser/rank-up-preview.js, which measures them apart
-    if (!over) await (first ? openRank(stage, names, rank, { progress, glow: sky, onChange: () => { reach(); }, level: 1 }) : raiseRank(stage, names, rank, { progress, from: main.start, glow: sky, onChange: reach }));
+    if (!over) await (!climbs ? openRank(stage, names, rank, { progress, glow: sky, onChange: () => { reach(); }, level: 1 }) : raiseRank(stage, names, rank, { progress, from: start, glow: sky, onChange: reach }));
     if (closed) return;
     reach(); // should the scene have been stopped before its moment
     over = true;
     const figureThere = await standing;
-    if (figureThere === null || closed || first || main.muscles !== null) return; // only the overall rank is on every side of the body
+    if (figureThere === null || closed || !climbs || main.muscles !== null) return; // only the overall rank is on every side of the body
     element.dataset.part = "turn";
     stopSound(1.4); // the chord rings on into it
     playSound(turnScore(names, rank, TURN_MS / 1000));
