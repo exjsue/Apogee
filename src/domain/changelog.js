@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.154",
+    date: "2026-12-31",
+    lines: [
+      "Rank names in Settings now has two tabs: Originals and Anime. The Ninja sets are under Anime, and your choice stays as it was.",
+    ],
+  },
+  {
     version: "0.153",
     date: "2026-12-31",
     lines: [
