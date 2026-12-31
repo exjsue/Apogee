@@ -1,0 +1,14 @@
+The body on the rank-up screen (rank-body.js)
+Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Adapted from:
+- ecorche by Charleeh, https://github.com/Charleeh/ecorche
+- BodyParts3D, Database Center for Life Science (DBCLS)
+- Z-Anatomy, by Gauthier Kervyn
+
+Changed for Apogee: reshaped proportions, one joined surface with a distance to every muscle per point,
+muscle fibre directions and shading baked into the points, reduced and packed for the phone.
+
+The adapted model is provided under the same license. Keep these credits and the license link, say what
+you change, and share adaptations under the same license. No endorsement is implied.
