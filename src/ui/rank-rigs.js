@@ -26,6 +26,8 @@ function cutRig(art, move, foot = 89) {
 export const RIGS = {
   // It comes up from below, slowly for its size, and stands.
   giants: (art, i) => cutRig(art, (t) => { const k = outQ(t / (0.7 + 0.08 * i)); return { y: 14 * (1 - k), s: mix(0.9, 1, k) }; }),
+  // It sinks into place and sways to rest, as things do under water.
+  ocean: (art) => cutRig(art, (t) => ({ y: -15 * (1 - outQ(t / 1.1)), r: 5 * Math.exp(-t * 1.8) * Math.sin(t * 4.2), s: 1 }), 60),
   // It is set down hard, like a medal on a table.
   royale: (art) => cutRig(art, (t) => { const u = t - 0.2; return { y: 0, s: u < 0 ? mix(1.3, 1, inC(t / 0.2)) : 1 - 0.05 * Math.exp(-u * 9) * Math.cos(u * 26) * ss(0, 0.04, u) }; }, 60),
   // The block drops in, squashes a little on the ground and settles.

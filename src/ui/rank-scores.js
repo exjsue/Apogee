@@ -1,4 +1,4 @@
-// What the ranks sound like: a score for each of the 70 rank-ups, a short figure for an icon that opens, and two small ones.
+// What the ranks sound like: a score for each of the 75 rank-ups, a short figure for an icon that opens, and two small ones.
 // They are played by src/ui/sound.js with the instruments of sound-kit.js. The times of a rank-up are those of its scene
 // (rank-scenes/): whoever moves a beat there moves it here too.
 //
@@ -57,6 +57,7 @@ const SETS = {
   beasts: { key: 59, steps: [0, 3, 5, 7, 10, 12], chord: MINOR, play: horn },
   minecraft: { key: 60, steps: [0, 2, 4, 7, 9, 12], chord: MAJOR, play: chip, last: deep },
   ores: { key: 55, steps: [0, 2, 4, 7, 9, 12], chord: OPEN, play: wood, last: deep },
+  ocean: { key: 54, steps: [0, 2, 3, 5, 7, 12], chord: OPEN, play: glass, last: deep },
   royale: { key: 57, steps: [0, 2, 4, 7, 9, 12], chord: MAJOR, play: horn, last: deep },
   meme: { key: 65, steps: [0, 2, 4, 5, 7, 12], chord: MAJOR, play: wood, last: deep },
 };
@@ -640,6 +641,65 @@ const RISE = {
     k.bell(3.0, hz(28), 2.9, 0.3);
     k.brass(3.0, hz(40), 3, 0.24);
   },
+  // ---- Ocean ----
+  "ocean-2": (k) => { // the shoal darts off; the pulse of something soft, then its light
+    k.air(0, 1.6, 900, 0.3, { to: 220, sharp: 0.9, swell: true, attack: 0.4, wet: 0.5 });
+    [0.5, 0.55, 0.6, 0.66].forEach((t, j) => k.swish(t, 0.22, 1300 + 200 * j, 3800, 0.2 + 0.05 * j, { pan: -0.5 }));
+    k.bubbles(0.6, 0.9, 18, 0.13, 260);
+    k.pad(0.4, 1.9, [42, 49, 54].map(hz), 0.18, { low: [260, 800], attack: 0.8 });
+    [0.95, 1.57, 2.19].forEach((t, j) => { k.tone(t, 150 + 14 * j, 0.5, 0.24, { to: 78, attack: 0.05, wet: 0.5 }); k.glass(t + 0.05, hz(78 + 2 * j), 0.8, 0.05); });
+    k.sparkle(2.2, 0.8, 14, 0.07, 1200, 2);
+  },
+  "ocean-3": (k) => { // the light swims off; one small one comes on, comes nearer, and it bites
+    k.tone(0, 392, 1.2, 0.1, { to: 147, wet: 0.7, attack: 0.1 });
+    k.rumble(0.7, 1.9, 0.4, 130);
+    k.click(1.25, 0.25, 3000);
+    k.glass(1.27, hz(83), 1.1, 0.07);
+    [1.6, 2.0, 2.3].forEach((t, j) => k.heart(t, 0.35 + 0.1 * j));
+    k.draw(2.0, 0.54, 0.25, 200, 1800);
+    k.thud(2.55, 0.95, 58);
+    k.clang(2.55, 240, 0.5, 0.16);
+    k.rocks(2.56, 0.3, 0.35, 9);
+    k.growl(2.6, 1.2, 0.34, hz(33));
+  },
+  "ocean-4": (k) => { // something passes behind the light, strikes, and goes up through the surface
+    k.air(0.2, 0.8, 240, 0.4, { to: 620, sharp: 1.4, swell: true, attack: 0.5, wet: 0.5 });
+    k.tone(0.45, 620, 0.7, 0.09, { to: 980, bend: 0.35, swell: true, attack: 0.4, wet: 0.9 });
+    k.draw(0.75, 0.4, 0.3, 200, 1500);
+    k.boom(1.15, 0.85, 1.1);
+    k.glass(1.16, 2093, 0.3, 0.08);
+    k.bubbles(1.2, 0.9, 34, 0.15, 260);
+    k.air(1.3, 1.0, 260, 0.5, { to: 2600, sharp: 0.8, swell: true, attack: 0.95, wet: 0.3 });
+    k.boom(2.3, 0.7, 1.4);
+    k.air(2.3, 1.5, 4200, 0.45, { to: 900, sharp: 0.5, attack: 0.02, wet: 0.5 });
+    k.tone(2.55, 740, 1.1, 0.08, { to: 520, wet: 0.9, attack: 0.08 });
+  },
+  "ocean-5": (k) => { // arms slide in and close, a last call, ink; then something opens
+    k.scrape(0.15, 1.2, 180, 460, 0.22);
+    k.air(0.2, 1.3, 260, 0.35, { to: 900, sharp: 1.6, swell: true, attack: 0.85, wet: 0.4 });
+    k.growl(0.8, 0.8, 0.26, hz(36));
+    k.tone(0.85, 880, 0.6, 0.1, { to: 233, wet: 0.9, attack: 0.04 });
+    k.thud(1.45, 0.9, 50);
+    k.bubbles(1.45, 0.9, 26, 0.14, 180);
+    k.rumble(1.5, 1.0, 0.5, 120);
+    k.boom(2.4, 0.9, 2);
+    k.growl(2.45, 1.6, 0.4, hz(31));
+    k.brass(2.42, hz(42), 2, 0.18);
+  },
+  "ocean-6": (k) => { // the kraken flees; one ping, no answer; the second is answered from everywhere
+    const ping = (at, g) => { k.tone(at, 1046.5, 1.5, g, { attack: 0.004, wet: 0.9 }); k.tone(at, 1049, 1.1, g * 0.5, { attack: 0.004, wet: 0.9 }); };
+    k.zap(0.1, 0.3, 0.08);
+    k.air(0.5, 0.5, 500, 0.5, { to: 2400, swell: true, attack: 0.4, wet: 0.4 });
+    k.bubbles(0.6, 0.7, 20, 0.14, 240);
+    ping(1.65, 0.16);
+    ping(2.1, 0.16);
+    k.heart(1.9, 0.4);
+    dusk(k, 1.0, 2.0, 42);
+    k.growl(2.55, 0.6, 0.5, hz(29));
+    k.scrape(2.7, 0.42, 130, 260, 0.26);
+    k.thud(3.15, 1, 42);
+    doom(k, 3.12, 42, 3.2);
+  },
   // ---- Battle Royale ----
   "royale-2": (k) => { // the shield heats, three blows, two swords go in behind
     k.fire(0.05, 0.9, 0.3);
@@ -796,6 +856,7 @@ const RISE = {
 
 // How much each is turned up or down so that all are about equally loud, the last ranks a little louder (measured, not heard: DECISIONS.md, 2026-12-31).
 const LEVEL = { // rank 2 to 6
+  ocean: [0.69, 0.6, 0.48, 0.49, 0.6],
   royale: [0.56, 0.58, 0.54, 0.56, 0.56],
   stars: [0.51, 0.63, 0.48, 0.51, 0.62],
   ascension: [0.5, 0.5, 0.5, 0.62, 0.56],

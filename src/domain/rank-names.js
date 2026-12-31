@@ -20,6 +20,7 @@ export const RANK_SETS = Object.freeze([
   { id: "stars", category: "originals", name: "Stars", ranks: ["Spark", "Flame", "Star", "Nova", "Supernova", "Black Hole"] },
   { id: "grades", category: "anime", name: "Grades", ranks: ["Grade 4", "Grade 3", "Grade 2", "Semi-Grade 1", "Grade 1", "Special Grade"] },
   { id: "giants", category: "originals", name: "Giants", ranks: ["Cairn", "Monolith", "Bastion", "Maelstrom", "Summit", "Worldender"] },
+  { id: "ocean", category: "originals", name: "Ocean", ranks: ["Minnow", "Jellyfish", "Anglerfish", "Orca", "Kraken", "Leviathan"] },
   { id: "threat", category: "anime", name: "Threat Level", ranks: ["Human", "Wolf", "Tiger", "Demon", "Dragon", "God"] },
   { id: "shinobi", category: "anime", name: "Shinobi", ranks: ["Academy Student", "Genin", "Chunin", "Special Jonin", "Jonin", "Kage"] },
   { id: "gates", category: "anime", name: "Eight Gates", ranks: ["Life", "Pain", "Limit", "View", "Wonder", "Death"] },
