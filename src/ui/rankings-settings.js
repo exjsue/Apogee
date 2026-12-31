@@ -10,6 +10,7 @@ import { NO_DETAILS, RANKED_MUSCLES, STANDARDS, hasDetails } from "../domain/ran
 import { ageText, bodyWeightText, nameSetRows } from "./rankings-view.js";
 
 export const RANKINGS_NOTE = "Your details stay on this phone and are left out of backup files.";
+export const CERTAINTY_NOTE = "Bench press, squat and deadlift ranks rest on competition results. Most others are estimates, and machines can be off by a rank.";
 
 export function rankingsRows(ctx) {
   const { state, services: { logger }, unit } = ctx;

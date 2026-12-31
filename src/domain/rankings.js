@@ -7,12 +7,12 @@
 // their 10th percentile, and rank 1 is any counted set. The 60% and 80% are the app's own choice, not from data. Any other
 // lift takes a share of a judged lift's cutoffs, or has times of its own (planks).
 //
-// Which lift ranks a muscle. Of the lifts that train it directly, the one that ranks it highest, after a handicap for a studied
+// Which lift ranks a muscle. Of the lifts that train it as a primary muscle (never as a helper), the one that ranks it highest, after a handicap for a studied
 // standard (HANDICAP). A rough estimate decides only while no lift with a judged or studied standard was logged, or while
 // the one that was is not settled (trained in SETTLED workouts) and is a whole rank or more behind: then it was most likely
 // one easy set. So that set costs a muscle less than a rank, and a machine that reads high has little room to win.
-// Every lift can give every rank. With no direct lift logged, the closest
-// related one gives a provisional rank until there is one.
+// Every lift can give every rank. With none of these logged, the
+// muscle has no rank.
 //
 // How far back. Only the last RANK_DAYS days count. A muscle trained directly before that, but not since, keeps the rank of
 // the RANK_DAYS days up to its last set, marked stale, and counts for nothing in the overall rank.
@@ -142,6 +142,30 @@ export function measure(lift, set, prefs, unit) {
   return round1((weight * repFactor(set.reps)) / repFactor(reps));
 }
 
+// What ranks 2 to 6 take in the reps of the person's best set, which is how the screens show it:
+//   { targets, toGo, repsToGo }
+// targets: the weights as they are typed (without body weight; 0 when that alone is enough), rounded up so that a set of
+// that many reps does reach the rank, or the seconds of a hold. toGo: what is missing to the next rank, null at the top.
+// repsToGo: the reps that would reach it at the same weight, or null when more than MAX_REPS.
+function inOwnReps(lift, { e1rm, set }, { rank, cutoffs }, prefs, unit) {
+  const { seconds, body, reps } = LIFTS[lift];
+  const top = rank === RANK_COUNT;
+  if (seconds !== undefined) return { targets: cutoffs, toGo: top ? null : cutoffs[rank - 1] - e1rm, repsToGo: null };
+  const own = weightIn(set, unit) ?? 0;
+  const step = !body && own < 40 ? 0.5 : 1;
+  const reaches = (weight, count, cutoff) => measure(lift, { ...set, weightValue: weight, weightUnit: unit, reps: count }, prefs, unit) >= cutoff;
+  const bodyWeight = body ? toKg(prefs.bodyWeight.value, prefs.bodyWeight.unit) / (unit === "kg" ? 1 : KG_PER_LB) : 0;
+  const targets = cutoffs.map((cutoff, i) => {
+    let weight = Math.max(0, Math.floor(((cutoff * repFactor(reps)) / repFactor(set.reps) - bodyWeight) / step) * step);
+    while (!reaches(weight, set.reps, cutoff)) weight += step;
+    return i + 2 <= rank ? Math.min(weight, own) : weight; // never more than the set that reached it
+  });
+  if (top) return { targets, toGo: null, repsToGo: null };
+  let count = set.reps + 1;
+  while (count <= MAX_REPS && !reaches(own, count, cutoffs[rank - 1])) count += 1;
+  return { targets, toGo: round1(targets[rank - 1] - own), repsToGo: count <= MAX_REPS ? count : null };
+}
+
 // Every counted set of a ranking exercise, best first: lift -> [{ e1rm, set, at }]. sets: flat, of finished workouts, as
 // store.listExerciseHistory gives them. e1rm is what measure gives.
 function countedSets(sets, prefs, unit, now) {
@@ -160,9 +184,10 @@ function countedSets(sets, prefs, unit, now) {
 }
 
 // Everything the screens show, or null without the person's details:
-//   { muscles: [{ muscle, lift, provisional, excluded, stale, result }], overall, lifts, exercises }
-// lift: the one that ranks the muscle, or while there is none, the one to log. provisional: it only stands in for a direct one.
-// result: null until a lift is logged, else { rank, progress, next, position, e1rm, set, cutoffs, stale }; stale: from
+//   { muscles: [{ muscle, lift, excluded, stale, result }], overall, lifts, exercises }
+// lift: the one that ranks the muscle, or while there is none, the one to log.
+// result: null until a lift is logged, else { rank, progress, next, position, e1rm, set, cutoffs, targets, toGo, repsToGo, stale }; targets, toGo and
+// repsToGo: inOwnReps; stale: from
 // before the last RANK_DAYS days. overall: { rank, progress }, the average over the `lifts` lifts that rank a muscle
 // directly and are not stale or an easy set, or null with fewer than OVERALL_MIN_LIFTS. A lift counts there once, however many muscles it
 // ranks, by OVERALL_WEIGHT, and only while one of them is not left out; the rough ones together by ROUGH_LIMIT at
@@ -175,7 +200,9 @@ export function buildRankings({ sets, prefs, unit, now }) {
   // The best of these sets in the RANK_DAYS days up to `end`, as a result, or null.
   const resultOf = (lift, all, end = now) => {
     const best = all?.find(({ at }) => at >= end - RANK_DAYS * DAY_MS && (end === now || at <= end));
-    return best === undefined ? null : { ...rankFor(best.e1rm, limits.get(lift)), e1rm: best.e1rm, set: best.set, cutoffs: limits.get(lift), stale: end < start };
+    if (best === undefined) return null;
+    const [ranked, cutoffs] = [rankFor(best.e1rm, limits.get(lift)), limits.get(lift)];
+    return { ...ranked, ...inOwnReps(lift, best, { rank: ranked.rank, cutoffs }, prefs, unit), e1rm: best.e1rm, set: best.set, cutoffs, stale: end < start };
   };
   // In how many workouts of those days a lift was trained, by a set not marked as easy.
   const workoutsOf = (lift, end = now) => new Set((found.get(lift) ?? []).filter(({ at }) => at >= end - RANK_DAYS * DAY_MS && (end === now || at <= end)).filter(({ set }) => !(set.rir >= EASY_RIR)).map(({ set }) => set.workoutId)).size;
@@ -188,27 +215,26 @@ export function buildRankings({ sets, prefs, unit, now }) {
   }
 
   // The lift that ranks a muscle, of those logged in the RANK_DAYS days up to `end`: { lift, result }, or null.
-  const highest = (lifts, end) => {
-    const logged = lifts.map((lift) => ({ lift, result: resultOf(lift, found.get(lift), end) })).filter(({ result }) => result !== null);
-    const better = logged.filter(({ lift }) => !isRough(lift));
+  const highest = ({ own, also }, end) => {
+    const logged = [...own, ...also].map((lift) => ({ lift, result: resultOf(lift, found.get(lift), end) })).filter(({ result }) => result !== null);
+    const isSecond = ({ lift }) => isRough(lift) || also.includes(lift);
+    const better = logged.filter((one) => !isSecond(one));
     const settled = better.some(({ lift }) => workoutsOf(lift, end) >= SETTLED);
     const standing = ({ lift, result }) => result.position - HANDICAP[LIFTS[lift].trust];
     const top = (list) => list.reduce((most, one) => (most === null || standing(one) > standing(most) ? one : most), null);
-    const [best, rough] = [top(better), top(logged.filter(({ lift }) => isRough(lift)))];
-    if (best === null || rough === null) return best ?? rough;
-    return !settled && rough.result.position >= best.result.position + EASY_GAP ? rough : best;
+    const [best, second] = [top(better), top(logged.filter(isSecond))];
+    if (best === null || second === null) return best ?? second;
+    return !settled && second.result.position >= best.result.position + EASY_GAP ? second : best;
   };
   const muscles = RANKED_MUSCLES.map((muscle) => {
-    const { ask, until } = MUSCLE_LIFTS[muscle];
-    const direct = DIRECT_LIFTS[muscle];
-    const last = Math.max(...direct.map((lift) => lastOf(found.get(lift) ?? [])));
-    const own = highest(direct) ?? (last > 0 ? highest(direct, last) : null);
-    const stand = own === null ? until.map((lift) => ({ lift, result: resultOf(lift, found.get(lift)) })).find(({ result }) => result !== null) : undefined;
-    const { lift, result } = own ?? stand ?? { lift: ask, result: null };
-    return { muscle, lift, provisional: stand !== undefined, excluded: prefs.excluded.includes(muscle), stale: result?.stale === true, result };
+    const { ask, also } = MUSCLE_LIFTS[muscle];
+    const lifts = { own: DIRECT_LIFTS[muscle], also };
+    const last = Math.max(...[...lifts.own, ...also].map((lift) => lastOf(found.get(lift) ?? [])));
+    const { lift, result } = highest(lifts) ?? (last > 0 ? highest(lifts, last) : null) ?? { lift: ask, result: null };
+    return { muscle, lift, excluded: prefs.excluded.includes(muscle), stale: result?.stale === true, result };
   });
 
-  const counted = new Map(muscles.filter(({ excluded, provisional, stale, result }) => !excluded && !provisional && !stale && result !== null).map(({ lift, result }) => [lift, result]));
+  const counted = new Map(muscles.filter(({ excluded, stale, result }) => !excluded && !stale && result !== null).map(({ lift, result }) => [lift, result]));
   const lifts = [...counted.keys()];
   // The average position of these lifts: each by OVERALL_WEIGHT, the rough ones together by ROUGH_LIMIT at most.
   const averageOf = (list) => {

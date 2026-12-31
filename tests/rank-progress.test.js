@@ -44,9 +44,9 @@ test("next target: for every lift, standard and unit, doing what it says gives e
   }
 });
 
-test("nearest targets: the closest first, one row for a lift that ranks several muscles, and none that is stale, provisional or left out", () => {
-  const built = build([set("bench", 195, 6), set("deadlift", 460, 5), set("squat", 200, 3, 90)], { ...man, excluded: ["lower_back"] });
-  assert.deepEqual(nearestTargets(built, man, "lb").map(({ lift, muscles }) => [lift, muscles]), [["deadlift", ["glutes", "hamstrings"]], ["bench", ["chest"]]]);
+test("nearest targets: the closest first, one row for a lift that ranks several muscles, and none that is stale or left out", () => {
+  const built = build([set("bench", 195, 6), set("uprightRow", 100, 8), set("deadlift", 460, 5), set("squat", 200, 3, 90)], { ...man, excluded: ["glutes"] });
+  assert.deepEqual(nearestTargets(built, man, "lb").map(({ lift, muscles }) => [lift, muscles]), [["bench", ["chest"]], ["uprightRow", ["side_delts", "traps"]]]);
 });
 
 test("target while logging: it says when a checked set reaches the rank, and is silent for a lift that ranks nothing", () => {
@@ -67,7 +67,10 @@ test("rank-ups: only what this workout raised, by the same rules for before and 
   assert.deepEqual(ups([...past, set("bench", 185, 6, 0)]), { shown: [], again: [] }, "nothing rose");
   assert.deepEqual(ups([...past, set("bench", 205, 6, 0)], { ...man, excluded: ["chest"] }), { shown: [], again: [] }, "left out");
   assert.deepEqual(ups([...past, set("bench", 205, 6, 0)], { ...man, bodyWeight: null }), { shown: [], again: [] }, "no details, no ranks");
-  assert.deepEqual(named(ups([...past, set("deadlift", 480, 5, 0)]).shown).at(-1), ["lower_back glutes hamstrings", 4, 5], "one lift, one rise for its three muscles");
+  const rows = [set("uprightRow", 100, 8), set("uprightRow", 160, 8, 0)];
+  const { shown } = ups(rows);
+  assert.deepEqual([shown.length, shown[0].muscles, shown[0].set.id], [1, ["side_delts", "traps"], rows[1].id], "one lift, one rise for its two muscles");
+  assert.deepEqual(named(ups([...past, set("squat", 260, 5, 0)]).shown), [["quads", 2, 3]], "glutes are ranked by the deadlift, so a squat raises only the quads");
 });
 
 test("rank-ups: the first rank of a muscle and one that comes back after 60 days are no rise", () => {

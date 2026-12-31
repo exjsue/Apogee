@@ -1946,7 +1946,6 @@ h2.trend-title { font-size: 1.625rem; letter-spacing: -0.02em; margin-bottom: 10
 .rank-light { position: absolute; top: -43.333%; left: -33.333%; width: 166.667%; height: 166.667%; pointer-events: none; }
 .rank-light--front { mix-blend-mode: screen; }
 .rank-name { color: var(--rank); font-weight: 600; }
-.rank-tag { display: inline-block; margin-left: 7px; padding: 0 7px; border-radius: var(--radius-pill); background: var(--surface-active); color: var(--text-secondary); font-size: 0.8125rem; font-weight: 500; }
 
 /* The page's glow, in the rank's colour. It scrolls with the page and lies under everything on it. */
 .rankings { position: relative; isolation: isolate; }
@@ -2030,7 +2029,8 @@ button.rank-wide { display: block; width: 100%; margin-top: 14px; border: 0; bac
 .rank-steps > .is-now { background: color-mix(in srgb, var(--rank-deep) 30%, var(--surface-raised)); }
 .rank-steps .rank-emblem { width: 36px; height: 36px; }
 .rank-steps .is-ahead .rank-emblem { opacity: 0.45; }
-.rank-cutoff { font-weight: 600; font-variant-numeric: tabular-nums; }
+.rank-cutoff { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.rank-cutoff small { display: block; font-size: 0.875rem; font-weight: 400; color: var(--muted); }
 .rankings .setting-row { min-height: 56px; padding: 0 16px; }
 .rankings .setting-row h3 { margin: 0; font-size: 1.0625rem; font-weight: 500; }
 .rankings .setting-row small { font-size: 0.875rem; color: var(--muted); }

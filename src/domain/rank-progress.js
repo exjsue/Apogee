@@ -10,7 +10,10 @@ const FAR = 1.1; // from this much over the best set, a target takes a while and
 const HOLD_STEP = 5; // seconds
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const stepOf = (unit) => (unit === "kg" ? 2.5 : 5);
+// What a weight can go up by: plates and dumbbells, or the finer steps of small dumbbells. The cutoffs themselves
+// (result.targets) fall between these.
+const stepOf = (unit, light) => (light ? (unit === "kg" ? 1 : 2.5) : unit === "kg" ? 2.5 : 5);
+const LIGHT = { kg: 18, lb: 40 };
 
 // A set that would reach the next rank of a lift, in the reps the person trains in:
 //   { rank, options: [{ weight, reps } or { seconds }], best, first }
@@ -18,7 +21,7 @@ const stepOf = (unit) => (unit === "kg" ? 2.5 : 5);
 // the rank rests on now, in the unit. first: a smaller step on the way, or null while the target is near. A weight is what is
 // put on the bar, or added to the body; each dumbbell for a pair. null at the top rank.
 export function nextTarget(lift, result, prefs, unit) {
-  const { next, rank, e1rm, set } = result;
+  const { next, rank, e1rm, set, repsToGo } = result;
   if (next === null) return null;
   if (LIFTS[lift].seconds !== undefined) {
     const seconds = Math.ceil(next / HOLD_STEP) * HOLD_STEP;
@@ -26,23 +29,20 @@ export function nextTarget(lift, result, prefs, unit) {
     return { rank: rank + 1, options: [{ seconds }], best, first: next > e1rm * FAR ? { seconds: (Math.floor(e1rm / HOLD_STEP) + 1) * HOLD_STEP } : null };
   }
   const reaches = (weight, reps) => measure(lift, { ...set, reps, weightValue: weight, weightUnit: unit }, prefs, unit) >= next;
-  const step = stepOf(unit);
   const own = weightIn(set, unit) ?? 0; // no weight: the body alone
+  const step = stepOf(unit, !LIFTS[lift].body && own < LIGHT[unit]);
   const reps = Math.min(MAX_REPS, Math.max(TARGET_MIN_REPS, set.reps));
-  let weight = 0;
+  let weight = reps === set.reps ? Math.ceil(result.targets[rank - 1] / step) * step : 0;
   while (!reaches(weight, reps)) weight += step;
   const options = [{ weight, reps }];
-  for (let more = Math.max(set.reps + 1, TARGET_MIN_REPS); more <= Math.min(MAX_REPS, set.reps + MORE_REPS); more += 1) {
-    if (!reaches(own, more)) continue;
-    if (own !== weight) options.push({ weight: own, reps: more });
-    break;
-  }
+  const more = repsToGo === null ? Infinity : Math.max(TARGET_MIN_REPS, repsToGo);
+  if (own !== weight && more <= set.reps + MORE_REPS) options.push({ weight: own, reps: more });
   const far = next > e1rm * FAR && options.length === 1;
   const first = !far ? null : set.reps < MAX_REPS ? { weight: own, reps: set.reps + 1 } : { weight: (Math.floor(own / step) + 1) * step, reps };
   return { rank: rank + 1, options, best: { weight: own, reps: set.reps }, first };
 }
 
-const rises = (row) => !row.excluded && !row.provisional && !row.stale && row.result !== null;
+const rises = (row) => !row.excluded && !row.stale && row.result !== null;
 
 // The muscles closest to their next rank, one row for each lift: { muscles, lift, result, target }.
 export function nearestTargets(built, prefs, unit, count = 3) {
