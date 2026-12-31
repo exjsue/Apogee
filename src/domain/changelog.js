@@ -4,6 +4,11 @@
 
 export const CHANGELOG = [
   {
+    version: "0.174",
+    date: "2026-12-31",
+    lines: ["The screen now gives a short shake as your new rank lands."],
+  },
+  {
     version: "0.172",
     date: "2026-12-31",
     lines: ["A muscle's first rank now plays the full rank-up, from the rank just below it. Only the lowest rank, which has none below it, keeps the short opening."],
