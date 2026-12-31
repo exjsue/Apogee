@@ -9,6 +9,11 @@ export const CHANGELOG = [
     lines: ["Under your overall rank in Rankings, Replay rank-up plays its full screen again and Share card makes a picture of it."],
   },
   {
+    version: "0.183",
+    date: "2026-12-31",
+    lines: ["Deleting a set now fades its red away cleanly, without a box showing at the card's corners."],
+  },
+  {
     version: "0.182",
     date: "2026-12-31",
     lines: ["Plate-loaded machines logged as one total now say \u201cWeight of both sides added\u201d while you log them."],
