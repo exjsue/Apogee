@@ -1,0 +1,72 @@
+# Runs on a pull request into main: brings the branch up to date with main, runs tools/pr-check.mjs (version number,
+# What's new line, sw-manifest.js, the Node tests) and, only if all of that passes, saves the result to the branch.
+# It never writes to main and never merges a pull request. Pull requests from forks are skipped.
+# It does not run the browser tests, and GitHub does not start it while a pull request has merge conflicts.
+name: PR check
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: write   # save the rebuilt sw-manifest.js to the pull request's branch
+  statuses: write   # put the green or red mark on that new commit
+
+concurrency:
+  group: pr-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BRANCH: ${{ github.head_ref }}
+      BASE: ${{ github.base_ref }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.head_ref }}
+          fetch-depth: 0
+          persist-credentials: false # the tests run without a token that could write
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+
+      - name: Bring the branch up to date with main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git merge --no-edit "origin/$BASE"; then
+            # sw-manifest.js is generated, so a clash there is fine: it is rebuilt below.
+            if [ "$(git diff --name-only --diff-filter=U)" = "sw-manifest.js" ]; then
+              git checkout --theirs sw-manifest.js
+              git add sw-manifest.js
+              git commit --no-edit
+            else
+              echo "::error title=Clash with main::Main has changed the same lines as your branch, in: $(git diff --name-only --diff-filter=U | tr '\n' ' '). Ask Claude to sort it out."
+              exit 1
+            fi
+          fi
+
+      - name: Check the pull request
+        run: node tools/pr-check.mjs "origin/$BASE"
+
+      - name: Save to the branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! git diff --quiet -- sw-manifest.js; then
+            git add sw-manifest.js
+            git commit -m "Rebuild sw-manifest.js"
+          fi
+          if [ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$BRANCH")" ]; then exit 0; fi
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin "HEAD:refs/heads/$BRANCH"
+          # A commit pushed by a workflow starts no new run, so mark it here.
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$(git rev-parse HEAD)" -f state=success -f context="PR check" \
+            -f description="Checks passed and sw-manifest.js is up to date" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

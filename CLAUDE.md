@@ -92,4 +92,5 @@ How the browser suite is run without touching the owner's Chrome or phone (used 
 ## Gotchas
 - Update on the phone by fully closing and reopening the Home Screen app, possibly twice.
 - Exports and backups never go in the repo.
+- Pull requests into main are checked by .github/workflows/pr-check.yml, which may add a commit to the branch (main merged in, sw-manifest.js rebuilt). Fetch the branch before pushing to it again.
 - Each release: set APP_VERSION in src/ui/settings-view.js (shown at the bottom of Settings) to the new tag, add its What's new entry at the top of src/domain/changelog.js (a few plain lines, same version), then rebuild the manifest, before the owner tags it.
