@@ -254,7 +254,7 @@ export default [
       neu = blocks(4),
       BLOWS = [0.42, 0.8, 1.18, 1.56],
       HIT = BLOWS[3],
-      SPOT = [56, 52],
+      SPOT = [54, 50],
       P = blocks(0, PICK, ["#d8fffb", "#62ece0", "#1ba3b5", "#8a5a30", "#ffffff"], 50, false),
       ways = scatter(old, 14, { from: SPOT, speed: 70, up: 48 }),
       q = dice(33),
@@ -341,23 +341,23 @@ export default [
       },
     };
   },
-  // Diamond to Netherite: lava rises and takes the diamond. It drains away and the black armor stands in it, and its eyes light up.
+  // Diamond to Netherite: lava rises and takes the diamond. It drains away and the black armor stands in it. Then the line along its hem starts to glow.
   (K) => {
     const old = blocks(4),
       neu = blocks(5),
       CELL = 5.2,
       FULL = 1.25,
       DRAIN = 1.6,
-      EYES = 2.8,
+      GLOW = 2.8,
       FIN = 3.55,
       round = new Path2D(),
       q = dice(61),
       bubbles = Array.from({ length: 12 }, () => ({ x: 22 + q() * 76, y: 26 + q() * 60, at: 0.5 + q() * 1.5, r: 2 + q() * 3 })),
       drops = Array.from({ length: 12 }, () => ({ b: neu[Math.floor(q() * neu.length)], at: 0.35 + q() * 0.9 })),
-      eyes = neu.filter((b) => b.tone === "e"),
-      low = neu.filter((b) => b.tone === "e" && b.row > 9),
+      seam = neu.filter((b) => b.tone === "e"),
+      later = (b) => Math.abs(b.x - 60) * 0.016, // the glow runs out from the middle
       light = whole(neu),
-      ember = whole(eyes);
+      ember = whole(seam);
     round.arc(60, 60, 51.6, 0, TAU);
     return {
       hit: DRAIN + 0.25,
@@ -367,7 +367,7 @@ export default [
           rest = settle(K, t, FIN),
           v = t - DRAIN,
           level = t < DRAIN ? mix(118, 6, io(t / FULL)) : mix(6, 122, io(v / 1.15)), // where its surface is
-          e = t - EYES;
+          e = t - GLOW;
         see(K.old, 0);
         if (t < FULL + 0.05) {
           const wet = ss(0.35, 1.2, t);
@@ -377,8 +377,8 @@ export default [
           for (const b of neu) {
             // Each block glows as it comes out of the lava, then cools to black.
             const out = clamp((level - b.y) / 34),
-              cool = ss(0, 1, out) * ss(0, 0.9, v - (b.row / 17) * 0.6),
-              own = b.tone === "e" ? mixHex("#2a1d1c", b.c, ss(-0.05, 0.12, e - (b.row > 9 ? 0.16 : 0))) : b.c,
+              cool = ss(0, 1, out) * ss(0, 0.9, v - (b.row / 9) * 0.6),
+              own = b.tone === "e" ? mixHex("#2a1d1c", b.c, ss(-0.05, 0.12, e - later(b))) : b.c,
               g = sheen(neu, (e - 0.1) / 0.6)(b);
             block(pen, b, { c: mixHex(mixHex("#ff7a22", own, cool), "#ffc79a", b.tone === "e" ? 0 : g * 0.45), o: rest });
           }
@@ -427,7 +427,7 @@ export default [
             inkOf(pen, new Path2D(`M${d.b.x - 1.1} ${y - 2}h2.2v4h-2.2z`), "#ff9a2e", ss(0, 0.08, w) * (1 - ss(0.35, 0.5, w)));
           }
         }
-        for (const b of eyes) glare(pen, b.x, b.y, 11, "#ff8a2a", 0.75 * boom(e - (low.includes(b) ? 0.16 : 0), 2.4));
+        for (const b of seam) glare(pen, b.x, b.y, 12, "#ff8a2a", 0.75 * boom(e - later(b), 2.4));
         halo(pen, e, "#ff8a2a", { from: 24, to: 60, w: 1.8 });
         K.jolt = e > 0 ? 2.6 * Math.exp(-e * 11) * Math.cos(e * 40) : 0;
         const heat = hump(t - 0.2, 0.8, 1.75, 2.55),

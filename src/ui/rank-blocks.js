@@ -8,8 +8,8 @@ const PIECES = [
   ["hhhhhh", "kkkkke", "hlllll", "hlllls", "hllls.", "hllls.", "hhhhs.", "llkks.", "hllls.", "hllls.", "hllls.", "kkkkk."],
   ["..hhhh", ".hllll", "hhllll", "hlllll", "hlllll", "hlllll", "llssss", "lls...", "lls...", "lls...", "kkk..."],
   [".hhh...", "hhhll..", "hhlllhh", "hllshll", "lllshll", "kkkshll", "...hlll", "...hlll", "...skkk", "...hlll", "...hlll", "....kkk"],
-  ["...hhhh", "..hllll", "..hllll", "..hlsss", "..llkkk", "..lleek", "..llsss", "...skkk", ".hhhlll", "hhlllll", "hlsllll", "ll.hlll", "ll.hlll", "kk.llll", "...kkkk"],
-  ["h.......", "hh..hhhh", "lh.hhlll", ".lhhllll", "..lhllll", "...hlsss", "...lkkkk", "...lkeek", "...lllls", "....lsss", ".hhhkkkk", "hhlllhll", "hllkelll", "lllkelll", "kkk.klle", "....hlll", "....kkkk"],
+  ["..hhhh", ".hllll", "hlllll", "hlllll", "hlllll", "hl....", "hllll.", "hllll.", "hllll.", "lllll.", "kkkk.."],
+  ["hhhh...", "hlllhhh", "hllllll", "hllllll", "kkkhlll", "...hlll", "...hlll", "...hlll", "...hlll", "...eeee"],
 ];
 // Their colours in the order h l s k e.
 export const TONES = [
