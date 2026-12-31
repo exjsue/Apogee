@@ -153,6 +153,7 @@
 - [ ] Focus the weight field when the set edit form opens (currently a second tap is needed on a phone). Try after a week of real use.
 
 ## Exercise demos and exercise info (added 2026-12-21)
+- [ ] 3D demos are PAUSED since 0.181 for polish (the owner). To bring them back: `demos.paused = false` in src/ui/demo-view.js, drop the set-up line that does the same in tests/browser/ui-smoke.js and its "paused" rule, and add a What's new entry.
 - [x] 3D demos, step 1: live with three exercises since 0.26. **Verified on iPhone, in the app** (John, 2026-12-21; no stalls in his recording): zooming out, the Warning box on the squat, the shoulders, hips and elbows up close, whether it runs smoothly, turning and zooming, pulling the sheet down, and that the Body tab still works after a demo was open (two WebGL contexts).
 - Rule (John, 2026-12-21): a demo shows the most optimal form. Before an exercise's demo is built, its form is researched and the findings go in the Hypertrophy Evidence Reference, section "Exercise form", with study evidence kept apart from biomechanics and coaching opinion. Done for the first three; the rest go with their batch.
 - Rule (John, 2026-12-21): in the demos of back exercises held by a bar or handle (rows, pulldowns and the like) the figure wears lifting straps ({ shape: "straps" }), and a step says they are optional. Changed by John on 2026-12-22: on every row and pulldown the straps are recommended (tag and step), also in later batches; pull-ups and chin-ups keep "optional".
