@@ -6,6 +6,7 @@
 
 import { startStopwatch, stopwatchSeconds, readStopwatch } from "../domain/stopwatch.js";
 import { formatElapsed } from "../domain/format.js";
+import * as wake from "./wake-lock.js";
 
 export const STOPWATCH_KEY = "apogee.stopwatch";
 
@@ -38,22 +39,7 @@ export const stopwatchText = (running, nowMs) => formatElapsed(0, stopwatchSecon
 
 // ---- the screen stays on while a set is timed ----
 
-let awake = null; // the promise of a screen wake lock, or null
-// Not every browser has it, and the phone may refuse (Low Power Mode): then the screen locks as usual, and the time is still right.
-export function keepAwake() {
-  if (awake !== null || document.visibilityState !== "visible") return;
-  const asked = Promise.resolve(navigator.wakeLock?.request("screen")).catch(() => undefined);
-  awake = asked;
-  asked.then((lock) => {
-    const gone = () => { if (awake === asked) awake = null; };
-    if (lock === undefined) gone();
-    else lock.addEventListener("release", gone); // the browser lets go of it whenever the app is left
-  });
-}
-function letSleep() {
-  awake?.then((lock) => lock?.release()).catch(() => {});
-  awake = null;
-}
+export const keepAwake = () => wake.keepAwake("stopwatch");
 
 // ---- the ticker ----
 
@@ -72,9 +58,7 @@ export function showStopwatch(element, running) {
     if (shown.element.textContent !== text) shown.element.textContent = text;
   };
   const onVisible = () => {
-    if (document.visibilityState !== "visible") return;
-    update();
-    if (shown !== null) keepAwake();
+    if (document.visibilityState === "visible") update();
   };
   const interval = setInterval(update, 200);
   document.addEventListener("visibilitychange", onVisible);
@@ -91,5 +75,5 @@ export function showStopwatch(element, running) {
 export function hideStopwatch() {
   shown?.stop();
   shown = null;
-  letSleep();
+  wake.letSleep("stopwatch");
 }
