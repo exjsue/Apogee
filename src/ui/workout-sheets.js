@@ -4,7 +4,7 @@
 import { h, button } from "./dom.js";
 import { svgIcon } from "./svg-icon.js";
 import { openSheet, sheetGroup, sheetRow, sheetButton } from "./action-sheet.js";
-import { play, hold, letGo, isStill, MS, OUT, SHEET } from "./motion.js";
+import { making, play, hold, letGo, stopMotion, isStill, MS, OUT, SHEET } from "./motion.js";
 import { showToast } from "./toast.js";
 import { formatCount, formatWeek, RIR_CHOICES } from "../domain/format.js";
 import { isTimedRow } from "../domain/workout-plan.js";
@@ -52,7 +52,7 @@ export function openExerciseMenu(ctx, root, block, blocks, { removeExercise }) {
           // In the tap itself, with no redraw: iOS raises the keyboard only for a focus asked for during the tap.
           sheet.close({ focus: false });
           const field = root.querySelector(`.entry[data-exercise-id="${CSS.escape(id)}"] .note-grow`);
-          field.hidden = false;
+          making(field, () => { field.hidden = false; });
           const input = field.querySelector("textarea");
           input.focus();
           input.setSelectionRange(input.value.length, input.value.length);
@@ -502,8 +502,13 @@ function dragRow(row, list, moveTo) {
     const { rows, from, y, stops } = held;
     const to = event.type === "pointerup" ? held.to : from;
     held = null;
-    for (const one of rows) letGo(one);
+    const tops = new Map(rows.map((one) => [one, one.getBoundingClientRect().top]));
+    for (const one of rows) { letGo(one); stopMotion(one); }
     moveTo(row, to);
+    for (const one of rows) { // one that was still making room goes on from where it is
+      const by = tops.get(one) - one.getBoundingClientRect().top;
+      if (one !== row && Math.abs(by) >= 1) play(one, { transform: [`translateY(${by}px)`, "none"] }, MS.move, SHEET);
+    }
     const landing = play(row, { transform: [`translateY(${y - stops[to]}px)`, "none"] }, MS.move, SHEET);
     if (landing === null) row.classList.remove("is-held");
     else landing.onfinish = landing.oncancel = () => row.classList.remove("is-held");

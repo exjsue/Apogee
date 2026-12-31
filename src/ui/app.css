@@ -1079,8 +1079,8 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 
   /* switching tabs */
   .view[data-anim="tab"] { animation: fade-in var(--motion-tab) ease-out; }
-  .view[data-from="right"] { animation: from-right 280ms cubic-bezier(0.22, 1, 0.36, 1) 50ms backwards; }
-  .view[data-from="left"] { animation: from-left 280ms cubic-bezier(0.22, 1, 0.36, 1) 50ms backwards; }
+  .view[data-from="right"] { animation: from-right 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .view[data-from="left"] { animation: from-left 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
   @keyframes from-right { from { opacity: 0; transform: translateX(24px); } }
   @keyframes from-left { from { opacity: 0; transform: translateX(-24px); } }
   .tab { transition: color 180ms ease-out, transform var(--motion) ease-out; }
@@ -2404,12 +2404,12 @@ button.discard-button { flex: none; display: grid; place-items: center; width: 4
 /* the pictures of what a redraw removed, see fadeAway in motion.js */
 .ghost { position: absolute; top: 0; left: 0; width: 100%; overflow: hidden; z-index: 1; pointer-events: none; } /* under the bars; a part that looks different by its data-action or data-region has that as a was- class in its picture */
 .ghost .ghost-path { display: contents; }
-.ghost .is-ghost { position: absolute !important; margin: 0 !important; box-sizing: border-box; }
+.ghost .is-ghost:not(.value-cell) { position: absolute !important; margin: 0 !important; box-sizing: border-box; }
 /* a page of a tab sliding over the page it belongs to (turnPage); solid, out to the edges of the screen and below its end */
 .ghost-over { z-index: 5; } /* from the picker's sheet */
 .ghost-page { z-index: 2; overflow: hidden; }
 .ghost-page.is-under { z-index: -1; }
-#app:has(> #view > :is(.is-turning, [data-from])) { overflow-x: clip; }
+#app:has(> #view > :is(.is-turning, [data-from])), #app:has(.is-sliding) { overflow-x: clip; }
 .is-turning.is-over { min-height: 100vh; background: var(--bg); box-shadow: calc(var(--gutter) * -1) 0 var(--bg), var(--gutter) 0 var(--bg); }
 #view > .is-turning.is-over { position: relative; z-index: 1; }
 .is-flowing:not(button, .notice, .error, .confirm, .superset, .workout .entry, .workout .entry *, .past-superset, .past-superset *, .edit-page .past-card, .edit-page .past-card *, .past-page .card.entry-card, .past-page .card.entry-card *, .settings-box, .settings-box *) { background: var(--bg) !important; transition: none; } /* whatever it is at rest: what it slides over must not show */
@@ -2574,6 +2574,7 @@ section.card:is([data-region="templates"], .was-templates) { margin-top: 28px; p
 .past-rir-room { width: 3.75rem; } /* a set with a time has no RIR; its numbers stay under the others */
 .edit-page .past-set select.past-rir.is-set { color: var(--text); }
 .edit-page .past-card > button.add-set { width: 100%; min-height: 52px; border: 0; border-top: 1px solid var(--divider); border-radius: 0; background: none; font-weight: 600; }
+.edit-page .past-card > button.add-set.is-flowing { background: var(--surface-raised); }
 .edit-page .past-add { padding: 12px 16px; }
 .edit-page .past-add h3 { margin: 0 0 8px; }
 
@@ -2607,7 +2608,7 @@ button.switch[aria-checked="true"] > .knob::before { background: var(--bg); }
 .feedback-row a { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 52px; color: var(--text); font-size: 1.0625rem; font-weight: 500; text-decoration: none; }
 .feedback-address { font-size: 0.8125rem; font-weight: 400; color: var(--text-secondary); }
 /* A row that slides is solid in the box's own colour, so what it passes over does not show through. */
-.view[aria-label="Settings"] .settings-box .is-flowing:not(button, .notice, .error, .confirm) { background: var(--surface-raised); box-shadow: none; }
+.view[aria-label="Settings"] .settings-box .is-flowing:not(button, textarea, input, .notice, .error, .confirm) { background: var(--surface-raised); box-shadow: none; }
 .section-divider { margin-top: 16px; padding-top: 20px; border-top-color: var(--divider); font-size: 1.1875rem; }
 .fold[open] { padding-bottom: 16px; }
 .fold > summary { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding-right: 26px; list-style: none; cursor: pointer; }
@@ -2617,6 +2618,18 @@ button.switch[aria-checked="true"] > .knob::before { background: var(--bg); }
 .fold > summary strong { font-weight: 400; }
 .fold > summary::after { content: ""; position: absolute; top: 50%; right: 6px; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: translateY(-70%) rotate(45deg); }
 .fold[open] > summary::after { transform: translateY(-30%) rotate(225deg); }
+[data-grows] { position: relative; isolation: isolate; }
+[data-grows].is-growing { overflow: clip; } /* its height is moving, see grow in motion.js */
+.muscle-panel { position: relative; isolation: isolate; }
+:is([data-grows], .muscle-panel) > .is-gone { animation: none !important; position: absolute; z-index: -1; margin: 0; pointer-events: none; }
+.set-row.is-slid .set-main { transform: translateX(-101%); }
+.is-unseen { visibility: hidden; }
+.is-going { display: block !important; position: absolute; margin: 0; pointer-events: none; } /* a pane that is fading out, see swapPanes */
+.is-unfolding { overflow: clip; } /* its height is moving, see unfold in motion.js */
+.settings-group { background: var(--bg); } /* solid, whatever passes behind it */
+@media (prefers-reduced-motion: no-preference) {
+  .fold > summary::after { transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+}
 [data-region="app-version"] { margin: 14px 16px 0; font-size: 0.8125rem; }
 
 /* Settings, Import from Strong: a row that leads to a page of its own. */
@@ -2692,6 +2705,7 @@ button.theme-row[aria-pressed="true"] { border-color: var(--accent); }
 .exercises .filter-guard { position: fixed; }
 .ex-list { margin: 0; padding: 0; list-style: none; }
 .ex-list li { margin: 0; border-bottom: 1px solid var(--divider); }
+.ex-list li.is-moving { position: relative; z-index: 1; background: var(--bg); }
 .ex-list li:last-child { border-bottom: 0; }
 button.ex-row { position: relative; display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; min-height: 62px; padding: 10px 0; border: 0; border-radius: 0; background: none; text-align: left; isolation: isolate; }
 button.ex-row::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(-1 * var(--gutter)); background: transparent; }

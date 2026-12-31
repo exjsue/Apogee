@@ -72,11 +72,15 @@ function makeActive(item) {
 // ---- deleting, always with Undo ----
 
 // The row slides off first; what it was goes back with Undo for as long as the message is there.
+const removing = new Set(); // sets on their way out: drawn again for another reason, they stay off the screen
 async function removeSet(ctx, item, row) {
   const root = rootOf(item);
+  removing.add(row.id);
   await slideOff(item);
   let undo = null;
-  await perform(ctx, async () => { undo = await ctx.services.logger.deleteSetForUndo(row.id); });
+  await perform(ctx, async () => {
+    try { undo = await ctx.services.logger.deleteSetForUndo(row.id); } finally { removing.delete(row.id); }
+  });
   offerUndo(ctx, root, undo, `${row.name} deleted`);
 }
 async function removeExercise(ctx, root, block) {
@@ -322,7 +326,7 @@ function setRow(ctx, act, row, block, active) {
   return h(
     "li",
     {
-      class: "set-row", "data-flow": `set:${row.id}`, "data-set-id": row.id, "data-phase": row.phase, "data-kind": row.kind,
+      class: `set-row${removing.has(row.id) ? " is-open is-going is-slid" : ""}`, "data-flow": `set:${row.id}`, "data-set-id": row.id, "data-phase": row.phase, "data-kind": row.kind,
       "data-active": active ? "true" : null,
       "data-warmup": row.isWarmup ? "true" : null, "data-anim": added ? "add" : toggled ? (logged ? "check" : "uncheck") : null,
     },

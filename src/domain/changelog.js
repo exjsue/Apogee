@@ -4,11 +4,20 @@
 
 export const CHANGELOG = [
   {
-    version: "0.159",
+    version: "0.160",
     date: "2026-12-31",
     lines: [
       "Rank names have a new Gaming tab with two Minecraft sets: armor from Leather to Netherite, and ores from Wood to Bedrock.",
       "Each of their ten rank-ups has its own scene.",
+    ],
+  },
+  {
+    version: "0.159",
+    date: "2026-12-31",
+    lines: [
+      "Smoother animations in every tab. Settings sections, workout cards and muscle panels now grow and shrink together with what is under them.",
+      "Tapping again before an animation has finished carries on from where it is, instead of jumping.",
+      "Adding a set to a past workout no longer closes the number pad.",
     ],
   },
   {

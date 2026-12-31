@@ -10,7 +10,7 @@ import { svgIcon } from "./svg-icon.js";
 import { segments } from "./fold.js";
 import { rankEmblem, rankStage } from "./rank-emblem.js";
 import { howOf, nearestBox, targetCard } from "./next-target.js";
-import { flowKeys, flowing, isStill, play, slideBar, slideIn, slideKnob } from "./motion.js";
+import { fadeAway, flowKeys, flowing, isStill, pictureOf, play, slideBar, slideIn, slideKnob } from "./motion.js";
 import { formatLabel, formatSetDuration, parseDecimal } from "../domain/format.js";
 import { dayText, setText } from "../domain/exercise-report.js";
 import { RANK_COUNT, RANK_SETS, RANK_TABS, rankName, rankSet } from "../domain/rank-names.js";
@@ -147,12 +147,13 @@ function overallRank(set, { rank: own, progress }, lifts) {
     ladder.dataset.at = place(rank);
   };
   // The bar, the words and the glow go from one rank to another.
-  const change = (to) => {
+  const change = (to, seen = 1) => { // seen: how clearly the words before were seen
     const from = at;
+    if (from !== to && seen > 0 && !isStill(stage)) for (const word of words) fadeAway(word.ownerDocument.body, { ...pictureOf(word), seen });
     write(to);
     mark(to);
     slideBar(bar, from - 1, to - 1, steps[1].offsetLeft - steps[0].offsetLeft);
-    if (from === to) return;
+    if (from === to) return true;
     const before = [...glow.children]; // more than one while quick taps overlap
     const next = h("i", { "data-rank": `${set}-${to}` });
     glow.append(next);
@@ -160,12 +161,12 @@ function overallRank(set, { rank: own, progress }, lifts) {
     else before.forEach((one) => { play(one, { opacity: 0 }, 600, "ease", { fill: "forwards" }).onfinish = () => one.remove(); });
   };
   // A tap may come before the motion is loaded: then only the last thing asked for plays.
-  const open = (rank) => animate(stage, ({ openRank }) => (rank !== shown ? null : openRank(stage, set, rank, { progress: ringOf(rank), words, glow, onChange: () => change(rank) })));
+  const open = (rank) => animate(stage, ({ openRank }) => (rank !== shown ? null : openRank(stage, set, rank, { progress: ringOf(rank), words, glow, onChange: (seen) => change(rank, seen) })));
   const raise = (rank) => {
     rising = rank;
     return animate(stage, ({ raiseRank }) => (rank !== shown ? null : raiseRank(stage, set, rank, {
       progress: ringOf(rank), from: ringOf(rank - 1), words, glow,
-      onChange: () => { rising = 0; change(rank); play(steps[rank - 1].firstChild, { transform: ["none", "scale(1.22)", "none"] }, 620, "ease", { delay: 160 }); },
+      onChange: () => { rising = 0; change(rank, 0); play(steps[rank - 1].firstChild, { transform: ["none", "scale(1.22)", "none"] }, 620, "ease", { delay: 160 }); },
     }))).finally(() => { if (rising === rank) rising = 0; });
   };
   const show = (rank) => {
@@ -308,6 +309,7 @@ export function nameSetRows(chosen, onChoose) {
       buttons.forEach((one, j) => one.setAttribute("aria-pressed", String(j === i)));
       tabs.dataset.at = String(i);
       slideKnob(tabs.querySelector(".knob"), from, i);
+      if (!isStill(list)) fadeAway(list.ownerDocument.body, pictureOf(list));
       flowing(list, () => list.replaceChildren(...rowsOf(id))); // what is under it moves with its height
       slideIn([...list.children], i > from ? 1 : -1);
     },

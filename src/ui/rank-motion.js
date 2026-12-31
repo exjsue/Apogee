@@ -49,6 +49,7 @@ const fill = (ring, part, seen = 1) => {
 
 let light = null; // one for the whole app: a phone allows a page only a few WebGL canvases
 let running = null; // ends what is playing: running(true) also puts its icon at rest
+let said = 1; // how clearly the words are seen just now
 let sky = 0.8; // how bright the glow behind the icon is just now
 let asked = 0; // the last request, so that one that is still loading its scene gives way to a later one
 
@@ -80,6 +81,7 @@ function surroundings({ words = [], glow = null }) {
   const behind = glow === null ? null : scrub(glow, { opacity: [0, 1] });
   return {
     words(seen, since) { // since: seconds since the name was shown
+      said = seen;
       for (const fade of fades) fade.to(seen);
       rise?.to(outQ(since / 0.7));
       settle?.to(outQ(since / 0.9));
@@ -181,7 +183,8 @@ export async function openRank(stage, setId, rank, options = {}) {
   const { progress = 0, onChange } = options;
   if (isStill(stage)) return still(stage, setId, rank, progress, onChange);
   asked += 1;
-  const dim = stop(stage) ? sky : null; // a scene that was broken off may have darkened the glow
+  const cut = stop(stage);
+  const dim = cut ? sky : null; // a scene that was broken off may have darkened the glow
   const { id } = rankSet(setId);
   const picture = rankEmblem(id, rank, { progress: 0 });
   const [lit, deep] = glowing(huesOf(id, stage)[rank - 1]);
@@ -190,13 +193,14 @@ export async function openRank(stage, setId, rank, options = {}) {
   const around = surroundings(options);
   show(stage, picture, false);
   const { pose } = (RIGS[id] ?? RIGS.plain)(picture.querySelector(".rank-art"), rank - 1, { id });
-  onChange?.();
+  const heard = cut ? said : 1;
+  const named = onChange?.(heard) === true ? heard : 0; // the same name goes on from where it is
   let t = 0;
   const step = (dt) => {
     t += dt;
     const flow = pose(t);
     fill(ring, progress * outQ((t - 0.1) / 1.3));
-    around.words(ss(0.05, 0.5, t), t - 0.05);
+    around.words(mix(named, 1, ss(0.05, 0.5, t)), t - 0.05 + named);
     const calm = 1 - ss(OPEN_SECONDS - 0.7, OPEN_SECONDS - 0.05, t);
     const glow = 0.8 + (0.03 * flow.emit + 0.3 * (flow.flash ?? 0)) * calm;
     around.sky(dim === null ? glow : mix(dim, glow, ss(0, 0.5, t)));
@@ -221,6 +225,7 @@ export async function raiseRank(stage, setId, rank, options = {}) {
   const { default: scenes } = await SCENES[id]();
   if (mine !== asked || !stage.isConnected) return false;
   const cut = stop(stage);
+  const heard = cut ? said : 1; // the words of the rank before may not have been there yet
 
   const i = rank - 1;
   const hue = huesOf(id, stage);
@@ -276,7 +281,7 @@ export async function raiseRank(stage, setId, rank, options = {}) {
     fill(ring, u <= 0 ? 0 : progress * outQ((u - 0.1) / 1.3));
     see(track, ss(-0.3, 0.4, u));
     see(oldTrack, 1 - ss(-0.3, 0.4, u));
-    if (u < 0) around.words(1 - ss(-0.4, -0.08, u), 1); else around.words(ss(0.02, 0.45, u), u);
+    if (u < 0) around.words(mix(heard, 1, ss(0, 0.3, t)) * (1 - ss(-0.4, -0.08, u)), 1); else around.words(ss(0.02, 0.45, u), u);
     bright = mix(bright, K.sky, 1 - Math.exp(-dt * 15));
     jolt = mix(jolt, K.jolt, 1 - Math.exp(-dt * 48));
     const calm = 1 - ss(end - 0.55, end - 0.03, t);

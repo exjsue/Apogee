@@ -31,10 +31,27 @@ export const stopMotion = (element) => { for (const running of element.getAnimat
 // Two icons in one place. Which one shows is the stylesheet's business (.swap); they cross with a little blur.
 export const swap = (first, second) => h("span", { class: "swap" }, first, second);
 
+// Where a part is drawn right now, with whatever moves it.
+export function poseOf(element) {
+  const { transform, opacity } = windowOf(element).getComputedStyle(element);
+  const { m11, m41, m42 } = new DOMMatrix(transform);
+  return { x: m41, y: m42, scale: m11, opacity: Number(opacity) };
+}
+const moves = (element) => element.getAnimations().some(({ id, playState }) => id !== HOLD && playState !== "finished");
+
 // A knob that slides between equal places (its width is one place) and stretches by 12% on the way. Where it rests is set
-// by the stylesheet from data-at on its parent.
-export function slideKnob(knob, from, to) {
+// by the stylesheet from data-at on its parent. Tapped again on the way, it goes on from where it is, also when the tap
+// draws the knob anew (noteKnobs).
+let underWay = new Map(); // data-knob -> its place, for the knobs that were moving just before a redraw
+const knobAt = (knob) => (moves(knob) && knob.offsetWidth > 0 ? poseOf(knob).x / knob.offsetWidth : null);
+export function noteKnobs(root) {
+  underWay = new Map([...root.querySelectorAll("[data-knob] > .knob")].map((knob) => [knob.parentElement.dataset.knob, knobAt(knob)]).filter(([, at]) => at !== null));
+}
+export function slideKnob(knob, rested, to) {
+  const from = knobAt(knob) ?? underWay.get(knob.parentElement.dataset.knob) ?? rested;
+  underWay.delete(knob.parentElement.dataset.knob);
   if (from === to) return;
+  stopMotion(knob);
   play(knob, { transform: [`translateX(${from * 100}%)`, `translateX(${(from + to) * 50}%) scaleX(1.12)`, `translateX(${to * 100}%)`] }, MS.move, MOVE);
 }
 
@@ -43,19 +60,51 @@ export function slideKnob(knob, from, to) {
 export function slideBar(bar, from, to, step) {
   const width = bar.offsetWidth;
   if (from === to || width === 0) return;
+  const pose = moves(bar) ? poseOf(bar) : { x: from * step, scale: 1 }; // on its way: from where it is
+  stopMotion(bar);
+  const goal = to * step;
+  const right0 = pose.x + pose.scale * width;
   const quick = (x) => 1 - (1 - x) ** 4;
   const slow = (x) => x * x * (3 - 2 * x);
-  const at = (part) => (from + (to - from) * part) * step;
+  const left0 = (part) => pose.x + (goal - pose.x) * part;
+  const end = (part) => right0 + (goal + width - right0) * part;
   const frames = Array.from({ length: 25 }, (_, i) => {
-    const [left, right] = to > from ? [at(slow(i / 24)), at(quick(i / 24)) + width] : [at(quick(i / 24)), at(slow(i / 24)) + width];
+    const [left, right] = goal > pose.x ? [left0(slow(i / 24)), end(quick(i / 24))] : [left0(quick(i / 24)), end(slow(i / 24))];
     return `translateX(${left.toFixed(2)}px) scaleX(${((right - left) / width).toFixed(4)})`;
   });
   play(bar, { transform: frames }, 380 + Math.min(160, Math.abs(to - from) * step * 0.5), "linear");
 }
 
-// New content beside what stays comes in from one side (1: the right, -1: the left), as a tab does (app.css).
+// New content beside what stays comes in from one side (1: the right, -1: the left), while what was there fades.
 export function slideIn(parts, side) {
-  for (const part of parts) play(part, { opacity: [0, 1], transform: [`translateX(${side * 24}px)`, "none"] }, 280, OUT, { delay: 50, fill: "backwards" });
+  for (const part of parts) {
+    const coming = play(part, { opacity: [0, 1], transform: [`translateX(${side * 24}px)`, "none"] }, 280, OUT);
+    if (coming === null) continue;
+    part.classList.add("is-sliding"); // the page must not get wider by it (app.css): the bars at its bottom would move
+    coming.onfinish = coming.oncancel = () => part.classList.remove("is-sliding");
+  }
+}
+
+// One pane goes and another comes in its place. The one that goes is hidden already; it is only still seen, fading, over
+// the place it had (app.css: .is-going).
+export function swapPanes(old, next, side) {
+  const { offsetTop: top, offsetLeft: left, offsetWidth: width, offsetHeight: height } = old;
+  const { opacity } = poseOf(old);
+  old.hidden = true;
+  next.hidden = false;
+  for (const pane of [old, next]) {
+    stopMotion(pane);
+    pane.classList.remove("is-going");
+    letGo(pane);
+  }
+  if (isStill(old)) return;
+  old.classList.add("is-going");
+  hold(old, { top: `${top}px`, left: `${left}px`, width: `${width}px`, height: `${height}px` });
+  play(old, { opacity: [opacity, 0] }, 140, "ease-out", { fill: "forwards" }).onfinish = () => {
+    old.classList.remove("is-going");
+    for (const one of old.getAnimations()) one.cancel();
+  };
+  slideIn([next], side);
 }
 
 // A change that repaints everything (a theme) fades from the old screen to the new one, where the browser can do that.
@@ -103,17 +152,22 @@ export function arriveRows(list, before, why) {
   if (isStill(list)) return;
   for (const row of list.children) stopMotion(row); // measured where they will rest
   const box = list.getBoundingClientRect();
+  const FAR = 140; // about two rows: a row that goes further would run through all the others, so it fades in where it is
   let count = 0;
   for (const row of list.children) {
     const now = row.getBoundingClientRect();
     if (now.top > box.bottom || count >= 12) break;
     if (now.bottom < box.top) continue;
     const was = before.get(row);
-    if (why !== "open" && was !== undefined && was.bottom > box.top && was.top < box.bottom) {
-      if (Math.abs(was.top - now.top) > 1) play(row, { transform: [`translateY(${was.top - now.top}px)`, "none"] }, why === "type" ? 160 : MS.move, why === "type" ? OUT : MOVE);
+    const stays = why !== "open" && was !== undefined && was.bottom > box.top && was.top < box.bottom;
+    if (stays && Math.abs(was.top - now.top) <= FAR) {
+      if (Math.abs(was.top - now.top) <= 1) continue;
+      row.classList.add("is-moving"); // solid: what it passes must not show through
+      const moving = play(row, { transform: [`translateY(${was.top - now.top}px)`, "none"] }, why === "type" ? 160 : MS.move, why === "type" ? OUT : MOVE);
+      moving.onfinish = moving.oncancel = () => row.classList.remove("is-moving");
       continue;
     }
-    if (why === "type") {
+    if (why === "type" || stays) {
       play(row, { opacity: [0, 1] }, 140);
       continue;
     }
@@ -161,6 +215,7 @@ export function foldRows(list, before, opened, closed) {
     if (seen <= 0) continue;
     for (const { row, was, now } of group) if (Math.min(was, now) < bottom) move(row, by, seen);
     const end = Math.max(...group.map((item) => item.end));
+    if (group.at(-1) !== rows.at(-1)) continue; // more rows follow, solid themselves: a plate would hide them
     if ((by > 0 ? end - by : end) < bottom) plate(by, end, seen, seen);
   }
   if (opened !== null) {
@@ -183,7 +238,7 @@ export function foldRows(list, before, opened, closed) {
 }
 
 // Makes a part a picture only: inert, hidden from assistive tech, without ids, regions or actions.
-const KEPT = new Set(["data-at", "data-knob", "data-chips", "data-kind", "data-phase", "data-active"]); // only the stylesheet reads these
+const KEPT = new Set(["data-at", "data-knob", "data-chips", "data-kind", "data-phase", "data-active", "data-rank"]); // only the stylesheet reads these
 function strip(part) {
   for (const element of [part, ...part.querySelectorAll("*")]) {
     if (element.localName === "canvas") continue; // the 3D body has one canvas, used again
@@ -259,13 +314,15 @@ export function measureFlow(host) {
   const places = new Map([...root.querySelectorAll("[data-flow]")].map((part) => [part.dataset.flow, placeIn(part)]));
   const texts = new Map([...root.querySelectorAll("[data-flow]")].filter(isText).map((part) => [part.dataset.flow, part.textContent]));
   const folds = new Map([...root.querySelectorAll("[data-fold]")].map((part) => [part.dataset.fold, { part, rect: placeIn(part), path: pathOf(part, root) }]));
+  const grows = new Map([...root.querySelectorAll("[data-grows]")].map((part) => [part.dataset.flow, part]));
   const knobs = new Map([...root.querySelectorAll("[data-knob]")].map((part) => [part.dataset.knob, part.dataset.at]));
   const passing = [...root.querySelectorAll("[data-flow], [data-enter]")]
     // In the picker only what opens under a row: its rows and the sheet have their own motion.
     .filter((part) => part.closest(".sheet") === null || part.matches(".pick-list--rows [data-enter]"))
-    .map((part) => ({ part, key: part.dataset.flow ?? part.dataset.enter, rect: placeIn(part), path: pathOf(part, root) }))
+    .map((part) => ({ part, key: part.dataset.flow ?? part.dataset.enter, rect: placeIn(part), path: pathOf(part, root), box: part.parentElement.closest("[data-grows]")?.dataset.flow }))
     .filter(({ rect }) => seenIn(rect, win));
-  return { root, places, texts, folds, knobs, passing, page: root.dataset.page === undefined ? null : { rect: root.getBoundingClientRect(), parts: pageParts(root) } };
+  const pose = root.classList.contains("is-turning") ? poseOf(root) : null; // a page that is still sliding goes on from there
+  return { root, places, texts, folds, grows, knobs, passing, page: root.dataset.page === undefined ? null : { rect: root.getBoundingClientRect(), parts: pageParts(root), pose } };
 }
 // A picture lies over the screen as it is now, but in the page, not fixed to the screen: Safari takes the colour of the bar
 // behind the phone's clock from whatever is fixed at the top, so a fixed picture of a message made that bar flash grey.
@@ -285,6 +342,37 @@ export function flowing(part, change) {
   const before = host === null ? null : measureFlow(host);
   change();
   if (before !== null) flow(host, before);
+}
+
+// A row that opens in place (fold.js): `section` holds `details`, and `body` is what opens in it. The section's own height
+// moves, the one place where a height does: its card, the rows and notes under it and the groups below all follow from the
+// layout, so nothing slides over anything. (By transforms, the card had its new size at once while the rest was on its way:
+// notes ran over the card, and closing left a hole in it.) A tap on the way goes on from the height it has.
+const UNFOLD = "unfold";
+export function unfold(section, details, body) {
+  const was = section.getBoundingClientRect().height;
+  const running = [section, body].flatMap((part) => part.getAnimations()).filter(({ id }) => id === UNFOLD);
+  const seen = running.length > 0 ? Number(windowOf(body).getComputedStyle(body).opacity) : Number(details.open);
+  const rest = () => {
+    section.classList.remove("is-flowing", "is-unfolding");
+    body.inert = false;
+    if (body.parentElement !== details) details.append(body);
+  };
+  for (const old of running) old.cancel();
+  rest();
+  details.open = !details.open;
+  if (isStill(section)) return;
+  const { height } = section.getBoundingClientRect();
+  if (!details.open) { // closed details show nothing, so until it is covered the body stands under them
+    body.inert = true;
+    section.append(body);
+  }
+  section.classList.add("is-flowing", "is-unfolding");
+  play(body, { opacity: [seen, Number(details.open)] }, MS.flow, details.open ? OUT : SHEET, { id: UNFOLD, fill: "forwards" });
+  play(section, { height: [`${was}px`, `${height}px`] }, MS.flow, SHEET, { id: UNFOLD }).onfinish = () => {
+    for (const faded of body.getAnimations()) if (faded.id === UNFOLD) faded.cancel();
+    rest();
+  };
 }
 
 // Keys for the parts of a view that have none, so that a redraw can carry them over. The same part gets the same key in
@@ -308,6 +396,7 @@ export function flow(host, before) {
     return;
   }
   const win = windowOf(host);
+  const boxes = [...root.querySelectorAll("[data-grows]")].filter((box) => grow(box, before.places.get(box.dataset.flow), win));
   const parts = [...root.querySelectorAll("[data-flow]")].map((part) => ({ part, was: before.places.get(part.dataset.flow), now: placeIn(part) }));
   const opened = [...root.querySelectorAll("[data-fold]")].filter((part) => before.folds.get(part.dataset.fold)?.rect.height === 0 && placeIn(part).height > 0);
   const shift = new Map(); // how far from its new place each part is drawn at the start, its parents' share included
@@ -387,7 +476,37 @@ export function flow(host, before) {
   const here = new Set([...root.querySelectorAll("[data-flow], [data-enter]")].map((part) => part.dataset.flow ?? part.dataset.enter));
   const left = before.passing.filter(({ key }) => !here.has(key) || far.has(key));
   const gone = left.filter(({ part }) => !left.some((other) => other.part !== part && other.part.contains(part)));
-  gone.filter((item) => !coverIn(root, item)).slice(0, 12).forEach((item) => fadeAway(host.ownerDocument.body, item));
+  gone.filter((item) => !coverIn(root, item) && !leaveIn(boxes, item)).slice(0, 12)
+    .forEach((item) => fadeAway(host.ownerDocument.body, item, item.part.matches("form[data-enter]") && item.part.closest(".sheet") === null ? "ghost ghost-fold" : "ghost")); // a form goes under what comes up over it
+}
+
+// A box with rows in it (data-grows) takes the height of its new rows gradually, like a fold (see unfold), so what is under
+// it follows from the layout and its edge is never ahead of its rows. Returns whether it does.
+function grow(box, was, win) {
+  const now = box.getBoundingClientRect();
+  if (was === undefined || was.height === 0 || now.height === 0 || Math.abs(was.height - now.height) < 1 || !(seenIn(was, win) || seenIn(now, win))) return false;
+  for (const old of box.getAnimations()) if (old.id === "grow") old.cancel();
+  box.classList.add("is-growing");
+  const growing = play(box, { height: [`${was.height}px`, `${now.height}px`] }, MS.flow, SHEET, { id: "grow" });
+  growing.onfinish = () => box.classList.remove("is-growing");
+  return true;
+}
+
+// A row that left a box which is getting smaller stays where it was in it, under the rows that come up, and fades.
+function leaveIn(boxes, { part, rect, box: key }) {
+  const box = key === undefined ? undefined : boxes.find((one) => one.dataset.flow === key);
+  if (box === undefined) return false;
+  fadeWithin(box, { part, rect });
+  return true;
+}
+// The same for any part that has gone from a box: a picture in the box, not over the page.
+export function fadeWithin(box, { part, rect }) {
+  const at = box.getBoundingClientRect();
+  strip(part);
+  part.classList.add("is-gone");
+  box.append(part);
+  hold(part, { top: `${rect.top - at.top}px`, left: `${rect.left - at.left}px`, width: `${rect.width}px`, height: `${rect.height}px` });
+  play(part, { opacity: [1, 0] }, MS.fold, OUT, { fill: "forwards" }).onfinish = () => part.remove();
 }
 
 // A set that was deleted, or a rest that is over, stays where it was in its card (app.css: .is-gone) while what is under it
@@ -444,7 +563,12 @@ function turnPage(host, before, root) {
   // The page moves as one piece: nothing on it fades or moves by itself. (Exercises that appeared one after another on a page
   // already in sight looked as if it was drawn twice, and Safari leaves the text of a field that moves inside it behind.)
   for (const part of root.querySelectorAll('[data-anim="in"]')) delete part.dataset.anim;
-  const ghost = picturePage(host, { root: old, ...before.page });
+  // Turned back on the way: the page that was leaving is this one, so it starts where its picture is.
+  const picture = host.ownerDocument.body.querySelector(":scope > .ghost-page > .is-turning");
+  const met = picture === null ? null : poseOf(picture);
+  for (const left of host.ownerDocument.body.querySelectorAll(":scope > .ghost-page")) left.remove();
+  const { pose, rect, parts } = before.page;
+  const ghost = picturePage(host, { root: old, parts, rect: pose === null ? rect : { top: rect.top, left: rect.left - pose.x, width: rect.width } });
   if (deeper) ghost.classList.add("is-under");
   const top = root.getBoundingClientRect().top;
   if (deeper && top > 0) play(ghost, { clipPath: [`inset(${top}px 0px 0px 0px)`, `inset(${top}px 0px 0px 0px)`] }, ms, "linear", { fill: "forwards" }); // not behind the app's own title, which is back on the screen
@@ -454,8 +578,9 @@ function turnPage(host, before, root) {
   const off = { transform: `translateX(${win.innerWidth}px)` };
   for (const part of [root, old]) part.classList.add("is-turning");
   over.classList.add("is-over");
-  const sliding = play(over, deeper ? [off, { transform: "none" }] : [{ transform: "none" }, off], ms, SHEET, { fill: deeper ? "none" : "forwards" });
-  play(under, deeper ? [here, away] : [away, here], ms, SHEET, { fill: deeper ? "forwards" : "none" });
+  const place = (known, otherwise) => (known === null ? otherwise : { opacity: known.opacity, transform: `translateX(${known.x}px)` });
+  const sliding = play(over, deeper ? [place(met, { ...off, opacity: 1 }), here] : [place(pose, here), { ...off, opacity: 1 }], ms, SHEET, { fill: deeper ? "none" : "forwards" });
+  play(under, deeper ? [place(pose, here), away] : [place(met, away), here], ms, SHEET, { fill: deeper ? "forwards" : "none" });
   sliding.onfinish = sliding.oncancel = () => {
     ghost.remove();
     root.classList.remove("is-turning", "is-over");
@@ -464,9 +589,9 @@ function turnPage(host, before, root) {
 // A part that is about to be hidden, as a picture of its own, for fadeAway once it is gone.
 export function pictureOf(part) {
   const picture = part.cloneNode(true);
-  return { part: picture, rect: part.getBoundingClientRect(), path: pathOf(part, part.ownerDocument.body.firstElementChild) };
+  return { part: picture, seen: poseOf(part).opacity, rect: part.getBoundingClientRect(), path: pathOf(part, part.ownerDocument.body.firstElementChild) };
 }
-export function fadeAway(body, { part, rect, path }, css = "ghost") {
+export function fadeAway(body, { part, rect, path, seen = 1 }, css = "ghost") {
   strip(part);
   let picture = part;
   for (const [name, css] of path.reverse()) picture = h(name, { class: `${css} ghost-path` }, picture);
@@ -476,7 +601,7 @@ export function fadeAway(body, { part, rect, path }, css = "ghost") {
   body.append(ghost);
   layOver(ghost);
   hold(part, { top: `${rect.top}px`, left: `${rect.left}px`, width: `${rect.width}px`, height: `${rect.height}px` });
-  play(part, { opacity: [1, 0] }, 160, OUT, { fill: "forwards" }).onfinish = () => ghost.remove();
+  play(part, { opacity: [seen, 0] }, 160, OUT, { fill: "forwards" }).onfinish = () => ghost.remove();
 }
 
 // `change` shows, hides or fills `part` in place, without a redraw: what comes after it, up to `within`, slides from where
@@ -528,12 +653,13 @@ export const measureTab = (host) => {
     if (copy !== null) canvas.replaceWith(copy);
     hold(stage, { height: `${height}px` });
   }
-  return { root, rect: root.getBoundingClientRect(), parts: pageParts(root), scrolls: scrollsIn(root) };
+  return { root, seen: poseOf(root).opacity, rect: root.getBoundingClientRect(), parts: pageParts(root), scrolls: scrollsIn(root) };
 };
 export function leaveTab(host, before) {
   if (before === null || before.root.isConnected || before.root.querySelector(".sheet") !== null) return;
   const { root: old, scrolls } = before;
+  for (const left of host.ownerDocument.body.querySelectorAll(":scope > .ghost-page")) left.remove(); // of a tap just before
   const ghost = picturePage(host, before);
   for (const [element, top] of scrolls) element.scrollTop = top;
-  play(old, { opacity: [1, 0] }, 110, "ease-out", { fill: "forwards" }).onfinish = () => ghost.remove();
+  play(old, { opacity: [before.seen, 0] }, 110, "ease-out", { fill: "forwards" }).onfinish = () => ghost.remove();
 }

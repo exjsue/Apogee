@@ -6,7 +6,7 @@
 import { h, button } from "./dom.js";
 import { svgElement, svgIcon } from "./svg-icon.js";
 import { segments } from "./fold.js";
-import { play, slideIn, slideKnob, exitMs, MS, OUT, SHEET } from "./motion.js";
+import { noteKnobs, play, poseOf, slideKnob, stopMotion, swapPanes, exitMs, MS, OUT, SHEET } from "./motion.js";
 import { trapTab, pullToClose } from "./sheet.js";
 import { aboutPane } from "./demo-view.js";
 import { exerciseRankCard } from "./exercise-rank.js";
@@ -57,10 +57,9 @@ export function openExercise({ root, exercise, history, onClose, openRank = null
     tabs.dataset.at = String(to);
     slideKnob(tabs.querySelector(".knob"), from, to);
     tabButtons.forEach((other, i) => other.setAttribute("aria-pressed", String(i === to)));
-    for (const [name, pane] of Object.entries(panes)) pane.hidden = name !== id;
+    swapPanes(panes[PANES[from][0]], panes[id], to > from ? 1 : -1);
     fill(id);
     about.show(id === "about");
-    slideIn([panes[id]], to > from ? 1 : -1);
   }
 
   // A pane is filled the first time it is looked at.
@@ -123,6 +122,7 @@ export function openExercise({ root, exercise, history, onClose, openRank = null
         const from = range;
         range = i;
         const top = panes.charts.scrollTop;
+        noteKnobs(panes.charts);
         panes.charts.replaceChildren(...rankCard(), ...chartsPane());
         panes.charts.scrollTop = top;
         const knob = panes.charts.querySelector('[data-knob="trend-range"] .knob');
@@ -187,10 +187,12 @@ export function openExercise({ root, exercise, history, onClose, openRank = null
     body.classList.remove("demo-open");
     onClose();
     const ms = exitMs(MS.sheet);
-    const going = pulled ? null : play(panel, { transform: ["none", "translateY(105%)"] }, ms, SHEET, { fill: "forwards" });
+    const [at, dark] = [poseOf(panel).y, poseOf(backdrop).opacity]; // it may still be on its way up
+    if (!pulled) stopMotion(panel);
+    const going = pulled ? null : play(panel, { transform: [`translateY(${at}px)`, "translateY(105%)"] }, ms, SHEET, { fill: "forwards" });
     if (going === null) { sheet.remove(); return; }
     sheet.classList.add("is-leaving");
-    play(backdrop, { opacity: [0.8, 0] }, ms, SHEET, { fill: "forwards" });
+    play(backdrop, { opacity: [dark, 0] }, ms, SHEET, { fill: "forwards" });
     going.onfinish = () => sheet.remove();
   }
   pullToClose(bar, panel, () => close(true));

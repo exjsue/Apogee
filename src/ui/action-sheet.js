@@ -6,7 +6,7 @@
 
 import { h, button } from "./dom.js";
 import { svgIcon } from "./svg-icon.js";
-import { play, stopMotion, isStill, exitMs, MS, OUT, SHEET } from "./motion.js";
+import { play, poseOf, stopMotion, isStill, exitMs, MS, OUT, SHEET } from "./motion.js";
 import { trapTab, pullToClose } from "./sheet.js";
 
 // `close(pulled)`: pulled when it already left the screen under the finger. `props` go on the sheet's outer element.
@@ -55,7 +55,7 @@ export function openSheet({ root, region, title, content, focus = '[data-action=
     before.frame.element.replaceWith(sheet.frame.element);
     const { panel, body, heading } = sheet.frame;
     play(panel, { transform: [`translateY(${panel.offsetHeight - was}px)`, "none"] }, MS.pane, SHEET);
-    for (const part of [heading, body]) play(part, { opacity: [0, 1] }, 200, OUT, { delay: 40, fill: "backwards" });
+    for (const part of [heading, body]) play(part, { opacity: [0, 1] }, 200, OUT);
   }
   (sheet.frame.element.querySelector(focus) ?? sheet.frame.element.querySelector("button")).focus({ preventScroll: true });
   return { body: sheet.frame.body, isOpen: () => current === sheet, close: ({ focus: back = true } = {}) => leave(sheet, { back }) };
@@ -81,12 +81,12 @@ function leave(sheet, { pulled = false, back = true }) {
     element.remove();
     return;
   }
-  const at = new DOMMatrix(element.ownerDocument.defaultView.getComputedStyle(panel).transform).m42; // it may still be on its way up
+  const [at, dark] = [poseOf(panel).y, poseOf(backdrop).opacity]; // it may still be on its way up
   stopMotion(panel);
   element.classList.add("is-leaving");
   element.inert = true;
   const ms = exitMs(MS.pane);
-  play(backdrop, { opacity: [0.6, 0] }, ms, OUT, { fill: "forwards" });
+  play(backdrop, { opacity: [dark, 0] }, ms, OUT, { fill: "forwards" });
   play(panel, { transform: [`translateY(${at}px)`, "translateY(105%)"] }, ms, SHEET, { fill: "forwards" }).onfinish = () => element.remove();
 }
 
