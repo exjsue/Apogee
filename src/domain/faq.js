@@ -74,4 +74,19 @@ export const FAQ = Object.freeze([
       "Ranking details are left out of backups, so enter those again.",
     ],
   },
+  {
+    id: "leg-day",
+    question: "Do I have to train legs?",
+    answer: ["No. Apogee can\u2019t make you. It will remember, though."],
+  },
+  {
+    id: "get-big",
+    question: "Will this app make me huge?",
+    answer: ["No, that part is your job. We just write it down."],
+  },
+  {
+    id: "squat-rack",
+    question: "Can I curl in the squat rack?",
+    answer: ["Legally, yes."],
+  },
 ]);
