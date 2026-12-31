@@ -4,6 +4,11 @@
 
 export const CHANGELOG = [
   {
+    version: "0.169",
+    date: "2026-12-31",
+    lines: ["The two sets under Gaming are now called just Armor and Ores."],
+  },
+  {
     version: "0.168",
     date: "2026-12-31",
     lines: [

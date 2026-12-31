@@ -26,8 +26,8 @@ export const RANK_SETS = Object.freeze([
   { id: "eyes", category: "anime", name: "Eyes", ranks: ["One Tomoe", "Two Tomoe", "Three Tomoe", "Mangekyo", "Eternal Mangekyo", "Rinnegan"] },
   { id: "jutsu", category: "anime", name: "Jutsu", ranks: ["E-Rank", "D-Rank", "C-Rank", "B-Rank", "A-Rank", "S-Rank"] },
   { id: "beasts", category: "anime", name: "Tailed Beasts", ranks: ["One-Tail", "Three-Tails", "Five-Tails", "Seven-Tails", "Nine-Tails", "Ten-Tails"] },
-  { id: "minecraft", category: "gaming", name: "Minecraft armor", ranks: ["Leather", "Copper", "Gold", "Iron", "Diamond", "Netherite"] },
-  { id: "ores", category: "gaming", name: "Minecraft ores", ranks: ["Wood", "Coal", "Redstone", "Emerald", "Obsidian", "Bedrock"] },
+  { id: "minecraft", category: "gaming", name: "Armor", ranks: ["Leather", "Copper", "Gold", "Iron", "Diamond", "Netherite"] },
+  { id: "ores", category: "gaming", name: "Ores", ranks: ["Wood", "Coal", "Redstone", "Emerald", "Obsidian", "Bedrock"] },
   { id: "meme", category: "meme", name: "Looks", ranks: ["Sub 3", "Sub 5", "LTN", "MTN", "HTN", "Adam"], women: ["Sub 3", "Sub 5", "LTB", "MTB", "HTB", "Stacy"] },
 ]);
 
