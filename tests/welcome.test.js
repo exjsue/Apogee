@@ -3,7 +3,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { browserKind, isInstalled, needsWelcome } from "../src/app/welcome.js";
+import { browserKind, isInstalled, needsRankingsOffer, needsWelcome } from "../src/app/welcome.js";
 import { createStore } from "../src/storage/store.js";
 import { createMemoryAdapter } from "../src/storage/memory-adapter.js";
 import { SEED_EXERCISES, SEED_VERSION } from "../src/domain/seed.js";
@@ -58,4 +58,15 @@ test("welcome: each browser gets the steps that fit it", () => {
     ["Mozilla/5.0 (Linux; Android 15; Pixel 9; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/143.0.0.0 Mobile Safari/537.36", "inside"],
     ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36", "computer", null, 10],
   ]) assert.deepEqual(browserKind({ userAgent, touchPoints }), { kind, app }, userAgent);
+});
+
+test("rankings offer: asked until either answer is stored, of someone with workouts too", async () => {
+  const store = createStore(createMemoryAdapter());
+  await store.open();
+  await store.seedExercises(SEED_EXERCISES, SEED_VERSION);
+  assert.equal(await needsRankingsOffer(store), true);
+  await store.setRankings({ on: false }); // "Not now"
+  assert.equal(await needsRankingsOffer(store), false);
+  const asked = fake({ hasRankingsChoice: async () => false, listWorkouts: async () => [{ id: "w" }] });
+  assert.equal(await needsRankingsOffer(asked), true);
 });

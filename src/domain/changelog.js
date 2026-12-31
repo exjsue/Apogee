@@ -4,6 +4,13 @@
 
 export const CHANGELOG = [
   {
+    version: "0.155",
+    date: "2026-12-31",
+    lines: [
+      "Apogee now asks once whether to turn on Rankings, unless you have already chosen.",
+    ],
+  },
+  {
     version: "0.154",
     date: "2026-12-31",
     lines: [
