@@ -1890,6 +1890,12 @@ h2.trend-title { font-size: 1.625rem; letter-spacing: -0.02em; margin-bottom: 10
 [data-rank="giants-4"] { --rank: #7db8ff; --rank-deep: #2456d6; }
 [data-rank="giants-5"] { --rank: #c4b8ff; --rank-deep: #6a58d0; }
 [data-rank="giants-6"] { --rank: #e3edff; --rank-deep: #c22650; }
+[data-rank="ocean-1"] { --rank: #8fe6ee; --rank-deep: #1c7fa6; }
+[data-rank="ocean-2"] { --rank: #a3a8ff; --rank-deep: #4433cc; }
+[data-rank="ocean-3"] { --rank: #ffbe73; --rank-deep: #94501c; }
+[data-rank="ocean-4"] { --rank: #5cf0ab; --rank-deep: #0c7058; }
+[data-rank="ocean-5"] { --rank: #ff7fc0; --rank-deep: #8a1560; }
+[data-rank="ocean-6"] { --rank: #c4f0ff; --rank-deep: #0e5290; }
 [data-rank="royale-1"] { --rank: #f0a86c; --rank-deep: #93491c; }
 [data-rank="royale-2"] { --rank: #d3deee; --rank-deep: #5f7391; }
 [data-rank="royale-3"] { --rank: #ffd451; --rank-deep: #c07a0a; }

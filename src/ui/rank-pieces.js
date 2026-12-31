@@ -1,4 +1,4 @@
-// What the scenes of the sets made of cut pieces share (Giants, Battle Royale): drawing an icon's pieces part by part,
+// What the scenes of the sets made of cut pieces share (Giants, Battle Royale, Ocean): drawing an icon's pieces part by part,
 // loose stones, and putting a scene into the ring.
 import { TAU, clamp, dice, glare, see, ss } from "./rank-kit.js";
 import { FIT, blend, stone } from "./rank-giants.js";

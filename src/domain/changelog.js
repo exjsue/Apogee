@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.180",
+    date: "2026-12-31",
+    lines: [
+      "A new set of rank names, Ocean, is under Originals: Minnow, Jellyfish, Bonejaw, Mosasaur, Kraken and Leviathan.",
+      "Each of the five rank-ups has its own scene and sounds. Choose it in Settings, under Rankings.",
+    ],
+  },
+  {
     version: "0.179",
     date: "2026-12-31",
     lines: [
