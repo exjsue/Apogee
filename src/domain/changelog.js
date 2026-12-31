@@ -4,6 +4,11 @@
 
 export const CHANGELOG = [
   {
+    version: "0.182",
+    date: "2026-12-31",
+    lines: ["Plate-loaded machines logged as one total now say \u201cWeight of both sides added\u201d while you log them."],
+  },
+  {
     version: "0.181",
     date: "2026-12-31",
     lines: ["The 3D demos are taking a short break while they get more polish. Each exercise keeps its written steps."],

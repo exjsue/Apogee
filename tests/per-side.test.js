@@ -27,6 +27,17 @@ test("the weight note names one side, and a custom exercise is left alone", () =
   assert.deepEqual(weightEntry({ ...named("Dumbbell Bench Press"), isCustom: true }), { weight: null, eachSide: false, times: 1 });
 });
 
+test("a plate-loaded machine says to add both sides, without changing what is counted", () => {
+  for (const name of ["Plate-Loaded Shoulder Press", "Hack Squat Machine", "V-Squat"]) {
+    assert.equal(weightNote(named(name)), "Weight of both sides added", name);
+    assert.equal(weightEntry(named(name)).times, 1, name);
+  }
+  assert.equal(weightNote(named("One-Leg Hack Squat")), "Weight of both sides added · reps are each side");
+  assert.equal(weightNote(named("Iso-Lateral Shoulder Press")), "Weight of one side");
+  assert.equal(weightNote(named("Plate-Loaded Standing Leg Curl")), "Reps are each side");
+  assert.equal(weightNote(named("Machine Chest Press")), null);
+});
+
 test("volume counts both sides, while the records keep the weight that was typed", () => {
   const sets = [{ id: "s", workoutId: "w", exerciseId: "e", completedAt: "2026-12-01T10:00:00.000Z", order: 0, reps: 10, weightValue: 30, weightUnit: "lb", isWarmup: false }];
   const sessions = sessionsFor(sets, "lb", 2);
