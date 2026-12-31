@@ -4,6 +4,11 @@
 
 export const CHANGELOG = [
   {
+    version: "0.174",
+    date: "2026-12-31",
+    lines: ["The screen now gives a short shake as your new rank lands."],
+  },
+  {
     version: "0.173",
     date: "2026-12-31",
     lines: ["New under Settings, About: FAQ, with answers on what weight to enter for machines, bars and dumbbells, how ranks and records work, and keeping your data."],
