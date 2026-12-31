@@ -234,7 +234,7 @@ function privacySection(ctx) {
 
 // One group of the list: its label, its rows in one rounded box, and a line under it where a row needs explaining.
 function group(name, label, rows, { above = [], note = null } = {}) {
-  const box = h("div", { class: "settings-box" }, rows);
+  const box = h("div", { class: "settings-box", "data-grows": "" }, rows);
   flowKeys(box, `settings-${name}`);
   const part = h(
     "div",
