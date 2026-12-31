@@ -1267,7 +1267,7 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 .body-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; margin-bottom: 8px; }
 .body-head h2 { margin-bottom: 0; }
 .body-head .segments { flex: 0 1 200px; max-width: 200px; }
-.segments[data-knob="trend-range"] { --places: 3; }
+.segments:is([data-knob="trend-range"], [data-knob="rank-tab"]) { --places: 3; }
 .segments[data-knob="exercise-pane"] { --places: 4; }
 [data-at=""] > .knob { opacity: 0; }
 [data-at="1"] > .knob { transform: translateX(100%); }
@@ -1926,6 +1926,12 @@ h2.trend-title { font-size: 1.625rem; letter-spacing: -0.02em; margin-bottom: 10
 [data-rank="beasts-4"] { --rank: #ffa347; --rank-deep: #e85a12; }
 [data-rank="beasts-5"] { --rank: #ff8a5c; --rank-deep: #d62a1c; }
 [data-rank="beasts-6"] { --rank: #ff5a55; --rank-deep: #a50d1c; }
+[data-rank="minecraft-1"] { --rank: #d9955c; --rank-deep: #7d4825; }
+[data-rank="minecraft-2"] { --rank: #ff9f76; --rank-deep: #b8512f; }
+[data-rank="minecraft-3"] { --rank: #ffd84a; --rank-deep: #dc9400; }
+[data-rank="minecraft-4"] { --rank: #dfe6ec; --rank-deep: #6f7f90; }
+[data-rank="minecraft-5"] { --rank: #74f2e6; --rank-deep: #1296aa; }
+[data-rank="minecraft-6"] { --rank: #ff9a48; --rank-deep: #8a3312; }
 
 .rank-emblem { display: block; flex: none; }
 .rank-lit:not(.is-dyed), .rank-shut:not(.is-dyed) { fill: var(--rank); } /* .is-dyed: rank-kit.js gives it its colour while it changes */

@@ -1,9 +1,45 @@
 // How an icon opens when it is first shown: one short piece of motion for each kind of set, once, never a loop. A rig moves the
 // parts of its icon for the time t since it was shown, and returns the light: which shapes glow and how it flows. i: rank - 1.
+import { blocks, silhouette } from "./rank-blocks.js";
 import { tailPath } from "./rank-emblem.js";
 import { Part, Spinner, about, clamp, el, hump, mix, outQ, shapeOf, spring, ss, uid } from "./rank-kit.js";
 
 export const RIGS = {
+  // The blocks are set one row after another, from the ground up, and each settles with a little bounce.
+  minecraft(art, i) {
+    const list = blocks(i),
+      rows = Math.max(...list.map(({ row }) => row)),
+      whole = { path: new Path2D(silhouette(list)) },
+      still = el("g"),
+      moving = el("g");
+    still.append(...art.childNodes);
+    art.append(still, moving);
+    const cells = list.map((b) => {
+      const n = el("rect", { x: b.x - b.s / 2, y: b.y - b.s / 2, width: b.s + 0.15, height: b.s + 0.15, fill: b.c });
+      moving.append(n);
+      return { n, at: 0.05 + (rows - b.row) * 0.045 + Math.abs(b.x - 60) * 0.0035 };
+    });
+    let done = false;
+    return {
+      pose(t) {
+        if (!done) {
+          let last = 0;
+          for (const { n, at } of cells) {
+            const u = t - at,
+              fall = clamp(u / 0.2);
+            last = Math.max(last, at);
+            n.setAttribute("transform", `translate(0 ${(-20 * (1 - fall * fall) - (u > 0.2 ? 2.2 * Math.exp(-(u - 0.2) * 9) * Math.abs(Math.sin((u - 0.2) * 14)) : 0)).toFixed(2)})`);
+            n.setAttribute("opacity", ss(0, 0.1, u).toFixed(3));
+          }
+          done = t > last + 0.75;
+          still.setAttribute("opacity", done ? 1 : 0);
+          if (done) moving.remove();
+        }
+        const l = hump(t - 0.45, 0.3, 0.8, 2);
+        return { shapes: [{ ...whole, w: 1 }], rise: i === 5 ? 0.32 : 0.16, turb: 0.13, radial: 0.1, fade: mix(4.5, 2.6, l), emit: [1.4, 2.4, 3.2, 2.2, 3.6, 5][i] * l, flash: 0, front: 0.16 };
+      },
+    };
+  },
   beasts(art, i) {
     const tails = [...art.querySelectorAll('[data-m="tail"]')].map((n, j, all) => ({
       n,
