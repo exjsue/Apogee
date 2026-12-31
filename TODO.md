@@ -431,9 +431,10 @@
 - [ ] The exercise demos on the new body: it needs a skeleton and skin that bends first, then every demo checked again. The owner wants a small test first (squat, bench press, curl).
 - [ ] Verify on iPhone (0.161): the Gaming tab under rank names; both Minecraft sets open and play all their rank-ups smoothly, the ones with lava, water and the fall to bedrock above all; a share card with one of them. The Meme tab: all four tabs fit, both the men's and the women's busts play their rank-ups.
 - [ ] Verify on iPhone (0.165): with music playing, open Rankings and tap through the six ranks: the sounds play and the music goes on, neither stopped nor lowered. With the ring switch on silent there is no sound. Leave the app, come back, tap a rank: there is sound again. A rank-up after a finished workout has its sound in time with the picture, and still runs smoothly.
+- [ ] Verify on iPhone (0.166): Giants under Originals: tap through the six ranks and play all five rank-ups; they run smoothly, nothing is cut off, and the sounds fit; a share card with one of them shows its icon.
 
 ## Rankings, later (2026-12-30)
 - [x] More rank name sets, grouped in tabs by `category` in src/domain/rank-names.js (0.151).
 - [ ] Replace the inferred shares in src/domain/rank-lifts.js wherever a study or open data turns up (rear delts, traps, forearms, calves, hip machines and neck have none).
 - [ ] A judged-quality lift of their own for hamstrings, glutes and lower back, if solid open data turns up. The leg curl data found covers 34 athletes and did not hold for women.
-- [ ] Verify on iPhone (0.166): an exercise that had no standard, like the cable fly, shows a rank of its own after a workout; long lift names in the Rankings list fit.
+- [ ] Verify on iPhone (0.167): an exercise that had no standard, like the cable fly, shows a rank of its own after a workout; long lift names in the Rankings list fit.

@@ -4,12 +4,20 @@
 
 export const CHANGELOG = [
   {
-    version: "0.166",
+    version: "0.167",
     date: "2026-12-31",
     lines: [
       "Almost every weighted exercise can now earn a rank: over 800, up from 130. New ones include flies, lunges, incline and cable curls, one-arm rows, good mornings, Smith machine squats and Olympic lifts.",
       "Most of the new standards are estimates, set on the hard side. A bench press, squat or deadlift you train still decides over them.",
       "Bands, chains, assisted machines, carries, throws and holds have no standard, because the weight you log doesn't say how strong you are there.",
+    ],
+  },
+  {
+    version: "0.166",
+    date: "2026-12-31",
+    lines: [
+      "A new set of rank names, Giants, is under Originals: Cairn, Monolith, Bastion, Maelstrom, Summit and Worldender.",
+      "Each giant is larger than the one before it, and each of the five rank-ups has its own scene and sounds. Choose it in Settings, under Rankings.",
     ],
   },
   {

@@ -43,7 +43,7 @@
 const heavy = (name, from, share, trust, direct, exercises, more = {}) => ({ name, from, share, trust, direct, exercises, women: 1, slope: 0, reps: 1, ...more });
 const small = (name, from, share, trust, direct, exercises, more = {}) => heavy(name, from, share, trust, direct, exercises, { women: 1.1, slope: -0.25, reps: 12, ...more });
 
-// The weighted variations of 0.166. A muscle is ranked by its best rough lift, so more lifts to pick from would read higher
+// The weighted variations of 0.167. A muscle is ranked by its best rough lift, so more lifts to pick from would read higher
 // by chance alone (about a quarter of a rank in a simulation). MARGIN makes each of them ask for that much more instead.
 const MARGIN = 1.07;
 const heavyVariation = (name, from, share, ...rest) => heavy(name, from, share * MARGIN, ...rest);
@@ -137,7 +137,7 @@ export const LIFTS = Object.freeze({
   neckCurl: small("Neck curl", "bench", 0.2, "inferred", ["neck"], ["Lying_Face_Up_Plate_Neck_Resistance", "apogee-neck-curl-head-harness"]),
   neckExtension: small("Neck extension", "bench", 0.3, "inferred", ["neck"], ["Seated_Head_Harness_Neck_Resistance", "Lying_Face_Down_Plate_Neck_Resistance"]),
 
-  // Weighted variations (added in 0.166, the owner's wish). Each group is one kind of lift with one standard, for exercises where the
+  // Weighted variations (added in 0.167, the owner's wish). Each group is one kind of lift with one standard, for exercises where the
   // logged weight means the same. All set to the high side: a group's share is that of its easiest exercise.
   // chest
   benchVariation: heavyVariation("Bench press variation", "bench", 0.92, "inferred", ["chest"], ["apogee-larsen-press", "apogee-spoto-press", "apogee-tempo-bench-press", "apogee-dead-bench-press", "apogee-cambered-bar-bench-press", "apogee-swiss-bar-bench-press", "Barbell_Guillotine_Bench_Press", "Neck_Press", "Floor_Press", "apogee-smith-machine-floor-press"]),
