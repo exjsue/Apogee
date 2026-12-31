@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.170",
+    date: "2026-12-31",
+    lines: [
+      "You can start your ranks over: Settings, Rankings, Reset ranks. Only sets you do after that count, and first ranks and rank-ups play again as you earn them.",
+      "Your workouts, records and charts stay as they are, and Bring back old ranks undoes it at any time.",
+    ],
+  },
+  {
     version: "0.169",
     date: "2026-12-31",
     lines: ["The two sets under Gaming are now called just Armor and Ores."],

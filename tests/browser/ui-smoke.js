@@ -7780,6 +7780,39 @@ rule("rankings: a name set from another tab is stored once chosen, and looking a
   }, { prepare });
 });
 
+rule("rankings: a reset asks first, takes the ranks and no workout, and can be taken back", async (ctx) => {
+  const prepare = async (store) => {
+    const { workout, entries, sets } = makeDetails("w1", 1, 1);
+    const at = new Date(Date.now() - 24 * HOUR).toISOString();
+    await store.saveWorkoutWithDetails({ ...workout, startedAt: at, endedAt: at }, entries.map((entry) => ({ ...entry, exerciseId: BENCH })), sets.map((set) => ({ ...set, reps: 1, weightValue: 400, weightUnit: "lb", completedAt: at })));
+    await store.setRankings({ on: true, names: "ascension", standards: "men", bodyWeight: { value: 176, unit: "lb" }, age: null, excluded: [] });
+  };
+  await withApp(ctx, async ({ root, store, adapter }) => {
+    const chest = () => $(root, '[data-muscle="chest"] .rank-name')?.textContent ?? null;
+    const ranks = async () => { await goToTab(root, "rankings"); await waitFor(() => region(root, "muscle-ranks") !== null, "the ranks"); return chest(); };
+    const [stored, counts] = [await store.getRankings(), JSON.stringify(await rawCounts(adapter))];
+    const sets = JSON.stringify(await store.listFinishedSetRecords());
+    ctx.assert.equal(await ranks(), "Apogee");
+    await goToTab(root, "settings");
+    ctx.assert.equal($(root, '[data-action="undo-reset-ranks"]'), null, "nothing to bring back yet");
+    click($(root, '[data-action="reset-ranks"]'));
+    click($(root, '[data-region="rank-reset-confirm"] [data-action="close-sheet"]'));
+    ctx.assert.deepEqual(await store.getRankings(), stored, "closing the question resets nothing");
+    click($(root, '[data-action="reset-ranks"]'));
+    click($(root, '[data-region="rank-reset-confirm"]:not(.is-leaving) [data-action="confirm-reset-ranks"]'));
+    await waitFor(() => $(root, '[data-action="undo-reset-ranks"]') !== null, "the way back");
+    ctx.assert.equal(await ranks(), null, "no rank is left");
+    ctx.assert.equal(JSON.stringify(await rawCounts(adapter)), counts);
+    ctx.assert.equal(JSON.stringify(await store.listFinishedSetRecords()), sets, "every set is as it was");
+    await goToTab(root, "settings");
+    click($(root, '[data-action="undo-reset-ranks"]'));
+    await waitFor(() => $(root, '[data-action="undo-reset-ranks"]') === null, "the reset taken back");
+    ctx.assert.deepEqual(await store.getRankings(), stored);
+    ctx.assert.equal(await ranks(), "Apogee");
+    ctx.assert.equal(errorText(root), "");
+  }, { prepare });
+});
+
 rule("rankings: the Meme names follow the stored standards, and an answer that is not saved changes none", async (ctx) => {
   const prepare = async (store) => {
     const { workout, entries, sets } = makeDetails("w1", 1, 1);

@@ -16,7 +16,7 @@ import { formatLabel, formatSetDuration, parseDecimal } from "../domain/format.j
 import { dayText, setText } from "../domain/exercise-report.js";
 import { RANK_COUNT, RANK_SETS, RANK_TABS, rankSet } from "../domain/rank-names.js";
 import {
-  AGE_BRACKETS, LIFTS, MUSCLE_LIFTS, OVERALL_MIN_LIFTS, RANKED_MUSCLES, STANDARDS, buildRankings, hasDetails, isBodyWeight, isEstimated,
+  AGE_BRACKETS, LIFTS, MUSCLE_LIFTS, OVERALL_MIN_LIFTS, RANKED_MUSCLES, RANK_DAYS, STANDARDS, buildRankings, hasDetails, isBodyWeight, isEstimated,
 } from "../domain/rankings.js";
 import { round1, weightIn } from "../domain/strength.js";
 
@@ -46,6 +46,10 @@ const toGoText = (lift, { toGo }, unit) => amountText(lift, toGo, unit);
 export const toNextText = (lift, result, unit, set) => (result.next === null ? "The highest rank" : `${toGoText(lift, result, unit)} to ${rankName(set, result.rank + 1)}`);
 
 const whoText = (prefs, unit) => `${prefs.standards} at ${bodyWeightText(prefs.bodyWeight, unit)}${prefs.age === null ? "" : `, aged ${prefs.age === "70+" ? "70 or over" : prefs.age.replace("-", " to ")}`}`;
+
+// Which sets count: "from the last 2 months", or since a reset that is more recent than that.
+const sinceReset = ({ since }, now) => since !== undefined && Date.parse(since) > now - RANK_DAYS * 24 * 60 * 60 * 1000;
+const spanText = (prefs, now, word = "from") => (sinceReset(prefs, now) ? "since you reset your ranks" : `${word} the last 2 months`);
 
 export async function renderRankingsView(ctx) {
   const { state, services: { logger }, unit } = ctx;
@@ -82,12 +86,12 @@ export async function renderRankingsView(ctx) {
   const { overall } = built;
   const rows = built.muscles.filter(({ excluded }) => !excluded);
   const lifts = new Set(rows.map(({ lift }) => lift));
-  const top = overall === null ? null : overallRank(set, overall, built.lifts);
+  const top = overall === null ? null : overallRank(set, overall, `Overall, from ${built.lifts} lifts ${spanText(prefs, ranks.data.now, "in")}`);
   const hero = h("div", { class: "rank-hero", "data-region": "overall-rank" },
     top === null
       ? [h("div", { class: "rank-empty", "aria-hidden": "true" }),
         h("h3", {}, "No overall rank yet"),
-        h("p", {}, lifts.size < OVERALL_MIN_LIFTS ? `Include muscles from at least ${OVERALL_MIN_LIFTS} lifts to get one.` : `It needs ${OVERALL_MIN_LIFTS} lifts from the last 2 months that train a muscle directly.`),
+        h("p", {}, lifts.size < OVERALL_MIN_LIFTS ? `Include muscles from at least ${OVERALL_MIN_LIFTS} lifts to get one.` : `It needs ${OVERALL_MIN_LIFTS} lifts ${spanText(prefs, ranks.data.now)} that train a muscle directly.`),
         h("div", { class: "rank-ladder", role: "img", "aria-label": `Six ranks, from ${rankName(set, 1)} to ${rankName(set, RANK_COUNT)}` },
           Array.from({ length: RANK_COUNT }, (_, i) => h("span", { class: "is-ahead" }, rankEmblem(set, i + 1))))]
       : top.parts);
@@ -123,7 +127,7 @@ const place = (rank) => String(rank - 1);
 
 // The overall rank: its icon, its name and the ladder of all six. A step of the ladder shows that rank. One step up is shown
 // as the rank-up it would be.
-function overallRank(set, { rank: own, progress }, lifts) {
+function overallRank(set, { rank: own, progress }, basis) {
   const stage = rankStage(set, own, progress);
   const glow = h("div", { class: "rank-glow", "aria-hidden": "true" }, h("i", { "data-rank": `${set}-${own}` }));
   const words = [h("h3", {}), h("p", {}), h("p", { class: "muted" })];
@@ -139,7 +143,7 @@ function overallRank(set, { rank: own, progress }, lifts) {
   let at = own; // the rank that the words, the bar and the glow show: during a rank-up still the one before
   let rising = 0; // the rank that is on its way up
   const write = (rank) => {
-    const texts = [rankName(set, rank), rank === own ? toNext : `Rank ${rank} of ${RANK_COUNT}`, rank === own ? `Overall, from ${lifts} lifts in the last 2 months` : `You're at ${rankName(set, own)}`];
+    const texts = [rankName(set, rank), rank === own ? toNext : `Rank ${rank} of ${RANK_COUNT}`, rank === own ? basis : `You're at ${rankName(set, own)}`];
     words.forEach((word, i) => { word.textContent = texts[i]; });
   };
   const mark = (rank) => {
@@ -256,7 +260,7 @@ function musclePage(ctx, { muscle, lift, stale, result }, back, opened) {
       const { openShareCard } = await import("./share-card.js");
       openShareCard({ root, rank: result.rank, names: set, title: formatLabel(muscle), how: howOf({ muscles: [muscle], lift, set: result.set }, unit) });
     } }),
-    h("p", { class: "muted rank-note" }, `${liftNote(lift)} For ${isHold(lift) ? `${prefs.standards}, at any age and weight. Holds` : `${whoText(prefs, unit)}. Sets of any length`} from the last 2 months count.`.trim()));
+    h("p", { class: "muted rank-note" }, `${liftNote(lift)} For ${isHold(lift) ? `${prefs.standards}, at any age and weight. Holds` : `${whoText(prefs, unit)}. Sets of any length`} ${spanText(prefs, ranks.data.now)} count.`.trim()));
 }
 
 // ---- which muscles ----

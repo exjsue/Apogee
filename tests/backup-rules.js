@@ -582,6 +582,22 @@ rule("rankings: two changes at once are both kept, clearing takes only the detai
   assert.deepEqual(await store.getRankings(), { on: true, names: "ascension", standards: null, bodyWeight: null, age: null, excluded: ["quads"] });
 });
 
+rule("rankings: a reset is kept through other changes and imports, is in no backup, and a damaged one reads as none", async (ctx) => {
+  const { assert } = ctx;
+  const { store, backup, adapter } = await openBackup(ctx);
+  const since = "2026-12-31T14:00:00.000Z";
+  const before = await store.setRankings({ on: true });
+  await store.setRankings({ since });
+  assert.equal((await store.setRankings({ names: "stars" })).since, since);
+  assert.ok(!/since|rankings/.test(await backup.exportToText()));
+  await backup.importFromText(incomingFile(), { confirmReplace: true });
+  assert.equal((await store.getRankings()).since, since);
+  await assert.rejects(store.setRankings({ since: "yesterday" }), /since/);
+  assert.deepEqual(await store.setRankings({ since: null, names: before.names }), before);
+  await adapter.transaction(["meta"], "readwrite", (tx) => tx.put("meta", { key: "rankings", value: { ...before, since: "2026-13-45" } }));
+  assert.deepEqual(await store.getRankings(), before);
+});
+
 rule("settings: a bad settings section is refused and nothing is written, settings included", async (ctx) => {
   const { assert } = ctx;
   const env = { assert, ...(await openBackup(ctx)) };

@@ -5,7 +5,9 @@ import { h, button } from "./dom.js";
 import { MS, play, slideKnob } from "./motion.js";
 import { fold } from "./fold.js";
 import { svgIcon } from "./svg-icon.js";
+import { openSheet, sheetButton } from "./action-sheet.js";
 import { playSound, setSounds, soundsOn, unlockSound } from "./sound.js";
+import { dayText } from "../domain/exercise-report.js";
 import { rankSet } from "../domain/rank-names.js";
 import { NO_DETAILS, RANKED_MUSCLES, STANDARDS, hasDetails } from "../domain/rankings.js";
 import { ageText, bodyWeightText, nameSetRows } from "./rankings-view.js";
@@ -63,9 +65,29 @@ export function rankingsRows(ctx) {
   ), chosen));
   if (!hasDetails(prefs)) return rows;
   const details = [STANDARDS.find(({ id }) => id === prefs.standards).name, bodyWeightText(prefs.bodyWeight, unit), prefs.age === null ? null : ageText(prefs.age)].filter(Boolean).join(", ");
+  // Asks first. What it stores is only the time of the reset, so the old ranks can be brought back at any later time.
+  const askReset = (event) => {
+    const sheet = openSheet({
+      root: event.currentTarget.closest("#view").parentElement,
+      region: "rank-reset-confirm",
+      title: "Reset your ranks?",
+      content: [
+        h("p", {}, "Every rank starts over, and only sets you do from now on count."),
+        h("p", { class: "muted" }, "Your workouts, records and charts stay as they are. You can bring your old ranks back here in Settings."),
+        sheetButton("Reset ranks", { class: "sheet-button--danger", "data-action": "confirm-reset-ranks", onClick: async () => {
+          sheet.close({ focus: false });
+          state.rankings = await logger.resetRanks();
+          state.focus = '[data-action="undo-reset-ranks"]';
+          await ctx.rerender();
+        } }),
+      ],
+    });
+  };
   rows.push(
     row("rank-muscles", "Muscles", `${RANKED_MUSCLES.length - prefs.excluded.length} of ${RANKED_MUSCLES.length}`, { "data-action": "open-rank-muscles", onClick: open("choose") }),
     row("rank-details", "Your details", details, { "data-action": "open-rank-details", onClick: open("details") }),
+    prefs.since === undefined ? null : row("rank-reset-undo", "Bring back old ranks", `Reset ${dayText(Date.parse(prefs.since), Date.now())}`, { "data-action": "undo-reset-ranks", onClick: () => change({ since: null }, '[data-action="reset-ranks"]') }),
+    h("div", { class: "card link-row", "data-region": "rank-reset" }, button("Reset ranks", { class: "is-danger", "data-action": "reset-ranks", onClick: askReset })),
     h("div", { class: "card link-row", "data-region": "rank-clear" }, button("Clear your details", { class: "is-danger", "data-action": "clear-rank-details", onClick: () => change(NO_DETAILS, '[data-action="set-rankings"]') })),
   );
   return rows;
