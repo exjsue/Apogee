@@ -1992,7 +1992,9 @@ h2.trend-title { font-size: 1.625rem; letter-spacing: -0.02em; margin-bottom: 10
 .rankings.rankings > .is-flowing { background: none !important; box-shadow: none; }
 .rank-hero { padding: 4px 0 22px; text-align: center; }
 .rank-hero > .rank-stage { width: 188px; height: 188px; margin: 0 auto; }
-.rank-hero > :is(h3, p, .rank-ladder) { position: relative; }
+.rank-hero > :is(h3, p, .rank-ladder, .rank-hero-buttons) { position: relative; }
+.rank-hero-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+.rank-hero-buttons > button { min-height: 48px; border: 0; border-radius: 12px; background: var(--surface-active); font-weight: 600; }
 .rank-hero > .rank-empty { width: 170px; height: 170px; margin: 9px auto; }
 .rank-hero h3 { margin: 14px 0 0; font-size: 2.125rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
 .rank-hero > .rank-empty + h3 { font-size: 1.625rem; }

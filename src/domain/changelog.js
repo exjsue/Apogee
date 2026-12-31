@@ -4,6 +4,11 @@
 
 export const CHANGELOG = [
   {
+    version: "0.184",
+    date: "2026-12-31",
+    lines: ["Under your overall rank in Rankings, Replay rank-up plays its full screen again and Share card makes a picture of it."],
+  },
+  {
     version: "0.183",
     date: "2026-12-31",
     lines: ["Deleting a set now fades its red away cleanly, without a box showing at the card's corners."],
