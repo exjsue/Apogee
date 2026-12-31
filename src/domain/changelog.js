@@ -4,6 +4,16 @@
 
 export const CHANGELOG = [
   {
+    version: "0.151",
+    date: "2026-12-30",
+    lines: [
+      "Six new sets of rank names: Threat Level, Shinobi, Eight Gates, Eyes, Jutsu and Tailed Beasts. Find them under tabs in Settings, Rank names.",
+      "Rank icons now move. Each step up in each set has its own animation, and the white bar slides between ranks.",
+      "In Rankings, tap any of the six ranks to look at it, or tap the big icon to play it again. Your own rank doesn't change.",
+      "The top rank of Stars is now Black Hole.",
+    ],
+  },
+  {
     version: "0.150",
     date: "2026-12-30",
     lines: [
