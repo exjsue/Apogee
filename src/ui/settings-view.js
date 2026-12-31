@@ -14,7 +14,7 @@ import { RANKINGS_NOTE, rankingsRows } from "./rankings-settings.js";
 import { STREAK_GOAL } from "../domain/streak.js";
 
 // Shown at the bottom of Settings. Change it with each release, to match the tag.
-export const APP_VERSION = "0.149";
+export const APP_VERSION = "0.150";
 
 const HEADING = '[data-region="hidden-exercises-heading"]';
 
@@ -218,6 +218,20 @@ function feedbackRow() {
   );
 }
 
+// What leaves the phone and what does not. Each sentence is a promise: change it when the app, its host or the way
+// feedback is handled changes (an AI reading the inbox must be said here and above the link first, see DECISIONS.md).
+function privacySection(ctx) {
+  return fold(ctx, "privacy", h(
+    "section",
+    { class: "card privacy", "aria-label": "Privacy", "data-region": "privacy" },
+    h("h2", {}, "Privacy"),
+    h("p", {}, "Your workouts, settings and ranking details are stored on this phone. Apogee never sends them anywhere. A backup file goes only where you save or share it."),
+    h("p", {}, "No account, ads, analytics or trackers."),
+    h("p", {}, "The app is hosted on GitHub Pages. GitHub logs your IP address for security when the app loads or checks for updates. We don't see those logs."),
+    h("p", {}, "If you email feedback, we see your address and what you write. We only use it to reply, delete the email once it's dealt with, and keep no mailing list."),
+  ));
+}
+
 // One group of the list: its label, its rows in one rounded box, and a line under it where a row needs explaining.
 function group(name, label, rows, { above = [], note = null } = {}) {
   const box = h("div", { class: "settings-box" }, rows);
@@ -294,7 +308,7 @@ export async function renderSettingsView(ctx) {
     group("rankings", "Rankings", rankingsRows(ctx), { note: `${state.rankings.on ? "Settings now opens from the top, beside the bell. " : "Adds a tab with a strength rank for each muscle, for your weight and age. "}${RANKINGS_NOTE}` }),
     group("look", "Look", themeSection(ctx)),
     group("data", "Your data", [backupRow, backup?.restore, strongRow(ctx), hiddenSection], { above: backup !== null && !backup.about ? backup.messages : [] }),
-    group("about", "About", [feedbackRow(), backup?.storage, backup?.offline], { above: backup?.about ? backup.messages : [] }),
+    group("about", "About", [privacySection(ctx), feedbackRow(), backup?.storage, backup?.offline], { above: backup?.about ? backup.messages : [] }),
     h("p", { class: "muted", "data-region": "app-version" }, `Apogee ${APP_VERSION}`),
     h("p", { class: "muted settings-note" }, "Your data stays on this phone."),
   );
