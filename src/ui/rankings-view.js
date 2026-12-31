@@ -38,6 +38,7 @@ const liftText = (lift) => { // as in "Log a squat"
 };
 // temporary: exercises the check, reverted before merge
 export const logText = (lift) => `Log ${liftText(lift)} to rank it`;
+const noRankText = (muscle) => `Log a weighted ${formatLabel(muscle).toLowerCase().replace("calves", "calf").replace(/s$/, "")} exercise to get a rank`;
 const isHold = (lift) => LIFTS[lift].seconds !== undefined;
 // A lift's cutoff or result: "175 lb", or a time for a hold.
 const amountText = (lift, value, unit) => (isHold(lift) ? formatSetDuration(Math.round(value)) : `${value} ${unit}`);
@@ -99,7 +100,7 @@ export async function renderRankingsView(ctx) {
 
   const list = h("ul", { class: "rank-box", "data-region": "muscle-ranks" }, rows.map(({ muscle, lift, stale, result }) => {
     const words = (small) => h("span", { class: "rank-words" }, h("span", { class: "rank-muscle" }, formatLabel(muscle)), small);
-    if (result === null) return h("li", { class: "rank-row", "data-muscle": muscle }, h("span", { class: "rank-empty", "aria-hidden": "true" }), words(h("small", {}, logText(lift))));
+    if (result === null) return h("li", { class: "rank-row", "data-muscle": muscle }, h("span", { class: "rank-empty", "aria-hidden": "true" }), words(h("small", {}, noRankText(muscle))));
     return h("li", {}, button([
       rankEmblem(set, result.rank, { progress: result.progress }),
       words([h("small", {}, LIFTS[lift].name), stale ? h("small", {}, `Last trained ${dayText(Date.parse(result.set.completedAt), ranks.data.now)}`) : null]),
@@ -227,7 +228,7 @@ function musclePage(ctx, { muscle, lift, stale, result }, back, opened) {
   const { state: { rankings: prefs, ranks }, unit } = ctx;
   const set = prefs.names;
   if (result === null) { // its sets went away while the page was open
-    return page(muscle, null, backRow("Rankings", back), h("h2", { class: "page-title" }, formatLabel(muscle)), h("p", { class: "muted" }, `${logText(lift)}.`));
+    return page(muscle, null, backRow("Rankings", back), h("h2", { class: "page-title" }, formatLabel(muscle)), h("p", { class: "muted" }, `${noRankText(muscle)}.`));
   }
   const own = result.set.reps;
   // "245 lb"; a lift done with body weight alone has no weight to show.

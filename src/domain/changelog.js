@@ -4,9 +4,14 @@
 
 export const CHANGELOG = [
   {
-    version: "0.171",
+    version: "0.172",
     date: "2026-12-31",
     lines: ["Temporary."],
+  },
+  {
+    version: "0.171",
+    date: "2026-12-31",
+    lines: ["In Rankings, a muscle with no rank now says to log a weighted exercise for it, instead of naming one lift."],
   },
   {
     version: "0.170",
