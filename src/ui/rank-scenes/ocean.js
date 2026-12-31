@@ -3,8 +3,8 @@
 
 import { TAU, boom, clamp, dice, dot, glare, halo, hump, inC, io, line, mix, outQ, puff, sparks, spring, ss } from "../rank-kit.js";
 import { AURA } from "../rank-effects.js";
-import { fitted, pieces, settle, shake, whole } from "../rank-pieces.js";
-import { LAMP, LURE, OCEAN } from "../rank-ocean.js";
+import { chip, fitted, lump, pieces, settle, shake, whole } from "../rank-pieces.js";
+import { HINGE, LAMP, OCEAN } from "../rank-ocean.js";
 
 const only = (list, test) => list.filter(({ part }) => test(part));
 // Bubbles, or the specks that drift in deep water. They pass upward as we sink.
@@ -66,65 +66,85 @@ const SCENES = [
       },
     };
   },
-  // Jellyfish to Anglerfish: the jellyfish swims off and there is no light left. Then a small one comes on, and swings, and it is on a rod.
+  // Jellyfish to Bonejaw: something heavy slides in from the side. It opens its mouth, the water rushes in, and the jellyfish with it.
+  // The bite shuts on the last light, which goes on flickering between the plates.
   (K) => {
-    const [old, neu] = [OCEAN[1], OCEAN[2]], ON = 1.25, HIT = 2.55, FIN = 3.9, shape = whole(neu), M = drift(21, 46, [0.4, 1.1], false);
-    return {
-      hit: HIT + 0.05, end: 4.5,
-      step(t) {
-        const { pen } = K, rest = settle(K, t, FIN), u = t - HIT, off = inC(t / 1.15), hop = Math.sin(t * 9) * 0.05 * (1 - ss(0.8, 1.1, t));
-        pieces(pen, old, () => ({ cy: 56, x: 22 * off, y: -104 * off, sx: 1 - 0.35 * off + hop, sy: 1 - 0.35 * off - hop, o: 1 - ss(0.75, 1.1, t) }), "#05061c", 0.85 * ss(0.25, 1, t));
-        M(pen, 40 + 34 * t, t, "#8fd8d0", 0.7 * hump(t, 0.6, 2.6, FIN));
-        const on = ss(0, 0.12, t - ON) * (1 - 0.75 * hump(t - ON - 0.16, 0.03, 0.06, 0.12)), near = io((t - ON) / (HIT - ON)), free = 1 - ss(HIT - 0.2, HIT + 0.05, t);
-        const x = LURE[0] + free * (mix(34, 0, near) + 13 * Math.sin((t - ON) * 4.2) * (1 - near * 0.6)), y = LURE[1] + free * (mix(20, 0, near) + 4 * Math.sin((t - ON) * 8.4)), bite = inC(1 + u / 0.13), open = u < 0 ? mix(1, 0, bite) : -0.0 + 0.35 * Math.exp(-u * 7) * Math.sin(u * 26);
-        // Before the bite the body can only be guessed: black on black, a little of it in the light.
-        const seen = ss(0.55, 1, near), lit = ss(-0.04, 0.3, u);
-        if (seen > 0) pieces(pen, only(neu, (p) => p !== "lure"), (part) => {
-          const jaw = part === "jaw", body = { cx: 80, cy: 78, x: 24 * (1 - seen) - 5 * boom(u, 6), y: 0 };
-          return { ...body, r: jaw ? -0.34 * open : part === "mouth" ? 0 : 0.17 * open, o: rest * seen * (part === "mouth" ? mix(0.4, 1, lit) : 1) };
-        }, "#020910", 0.86 * (1 - lit));
-        pieces(pen, only(neu, (p) => p === "lure"), () => ({ x: x - LURE[0], y: y - LURE[1], o: rest * on }));
-        glare(pen, x, y, 26, "#4dffd8", 0.5 * on * (1 - ss(0.5, 1.3, u)));
-        glare(pen, 44, 66, 54, "#b8fff0", 0.75 * boom(u, 6));
-        halo(pen, u, "#5ff0d2", { from: 28, to: 80, w: 2.2 });
-        K.jolt = shake(u, 5, 7);
-        K.sky = u < 0 ? mix(1, 0.04, ss(0.3, 1.15, t)) : mix(0.04, 1, ss(0, 0.5, u));
-        const l = hump(u, 0.2, 0.8, 1.7);
-        return { ...AURA, shapes: [{ ...shape, w: l }], emit: 2.4 * l, lit: u < 0 ? "#0b3a3c" : "#5ff0d2", deep: u < 0 ? "#01060a" : "#0b5f73" };
-      },
-    };
-  },
-  // Anglerfish to Orca: something black and white goes by behind the light. Then it strikes, and carries on up through the surface.
-  (K) => {
-    const [old, neu] = [OCEAN[2], OCEAN[3]], STRIKE = 1.15, HIT = 2.3, FIN = 3.8, shape = whole(only(neu, (p) => p === "coat")), B = drift(51, 30, [0.6, 1.3], true), S = sparks(17, 44, 74, 92, { speed: 92, life: 1.1, spread: 2.4, g: 120 }), foam = puff(18, 22, 74, 96, { r: 14, spread: 44, life: 1.1 }), knock = puff(19, 14, 60, 62, { r: 14, spread: 40, life: 0.7 });
+    const [old, neu] = [OCEAN[1], OCEAN[2]], GAPE = 1.45, HIT = 2.05, FIN = 3.8, shape = whole(neu), M = drift(21, 46, [0.4, 1.1], false), knock = puff(22, 16, 60, 66, { r: 11, spread: 40, life: 0.8 });
+    const q = dice(23), rush = Array.from({ length: 26 }, () => ({ a: Math.PI * (0.62 + q() * 0.76), far: 46 + q() * 50, at: q() * 0.4, w: 0.6 + q() * 1.2 }));
     return {
       hit: HIT + 0.05, end: 4.4,
       step(t) {
-        const { pen } = K, rest = settle(K, t, FIN), u = t - HIT, v = t - STRIKE, pass = (t - 0.2) / 0.8, thrown = outQ(v / 0.6), climb = io((t - 1.25) / (HIT - 1.25));
-        // Only its white patches can be seen.
-        if (pass > 0 && pass < 1) pieces(pen, only(neu, (p) => p === "white"), () => ({ cx: 56, cy: 54, s: 1.7, x: mix(150, -150, pass), y: 8, o: 0.75 * hump(pass, 0.15, 0.85, 1) }), "#0a1c34", 0.45);
-        if (v < 0.6) pieces(pen, old, (part) => ({ cx: 60, cy: 62, x: 1.1 * ss(0.4, 1, t) * (v < 0 ? 1 : 0) * Math.sin(t * 58) - 46 * thrown, y: -74 * thrown, r: -2.1 * thrown, s: 1 - 0.45 * thrown, o: (part === "lure" ? 1 - ss(0, 0.12, v) : 1) * (1 - ss(0.25, 0.6, v)) }), "#01060a", 0.6 * ss(0.05, 0.5, v));
-        knock(pen, v, "#bff4ff", 0.55);
-        glare(pen, 60, 60, 46, "#d9f6ff", 0.75 * boom(v, 8));
+        const { pen } = K, rest = settle(K, t, FIN), u = t - HIT, lit = ss(-0.04, 0.45, u), come = outQ((t - 0.35) / 1.5), side = mix(130, 40, come) * (1 - io((u - 0.2) / 0.9)), calm = 1 - ss(HIT + 0.8, FIN - 0.1, t);
+        const pull = inC((t - GAPE - 0.05) / (HIT - GAPE - 0.09)), gape = ss(GAPE - 0.1, GAPE + 0.1, t), snap = ss(HIT - 0.07, HIT, t), mouth = [52 + side, 70];
+        // How far the jaws are from how they rest in the icon: 1 shut, below 0 wider.
+        const shut = u < 0 ? mix(mix(0.85, -0.7, gape), 1, snap) : 1 - ss(0.75, 1.35, u) + 0.12 * Math.exp(-u * 9) * Math.sin(u * 40);
+        M(pen, 24 * t, t, "#c9b8a0", 0.6 * hump(t, 0.5, 2.6, FIN));
+        for (const { a, far, at, w } of rush) { // the water that goes in
+          const k = (t - GAPE - at) / 0.26; if (k <= 0 || k >= 1) continue;
+          const d = far * (1 - inC(k)), e = far * (1 - inC(k - 0.22)), p = (r) => [mouth[0] + r * Math.cos(a), mouth[1] + r * 0.8 * Math.sin(a)];
+          line(pen, [p(e), p(d)], "#cdeaff", w, 0.75 * hump(k, 0.2, 0.7, 1));
+        }
+        const bob = Math.sin(t * 7) * (1 - gape), shy = io((t - 0.35) / 1), jelly = 1 - ss(0.86, 1, pull);
+        const prey = () => jelly > 0 && pieces(pen, old, (part) => { const thread = part.startsWith("thread"); return { cx: 60, cy: 50, x: mix(-19 * shy, mouth[0] - 60, pull), y: (mouth[1] - 50) * pull - 2 * bob, r: 0.9 * pull, sx: (1 - 0.82 * pull) * (1 - 0.14 * shy) * (1 + 0.04 * bob) * (thread ? 1 : 1 + 0.25 * hump(pull, 0.2, 0.4, 0.9)), sy: (1 - 0.86 * pull) * (1 - 0.14 * shy) * (1 - 0.04 * bob), o: jelly * (1 - ss(HIT - 0.03, HIT, t)) }; });
+        const pose = (part) => { const [cx, cy] = HINGE[part] ?? [60, 60]; return { cx, cy, x: side - 5 * boom(u, 7), y: 1.6 * Math.sin(t * 2.4) * calm, r: part === "jaw" ? 0.3 * shut : part === "skull" ? -0.09 * shut : 0, o: rest * ss(0.35, 0.6, t) }; };
+        pieces(pen, only(neu, (p) => p === "aura"), () => ({ x: side, o: rest * lit }));
+        for (const set of [["hull", "mouth"], ["jaw", "skull"]]) { // the jellyfish is between its jaws
+          pieces(pen, only(neu, (p) => set.includes(p)), pose, "#140a08", 0.72 * (1 - Math.max(lit, 0.35 * come)));
+          if (set[0] === "hull") prey();
+        }
+        if (u > -0.1) for (const [x, y, late] of [[62, 34, 0], [50, 62, 0.13], [70, 58, 0.27]]) glare(pen, x + side, y, 15, "#a98bff", 0.85 * hump(u - late, 0.06, 0.2, 0.55) * (0.7 + 0.3 * Math.sin(u * 50)));
+        knock(pen, u, "#ffe0b8", 0.5);
+        glare(pen, mouth[0], 64, 54, "#ffe6c0", 0.75 * boom(u, 6));
+        halo(pen, u, "#ffbe73", { from: 28, to: 80, w: 2.4 });
+        K.jolt = 0.6 * hump(t, GAPE + 0.05, HIT - 0.1, HIT) * Math.sin(t * 52) + shake(u, 5.5, 7);
+        K.sky = u < 0 ? mix(1, 0.25, ss(0.3, 1.3, t)) : mix(0.25, 1, ss(0, 0.5, u));
+        const l = hump(u - 0.5, 0.35, 0.9, 1.6);
+        return { ...AURA, shapes: [{ ...shape, w: l }], emit: 2.4 * l };
+      },
+    };
+  },
+  // Bonejaw to Mosasaur: something goes by behind it, and goes on going by. It strikes from below, the armour comes apart like a shell, and it
+  // carries on up through the surface.
+  (K) => {
+    const [old, neu] = [OCEAN[2], OCEAN[3]], STRIKE = 1.2, HIT = 2.35, FIN = 3.85, shape = whole(only(neu, (p) => p === "body" || p === "head")), B = drift(51, 30, [0.6, 1.3], true), S = sparks(17, 44, 74, 92, { speed: 92, life: 1.1, spread: 2.4, g: 120 }), foam = puff(18, 22, 74, 96, { r: 14, spread: 44, life: 1.1 }), knock = puff(19, 14, 60, 62, { r: 14, spread: 40, life: 0.7 });
+    const q = dice(29), shards = Array.from({ length: 16 }, (_, j) => { const a = -Math.PI / 2 + (q() - 0.5) * 4.4, v = 50 + q() * 60; return { list: lump(300 + j)(["#ffd9a0", "#a96c38", "#2b150d", "#fff1d4"]), x: 60 + 26 * (q() - 0.5), y: 56 + 26 * (q() - 0.5), vx: v * Math.cos(a), vy: v * Math.sin(a), s: 2 + q() * 4.5, turn: (q() - 0.5) * 12 }; });
+    const flung = { skull: [-46, -44, -1.7], jaw: [-34, 40, -2.3], hull: [50, -26, 1.5], mouth: [0, 0, 0], aura: [0, 0, 0] };
+    return {
+      hit: HIT + 0.05, end: 4.45,
+      step(t) {
+        const { pen } = K, rest = settle(K, t, FIN), u = t - HIT, v = t - STRIKE, pass = (t - 0.15) / 0.95, thrown = outQ(v / 0.7), climb = io((t - 1.3) / (HIT - 1.3)), fear = ss(0.4, 1.05, t) * (v < 0 ? 1 : 0);
+        // Only a shape, and an eye.
+        if (pass > 0 && pass < 1) pieces(pen, only(neu, (p) => p !== "aura" && p !== "mouth"), (part) => ({ cx: 60, cy: 56, s: 1.7, x: mix(170, -170, pass), y: 4, o: (part === "eye" ? 1 : 0.8) * hump(pass, 0.12, 0.88, 1) }), "#06231f", 0.7);
+        if (v < 0.7) pieces(pen, old, (part) => {
+          const [dx, dy, r] = flung[part], [cx, cy] = HINGE[part] ?? [60, 58];
+          return v < 0 ? { cx, cy, x: 1.1 * fear * Math.sin(t * 58), r: part === "jaw" ? 0.22 * fear : 0 } : { cx, cy, x: dx * thrown, y: dy * thrown + 30 * v * v, r: r * thrown + (part === "jaw" ? 0.22 * (1 - thrown) : 0), s: 1 - 0.3 * thrown, o: (dx ? 1 : 1 - ss(0, 0.1, v)) * (1 - ss(0.35, 0.7, v)) };
+        }, "#140a08", 0.35 * ss(0.05, 0.6, v));
+        if (v > 0 && v < 1) for (const { list, x, y, vx, vy, s, turn } of shards) { const k = (1 - Math.exp(-v * 3)) / 3; chip(pen, list, x + vx * k * 1.6, y + vy * k * 1.6 + 26 * v * v, s, turn * k, ss(0, 0.03, v) * (1 - ss(0.5, 1, v))); }
+        knock(pen, v, "#ffe6c8", 0.5);
+        glare(pen, 60, 60, 46, "#fff0d8", 0.75 * boom(v, 8));
         // We go up with it: the water brightens and the surface comes down to meet us, then falls away.
-        const top = mix(-30, 92, io((t - 1.55) / (HIT - 1.6))) + 44 * ss(HIT + 0.5, FIN, t), sea = ss(1.2, 1.7, t) * (1 - ss(FIN - 0.9, FIN - 0.1, t));
-        B(pen, -190 * climb, t, "#cfeeff", hump(t, 1.2, 1.9, HIT));
-        const over = u > 0 ? 7 * Math.exp(-u * 3.2) * Math.sin(u * 5.5) : 0;
-        if (climb > 0) pieces(pen, neu, (part) => part === "aura" ? { o: rest * ss(-0.1, 0.5, u) } : { cx: 60, cy: 58, x: 34 * (1 - climb), y: 112 * (1 - climb) - over, r: 0.95 * (1 - climb) - 0.012 * over, o: rest * ss(0, 0.2, climb) }, "#06203f", 0.6 * (1 - ss(-0.15, 0.25, u)));
-        flood(pen, top, "#0a3d86", 0.62 * sea);
-        line(pen, Array.from({ length: 25 }, (_, j) => [-6 + j * 5.5, top + 2.4 * Math.sin(j * 0.9 + t * 8)]), "#d9f1ff", 1.7, sea);
-        foam(pen, u + 0.08, "#eaf8ff", 0.85);
-        S(pen, u, "#e6f6ff");
-        glare(pen, 56, 54, 62, "#cfe6ff", 0.55 * boom(u, 5));
-        halo(pen, u, "#4fa3ff", { from: 30, to: 80, w: 2.4 });
-        K.jolt = shake(v, 5, 8) + 0.8 * hump(t, 1.5, HIT - 0.1, HIT) * Math.sin(t * 48) + shake(u, 3.6, 6);
+        const top = mix(-30, 92, io((t - 1.6) / (HIT - 1.65))) + 44 * ss(HIT + 0.5, FIN, t), sea = ss(1.25, 1.75, t) * (1 - ss(FIN - 0.9, FIN - 0.1, t));
+        B(pen, -190 * climb, t, "#d4ffec", hump(t, 1.25, 1.95, HIT));
+        const over = u > 0 ? 7 * Math.exp(-u * 3.2) * Math.sin(u * 5.5) : 0, shut = 1 - ss(-0.25, 0.02, u) + 0.3 * Math.exp(-Math.max(0, u) * 6) * Math.sin(Math.max(0, u) * -22), [bx, by] = HINGE.bite;
+        if (climb > 0) {
+          // All of it turns about one point; the jaw also turns about its own.
+          const [r, x, y] = [0.95 * (1 - climb) - 0.012 * over, 34 * (1 - climb), 112 * (1 - climb) - over], jx = 60 + (bx - 60) * Math.cos(r) - (by - 58) * Math.sin(r) - bx, jy = 58 + (bx - 60) * Math.sin(r) + (by - 58) * Math.cos(r) - by;
+          pieces(pen, neu, (part) => part === "aura" ? { o: rest * ss(-0.1, 0.5, u) } : part === "jaw" ? { cx: bx, cy: by, x: x + jx, y: y + jy, r: r + 0.24 * shut, o: rest * ss(0, 0.2, climb) } : { cx: 60, cy: 58, x, y, r, o: rest * ss(0, 0.2, climb) * (part === "mouth" ? 1 - clamp(shut) : 1) }, "#052420", 0.6 * (1 - ss(-0.15, 0.25, u)));
+        }
+        flood(pen, top, "#075a58", 0.6 * sea);
+        line(pen, Array.from({ length: 25 }, (_, j) => [-6 + j * 5.5, top + 2.4 * Math.sin(j * 0.9 + t * 8)]), "#d9fff1", 1.7, sea);
+        foam(pen, u + 0.08, "#eafff6", 0.85);
+        S(pen, u, "#e2fff2");
+        glare(pen, 56, 54, 62, "#cffff0", 0.55 * boom(u, 5));
+        halo(pen, u, "#5cf0ab", { from: 30, to: 80, w: 2.4 });
+        K.jolt = 0.9 * hump(pass, 0.3, 0.7, 1) * Math.sin(t * 40) + shake(v, 5, 8) + 0.8 * hump(t, 1.55, HIT - 0.1, HIT) * Math.sin(t * 48) + shake(u, 3.6, 6);
         K.sky = u < 0 ? mix(1, 0.2, ss(0.2, 1, t)) : mix(0.2, 1, ss(0, 0.4, u));
         const l = hump(u - 0.3, 0.3, 0.9, 1.6);
         return { ...AURA, shapes: [{ ...shape, w: l }], emit: 2.2 * l };
       },
     };
   },
-  // Orca to Kraken: arms come up round the hunter from below. They close, and it goes under. In the dark, something opens.
+  // Mosasaur to Kraken: arms come up round the hunter from below. They close, and it goes under. In the dark, something opens.
   (K) => {
     const [old, neu] = [OCEAN[3], OCEAN[4]], SHUT = 1.45, HIT = 2.4, FIN = 3.9, shape = whole(neu), M = drift(31, 40, [0.4, 1], false), ink = puff(4, 24, 60, 62, { r: 18, spread: 48, life: 1.3 }), arms = only(neu, (p) => p.startsWith("arm")), names = [...new Set(arms.map(({ part }) => part))];
     return {

@@ -66,35 +66,42 @@ const jellyfish = [
   ...[-1.5, -0.5, 0.5, 1.5].flatMap((s) => limb((k) => [60 + s * 8.5 + 3.4 * Math.sin(k * TAU * 0.5) * Math.sign(s), 32 + Math.abs(s) * 3 + 15 * k], (k) => 0.6 + 2.6 * Math.sin(Math.PI * k), ["#fff4ff", "#ffa8f4", "#b04fe6", null], "heart", 6)),
 ];
 
-// Anglerfish: the only light down here belongs to something with teeth.
-const NIGHT = ["#4fb9b4", "#12454f", "#030d16", "#a9fff0"], TOOTH = ["#ffffff", "#c9f5e6", "#3f8a86", "#ffffff"];
-const LURE_AT_FULL = [24, 37];
-const fang = (x, y, w, tall, part) => stone(tall > 0 ? [[x - w, y], [x + w, y], [x + w * 0.1, y + tall]] : [[x - w, y], [x + w * 0.1, y + tall], [x + w, y]], TOOTH, part, 0.5);
-const anglerfish = [
-  ...cut([[98, 52], [114, 36], [109, 58], [114, 80], [98, 70]], NIGHT, "body", 0.55),
-  ...cut([[62, 30], [76, 17], [88, 24], [92, 40]], NIGHT, "body", 0.55),
-  { part: "mouth", d: way([[30, 54], [70, 50], [78, 64], [66, 82], [26, 80]]), c: "#02060c" }, glow("mouth", 40, 66, 24, "#1fd6b8", 0.35),
-  ...stone([[24, 55], [36, 38], [56, 28], [80, 30], [98, 44], [103, 60], [94, 78], [80, 84], [73, 68], [58, 57], [40, 56]], NIGHT, "body", 0.6, 0.7),
-  ...stone([[19, 74], [30, 80], [52, 82], [70, 72], [80, 82], [70, 96], [48, 99], [28, 92]], NIGHT, "jaw", 0.6, 0.6),
-  ...[[29, 55, 2.2, 15], [37, 56, 2.4, 19], [46, 56.5, 2.2, 13], [54, 57, 2.2, 16], [62, 60, 2, 10]].flatMap(([x, y, w, l]) => fang(x, y, w, l, "body")),
-  ...[[25, 78, 2.1, -14], [33, 81, 2.4, -17], [42, 82, 2.1, -11], [51, 82, 2.2, -14], [60, 79, 1.9, -9]].flatMap(([x, y, w, l]) => fang(x, y, w, l, "jaw")),
-  ...cut([[80, 58], [94, 62], [99, 76], [88, 72]], NIGHT, "body", 0.55),
-  ...limb(curve([56, 30], [48, 16], [34, 13], [26, 22], LURE_AT_FULL), (k) => 1.7 * (1 - 0.6 * k), NIGHT, "rod", 10),
-  glow("lure", ...LURE_AT_FULL, 34, "#4dffd8", 0.85), disc("lure", ...LURE_AT_FULL, 4.6, "#baffee", 8), disc("lure", ...LURE_AT_FULL, 2.6, "#ffffff", 8),
+// Bonejaw: a Dunkleosteus, a fish in plate armour with blades of bone for teeth.
+const PLATE = ["#ffd9a0", "#a96c38", "#2b150d", "#fff1d4"], SKIN = ["#7fb3ab", "#2a5355", "#07171b", "#b8f0e4"], BLADE = ["#ffffff", "#f3dcb8", "#8a5c38", "#ffffff"];
+const JOINTS = { jaw: [75, 65], skull: [68, 40], bite: [59, 45] }; // the last one is the mosasaur's
+const fang = (x, y, w, tall, part) => stone(tall > 0 ? [[x - w, y], [x + w, y], [x + w * 0.1, y + tall]] : [[x - w, y], [x + w * 0.1, y + tall], [x + w, y]], BLADE, part, 0.5);
+const bonejaw = [
+  glow("aura", 56, 56, 58, "#ff9a3c", 0.4),
+  ...cut([[84, 44], [99, 50], [113, 33], [109, 54], [115, 78], [99, 63], [84, 72]], SKIN, "hull", 0.6), ...cut([[80, 32], [94, 24], [97, 39], [90, 46]], SKIN, "hull", 0.55),
+  { part: "mouth", d: way([[24, 52], [68, 54], [75, 64], [58, 86], [33, 88]]), c: "#120405" }, glow("mouth", 46, 70, 24, "#ff6a22", 0.55),
+  ...stone([[46, 73], [54, 82], [40, 86]], BLADE, "jaw", 0.5), ...stone([[25, 70], [36, 83], [37, 95], [29, 92]], BLADE, "jaw", 0.5),
+  ...stone([[32, 86], [42, 85], [56, 80], [70, 62], [81, 68], [76, 84], [61, 97], [43, 101], [31, 95]], PLATE, "jaw", 0.62, 0.4),
+  ...stone([[12, 47], [30, 52], [29, 61], [19, 76]], BLADE, "skull", 0.5), ...stone([[31, 53], [56, 58], [50, 63], [45, 72], [38, 63]], BLADE, "skull", 0.5),
+  ...stone([[68, 23], [84, 30], [94, 45], [92, 62], [81, 78], [70, 62], [66, 42]], PLATE, "hull", 0.66, 0.4),
+  ...stone([[10, 47], [17, 34], [32, 26], [47, 33], [45, 48], [31, 54]], PLATE, "skull", 0.62), ...stone([[32, 26], [50, 18], [67, 22.5], [65, 41], [47, 33]], PLATE, "skull", 0.62),
+  ...stone([[47, 34], [65, 42], [70, 62], [55, 60], [32, 54], [45, 48]], PLATE, "skull", 0.62, 0.4),
+  ...cut([[76, 76], [89, 69], [98, 90], [86, 85]], SKIN, "hull", 0.55),
+  disc("skull", 32, 41, 4.6, "#1c0a05", 10), glow("skull", 32, 41, 13, "#ff8a2e", 0.9), disc("skull", 32, 41.4, 2.5, "#ffe0a0", 8),
+  ...stone([[20, 34], [36, 31], [43, 40], [34, 38.5]], PLATE, "skull", 0.5),
 ];
 
-// Orca: what the teeth are afraid of.
-const COAT = ["#3d5f92", "#0e1a30", "#020409", "#c4e2ff"], WHITE = ["#ffffff", "#dfeaf6", "#7d9cc0", null];
-const orca = [
-  glow("aura", 56, 54, 60, "#2f86ff", 0.55),
-  ...stone([[98, 70], [117, 70], [109, 80], [112, 99], [96, 85]], COAT, "coat", 0.5),
-  ...stone([[53, 34], [61, 22], [74, 9], [74, 26], [79, 45]], COAT, "coat", 0.55),
-  ...stone([[13, 50], [19, 40], [32, 33], [48, 30], [64, 33], [80, 43], [93, 57], [101, 72], [98, 82], [84, 75], [66, 66], [46, 65], [26, 60], [15, 55]], COAT, "coat", 0.62),
-  ...stone([[15, 55.5], [32, 54], [48, 56], [62, 55], [80, 58], [87, 66], [72, 64], [78, 72], [64, 67.5], [46, 67], [26, 62]], WHITE, "white", 0.55),
-  ...stone([[25, 46], [31, 40.5], [40, 40], [42, 44], [34, 48.5]], WHITE, "white", 0.55),
-  ...stone([[70, 38.5], [80, 44], [86, 51], [77, 48.5]], ["#b9cbe0", "#7f97b4", "#3d5472", null], "white", 0.55),
-  ...stone([[34, 61], [48, 63], [52, 80], [45, 91], [36, 80]], COAT, "coat", 0.55),
-  disc("coat", 24.5, 48.5, 1.3, "#bfe0ff", 8),
+// Mosasaur: a lizard as long as a bus, and the armour was no help.
+const SCUTE = ["#8ff7c4", "#1c7a62", "#03161a", "#dcffee"], PALE = ["#f2ffe9", "#a9dcbc", "#2f6f63", null];
+const BACK = curve([44, 40], [62, 38], [82, 44], [95, 60], [90, 79], [71, 89], [50, 92], [31, 86]);
+const thick = (k) => 1.4 + 11.6 * Math.sin(Math.PI * Math.min(1, 0.3 + k * 0.78)) ** 1.2;
+const mosasaur = [
+  glow("aura", 60, 56, 60, "#22d08a", 0.5),
+  ...cut([[90, 72], [103, 80], [109, 95], [94, 88]], SCUTE, "body", 0.55),
+  ...cut([[35, 87], [20, 72], [14, 73], [19, 86], [12, 101], [20, 101]], SCUTE, "body", 0.5),
+  ...limb(BACK, thick, SCUTE, "body", 16),
+  ...limb((k) => { const [x, y] = BACK(k * 0.9), [a, b] = BACK(k * 0.9 + 0.01), l = Math.hypot(a - x, b - y), w = thick(k * 0.9) * 0.62; return [x - ((b - y) / l) * w, y + ((a - x) / l) * w]; }, (k) => thick(k * 0.9) * 0.3, PALE, "body", 15),
+  { part: "mouth", d: way([[17, 38], [50, 40], [58, 46], [44, 56], [21, 59]]), c: "#02090b" }, glow("mouth", 40, 48, 16, "#ff5a6a", 0.35),
+  ...[[17, 40, 1.7, 8], [23, 41.5, 1.9, 9], [29.5, 42.5, 1.9, 8], [36, 43, 1.8, 7], [42, 43, 1.6, 5]].flatMap(([x, y, w, l]) => fang(x, y, w, l, "head")),
+  ...[[20, 59, 1.6, -7.5], [26, 57.5, 1.8, -8.5], [32.5, 55.5, 1.8, -7.5], [39, 53, 1.6, -6]].flatMap(([x, y, w, l]) => fang(x, y, w, l, "jaw")),
+  ...stone([[15, 58], [30, 54], [46, 48], [56, 42], [62, 50], [50, 59], [34, 65], [20, 65]], PALE, "jaw", 0.55, 0.2),
+  ...stone([[11, 38], [16, 31], [30, 26], [44, 20], [57, 25], [64, 36], [58, 45], [44, 44], [27, 43.5]], SCUTE, "head", 0.6),
+  ...cut([[68, 50], [80, 56], [73, 74], [60, 80], [62, 66]], SCUTE, "body", 0.55),
+  glow("eye", 42, 31, 11, "#ffe25a", 0.85), ...stone([[37, 31.5], [42, 28.5], [47, 31], [42, 33.5]], ["#ffffff", "#ffe25a", "#b07a10", null], "eye", 0.5), { part: "eye", d: way([[41.3, 29], [42.7, 29], [42.7, 33], [41.3, 33]]), c: "#1a0d02" },
 ];
 
 // Kraken: arms that come up out of the dark, more than can be counted.
@@ -148,7 +155,7 @@ const leviathan = [
 
 // Drawn as they came, then all brought to a size that fits the ring and the small icons.
 const SIZE = [0.96, 0.98, 0.93, 0.9, 0.9, 0.9];
-export const OCEAN = [minnow, jellyfish, anglerfish, orca, kraken, leviathan].map((list, j) => sized(list, SIZE[j]));
-export const LURE = near(LURE_AT_FULL, SIZE[2]);
+export const OCEAN = [minnow, jellyfish, bonejaw, mosasaur, kraken, leviathan].map((list, j) => sized(list, SIZE[j]));
+export const HINGE = { jaw: near(JOINTS.jaw, SIZE[2]), skull: near(JOINTS.skull, SIZE[2]), bite: near(JOINTS.bite, SIZE[3]) };
 export const LAMP = near(LAMP_AT_FULL, SIZE[5]);
 export const oceanIcon = (rank) => picture(OCEAN[rank]);
