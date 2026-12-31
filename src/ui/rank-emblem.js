@@ -5,6 +5,8 @@
 
 import { h } from "./dom.js";
 import { svgElement } from "./svg-icon.js";
+import { ore } from "./rank-ores.js";
+import { piece } from "./rank-blocks.js";
 import { RANK_COUNT, rankSet } from "../domain/rank-names.js";
 
 const LIT = "rank-lit";
@@ -455,6 +457,8 @@ const PICTURES = {
   eyes: [tomoe(1), tomoe(2), tomoe(3), mangekyo, eternal, rinnegan],
   jutsu: [...["E", "D", "C", "B", "A"].map(scroll), sScroll],
   beasts: [...[1, 3, 5, 7, 9].map((n) => tails(n)), tails(10, true)],
+  minecraft: [0, 1, 2, 3, 4, 5].map(piece),
+  ores: [0, 1, 2, 3, 4, 5].map(ore),
 };
 
 // The shaded tone and ring of the top rank in these sets. In the others it keeps its own colours.
