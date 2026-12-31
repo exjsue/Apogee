@@ -4,6 +4,11 @@
 
 export const CHANGELOG = [
   {
+    version: "0.158",
+    date: "2026-12-31",
+    lines: ["The glow around the icon on a share card is no longer cut off in a square."],
+  },
+  {
     version: "0.157",
     date: "2026-12-31",
     lines: [
