@@ -1,7 +1,7 @@
 // What comes next in the ranks, and what a finished workout changed. Pure, like rankings.js, and by its rules: every rank here
 // is one that buildRankings gives. Nothing is stored for it: whether a rank was reached before is worked out from the sets.
 
-import { LIFTS, MAX_REPS, RANK_DAYS, buildRankings, liftOfExercise, measure } from "./rankings.js";
+import { LIFTS, MAX_REPS, MUSCLE_LIFTS, RANK_DAYS, buildRankings, liftOfExercise, measure } from "./rankings.js";
 import { weightIn } from "./strength.js";
 
 export const TARGET_MIN_REPS = 5; // nobody is sent after a one-rep max
@@ -74,8 +74,8 @@ export function targetFor(exerciseId, checked, { built, sets, prefs, unit, now }
 // and these from the highest. again: ranks held before and lost. sets: all finished ones, this workout's among them.
 //
 // The ranks with this workout are set against those without it, both worked out now and by the same answers. So an update of
-// the rules, another body weight or a rank that ran out never shows as a rise. The first rank of a muscle is none, nor is one
-// that comes back after RANK_DAYS days without training: there was nothing to rise from.
+// the rules, another body weight or a rank that ran out never shows as a rise. The first rank of a muscle is none (that is
+// firstRanks), nor is one that comes back after RANK_DAYS days without training: there was nothing to rise from.
 export function rankUps({ sets, workoutId, prefs, unit, now }) {
   const earlier = sets.filter((set) => set.workoutId !== workoutId);
   const after = buildRankings({ sets, prefs, unit, now });
@@ -102,6 +102,36 @@ export function rankUps({ sets, workoutId, prefs, unit, now }) {
   const held = ({ muscles, rank }) => (muscles === null ? best.overall : Math.max(...muscles.map((muscle) => best.muscles.get(muscle) ?? 0))) >= rank;
   return { shown: found.filter((one) => !held(one)), again: found.filter(held) };
 }
+
+// The first ranks that the workout gave, one entry for each rank with every muscle that starts there, from the highest; before
+// them the overall rank, if there never was one. Like those of rankUps: { muscles, lift, set, rank, progress }, with first:
+// true and lifts, how many it rests on; lift and set are null when that is more than one. progress: of the furthest muscle.
+// A muscle that was ranked by any earlier workout, however long ago, has had its first.
+export function firstRanks({ sets, workoutId, prefs, unit, now }) {
+  const earlier = sets.filter((set) => set.workoutId !== workoutId);
+  const after = buildRankings({ sets, prefs, unit, now });
+  const before = buildRankings({ sets: earlier, prefs, unit, now });
+  if (after === null) return [];
+  const byRank = new Map();
+  after.muscles.forEach((row, i) => {
+    if (!rises(row) || before.muscles[i].result !== null || row.result.set.workoutId !== workoutId) return;
+    byRank.set(row.result.rank, [...(byRank.get(row.result.rank) ?? []), row]);
+  });
+  const found = [...byRank].sort(([a], [b]) => b - a).map(([rank, rows]) => {
+    const lifts = new Set(rows.map(({ lift }) => lift)).size;
+    const [{ lift, result }] = rows;
+    return { first: true, muscles: rows.map(({ muscle }) => muscle), lift: lifts === 1 ? lift : null, set: lifts === 1 ? result.set : null, lifts, rank, progress: Math.max(...rows.map((row) => row.result.progress)) };
+  });
+  const { overall } = after;
+  if (overall !== null && before.overall === null && highestBefore(earlier, prefs, unit, [{ muscles: null, rank: 1 }]).overall === 0) {
+    found.unshift({ first: true, muscles: null, lift: null, set: null, lifts: after.lifts, rank: overall.rank, progress: overall.progress });
+  }
+  return found;
+}
+
+// Whether a workout with these exercises may give a muscle its first rank. built: what buildRankings gives without it.
+export const mayBeFirst = (built, exerciseIds) => exerciseIds.map((id) => liftOfExercise.get(id)).some((lift) => lift !== undefined
+  && built.muscles.some(({ muscle, excluded, result }) => !excluded && result === null && (LIFTS[lift].direct.includes(muscle) || MUSCLE_LIFTS[muscle].also.includes(lift))));
 
 // The highest ranks held after any earlier workout: { overall, muscles: Map }. Each day that was trained is worked out from
 // the days that counted then, latest first, until every rank in `sought` was found.

@@ -65,7 +65,7 @@ export const freshLogState = () => ({
   seen: null, // the rows of the last drawing, so only what changed animates
   seenRounds: null, // the same for the round in each superset's head
   targets: null, // what the next-rank lines need from the finished workouts (next-target.js), read when the tab opens
-  rankUps: [], // the ranks that the workout just finished reached for the first time, until their screen opens
+  rankUps: [], // the ranks that the workout just finished reached for the first time, a muscle's first one among them, until their screen opens
   targetsShown: new Map(), // exerciseId -> the rank its line said is reached, or null
   timer: null, // the rest timer of the last drawing, for the sheet that changes it
   stopTicker: null,
@@ -416,7 +416,7 @@ function finishButton(ctx, session) {
     "aria-label": "Finish workout",
     disabled: session.loggedCount === 0,
     onClick: () => {
-      prepareRankUps(log);
+      prepareRankUps(log, session.blocks.filter(({ rows }) => rows.some(({ kind }) => kind === "logged")).map(({ exerciseId }) => exerciseId));
       if (session.plannedCount > 0) {
         log.confirmFinish = true;
         ctx.state.focus = '[data-action="cancel-finish"]';

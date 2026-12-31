@@ -2058,6 +2058,17 @@ button.rank-wide { display: block; width: 100%; margin-top: 14px; border: 0; bac
 .rank-up-say > p { margin: 4px 0 0; color: var(--text-secondary); font-size: 0.9375rem; text-wrap: balance; }
 .rank-up-say > .rank-up-title { margin-top: 8px; color: var(--text); font-size: 1.1875rem; font-weight: 600; }
 .rank-up-say > p.muted { margin-top: 8px; color: var(--muted); }
+.rank-up-say > .rank-up-first { margin: 0 0 4px; }
+.rank-up-firsts { display: grid; gap: 10px; width: fit-content; margin: 18px auto 0; padding: 0; list-style: none; text-align: left; }
+.rank-up-firsts > li { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 12px; }
+.rank-up-firsts .rank-emblem { width: 44px; height: 44px; }
+.rank-up-firsts b, .rank-up-firsts small { display: block; }
+.rank-up-firsts b { font-weight: 600; }
+.rank-up-firsts small { color: var(--text-secondary); font-size: 0.875rem; }
+/* A long list leaves less room above it: a smaller icon, and the body higher up. */
+.rank-up.is-long .rank-up-body { bottom: 40%; }
+.rank-up.is-long .rank-up-shade { background: linear-gradient(transparent 26%, #060607b0 40%, #060607f2 50%, #060607 58%); }
+.rank-up.is-long .rank-stage { width: min(112px, 15vh); height: min(112px, 15vh); }
 .rank-up-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
 .rank-up-buttons > button { min-height: 50px; border: 0; border-radius: 12px; font-weight: 600; }
 .rank-up-buttons > button:not(.primary) { background: var(--surface-active); }

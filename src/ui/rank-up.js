@@ -5,12 +5,15 @@
 // Speed. The icon's scene and a drawing of the body each take most of a frame on a phone, so they never share one: while the
 // scene runs, the body is two still pictures, dark and lit, that cross. It is drawn live only once the scene is over.
 //
+// A muscle's first rank has nothing to climb from, so when a workout has only those (firstRanks), the screen is a shorter one:
+// every new muscle lights up at once, the highest rank's icon opens, and the others stand under it in a list.
+//
 // A tap ends the scene at once. Under Reduce Motion there is only the finished screen. Without WebGL there is no body.
 
 import { h, button } from "./dom.js";
 import { loadRankBody } from "./rank-body.js";
-import { rankColours, rankStage, rankName } from "./rank-emblem.js";
-import { raiseRank, settleRank } from "./rank-motion.js";
+import { rankColours, rankEmblem, rankStage, rankName } from "./rank-emblem.js";
+import { openRank, raiseRank, settleRank } from "./rank-motion.js";
 import { calmScore, turnScore } from "./rank-scores.js";
 import { playSound, stopSound } from "./sound.js";
 import { openShareCard } from "./share-card.js";
@@ -27,6 +30,15 @@ const VIEWS = {
 };
 const WHOLE = [-24, 1.16, 2.3];
 const WHOLE_LIGHT = 0.28; // every muscle at once, fully lit, would be a painted man
+// Several muscles: from the side that shows more of them, and close enough that all are in sight.
+function viewOf(muscles) {
+  const views = muscles.map((muscle) => VIEWS[muscle]);
+  if (views.length === 1) return views[0];
+  const behind = views.filter(([yaw]) => Math.abs(yaw) > 90).length * 2 > views.length;
+  const heights = views.map(([, at]) => at);
+  const [low, high] = [Math.min(...heights), Math.max(...heights)];
+  return [behind ? 156 : -24, (low + high) / 2, Math.min(WHOLE[2], high - low + 1.3)];
+}
 const WHERE = 0.4; // what is looked at stands this far down the picture
 const SHARP = 3; // pixels a point, at most, while it stands
 const MOVING = 2; // and while it turns
@@ -38,23 +50,27 @@ export const prepareRankUp = () => loadRankBody().then(() => true, () => false);
 
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
-// ups: what rankUps shows, the one for the screen first. onClose runs once it starts to leave. Returns { close, done }: done
+// ups: what rankUps shows and firstRanks gives, the one for the screen first. onClose runs once it starts to leave. Returns { close, done }: done
 // resolves when nothing moves by itself any more.
 export function showRankUp({ root, ups, names, unit, onClose = () => {} }) {
   const [main, ...others] = ups;
-  const { rank, progress } = main;
+  const { rank, progress, first = false } = main;
   const still = isStill(root);
   const doc = root.ownerDocument;
 
-  const sky = h("div", { class: "rank-up-sky", "aria-hidden": "true" }, h("i", { "data-rank": `${names}-${rank - 1}` }));
+  const sky = h("div", { class: "rank-up-sky", "aria-hidden": "true" }, h("i", first ? {} : { "data-rank": `${names}-${rank - 1}` }));
   const figure = h("div", { class: "rank-up-body", "aria-hidden": "true" });
-  const stage = rankStage(names, still ? rank : rank - 1, still ? progress : main.start);
-  const also = others.map((one) => `${titleOf(one)} reached ${rankName(names, one.rank)}`);
+  const stage = first ? rankStage(names, rank, progress) : rankStage(names, still ? rank : rank - 1, still ? progress : main.start);
+  if (first && !still) stage.classList.add("is-waiting"); // nothing stands there until the icon opens
+  const also = first ? [] : others.map((one) => (one.first ? `First rank for ${titleOf(one).toLowerCase()}: ${rankName(names, one.rank)}` : `${titleOf(one)} reached ${rankName(names, one.rank)}`));
+  const list = !first || others.length === 0 ? null : h("ul", { class: "rank-up-firsts" }, others.map((one) => h("li", {}, rankEmblem(names, one.rank), h("div", {}, h("b", {}, rankName(names, one.rank)), h("small", {}, titleOf(one))))));
   const words = [
+    first ? h("p", { class: "rank-up-first" }, ups.length === 1 && (main.muscles === null || main.muscles.length === 1) ? "First rank" : "First ranks") : null,
     h("h2", { id: "rank-up-name" }, rankName(names, rank)),
     h("p", { class: "rank-up-title" }, titleOf(main)),
     h("p", {}, howOf(main, unit)),
     also.length === 0 ? null : h("p", { class: "muted" }, also.length > 2 ? `${also.slice(0, 2).join(". ")}. And ${also.length - 2} more` : also.join(". ")),
+    list,
     h("div", { class: "rank-up-buttons" },
       button("Share card", { "data-action": "rank-up-share", onClick: () => openShareCard({ root, rank, names, title: titleOf(main), how: howOf(main, unit) }) }),
       button("Done", { class: "primary", "data-action": "rank-up-done", onClick: () => close() })),
@@ -62,7 +78,7 @@ export function showRankUp({ root, ups, names, unit, onClose = () => {} }) {
   const buttons = words.at(-1);
   const say = h("div", { class: "rank-up-say" }, stage, words);
   const element = h("section", {
-    class: "rank-up", role: "dialog", "aria-modal": "true", "aria-labelledby": "rank-up-name", "data-region": "rank-up", tabindex: "-1",
+    class: `rank-up${list !== null && others.length > 2 ? " is-long" : ""}`, role: "dialog", "aria-modal": "true", "aria-labelledby": "rank-up-name", "data-region": "rank-up", tabindex: "-1",
     onClick: () => skip(),
     onKeydown: (event) => {
       if (event.key === "Tab") trapTab(element, event);
@@ -103,6 +119,7 @@ export function showRankUp({ root, ups, names, unit, onClose = () => {} }) {
     if (fading === null) flash.remove(); else fading.onfinish = () => flash.remove();
     light(380);
     words.forEach((word, i) => play(word, { opacity: [0, 1], transform: ["translateY(14px)", "none"] }, 700, OUT, { delay: 60 + i * 110, fill: "backwards" }));
+    list?.childNodes.forEach((row, i) => play(row.firstChild, { opacity: [0, 1], transform: ["scale(0.6)", "none"] }, 480, OUT, { delay: 480 + i * 90, fill: "backwards" }));
     element.querySelector('[data-action="rank-up-done"]').focus({ preventScroll: true });
   }
   function light(ms) {
@@ -116,11 +133,13 @@ export function showRankUp({ root, ups, names, unit, onClose = () => {} }) {
     try {
       const body = await loadRankBody();
       if (closed) return null;
-      const muscles = main.muscles ?? RANKED_MUSCLES;
-      const [yaw, at, tall] = main.muscles === null ? WHOLE : VIEWS[main.muscles[0]];
+      const all = first ? ups.flatMap((one) => one.muscles ?? []) : main.muscles ?? [];
+      const whole = all.length === 0;
+      const muscles = whole ? RANKED_MUSCLES : all;
+      const [yaw, at, tall] = whole ? WHOLE : first ? viewOf(all) : VIEWS[all[0]];
       const { clientWidth: w, clientHeight: height } = figure;
       const sharp = Math.min(doc.defaultView.devicePixelRatio || 1, SHARP);
-      const pose = { yaw, at, where: WHERE, tall: tall * Math.max(1, 0.62 / (w / height)), light: main.muscles === null ? WHOLE_LIGHT : 1 };
+      const pose = { yaw, at, where: WHERE, tall: tall * Math.max(1, 0.62 / (w / height)), light: whole ? WHOLE_LIGHT : 1 };
       body.dress(muscles, rankColours(sky, names, rank));
       body.size(w, height, sharp);
       const glow = h("canvas", { class: "rank-up-glow" });
@@ -176,12 +195,12 @@ export function showRankUp({ root, ups, names, unit, onClose = () => {} }) {
     await Promise.race([Promise.all([standing, wait(420)]), wait(BODY_WAIT_MS)]);
     if (closed) return;
     element.dataset.part = "scene"; // the parts, for tests/browser/rank-up-preview.js, which measures them apart
-    if (!over) await raiseRank(stage, names, rank, { progress, from: main.start, glow: sky, onChange: reach });
+    if (!over) await (first ? openRank(stage, names, rank, { progress, glow: sky, onChange: () => { reach(); }, level: 1 }) : raiseRank(stage, names, rank, { progress, from: main.start, glow: sky, onChange: reach }));
     if (closed) return;
     reach(); // should the scene have been stopped before its moment
     over = true;
     const figureThere = await standing;
-    if (figureThere === null || closed || main.muscles !== null) return; // only the overall rank is on every side of the body
+    if (figureThere === null || closed || first || main.muscles !== null) return; // only the overall rank is on every side of the body
     element.dataset.part = "turn";
     stopSound(1.4); // the chord rings on into it
     playSound(turnScore(names, rank, TURN_MS / 1000));
