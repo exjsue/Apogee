@@ -436,3 +436,4 @@
 - [x] More rank name sets, grouped in tabs by `category` in src/domain/rank-names.js (0.151).
 - [ ] Replace the inferred shares in src/domain/rank-lifts.js wherever a study or open data turns up (rear delts, traps, forearms, calves, hip machines and neck have none).
 - [ ] A judged-quality lift of their own for hamstrings, glutes and lower back, if solid open data turns up. The leg curl data found covers 34 athletes and did not hold for women.
+- [ ] Verify on iPhone (0.166): an exercise that had no standard, like the cable fly, shows a rank of its own after a workout; long lift names in the Rankings list fit.

@@ -37,8 +37,12 @@ test("volume counts both sides, while the records keep the weight that was typed
 
 // Rankings compares the typed weight with a lift's cutoffs, which are for one dumbbell on these lifts and for the whole load
 // on all others. An exercise on the wrong side of that would rank twice as high or half as high.
-test("a lift that sets a rank is typed the way its cutoffs are meant: one dumbbell on the dumbbell lifts, all of it on the rest", () => {
-  for (const { each, exercises } of Object.values(LIFTS)) {
-    for (const id of exercises) assert.equal(weightEntry(CATALOG.find((exercise) => exercise.id === id) ?? SEED_EXERCISES.find((exercise) => exercise.id === id)).weight, each ? "dumbbell" : null, id);
+test("a lift that sets a rank is typed the way its cutoffs are meant: one dumbbell, kettlebell or side where the lift says so, all of it on the rest", () => {
+  // One handle or cuff on one cable, or one leg at a time, though the name doesn't say so: the number is one side's.
+  const oneHandle = new Set(["apogee-cable-press-around", "apogee-cuff-triceps-pushdown", "apogee-cross-body-cable-triceps-extension", "Cable_Seated_Lateral_Raise", "apogee-cuff-cable-lateral-raise", "apogee-leaning-cable-lateral-raise", "apogee-lying-cable-lateral-raise", "apogee-cross-body-lat-pulldown", "apogee-bayesian-cable-curl", "apogee-bayesian-hammer-curl", "apogee-cross-body-cable-curl", "apogee-kneeling-leg-curl"]);
+  const meant = { true: ["dumbbell"], kettlebell: ["kettlebell"], bell: ["dumbbell", "kettlebell"], side: ["side"], undefined: [null] };
+  for (const { each, exercises } of Object.values(LIFTS)) for (const id of exercises) {
+    const { weight, eachSide } = weightEntry(CATALOG.find((exercise) => exercise.id === id) ?? SEED_EXERCISES.find((exercise) => exercise.id === id));
+    assert.ok(meant[each].includes(weight) || (each === "side" && weight === null && (eachSide || oneHandle.has(id))), `${id}: ${each}, ${weight}`);
   }
 });
