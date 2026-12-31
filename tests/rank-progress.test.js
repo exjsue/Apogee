@@ -127,3 +127,17 @@ test("first ranks: the hint while logging covers every lift that can give one", 
   }
   assert.equal(mayBeFirst(build([set("bench", 205, 6)]), [LIFTS.bench.exercises[0], "seed-none"]), false);
 });
+
+test("reset: only sets from then on count, first ranks and rank-ups come again, and without it all is as before", () => {
+  const reset = { ...man, since: new Date(NOW - 3 * DAY).toISOString() };
+  const old = [set("bench", 300, 5, 5), set("squat", 300, 5, 5), set("deadlift", 400, 5, 100)];
+  assert.ok(build(old, reset).muscles.every(({ result }) => result === null), "no rank, and no last rank either");
+  assert.equal(build(old, reset).overall, null);
+  assert.equal(of(build([...old, set("bench", 135, 5, 3)], reset), "chest").result.set.weightValue, 135, "a set at that very moment counts, the better one before it does not");
+  const today = set("bench", 205, 5, 0);
+  assert.deepEqual(firsts([...old, today], reset).map(({ muscles }) => muscles), [["chest"]]);
+  assert.deepEqual(firsts([...old, today]), []);
+  const climbed = [...old, set("bench", 135, 5, 2), today];
+  assert.deepEqual(named(ups(climbed, reset).shown).map(([who]) => who), ["chest"], "a rank held only before the reset is a new one");
+  assert.deepEqual(named(ups(climbed).shown), []);
+});

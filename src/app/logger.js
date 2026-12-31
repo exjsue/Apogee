@@ -1408,5 +1408,6 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     setWeekOff: (week, off) => store.setWeekOff(week, off, nowDate()),
     getRankings: () => store.getRankings(), // the choices and details of the Rankings tab
     setRankings: (change) => store.setRankings(change),
+    resetRanks: () => store.setRankings({ since: nowIso() }), // only sets done from now on count; nothing logged is changed
   };
 }

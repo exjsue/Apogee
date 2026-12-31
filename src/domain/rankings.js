@@ -15,7 +15,8 @@
 // muscle has no rank.
 //
 // How far back. Only the last RANK_DAYS days count. A muscle trained directly before that, but not since, keeps the rank of
-// the RANK_DAYS days up to its last set, marked stale, and counts for nothing in the overall rank.
+// the RANK_DAYS days up to its last set, marked stale, and counts for nothing in the overall rank. After a reset (since),
+// no set done before it counts for anything here, as if it had never been logged. The sets themselves are not touched.
 
 import { isCardio } from "./muscle-load.js";
 import { isTimedSet } from "./format.js";
@@ -49,9 +50,10 @@ const isRough = (lift) => LIFTS[lift].trust === "inferred";
 export const liftOfExercise = new Map(Object.entries(LIFTS).flatMap(([id, { exercises }]) => exercises.map((exercise) => [exercise, id])));
 
 // ---- what the person chose ----
-// { on, names, standards, bodyWeight, age, excluded }: whether the tab is shown, the rank name set, "men" or "women",
+// { on, names, standards, bodyWeight, age, excluded, since }: whether the tab is shown, the rank name set, "men" or "women",
 // { value, unit }, an age bracket, and the muscles left out. standards, bodyWeight and age are null until given; age may
-// stay null. All of it stays on the device and in no backup (DECISIONS.md, 2026-12-30).
+// stay null. since: when the ranks were last reset, as an ISO time; it is missing while they never were, or once that was
+// taken back (a change to null). All of it stays on the device and in no backup (DECISIONS.md, 2026-12-30).
 
 export const DEFAULT_RANKINGS = Object.freeze({ on: false, names: DEFAULT_RANK_SET, standards: null, bodyWeight: null, age: null, excluded: [] });
 
@@ -69,6 +71,7 @@ const CHECKS = {
   bodyWeight: (value) => value === null || isBodyWeight(value),
   age: (value) => value === null || AGE_BRACKETS.includes(value),
   excluded: (value) => Array.isArray(value) && value.every((id) => RANKED_MUSCLES.includes(id)),
+  since: (value) => value === null || (typeof value === "string" && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString() === value),
 };
 
 // What was stored, made safe: a field that is missing, damaged or unknown reads as its default.
@@ -78,6 +81,7 @@ export function normalizeRankings(stored) {
   for (const [field, check] of Object.entries(CHECKS)) if (field !== "excluded" && from[field] !== undefined && check(from[field])) prefs[field] = from[field];
   if (prefs.bodyWeight !== null) prefs.bodyWeight = { value: prefs.bodyWeight.value, unit: prefs.bodyWeight.unit };
   if (Array.isArray(from.excluded)) prefs.excluded = RANKED_MUSCLES.filter((id) => from.excluded.includes(id));
+  if (prefs.since === null) delete prefs.since;
   return prefs;
 }
 
@@ -170,10 +174,11 @@ function inOwnReps(lift, { e1rm, set }, { rank, cutoffs }, prefs, unit) {
 // store.listExerciseHistory gives them. e1rm is what measure gives.
 function countedSets(sets, prefs, unit, now) {
   const found = new Map();
+  const since = prefs.since === undefined ? -Infinity : Date.parse(prefs.since);
   for (const set of sets) {
     const lift = liftOfExercise.get(set.exerciseId);
     const at = Date.parse(set.completedAt);
-    if (lift === undefined || !(at <= now + DAY_MS)) continue; // a day of grace, for a clock that was set back
+    if (lift === undefined || !(at >= since && at <= now + DAY_MS)) continue; // a day of grace, for a clock that was set back
     const e1rm = measure(lift, set, prefs, unit);
     if (e1rm === null) continue;
     if (!found.has(lift)) found.set(lift, []);
