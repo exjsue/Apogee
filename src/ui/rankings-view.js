@@ -9,7 +9,7 @@ import { h, button } from "./dom.js";
 import { svgIcon } from "./svg-icon.js";
 import { segments } from "./fold.js";
 import { rankEmblem, rankStage } from "./rank-emblem.js";
-import { nearestBox, targetCard } from "./next-target.js";
+import { howOf, nearestBox, targetCard } from "./next-target.js";
 import { flowKeys, flowing, isStill, play, slideBar, slideIn, slideKnob } from "./motion.js";
 import { formatLabel, formatSetDuration, parseDecimal } from "../domain/format.js";
 import { dayText, setText } from "../domain/exercise-report.js";
@@ -247,6 +247,11 @@ function musclePage(ctx, { muscle, lift, stale, result }, back, opened) {
       h("div", {}, h("dt", {}, LIFTS[lift].name), h("dd", {}, `${setText(result.set, unit)}, ${dayText(Date.parse(result.set.completedAt), ranks.data.now)}`))),
     h("h3", { class: "settings-label" }, `${LIFTS[lift].name}: what each rank takes${isHold(lift) ? "" : ` for ${own} ${own === 1 ? "rep" : "reps"}`}`),
     h("ol", { class: "rank-box rank-steps", reversed: true }, steps),
+    stale ? null : button("Share card", { class: "rank-wide", "data-action": "rank-share", onClick: async (event) => {
+      const root = event.currentTarget.closest("#view").parentElement;
+      const { openShareCard } = await import("./share-card.js");
+      openShareCard({ root, rank: result.rank, names: set, title: formatLabel(muscle), how: howOf({ muscles: [muscle], lift, set: result.set }, unit) });
+    } }),
     h("p", { class: "muted rank-note" }, `${liftNote(lift)} For ${isHold(lift) ? `${prefs.standards}, at any age and weight. Holds` : `${whoText(prefs, unit)}. Sets of any length`} from the last 2 months count.`.trim()));
 }
 

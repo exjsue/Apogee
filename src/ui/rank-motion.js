@@ -172,6 +172,9 @@ const still = (stage, setId, rank, progress, onChange) => {
   return true;
 };
 
+// Ends what is playing on the stage at once, with the rank's icon at rest.
+export const settleRank = (stage, setId, rank, { progress = 0 } = {}) => still(stage, setId, rank, progress);
+
 export async function openRank(stage, setId, rank, options = {}) {
   const { progress = 0, onChange } = options;
   if (isStill(stage)) return still(stage, setId, rank, progress, onChange);

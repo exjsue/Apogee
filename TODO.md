@@ -424,6 +424,7 @@
 - [ ] Verify on iPhone (0.147): Rankings reads lower; a muscle not trained for 2 months is dimmed and says Not counted; a small lift shows what each rank takes for 12 reps.
 - [ ] Verify on iPhone (0.151): rank animations run smoothly (also after coming back from the Body tab and from the lock screen); switch name sets under each tab; tap the ranks under the big icon; with Reduce Motion on nothing moves.
 - [ ] Verify on iPhone (0.152): tap fast between the six ranks, also in the middle of a rank-up; nothing stays on the icon.
+- [ ] Verify on iPhone (0.157): finish a workout that reaches a rank; the rank-up runs smoothly and the body turns once; tap to skip; Share card opens the phone's share sheet with the picture; with Reduce Motion on there is only the finished screen. Speed: tests/browser/rank-up-preview.html.
 
 ## Rankings, later (2026-12-30)
 - [x] More rank name sets, grouped in tabs by `category` in src/domain/rank-names.js (0.151).

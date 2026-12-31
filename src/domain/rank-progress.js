@@ -69,8 +69,8 @@ export function targetFor(exerciseId, checked, { built, sets, prefs, unit, now }
   return { target, reached: rank > row.result.rank ? rank : null };
 }
 
-// What the workout raised: { shown, again }, two lists of { muscles, lift, set, from, rank, progress }, where the overall rank
-// has muscles null and lifts, how many it rests on. shown: ranks held for the first time, the overall one before the muscles
+// What the workout raised: { shown, again }, two lists of { muscles, lift, set, from, start, rank, progress }, where the overall rank
+// has muscles null and lifts, how many it rests on. start: how far the rank just below had come, 0 to 1. shown: ranks held for the first time, the overall one before the muscles
 // and these from the highest. again: ranks held before and lost. sets: all finished ones, this workout's among them.
 //
 // The ranks with this workout are set against those without it, both worked out now and by the same answers. So an update of
@@ -85,7 +85,7 @@ export function rankUps({ sets, workoutId, prefs, unit, now }) {
 
   const found = [];
   if (after.overall !== null && before.overall !== null && after.overall.rank > before.overall.rank) {
-    found.push({ muscles: null, lift: null, set: null, lifts: after.lifts, from: before.overall.rank, rank: after.overall.rank, progress: after.overall.progress });
+    found.push({ muscles: null, lift: null, set: null, lifts: after.lifts, from: before.overall.rank, start: after.overall.rank === before.overall.rank + 1 ? before.overall.progress : 1, rank: after.overall.rank, progress: after.overall.progress });
   }
   const raised = new Map();
   after.muscles.forEach((row, i) => {
@@ -93,7 +93,7 @@ export function rankUps({ sets, workoutId, prefs, unit, now }) {
     if (!rises(row) || !rises(was) || row.result.rank <= was.result.rank || row.result.set.workoutId !== workoutId) return;
     const key = `${row.lift} ${was.result.rank}`;
     if (raised.has(key)) raised.get(key).muscles.push(row.muscle);
-    else raised.set(key, { muscles: [row.muscle], lift: row.lift, set: row.result.set, from: was.result.rank, rank: row.result.rank, progress: row.result.progress });
+    else raised.set(key, { muscles: [row.muscle], lift: row.lift, set: row.result.set, from: was.result.rank, start: row.result.rank === was.result.rank + 1 ? was.result.progress : 1, rank: row.result.rank, progress: row.result.progress });
   });
   found.push(...[...raised.values()].sort((a, b) => b.rank - a.rank));
   if (found.length === 0) return none;

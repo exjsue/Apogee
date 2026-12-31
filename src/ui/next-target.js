@@ -4,11 +4,12 @@
 import { h, button } from "./dom.js";
 import { rankEmblem } from "./rank-emblem.js";
 import { OUT, STAGGER_MS, isStill, play } from "./motion.js";
-import { formatLabel } from "../domain/format.js";
+import { formatCount, formatLabel } from "../domain/format.js";
 import { setText } from "../domain/exercise-report.js";
+import { weightIn } from "../domain/strength.js";
 import { rankName } from "../domain/rank-names.js";
 import { LIFTS, buildRankings, hasDetails, liftOfExercise } from "../domain/rankings.js";
-import { nearestTargets, nextTarget, targetFor } from "../domain/rank-progress.js";
+import { nearestTargets, nextTarget, rankUps, targetFor } from "../domain/rank-progress.js";
 
 // "205 lb × 6", "+25 lb × 8" where the body is the load, "12 reps" without added weight, or a time.
 export function targetText(lift, { weight, reps, seconds }, unit) {
@@ -21,6 +22,11 @@ export function musclesText(muscles) {
   const names = muscles.map((muscle, i) => (i === 0 ? formatLabel(muscle) : formatLabel(muscle).toLowerCase()));
   return names.length < 2 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
+
+const setOf = (lift, set, unit) => targetText(lift, LIFTS[lift].seconds === undefined ? { weight: weightIn(set, unit) ?? 0, reps: set.reps } : { seconds: set.durationSeconds }, unit);
+// What a rank is of, and what reached it: "Chest" and "Bench press, 205 lb × 6".
+export const titleOf = ({ muscles }) => (muscles === null ? "Overall" : musclesText(muscles));
+export const howOf = ({ muscles, lift, lifts, set }, unit) => (muscles === null ? `Across ${formatCount(lifts, "lift")}` : `${LIFTS[lift].name}, ${setOf(lift, set, unit)}`);
 
 const popIn = (part, delay) => play(part, { opacity: [0, 1], transform: ["scale(0.8)", "none"] }, 420, OUT, { delay, fill: "backwards" });
 
@@ -92,6 +98,26 @@ export async function readTargets(ctx, blocks) {
   } catch {
     log.targets = null; // logging goes on without them
   }
+}
+
+// ---- when the workout is finished ----
+
+// What it raised (rankUps), or nothing while Rankings is off or when that can't be read: the workout is saved either way.
+export async function rankUpsOf(logger, workoutId, prefs) {
+  const none = { shown: [], again: [] };
+  if (!prefs.on || !hasDetails(prefs)) return none;
+  try {
+    const { sets, unit, now } = await logger.getExerciseHistory();
+    return rankUps({ sets, workoutId, prefs, unit, now });
+  } catch {
+    return none;
+  }
+}
+
+// Gets the rank-up screen ready while the Finish question is read, if a line says a rank is reached. It waits for the
+// question to have slid in, because unpacking the body holds the page up for a moment.
+export function prepareRankUps(log) {
+  if ([...log.targetsShown.values()].some((rank) => rank !== null)) setTimeout(() => import("./rank-up.js").then(({ prepareRankUp }) => prepareRankUp()).catch(() => {}), 450);
 }
 
 // The line under an exercise's sets, or null. It lights up once a checked set reaches the rank.
