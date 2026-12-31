@@ -7720,6 +7720,39 @@ rule("rankings: a name set from another tab is stored once chosen, and looking a
   }, { prepare });
 });
 
+rule("rankings: a rank-up broken off by a tap leaves nothing on the icon", async (ctx) => {
+  const prepare = async (store) => {
+    const lifts = [[BENCH, 225], ["seed-barbell-squat", 200], ["seed-conventional-deadlift", 400]];
+    const { workout, entries, sets } = makeDetails("w1", lifts.length, 1);
+    const at = new Date(Date.now() - 24 * HOUR).toISOString();
+    await store.saveWorkoutWithDetails({ ...workout, startedAt: at, endedAt: at },
+      entries.map((entry, i) => ({ ...entry, exerciseId: lifts[i][0] })),
+      sets.map((set, i) => ({ ...set, reps: 1, weightValue: lifts[i][1], weightUnit: "lb", completedAt: at })));
+    await store.setRankings({ on: true, names: "ascension", standards: "men", bodyWeight: { value: 176, unit: "lb" }, age: null, excluded: [] });
+  };
+  await withApp(ctx, async ({ root }) => {
+    await goToTab(root, "rankings");
+    const name = () => $(root, '[data-region="overall-rank"] h3').textContent;
+    // What a scene has drawn over the icon, in the canvases that are no WebGL ones.
+    const drawn = () => [...root.querySelectorAll(".rank-stage > canvas:not(.rank-light--front)")].some((canvas) => {
+      const pen = canvas.getContext("2d");
+      return pen !== null && pen.getImageData(0, 0, canvas.width, canvas.height).data.some((value, i) => i % 4 === 3 && value > 8);
+    });
+    await waitFor(() => region(root, "overall-rank") !== null && name() === "Champion", "the overall rank");
+    click($(root, '[data-step="5"]'));
+    await waitFor(() => name() === "Titan", "a rank two steps up", 10000);
+    click($(root, '[data-step="4"]'));
+    await waitFor(() => name() === "Demigod", "one step down", 10000);
+    click($(root, '[data-step="5"]')); // the rank-up, which draws rocks over the icon
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) await waitFor(drawn, "the pieces of the scene", 10000);
+    click($(root, '[data-step="2"]'));
+    await waitFor(() => name() === "Warrior", "the tap in the middle of the rank-up", 10000);
+    await waitFor(() => !drawn(), "nothing left over the icon", 3000);
+    ctx.assert.equal($(root, ".rank-ladder").dataset.at, "1");
+    ctx.assert.equal(errorText(root), "");
+  }, { prepare });
+});
+
 rule("rankings: off until turned on in Settings; the answers give the ranks, a muscle can be left out, and turning it off keeps the answers", async (ctx) => {
   const prepare = async (store) => {
     const lifts = [[BENCH, 225], ["seed-barbell-squat", 200], ["seed-conventional-deadlift", 400]];

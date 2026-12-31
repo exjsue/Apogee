@@ -47,6 +47,7 @@ const fill = (ring, part, seen = 1) => {
 
 let light = null; // one for the whole app: a phone allows a page only a few WebGL canvases
 let running = null; // ends what is playing: running(true) also puts its icon at rest
+let sky = 0.8; // how bright the glow behind the icon is just now
 let asked = 0; // the last request, so that one that is still loading its scene gives way to a later one
 
 function lightFor(stage) {
@@ -74,15 +75,15 @@ function surroundings({ words = [], glow = null }) {
   const fades = words.map((word) => scrub(word, { opacity: [0, 1] }));
   const rise = name === undefined ? null : scrub(name, { translate: ["0 6px", "0 0"] });
   const settle = name === undefined ? null : scrub(name, { scale: [1.06, 1] });
-  const sky = glow === null ? null : scrub(glow, { opacity: [0, 1] });
+  const behind = glow === null ? null : scrub(glow, { opacity: [0, 1] });
   return {
     words(seen, since) { // since: seconds since the name was shown
       for (const fade of fades) fade.to(seen);
       rise?.to(outQ(since / 0.7));
       settle?.to(outQ(since / 0.9));
     },
-    sky: (part) => sky?.to(part),
-    end() { for (const one of [...fades, rise, settle, sky]) one?.end(); },
+    sky(part) { sky = part; behind?.to(part); },
+    end() { for (const one of [...fades, rise, settle, behind]) one?.end(); },
   };
 }
 
@@ -114,8 +115,23 @@ function show(stage, picture, same) {
   play(leaving, { opacity: [1, 0], transform: ["none", "scale(0.86)"] }, 260, "ease-in-out", { fill: "both" }).onfinish = () => leaving.remove();
 }
 
-// Something else is about to play on the stage `next`.
-const stop = (next) => running?.(next);
+// Something else is about to play on the stage `next`. True when it breaks off what was playing on that same stage: then the
+// pieces a scene had drawn over the icon fade out, and must not stay.
+function stop(next) {
+  if (running === null) return false;
+  const cut = running(next);
+  if (!cut || light === null) return cut;
+  const { props } = light;
+  const copy = document.createElement("canvas");
+  copy.width = copy.height = props.width;
+  copy.className = props.className;
+  copy.getContext("2d").drawImage(props, 0, 0);
+  light.wipe();
+  next.append(copy);
+  const fade = play(copy, { opacity: [1, 0] }, 260, "ease-in-out", { fill: "both" });
+  if (fade === null) copy.remove(); else fade.onfinish = () => copy.remove();
+  return true;
+}
 
 // Runs step(dt) once a frame until it returns false. atRest: a fresh picture of how it ends.
 function run(stage, around, atRest, step) {
@@ -141,6 +157,7 @@ function run(stage, around, atRest, step) {
     running = (next) => {
       if (next !== stage) show(stage, atRest(), true);
       finish(false);
+      return next === stage;
     };
     frame = requestAnimationFrame(go);
   });
@@ -149,6 +166,7 @@ function run(stage, around, atRest, step) {
 const still = (stage, setId, rank, progress, onChange) => {
   asked += 1;
   stop(stage);
+  light?.clear();
   show(stage, rankEmblem(setId, rank, { progress }), true);
   onChange?.();
   return true;
@@ -158,7 +176,7 @@ export async function openRank(stage, setId, rank, options = {}) {
   const { progress = 0, onChange } = options;
   if (isStill(stage)) return still(stage, setId, rank, progress, onChange);
   asked += 1;
-  stop(stage);
+  const dim = stop(stage) ? sky : null; // a scene that was broken off may have darkened the glow
   const { id } = rankSet(setId);
   const picture = rankEmblem(id, rank, { progress: 0 });
   const [lit, deep] = glowing(huesOf(id, stage)[rank - 1]);
@@ -175,7 +193,8 @@ export async function openRank(stage, setId, rank, options = {}) {
     fill(ring, progress * outQ((t - 0.1) / 1.3));
     around.words(ss(0.05, 0.5, t), t - 0.05);
     const calm = 1 - ss(OPEN_SECONDS - 0.7, OPEN_SECONDS - 0.05, t);
-    around.sky(0.8 + (0.03 * flow.emit + 0.3 * (flow.flash ?? 0)) * calm);
+    const glow = 0.8 + (0.03 * flow.emit + 0.3 * (flow.flash ?? 0)) * calm;
+    around.sky(dim === null ? glow : mix(dim, glow, ss(0, 0.5, t)));
     glows.step(t, dt, flow.shapes, { ...flow, gain: calm }, lit, deep);
     return t < OPEN_SECONDS;
   };
@@ -196,7 +215,7 @@ export async function raiseRank(stage, setId, rank, options = {}) {
   const { id } = rankSet(setId);
   const { default: scenes } = await SCENES[id]();
   if (mine !== asked || !stage.isConnected) return false;
-  stop(stage);
+  const cut = stop(stage);
 
   const i = rank - 1;
   const hue = huesOf(id, stage);
@@ -217,7 +236,7 @@ export async function raiseRank(stage, setId, rank, options = {}) {
 
   const glows = lightFor(stage);
   const around = surroundings(options);
-  show(stage, picture, true);
+  show(stage, picture, !cut);
   glows.wipe();
   const K = { old, neu, fx, pen: glows.pen, set: { id, hue }, i, sky: 1, jolt: 0 };
   // A copy of the old icon at rest covers the first moment, so a scene may start from a slightly different pose.
@@ -229,7 +248,7 @@ export async function raiseRank(stage, setId, rank, options = {}) {
 
   const end = scene.end - 0.02;
   const tones = [glowing(hue[i - 1]), glowing(hue[i])];
-  let [t, changed, sky, jolt] = [0, false, 1, 0];
+  let [t, changed, bright, jolt] = [0, false, cut ? sky / 0.8 : 1, 0];
   return run(stage, around, () => rankEmblem(id, rank, { progress }), (dt) => {
     t += dt;
     glows.wipe();
@@ -253,11 +272,11 @@ export async function raiseRank(stage, setId, rank, options = {}) {
     see(track, ss(-0.3, 0.4, u));
     see(oldTrack, 1 - ss(-0.3, 0.4, u));
     if (u < 0) around.words(1 - ss(-0.4, -0.08, u), 1); else around.words(ss(0.02, 0.45, u), u);
-    sky = mix(sky, K.sky, 1 - Math.exp(-dt * 15));
+    bright = mix(bright, K.sky, 1 - Math.exp(-dt * 15));
     jolt = mix(jolt, K.jolt, 1 - Math.exp(-dt * 48));
     const calm = 1 - ss(end - 0.55, end - 0.03, t);
     shaken.setAttribute("transform", `translate(0 ${(jolt * calm / 1.4).toFixed(3)})`);
-    around.sky(0.8 * mix(1, sky, calm));
+    around.sky(0.8 * mix(1, bright, calm));
     glows.step(t, dt, flow.shapes, { ...flow, gain: calm }, lit, deep);
     return true;
   });
