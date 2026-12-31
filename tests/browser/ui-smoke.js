@@ -7701,7 +7701,7 @@ rule("rankings: a name set from another tab is stored once chosen, and looking a
     await goToTab(root, "settings");
     click($(root, '[data-region="rank-names"] summary'));
     ctx.assert.equal($(root, '[data-names="gates"]'), null, "it opens on the tab of the chosen set");
-    click($(root, '[data-action="rank-tab"][data-tab-id="ninja"]'));
+    click($(root, '[data-action="rank-tab"][data-tab-id="anime"]'));
     ctx.assert.equal((await store.getRankings()).names, "ascension", "a tab alone chooses nothing");
     click($(root, '[data-names="gates"]'));
     await waitFor(() => $(root, '[data-names="gates"]').getAttribute("aria-pressed") === "true", "the choice");
