@@ -9,6 +9,11 @@ export const CHANGELOG = [
     lines: ["The screen now gives a short shake as your new rank lands."],
   },
   {
+    version: "0.173",
+    date: "2026-12-31",
+    lines: ["New under Settings, About: FAQ, with answers on what weight to enter for machines, bars and dumbbells, how ranks and records work, and keeping your data."],
+  },
+  {
     version: "0.172",
     date: "2026-12-31",
     lines: ["A muscle's first rank now plays the full rank-up, from the rank just below it. Only the lowest rank, which has none below it, keeps the short opening."],

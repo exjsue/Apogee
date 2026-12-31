@@ -2627,6 +2627,13 @@ button.switch[aria-checked="true"] > .knob::before { background: var(--bg); }
 .settings-box .fold-body .card + .card { margin-top: 12px; }
 .privacy .fold-body p { margin: 0 0 10px; font-size: 0.875rem; line-height: 1.45; color: var(--text-secondary); }
 .privacy .fold-body p:last-child { margin-bottom: 0; }
+.view[aria-label="Settings"] .faq .faq-item { border-top: 1px solid var(--divider); }
+.settings-box .faq .fold-body .card + .card { margin-top: 0; }
+.view[aria-label="Settings"] .faq .faq-item:first-child { border-top: 0; }
+.faq-item.fold[open], .faq-item .fold[open] { padding-bottom: 12px; }
+.faq-item > .fold > summary h2 { margin: 0; padding: 10px 0; font-size: 0.9375rem; font-weight: 500; }
+.faq-item .fold-body p { margin: 0 0 8px; font-size: 0.875rem; line-height: 1.45; color: var(--text-secondary); }
+.faq-item .fold-body p:last-child { margin-bottom: 0; }
 .feedback-row p { margin: 0; padding-top: 12px; font-size: 0.8125rem; }
 .feedback-row a { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 52px; color: var(--text); font-size: 1.0625rem; font-weight: 500; text-decoration: none; }
 .feedback-address { font-size: 0.8125rem; font-weight: 400; color: var(--text-secondary); }
