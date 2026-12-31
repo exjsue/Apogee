@@ -1,3 +1,21 @@
+// The switch for every sound of the app, under Workout.
+export function soundsRow() {
+  const sounds = button(h("span", { class: "knob", "aria-hidden": "true" }), {
+    class: "switch", role: "switch", "aria-checked": String(soundsOn()), "aria-label": "Sounds", "data-action": "set-sounds", "data-knob": "sounds", "data-at": soundsOn() ? "1" : "0",
+    onClick: () => { // only the switch changes, so nothing is redrawn
+      const on = !soundsOn();
+      setSounds(on);
+      sounds.setAttribute("aria-checked", String(on));
+      sounds.dataset.at = on ? "1" : "0";
+      slideKnob(sounds.querySelector(".knob"), on ? 0 : 1, on ? 1 : 0);
+      if (!on) return;
+      unlockSound(); // what this turns on is heard at once
+      playSound(recordScore, 1, 1);
+    },
+  });
+  return h("div", { class: "card setting-row", "aria-label": "Sounds", "data-region": "sounds" }, h("h2", {}, "Sounds"), sounds);
+}
+
 // The Rankings group of Settings: the switch that shows the tab, and while it is on, the rank names, the muscles and the
 // person's details. The switch is off until someone turns it on. Turning it off keeps the answers; Clear removes them.
 
@@ -7,6 +25,7 @@ import { fold } from "./fold.js";
 import { svgIcon } from "./svg-icon.js";
 import { openSheet, sheetButton } from "./action-sheet.js";
 import { playSound, setSounds, soundsOn, unlockSound } from "./sound.js";
+import { recordScore } from "./app-scores.js";
 import { dayText } from "../domain/exercise-report.js";
 import { rankSet } from "../domain/rank-names.js";
 import { NO_DETAILS, RANKED_MUSCLES, STANDARDS, hasDetails } from "../domain/rankings.js";
@@ -37,22 +56,6 @@ export function rankingsRows(ctx) {
       onClick: () => change({ on: !prefs.on }, '[data-action="set-rankings"]'),
     }))];
   if (!prefs.on) return rows;
-  const sounds = button(h("span", { class: "knob", "aria-hidden": "true" }), {
-    class: "switch", role: "switch", "aria-checked": String(soundsOn()), "aria-label": "Rank sounds", "data-action": "set-rank-sounds", "data-knob": "rank-sounds", "data-at": soundsOn() ? "1" : "0",
-    onClick: () => { // only the switch changes, so nothing is redrawn
-      const on = !soundsOn();
-      setSounds(on);
-      sounds.setAttribute("aria-checked", String(on));
-      sounds.dataset.at = on ? "1" : "0";
-      slideKnob(sounds.querySelector(".knob"), on ? 0 : 1, on ? 1 : 0);
-      if (!on) return;
-      unlockSound(); // what this turns on is heard at once
-      const names = rankSet(state.rankings.names).id;
-      import("./rank-scores.js").then(({ openScore }) => playSound(openScore(names, 4), 0.7)).catch(() => {});
-    },
-  });
-  rows.push(h("div", { class: "card setting-row", "aria-label": "Rank sounds", "data-region": "rank-sounds" },
-    h("h2", {}, "Sounds"), sounds));
   const chosen = h("p", {}, rankSet(prefs.names).name);
   rows.push(fold(ctx, "rank-names", h("section", { class: "card", "aria-label": "Rank names", "data-region": "rank-names" },
     h("h2", {}, "Rank names"),

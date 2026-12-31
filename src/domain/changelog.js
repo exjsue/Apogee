@@ -4,6 +4,11 @@
 
 export const CHANGELOG = [
   {
+    version: "0.177",
+    date: "2026-12-31",
+    lines: ["Short sounds when you check a set, when your rest ends, for a new record, when you finish a workout and when you reach your weekly goal. The rest sound plays only while Apogee is open on screen. One switch under Settings, Workout turns all sounds off."],
+  },
+  {
     version: "0.176",
     date: "2026-12-31",
     lines: ["On assisted pull-up, chin-up, dip and Nordic curl machines, less help now counts as the better record. Enter the help as the weight, or 0 for none."],

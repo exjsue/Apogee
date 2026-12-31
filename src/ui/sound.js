@@ -1,4 +1,4 @@
-// Plays the app's sounds, one at a time. So far only the ranks have any (rank-scores.js).
+// Plays the app's sounds, one at a time: the ranks' (rank-scores.js) and a workout's (app-scores.js).
 //
 // A phone lets a page make sound only after a tap, and may take that back while the app is in the background. So the first tap
 // opens the sound, and so does the first one after coming back (listenForTaps). A sound asked for before that is left out;
@@ -101,13 +101,15 @@ export function stopSound(seconds = 0.12) {
   sleep(1000 * seconds + SLEEP_MS);
 }
 
-// score: { long, play(ctx, out, zero) }, of rank-scores.js. The moment of the call is its second 0, also when the audio takes
+// score: { long, play(ctx, out, zero) }, of rank-scores.js or app-scores.js. priority: a sound does not cut off one above
+// it, so the tick of a set never silences the rank or the record that the same check brought. The ranks are 2. The moment of the call is its second 0, also when the audio takes
 // a moment to wake.
-export function playSound(score, level = 1) {
+export function playSound(score, level = 1, priority = 2) {
   if (!soundsOn() || ctx === null || document.hidden) return;
+  if (playing !== null && playing.priority > priority) return;
   stopSound();
   clearTimeout(sleeping);
-  const mine = { bus: null, over: 0 };
+  const mine = { bus: null, over: 0, priority };
   playing = mine;
   const asked = performance.now();
   const start = () => {

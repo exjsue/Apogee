@@ -20,6 +20,9 @@ import { dropPad } from "./number-pad.js";
 import { musclesText, prepareRankUps, rankUpsOf, readTargets } from "./next-target.js";
 import { rankName } from "./rank-emblem.js";
 import { hideToast } from "./toast.js";
+import { playSound, unlockSound } from "./sound.js";
+import { finishScore, streakScore } from "./app-scores.js";
+import { armRestSound } from "./rest-sound.js";
 import { noteField } from "./note-field.js";
 import { swap, slideKnob, pulse, trackTouch, syncChildren, measureRows, arriveRows, foldRows, leaveBehind, scrollsIn, travel, placeOf, play, flowing, flowKeys, showError, clearsError, hold, stopMotion, isStill, exitMs, MS, OUT, SHEET } from "./motion.js";
 import { elapsedElement, startElapsed, stopElapsed } from "./elapsed.js";
@@ -66,6 +69,7 @@ export const freshLogState = () => ({
   seenRounds: null, // the same for the round in each superset's head
   targets: null, // what the next-rank lines need from the finished workouts (next-target.js), read when the tab opens
   rankUps: [], // the ranks that the workout just finished reached for the first time, a muscle's first one among them, until their screen opens
+  streakSound: false, // the week's goal was reached: heard when the rank-up screen closes
   targetsShown: new Map(), // exerciseId -> the rank its line said is reached, or null
   timer: null, // the rest timer of the last drawing, for the sheet that changes it
   stopTicker: null,
@@ -197,12 +201,23 @@ function discardConfirm(ctx, setCount) {
   return question;
 }
 
+// This week's days against its goal, for the sound; null when they cannot be read.
+const weekDone = async (logger) => {
+  try { return (await logger.getMonth()).streak; } catch { return null; }
+};
+
 // Finishes the workout, and notes the ranks it raised: those for the first time are shown over the next drawing
 // (showRankUps), those that were held before are only named in the message.
 async function finishAndRank(ctx, options) {
   const { state: { log, rankings }, services: { logger } } = ctx;
+  const before = await weekDone(logger);
   const { id } = await logger.finishWorkout(options);
+  const after = await weekDone(logger);
+  const filled = before !== null && after !== null && before.done < before.goal && after.done >= after.goal;
   const { shown, again } = await rankUpsOf(logger, id, rankings);
+  // A rank-up has its own sound: the week's waits until that screen closes, and a plain finish has none.
+  log.streakSound = filled && shown.length > 0;
+  if (shown.length === 0) playSound(filled ? streakScore : finishScore, 1, 1);
   log.targets = null;
   log.rankUps = shown;
   log.notice = ["Workout finished. It is in History.", ...again.map(({ muscles, rank }) => `${rankName(rankings.names, rank)} again: ${muscles === null ? "overall" : musclesText(muscles).toLowerCase()}.`)].join(" ");
@@ -213,7 +228,12 @@ async function showRankUps(ctx, root) {
   const { log } = ctx.state;
   const { rankUps: ups, notice } = log;
   Object.assign(log, { rankUps: [], notice: null });
-  const say = () => { log.notice = notice; return ctx.rerender(); };
+  const say = () => {
+    if (log.streakSound) playSound(streakScore, 1, 1);
+    log.streakSound = false;
+    log.notice = notice;
+    return ctx.rerender();
+  };
   try {
     const { showRankUp } = await import("./rank-up.js");
     showRankUp({ root, ups, names: ctx.state.rankings.names, unit: ctx.unit, onClose: say });
@@ -240,6 +260,7 @@ function workoutQuestion(ctx, session) {
   // The sheet leaves with the drawing that no longer has the question. stay: what takes focus when it was refused and the
   // question is drawn again, so that focus stays inside and Escape still closes it.
   const leaving = (stay, action) => (event) => {
+    unlockSound();
     leaveNext(log, event.currentTarget);
     return perform(ctx, async () => {
       try {
@@ -327,9 +348,12 @@ function staleCard(ctx, session) {
     button("Finish", {
       "data-action": "finish-stale",
       disabled: setCount === 0,
-      onClick: () => perform(ctx, async () => {
-        await finishAndRank(ctx, { removeUnchecked: true }); // a stale workout's unchecked sets are not kept
-      }),
+      onClick: () => {
+        unlockSound();
+        return perform(ctx, async () => {
+          await finishAndRank(ctx, { removeUnchecked: true }); // a stale workout's unchecked sets are not kept
+        });
+      },
     }),
     button("Discard", {
       class: "danger-outline",
@@ -1581,6 +1605,7 @@ export async function renderLogView(ctx) {
   stopElapsed(ctx);
   if (log.titleSave !== null) await log.titleSave; // a title just typed is saved before the session is read
   const session = await ctx.services.logger.getSession();
+  armRestSound(session.status.kind === "stale" ? null : session.timer ?? null);
   await readTargets(ctx, session.blocks);
   // The nothing-planned Finish question is shown only while it still applies, worked out from this drawing's session:
   // an open (not stale) workout, at least one logged set, nothing planned, and no tab change since it opened. Once it

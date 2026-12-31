@@ -27,7 +27,7 @@ import { buildMuscleDetails } from "../domain/muscle-detail.js";
 import { buildTopSets, e1rmSeries, TOP_SET_DAYS } from "../domain/top-set.js";
 import { buildTrends } from "../domain/trends.js";
 import { computeBodyStatus, WINDOW_DAYS, NEGLECTED_WEEKS } from "../domain/body-status.js";
-import { keepsRecords, prHistory, personalRecords, timeHistory } from "../domain/strength.js";
+import { keepsRecords, prHistory, personalRecords, timeHistory, beatsRecord } from "../domain/strength.js";
 import { SESSION_CONFLICT } from "../storage/schema.js";
 
 export const DEFAULT_STALE_AFTER_HOURS = 12;
@@ -1339,7 +1339,20 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     return { unit, records, history: [...history, ...times], ignored };
   }
 
+  // Whether a set just checked in the open workout is a new record (for its sound). Read only.
+  async function isNewRecord(setId) {
+    const { sets, entries, exercises } = await readSession();
+    const set = sets.find((candidate) => candidate.id === setId);
+    const entry = entries.find((candidate) => candidate.id === set?.entryId);
+    if (entry === undefined || !keepsRecords(exercises.find((exercise) => exercise.id === entry.exerciseId))) return false;
+    const exerciseOf = new Map(entries.map((one) => [one.id, one.exerciseId]));
+    const open = sets.map((one) => ({ ...one, workoutId: entry.workoutId, exerciseId: exerciseOf.get(one.entryId) }));
+    const finished = await store.listFinishedSetRecords();
+    return beatsRecord(finished, open, setId, await store.getPreferredUnit());
+  }
+
   return {
+    isNewRecord,
     getStatus,
     getCurrent,
     getSession,

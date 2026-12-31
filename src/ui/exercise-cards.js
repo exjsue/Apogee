@@ -12,6 +12,8 @@ import { isTimedRow } from "../domain/workout-plan.js";
 import { openPad, syncPad, closePad, isLong, timeParts } from "./number-pad.js";
 import { swipeRows, slideOff } from "./swipe-row.js";
 import { showToast, hideToast } from "./toast.js";
+import { playSound, unlockSound } from "./sound.js";
+import { checkScore, recordScore } from "./app-scores.js";
 import { showStopwatch, hideStopwatch, stopwatchText, keepAwake } from "./stopwatch.js";
 import { stopwatchSeconds } from "../domain/stopwatch.js";
 import { openExerciseMenu, openSupersetMenu, openRir, openRunningRest } from "./workout-sheets.js";
@@ -291,6 +293,18 @@ function restLine(ctx, row, { exerciseId, exerciseName, superset }) {
   });
 }
 
+// The tick of a checked set, and after it the record's own sound if it is one. set: null when nothing was checked.
+async function soundCheck(logger, set) {
+  if (set === null) return;
+  playSound(checkScore, 1, 0);
+  if (set.isWarmup) return;
+  try {
+    if (await logger.isNewRecord(set.id)) playSound(recordScore, 1, 1);
+  } catch {
+    // no sound then: the set is saved
+  }
+}
+
 function setRow(ctx, act, row, block, active) {
   const { exerciseName } = block;
   const { logger } = ctx.services;
@@ -313,11 +327,14 @@ function setRow(ctx, act, row, block, active) {
       const at = Date.now();
       if (row.running && justStarted(ctx, at)) return undefined;
       if (!logged && block.superset !== undefined) ctx.state.log.activeSetId = null; // the round leads on from here, not a set typed in earlier
+      let checked = null;
+      if (!logged) unlockSound(); // inside the tap, so that the phone lets it be heard after the save
       return perform(ctx, async () => {
         if (logged) return logger.uncheckSet(row.id);
         if (row.running) await saveStopwatch(ctx, at); // a set that is being timed ends with its check
-        return logger.checkSet(row.id, {}, { shownGhost: row.ghost });
-      });
+        checked = await logger.checkSet(row.id, {}, { shownGhost: row.ghost });
+        return checked;
+      }).then(() => soundCheck(logger, checked));
     },
   });
   if (toggled && logged) ctx.afterAttach(() => pulse(toggle));

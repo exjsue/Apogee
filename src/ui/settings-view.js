@@ -11,11 +11,11 @@ import { WEIGHT_UNITS } from "../domain/model.js";
 import { renderBackupView } from "./backup-view.js";
 import { renderStrongPage, strongIsOpen, strongRow } from "./strong-view.js";
 import { THEMES, currentTheme, setTheme, trueBlack, setTrueBlack } from "./themes.js";
-import { CERTAINTY_NOTE, RANKINGS_NOTE, SOUND_NOTE, rankingsRows } from "./rankings-settings.js";
+import { CERTAINTY_NOTE, RANKINGS_NOTE, SOUND_NOTE, rankingsRows, soundsRow } from "./rankings-settings.js";
 import { STREAK_GOAL } from "../domain/streak.js";
 
 // Shown at the bottom of Settings. Change it with each release, to match the tag.
-export const APP_VERSION = "0.176";
+export const APP_VERSION = "0.177";
 
 const HEADING = '[data-region="hidden-exercises-heading"]';
 
@@ -321,8 +321,9 @@ export async function renderSettingsView(ctx) {
         segments("unit", "Display unit", unitButtons, WEIGHT_UNITS.indexOf(ctx.unit)),
       ),
       streakCard,
-    ], { note: "The unit sets how weights are shown. Weights are stored as you entered them and never change." }),
-    group("rankings", "Rankings", rankingsRows(ctx), { note: `${state.rankings.on ? "Settings now opens from the top, beside the bell. " : "Adds a tab with a strength rank for each muscle, for your weight and age. "}${RANKINGS_NOTE}${state.rankings.on ? ` ${SOUND_NOTE} ${CERTAINTY_NOTE}` : ""}` }),
+      soundsRow(),
+    ], { note: `The unit sets how weights are shown. Weights are stored as you entered them and never change. ${SOUND_NOTE}` }),
+    group("rankings", "Rankings", rankingsRows(ctx), { note: `${state.rankings.on ? "Settings now opens from the top, beside the bell. " : "Adds a tab with a strength rank for each muscle, for your weight and age. "}${RANKINGS_NOTE}${state.rankings.on ? ` ${CERTAINTY_NOTE}` : ""}` }),
     group("look", "Look", themeSection(ctx)),
     group("data", "Your data", [backupRow, backup?.restore, strongRow(ctx), hiddenSection], { above: backup !== null && !backup.about ? backup.messages : [] }),
     group("about", "About", [faqSection(ctx), privacySection(ctx), feedbackRow(), backup?.storage, backup?.offline], { above: backup?.about ? backup.messages : [] }),

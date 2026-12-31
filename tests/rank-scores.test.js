@@ -42,3 +42,9 @@ test("rank sounds: every rank of every set has its rank-up and its figure, and a
     playable(`${id} turn`, turnScore(id, 6, 7.2), 0);
   }
 });
+
+test("workout sounds: each can be played, also when it starts late, and ends within its length", async () => {
+  const scores = await import("../src/ui/app-scores.js");
+  assert.equal(Object.keys(scores).length, 5);
+  for (const [name, one] of Object.entries(scores)) for (const zero of [0, -0.4, 100]) playable(name, one, zero);
+});
