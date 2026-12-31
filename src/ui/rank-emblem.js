@@ -6,6 +6,7 @@
 import { h } from "./dom.js";
 import { svgElement } from "./svg-icon.js";
 import { ore } from "./rank-ores.js";
+import { giant } from "./rank-giants.js";
 import { piece } from "./rank-blocks.js";
 import { FIT, TONES, bust, who } from "./rank-busts.js";
 import { RANK_COUNT, rankName as nameFor, rankSet } from "../domain/rank-names.js";
@@ -458,6 +459,7 @@ const PICTURES = {
     star([38, 24, 31, 24], 16, 16),
     hole,
   ],
+  giants: [0, 1, 2, 3, 4, 5].map(giant),
   grades: [numeral("4"), numeral("3"), numeral("2"), numeral("1", true), numeral("1"), star([36], 19, 4)],
   threat: [human, wolf, claws, horns, wings, god],
   shinobi: [() => kunai(0), () => [...kunai(-40), ...kunai(40)], shuriken([38], 11, 3), windmill, fuma, kageHat],

@@ -4,6 +4,14 @@
 
 export const CHANGELOG = [
   {
+    version: "0.166",
+    date: "2026-12-31",
+    lines: [
+      "A new set of rank names, Giants, is under Originals: Cairn, Monolith, Bastion, Maelstrom, Summit and Worldender.",
+      "Each giant is larger than the one before it, and each of the five rank-ups has its own scene and sounds. Choose it in Settings, under Rankings.",
+    ],
+  },
+  {
     version: "0.165",
     date: "2026-12-31",
     lines: [
