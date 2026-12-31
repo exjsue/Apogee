@@ -217,7 +217,7 @@ function editView(ctx) {
     const numbers = setNumbers(entry.sets);
     view.append(h(
       "div",
-      { class: "card entry past-card", "data-exercise-id": entry.exerciseId, "data-entry-index": entryIndex, "data-flow": `past:${entry.exerciseId}` },
+      { class: "card entry past-card", "data-exercise-id": entry.exerciseId, "data-entry-index": entryIndex, "data-flow": `past:${entry.exerciseId}`, "data-grows": "" },
       exerciseHeading(entry.exerciseName, entry.markCustom),
       entry.weightNote === undefined ? null : h("p", { class: "muted weight-note" }, entry.weightNote),
       entry.sets.length === 0 ? h("p", { class: "muted" }, "No sets: this exercise is removed on Save.") : null,
@@ -227,8 +227,7 @@ function editView(ctx) {
         class: "add-set",
         "data-action": "past-add-set",
         "data-flow": `past-add:${entry.exerciseId}`,
-        onClick: () => {
-          closePad();
+        onClick: () => { // an open pad stays, and moves on to the new set
           entry.sets.push(setAfter(entry.sets.at(-1)));
           ctx.state.focus = `[data-entry-index="${entryIndex}"] li:last-child [data-field="past-${isTimedDraft(entry.sets.at(-1)) ? "time" : "reps"}"]`;
           return redraw();

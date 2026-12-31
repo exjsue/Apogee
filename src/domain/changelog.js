@@ -4,12 +4,26 @@
 
 export const CHANGELOG = [
   {
-    version: "0.158",
+    version: "0.160",
     date: "2026-12-31",
     lines: [
       "The Body tab has the new 3D body from the rank-up screen, in the same blue, teal and pink as before: below, in or above your target.",
       "Open a muscle and it alone lights up, while the rest of the body goes dark.",
     ],
+  },
+  {
+    version: "0.159",
+    date: "2026-12-31",
+    lines: [
+      "Smoother animations in every tab. Settings sections, workout cards and muscle panels now grow and shrink together with what is under them.",
+      "Tapping again before an animation has finished carries on from where it is, instead of jumping.",
+      "Adding a set to a past workout no longer closes the number pad.",
+    ],
+  },
+  {
+    version: "0.158",
+    date: "2026-12-31",
+    lines: ["The glow around the icon on a share card is no longer cut off in a square."],
   },
   {
     version: "0.157",

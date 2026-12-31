@@ -26,7 +26,7 @@ import { renderBodyDiagram, intensityLines, markSelected } from "./body-diagram.
 import { svgIcon } from "./svg-icon.js";
 import { segments } from "./fold.js";
 import { freshTrendsState, renderTrends } from "./trends-view.js";
-import { fadeAway, pictureOf, play, showError, slideIn, slideKnob, MS, OUT, STAGGER_MS } from "./motion.js";
+import { fadeWithin, pictureOf, play, showError, slideIn, slideKnob, MS, OUT, STAGGER_MS } from "./motion.js";
 import { BODY_REGIONS } from "./body-regions.js";
 import { resolveTap } from "./body-hit.js";
 import { statusFromDetails, STATUS_OF_POSITION } from "./body-3d.js";
@@ -66,6 +66,7 @@ function arrive(ctx, view) {
   const side = ctx.state.body.came ?? 0;
   if (side === 0) return view;
   ctx.state.body.came = 0;
+  view.dataset.swaps = "";
   ctx.afterAttach(() => {
     slideKnob(view.querySelector(".body-head .knob"), side > 0 ? 0 : 1, side > 0 ? 1 : 0);
     slideIn([...view.children].slice(1), side);
@@ -145,6 +146,14 @@ function ratioTile(balance) {
 // `change` alters the height of `part`. The page is laid out once, then what is below slides from where it was: only
 // transforms move, so a phone never lays the panel out again for every frame. A part that appears fades in, and one that
 // grows uncovers its new end.
+// What slides is solid, in the colour it lies on: what opens or closes under it must not be read through it.
+function solid(element) {
+  const colourOf = (part) => part.ownerDocument.defaultView.getComputedStyle(part).backgroundColor;
+  const clear = (colour) => colour === "transparent" || /^rgba\(.*, 0(\.\d+)?\)$/.test(colour);
+  if (!clear(colourOf(element))) return {};
+  for (let at = element.parentElement; at !== null; at = at.parentElement) if (!clear(colourOf(at))) return { backgroundColor: [colourOf(at), colourOf(at)] };
+  return {};
+}
 const SLIDE = { duration: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
 function slideUnder(part, change) {
   const win = part.ownerDocument.defaultView;
@@ -159,15 +168,16 @@ function slideUnder(part, change) {
   const open = [...part.parentElement.querySelectorAll(".target-fold.is-open")].map((fold) => ({ fold, picture: pictureOf(fold) }));
   change();
   const closed = open.filter(({ fold }) => !fold.classList.contains("is-open"));
-  for (const { fold, picture } of closed) if (!closed.some((other) => other.fold !== fold && other.fold.contains(fold))) fadeAway(part.ownerDocument.body, picture);
+  for (const { fold, picture } of closed) if (!closed.some((other) => other.fold !== fold && other.fold.contains(fold))) fadeWithin(fold.closest(".muscle-panel"), picture); // under what comes up over it
   for (const element of [card, ...below]) for (const running of element.getAnimations()) if (running.id === "slide") running.cancel();
   const now = card.offsetHeight;
   const moves = below.map((element, i) => tops[i] - element.getBoundingClientRect().top);
   below.forEach((element, i) => {
-    if (moves[i] !== 0) element.animate({ transform: [`translateY(${moves[i]}px)`, "none"] }, { ...SLIDE, id: "slide" });
+    if (moves[i] !== 0) element.animate({ transform: [`translateY(${moves[i]}px)`, "none"], ...solid(element) }, { ...SLIDE, id: "slide" });
   });
   if (was === 0 && now > 0) card.animate({ opacity: [0, 1], transform: ["translateY(-8px)", "none"] }, { ...SLIDE, id: "slide" });
   else if (now > was) card.animate({ clipPath: [`inset(0 0 ${now - was}px 0 round 12px)`, "inset(0 round 12px)"] }, { ...SLIDE, id: "slide" });
+  else if (now > 0 && now < was) card.animate({ boxShadow: [was - now, 0].map((by) => `0 ${by}px 0 0 ${win.getComputedStyle(card).backgroundColor}`) }, { ...SLIDE, id: "slide" }); // its end comes up with them
 }
 
 // The weekly target of one muscle: the button that opens it and the editor under it. Each tap saves at once (save

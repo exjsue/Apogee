@@ -3391,6 +3391,66 @@ rule("in place: what is under a card or a section that opens or closes starts wh
   });
 });
 
+rule("in place: a section tapped again while it opens carries on from the size it has, and is left whole, closed and out of the keyboard's reach", async (ctx) => {
+  await withApp(ctx, async ({ root, frame }) => {
+    await goToTab(root, "settings");
+    const section = await waitFor(() => region(root, "hidden-exercises"), "Settings");
+    const details = section.querySelector("details");
+    const body = section.querySelector(".fold-body");
+    const tap = () => click(details.querySelector("summary"));
+    const tall = () => section.getBoundingClientRect().height;
+    const moving = () => [section, body].flatMap((part) => part.getAnimations());
+    const closed = tall();
+    tap();
+    if (!isReduced(frame.contentWindow)) {
+      heldAt(moving(), 90);
+      const half = tall();
+      ctx.assert.ok(half > closed + 5, `on its way: ${closed} to ${half}`);
+      tap();
+      heldAt(moving(), 0);
+      ctx.assert.ok(Math.abs(tall() - half) < 1.5, `from where it was: ${half}, not ${tall()}`);
+      for (const one of moving()) one.play();
+    } else tap();
+    await waitFor(() => noPictures(frame.contentDocument) && moving().length === 0, "at rest");
+    ctx.assert.ok(Math.abs(tall() - closed) < 1.5, "closed again");
+    ctx.assert.equal(details.open, false);
+    ctx.assert.equal(body.parentElement, details, "what it holds is back inside");
+    ctx.assert.equal(body.inert, false);
+    tap();
+    await waitFor(() => moving().length === 0, "open");
+    ctx.assert.ok(tall() > closed + 20 && body.checkVisibility(), "and it still opens");
+  }, { width: 390 });
+});
+
+rule("new tab: two sets deleted one right after the other both go, neither comes back into sight, and no other set is touched", async (ctx) => {
+  await withApp(ctx, async ({ root, frame }) => {
+    await pickExercise(root, "bench", BENCH);
+    const rows = () => [...root.querySelectorAll(".set-row[data-set-id]")];
+    for (let count = rows().length; count < 4; count += 1) {
+      click(action(root, "add-set"));
+      await waitFor(() => rows().length === count + 1, "a set more");
+    }
+    const ids = rows().map((row) => row.dataset.setId);
+    const gone = [ids[1], ids[2]];
+    const seen = [];
+    let from = 0; // once a set is told to go, every drawing after that is looked at
+    const watch = new frame.contentWindow.MutationObserver(() => {
+      for (const row of rows()) if (gone.slice(0, from).includes(row.dataset.setId) && !row.classList.contains("is-going")) seen.push(row.dataset.setId);
+    });
+    watch.observe(root, { childList: true, subtree: true });
+    for (const id of gone) {
+      click(root.querySelector(`.set-row[data-set-id="${id}"] [data-action="delete-set"]`));
+      from += 1;
+      await new Promise((done) => { setTimeout(done, 100); });
+    }
+    await waitFor(() => rows().length === 2, "both gone");
+    watch.disconnect();
+    ctx.assert.deepEqual(seen, [], "on their way out they stay out");
+    ctx.assert.deepEqual(rows().map((row) => row.dataset.setId), [ids[0], ids[3]]);
+    ctx.assert.equal(frame.contentDocument.querySelectorAll(".set-row.is-slid[data-set-id]").length, 0);
+  }, { width: 390 });
+});
+
 rule("settings: the kg/lb knob rests on the stored unit and slides there across the redraw; with reduced motion it is there at once", async (ctx) => {
   await withApp(ctx, async ({ root, frame }) => {
     await goToTab(root, "settings");

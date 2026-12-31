@@ -10,7 +10,7 @@ import { svgIcon } from "./svg-icon.js";
 import { MAX_DURATION_SECONDS } from "../domain/model.js";
 import { secondsFromDigits, digitsFromSeconds, clockFromDigits } from "../domain/format.js";
 import { isTimedRow } from "../domain/workout-plan.js";
-import { play, stopMotion, isStill, exitMs, MS, SHEET } from "./motion.js";
+import { play, poseOf, stopMotion, isStill, exitMs, MS, SHEET } from "./motion.js";
 
 const TYPED = { weight: /^\d{0,4}(\.\d{0,2})?$/, reps: /^\d{0,4}$/, time: /^\d{0,6}$/ };
 const LONGEST = { weight: 5, reps: 3, time: 4 };
@@ -259,8 +259,9 @@ export function closePad({ save = true } = {}) {
   root.classList.add("pad-open");
   if (page.scrollTop > end && room !== "") win.scrollTo({ top: Math.max(0, end), behavior: "smooth" });
   win.setTimeout(() => { if (pad === null) root.classList.remove("pad-open"); }, MS.flow);
+  const at = poseOf(element).y; // it may still be on its way up
   stopMotion(element);
-  play(element, { transform: ["none", "translateY(100%)"] }, exitMs(MS.pane), SHEET, { fill: "forwards" }).onfinish = () => element.remove();
+  play(element, { transform: [`translateY(${at}px)`, "translateY(100%)"] }, exitMs(MS.pane), SHEET, { fill: "forwards" }).onfinish = () => element.remove();
 }
 
 // At once and without motion: the tab is changing, or its row is gone.
@@ -314,7 +315,7 @@ function listen() {
   const onClick = (event) => {
     if (!root.isConnected) return stop();
     if (element.contains(event.target) || !event.target.isConnected) return;
-    if (event.target.closest('[data-action="edit-value"], [data-action="toggle-warmup"], [data-pad]') === null) closePad();
+    if (event.target.closest('[data-action="edit-value"], [data-action="toggle-warmup"], [data-action="past-add-set"], [data-pad]') === null) closePad();
   };
   const onKeyDown = (event) => {
     if (!root.isConnected) return stop();

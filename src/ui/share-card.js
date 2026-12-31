@@ -12,11 +12,13 @@ import { downloadBlob } from "../backup/download.js";
 import { rankName } from "../domain/rank-names.js";
 
 const WIDTH = 1080;
+const ICON = WIDTH * 0.6;
+const ROOM = 160; // empty edge around the icon's picture. Safari cuts a picture's glow off at the picture's own edge
 const SHAPES = [{ id: "post", name: "Post, 4:5", height: 1350, foot: 70 }, { id: "story", name: "Story, 9:16", height: 1920, foot: 230 }];
 const FONT = "system-ui, -apple-system, sans-serif";
 const PAINT = ["fill", "fill-opacity", "fill-rule", "stroke", "stroke-width", "stroke-opacity", "stroke-linecap", "stroke-linejoin", "opacity", "stop-color", "stop-opacity", "font-family", "font-size", "font-weight", "text-anchor", "mix-blend-mode"];
 
-// The icon as an image. As a file of its own it can't see app.css, so what that gives each part is written on the part.
+// The icon as a picture with ROOM around it. As a file of its own it can't see app.css, so what that gives each part is written on the part.
 async function pictureOf(emblem, host) {
   const box = h("div", { class: "visually-hidden", "aria-hidden": "true" }, emblem);
   host.append(box);
@@ -32,7 +34,10 @@ async function pictureOf(emblem, host) {
   const image = new Image();
   image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(emblem))}`;
   await image.decode();
-  return image;
+  const side = String(ICON + 2 * ROOM);
+  const picture = h("canvas", { width: side, height: side });
+  picture.getContext("2d").drawImage(image, ROOM, ROOM, ICON, ICON);
+  return picture;
 }
 
 // Draws a card on `canvas`. card: { emblem, title, how (or null), name, tint, deep }; shape: one of SHAPES.
@@ -47,9 +52,8 @@ export function drawCard(canvas, { emblem, title, how, name, tint, deep }, { hei
   for (const [at, alpha] of [[0, "b0"], [0.55, "3a"], [1, "00"]]) glow.addColorStop(at, `${deep}${alpha}`);
   pen.fillStyle = glow;
   pen.fillRect(0, 0, WIDTH, height);
-  const size = WIDTH * 0.6;
   Object.assign(pen, { shadowColor: tint, shadowBlur: 70 });
-  pen.drawImage(emblem, middle - size / 2, high - size / 2, size, size);
+  pen.drawImage(emblem, middle - ICON / 2 - ROOM, high - ICON / 2 - ROOM);
   pen.shadowBlur = 0;
   pen.textAlign = "center";
   const line = (text, y, weight, px, colour) => { // smaller until it fits
@@ -58,7 +62,7 @@ export function drawCard(canvas, { emblem, title, how, name, tint, deep }, { hei
     do { pen.font = `${weight} ${now}px ${FONT}`; now -= 2; } while (pen.measureText(text).width > WIDTH - 140);
     pen.fillText(text, middle, y);
   };
-  const y = high + size / 2 + 150;
+  const y = high + ICON / 2 + 150;
   line(name, y, 700, 132, "#ffffff");
   line(title, y + 86, 600, 56, tint);
   if (how !== null) line(how, y + 154, 400, 44, "#c6c6cc");
