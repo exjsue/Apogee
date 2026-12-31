@@ -9,7 +9,7 @@ import { MUSCLE_LIFTS, RANKED_MUSCLES } from "../../src/domain/rankings.js";
 
 const app = document.querySelector("#app");
 const chosen = { what: "chest", rank: "4", names: "ascension" };
-const result = h("p", { role: "status", id: "result" }, "Tap Play and leave it until the body has turned once. The numbers appear here.");
+const result = h("p", { role: "status", id: "result" }, "Tap Play, leave it until nothing moves (Overall also turns the body once), then tap Done. The numbers appear here.");
 const pick = (key, label, options) => {
   const field = h("select", { "aria-label": label, id: key, onChange: () => { chosen[key] = field.value; } }, options().map(([value, text]) => h("option", { value, selected: value === chosen[key] }, text)));
   return h("p", {}, h("label", {}, label, " ", field));
