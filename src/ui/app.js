@@ -443,7 +443,7 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
   }
 
   await render();
-  // Asked of a newcomer on the first launch (src/app/welcome.js). Every way of leaving the sheet is an answer: closing
+  // Asked once, at launch (src/app/welcome.js). Every way of leaving the sheet is an answer: closing
   // it is "Not now". Turning it on goes to the Rankings tab, which asks for the details it needs.
   function offerRankings() {
     let answered = false;

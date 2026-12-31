@@ -26,11 +26,11 @@ export async function needsWelcome({ installed, passed, store }) {
   }
 }
 
-// Whether to ask, once, if Rankings should be on: of a newcomer only, the Home Screen app included. Either answer is
-// stored with the Rankings choices, so it is not asked again. Someone with data of their own is never asked.
+// Whether to ask, once, if Rankings should be on: of anyone who has never turned it on or off, newcomer or not, the Home
+// Screen app included. Either answer is stored with the Rankings choices, so it is not asked again.
 export async function needsRankingsOffer(store) {
   try {
-    return !(await store.hasRankingsChoice()) && !(await hasOwnData(store));
+    return !(await store.hasRankingsChoice());
   } catch {
     return false;
   }

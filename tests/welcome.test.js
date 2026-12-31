@@ -60,7 +60,7 @@ test("welcome: each browser gets the steps that fit it", () => {
   ]) assert.deepEqual(browserKind({ userAgent, touchPoints }), { kind, app }, userAgent);
 });
 
-test("rankings offer: asked of a newcomer until either answer is stored, never over anything saved", async () => {
+test("rankings offer: asked until either answer is stored, of someone with workouts too", async () => {
   const store = createStore(createMemoryAdapter());
   await store.open();
   await store.seedExercises(SEED_EXERCISES, SEED_VERSION);
@@ -68,5 +68,5 @@ test("rankings offer: asked of a newcomer until either answer is stored, never o
   await store.setRankings({ on: false }); // "Not now"
   assert.equal(await needsRankingsOffer(store), false);
   const asked = fake({ hasRankingsChoice: async () => false, listWorkouts: async () => [{ id: "w" }] });
-  assert.equal(await needsRankingsOffer(asked), false);
+  assert.equal(await needsRankingsOffer(asked), true);
 });
