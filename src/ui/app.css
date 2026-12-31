@@ -1268,7 +1268,7 @@ button.check-toggle[aria-pressed="true"]::after { opacity: 1; }
 .body-head h2 { margin-bottom: 0; }
 .body-head .segments { flex: 0 1 200px; max-width: 200px; }
 .segments[data-knob="trend-range"] { --places: 3; }
-.segments[data-knob="exercise-pane"] { --places: 4; }
+.segments:is([data-knob="exercise-pane"], [data-knob="rank-tab"]) { --places: 4; }
 [data-at=""] > .knob { opacity: 0; }
 [data-at="1"] > .knob { transform: translateX(100%); }
 [data-at="2"] > .knob { transform: translateX(200%); }
@@ -1926,6 +1926,24 @@ h2.trend-title { font-size: 1.625rem; letter-spacing: -0.02em; margin-bottom: 10
 [data-rank="beasts-4"] { --rank: #ffa347; --rank-deep: #e85a12; }
 [data-rank="beasts-5"] { --rank: #ff8a5c; --rank-deep: #d62a1c; }
 [data-rank="beasts-6"] { --rank: #ff5a55; --rank-deep: #a50d1c; }
+[data-rank="minecraft-1"] { --rank: #d9955c; --rank-deep: #7d4825; }
+[data-rank="minecraft-2"] { --rank: #ff9f76; --rank-deep: #b8512f; }
+[data-rank="minecraft-3"] { --rank: #ffd84a; --rank-deep: #dc9400; }
+[data-rank="minecraft-4"] { --rank: #dfe6ec; --rank-deep: #6f7f90; }
+[data-rank="minecraft-5"] { --rank: #74f2e6; --rank-deep: #1296aa; }
+[data-rank="minecraft-6"] { --rank: #ff9a48; --rank-deep: #8a3312; }
+[data-rank="ores-1"] { --rank: #d3a366; --rank-deep: #7a5228; }
+[data-rank="ores-2"] { --rank: #a9b0bd; --rank-deep: #4a505c; }
+[data-rank="ores-3"] { --rank: #ff6a5a; --rank-deep: #b3141a; }
+[data-rank="ores-4"] { --rank: #5ff0a0; --rank-deep: #0f8a4a; }
+[data-rank="ores-5"] { --rank: #a886f5; --rank-deep: #4d3391; }
+[data-rank="ores-6"] { --rank: #eef2fa; --rank-deep: #7d8698; }
+[data-rank="meme-1"] { --rank: #9aa587; --rank-deep: #4c5540; }
+[data-rank="meme-2"] { --rank: #d9a67c; --rank-deep: #7d4f38; }
+[data-rank="meme-3"] { --rank: #8fb8ea; --rank-deep: #3c639c; }
+[data-rank="meme-4"] { --rank: #6fe0bb; --rank-deep: #1f8069; }
+[data-rank="meme-5"] { --rank: #c39bff; --rank-deep: #6a3fc4; }
+[data-rank="meme-6"] { --rank: #ffd667; --rank-deep: #c47f18; }
 
 .rank-emblem { display: block; flex: none; }
 .rank-lit:not(.is-dyed), .rank-shut:not(.is-dyed) { fill: var(--rank); } /* .is-dyed: rank-kit.js gives it its colour while it changes */

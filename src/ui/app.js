@@ -30,6 +30,7 @@ import { createStopwatchStore } from "./stopwatch.js";
 import { svgIcon } from "./svg-icon.js";
 import { isReminderDue, REMINDER_SNOOZE_DAYS } from "../domain/backup-reminder.js";
 import { hasUnreadNotes } from "../domain/changelog.js";
+import { standFor } from "./rank-busts.js";
 
 // Rankings is optional (off until it is turned on in Settings). While it is on, it has Settings' place in the bar, and
 // Settings opens from the top, beside the bell: five buttons at most.
@@ -373,6 +374,7 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
         context.inbox = { notices, since: state.notesSince, back: () => selectTab(state.inboxFrom) };
         content = renderInboxView(context);
       } else {
+        standFor(state.rankings.standards); // some rank names and pictures go by them
         content = await TABS.find((tab) => tab.id === state.tab).render(context);
       }
     } catch (error) {

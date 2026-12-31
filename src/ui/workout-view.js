@@ -18,7 +18,7 @@ import { showJoined, openWeeksOff, streakText } from "./workout-sheets.js";
 import { sheetFrame, sheetButton, sheetGroup, sheetRow, openSheet, closeSheetNow } from "./action-sheet.js";
 import { dropPad } from "./number-pad.js";
 import { musclesText, prepareRankUps, rankUpsOf, readTargets } from "./next-target.js";
-import { rankName } from "../domain/rank-names.js";
+import { rankName } from "./rank-emblem.js";
 import { hideToast } from "./toast.js";
 import { noteField } from "./note-field.js";
 import { swap, slideKnob, pulse, trackTouch, syncChildren, measureRows, arriveRows, foldRows, leaveBehind, scrollsIn, travel, placeOf, play, flowing, flowKeys, showError, clearsError, hold, stopMotion, isStill, exitMs, MS, OUT, SHEET } from "./motion.js";

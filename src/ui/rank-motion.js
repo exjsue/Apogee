@@ -33,6 +33,9 @@ const SCENES = {
   eyes: () => import("./rank-scenes/eyes.js"),
   jutsu: () => import("./rank-scenes/jutsu.js"),
   beasts: () => import("./rank-scenes/beasts.js"),
+  minecraft: () => import("./rank-scenes/minecraft.js"),
+  ores: () => import("./rank-scenes/ores.js"),
+  meme: () => import("./rank-scenes/meme.js"),
 };
 
 const OPEN_SECONDS = 4.2;

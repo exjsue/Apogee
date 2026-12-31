@@ -2,12 +2,11 @@
 // line under an exercise while it is logged. The sets come from src/domain/rank-progress.js; this file only draws them.
 
 import { h, button } from "./dom.js";
-import { rankEmblem } from "./rank-emblem.js";
+import { rankEmblem, rankName } from "./rank-emblem.js";
 import { OUT, STAGGER_MS, isStill, play } from "./motion.js";
 import { formatCount, formatLabel } from "../domain/format.js";
 import { setText } from "../domain/exercise-report.js";
 import { weightIn } from "../domain/strength.js";
-import { rankName } from "../domain/rank-names.js";
 import { LIFTS, buildRankings, hasDetails, liftOfExercise } from "../domain/rankings.js";
 import { nearestTargets, nextTarget, rankUps, targetFor } from "../domain/rank-progress.js";
 

@@ -8,12 +8,13 @@
 import { h, button } from "./dom.js";
 import { svgIcon } from "./svg-icon.js";
 import { segments } from "./fold.js";
-import { rankEmblem, rankStage } from "./rank-emblem.js";
+import { rankEmblem, rankStage, rankName } from "./rank-emblem.js";
+import { standFor } from "./rank-busts.js";
 import { howOf, nearestBox, targetCard } from "./next-target.js";
-import { fadeAway, flowKeys, flowing, isStill, pictureOf, play, slideBar, slideIn, slideKnob } from "./motion.js";
+import { MS, fadeAway, flowKeys, flowing, isStill, pictureOf, play, slideBar, slideIn, slideKnob } from "./motion.js";
 import { formatLabel, formatSetDuration, parseDecimal } from "../domain/format.js";
 import { dayText, setText } from "../domain/exercise-report.js";
-import { RANK_COUNT, RANK_SETS, RANK_TABS, rankName, rankSet } from "../domain/rank-names.js";
+import { RANK_COUNT, RANK_SETS, RANK_TABS, rankSet } from "../domain/rank-names.js";
 import {
   AGE_BRACKETS, LIFTS, MUSCLE_LIFTS, OVERALL_MIN_LIFTS, RANKED_MUSCLES, STANDARDS, buildRankings, hasDetails, isBodyWeight, isEstimated,
 } from "../domain/rankings.js";
@@ -288,7 +289,7 @@ function choosePage(ctx, back) {
 // onChoose(id) stores it, and the row is marked once that is done.
 export function nameSetRows(chosen, onChoose) {
   const rowsOf = (tab) => RANK_SETS.filter(({ category }) => category === tab).map(({ id, name, ranks }) => button([
-    h("span", { class: "rank-words" }, h("b", {}, name), h("small", {}, `${ranks[0]} to ${ranks.at(-1)}`)),
+    h("span", { class: "rank-words" }, h("b", {}, name), h("small", {}, `${rankName(id, 1)} to ${rankName(id, RANK_COUNT)}`)),
     h("span", { class: "rank-minis", "aria-hidden": "true" }, ranks.map((_, i) => rankEmblem(id, i + 1))),
   ], {
     class: "rank-set", "aria-pressed": String(id === chosen), "data-action": "set-rank-names", "data-names": id,
@@ -316,7 +317,13 @@ export function nameSetRows(chosen, onChoose) {
   }));
   const tabs = segments("rank-tab", "Kinds of rank names", buttons, at);
   tabs.classList.add("segments--wide");
-  return h("div", { class: "rank-names" }, tabs, list);
+  // redraw: for other standards, which the names and pictures of some sets go by. Only those rows change.
+  const redraw = () => rowsOf(RANK_TABS[at].id).forEach((row, i) => {
+    if (rankSet(row.dataset.names).women === undefined) return;
+    list.children[i].replaceWith(row);
+    play(row, { opacity: [0, 1] }, MS.menu);
+  });
+  return Object.assign(h("div", { class: "rank-names" }, tabs, list), { redraw });
 }
 
 function detailsPage(ctx) {
@@ -327,6 +334,7 @@ function detailsPage(ctx) {
     standards: prefs.standards, age: prefs.age, names: prefs.names,
     weight: prefs.bodyWeight === null ? "" : bodyWeightText(prefs.bodyWeight, unit).split(" ")[0],
   });
+  standFor(draft.standards); // the names below go by the answer above them; the next page goes by the stored one again
   // The weight as typed, or null while it is not one. Left as it was, it keeps the unit it was given in.
   const weight = () => {
     if (prefs.bodyWeight !== null && draft.weight === bodyWeightText(prefs.bodyWeight, unit).split(" ")[0]) return prefs.bodyWeight;
@@ -345,6 +353,8 @@ function detailsPage(ctx) {
     onClick: () => {
       const from = STANDARDS.findIndex((one) => one.id === draft.standards);
       draft.standards = id;
+      standFor(id);
+      names.redraw();
       press(standardButtons, i);
       standards.dataset.at = String(i);
       if (from !== -1) slideKnob(standards.querySelector(".knob"), from, i);

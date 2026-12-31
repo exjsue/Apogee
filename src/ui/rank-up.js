@@ -9,13 +9,12 @@
 
 import { h, button } from "./dom.js";
 import { loadRankBody } from "./rank-body.js";
-import { rankColours, rankStage } from "./rank-emblem.js";
+import { rankColours, rankStage, rankName } from "./rank-emblem.js";
 import { raiseRank, settleRank } from "./rank-motion.js";
 import { openShareCard } from "./share-card.js";
 import { howOf, titleOf } from "./next-target.js";
 import { trapTab } from "./sheet.js";
 import { MOVE, OUT, isStill, play } from "./motion.js";
-import { rankName } from "../domain/rank-names.js";
 import { RANKED_MUSCLES } from "../domain/rankings.js";
 
 // How the body stands to show a muscle: [degrees it is turned, the height it is looked at in metres, metres in sight].
