@@ -9,6 +9,11 @@ export const CHANGELOG = [
     lines: ["On assisted pull-up, chin-up, dip and Nordic curl machines, less help now counts as the better record. Enter the help as the weight, or 0 for none."],
   },
   {
+    version: "0.175",
+    date: "2026-12-31",
+    lines: ["The FAQ has two new questions that have nothing to do with the gym."],
+  },
+  {
     version: "0.174",
     date: "2026-12-31",
     lines: ["The screen now gives a short shake as your new rank lands."],
