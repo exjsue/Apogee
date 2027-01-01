@@ -1703,42 +1703,27 @@ h2.trend-title { font-size: 1.625rem; letter-spacing: -0.02em; margin-bottom: 10
   white-space: normal;
 }
 
-/* The first screen for newcomers (src/ui/welcome-view.js): what Apogee is, then a drawn phone that does the taps. */
+/* The first screen for newcomers (src/ui/welcome-view.js): slides of what Apogee does (welcome-slides.js), then a drawn phone that does the taps. */
 #app.is-welcome { max-width: none; padding: 0; }
-.welcome { position: relative; display: grid; min-height: 100vh; min-height: 100svh; overflow: hidden; }
+.welcome { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); min-height: 100vh; min-height: 100svh; overflow: hidden; }
 .welcome button { border: 0; background: none; }
 .welcome-panel { display: flex; grid-area: 1 / 1; flex-direction: column; width: 100%; max-width: 27rem; margin: 0 auto; padding: env(safe-area-inset-top, 0px) calc(22px + env(safe-area-inset-right, 0px)) calc(18px + env(safe-area-inset-bottom, 0px)) calc(22px + env(safe-area-inset-left, 0px)); }
 .welcome-panel[inert] { position: absolute; inset: 0 0 auto; visibility: hidden; opacity: 0; }
-.welcome-figure { position: relative; flex: 1 1 300px; min-height: 250px; margin: 0 -22px; container-type: size; }
-.welcome-brand { position: absolute; z-index: 1; top: 18px; left: 22px; display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.welcome-show { position: relative; display: flex; flex: 1 1 300px; flex-direction: column; min-height: 320px; margin: 0 -22px; }
+.welcome-brand { position: absolute; z-index: 2; top: 18px; left: 22px; display: flex; align-items: center; gap: 10px; font-weight: 600; }
 .welcome-brand img { width: 30px; height: 30px; border-radius: 7px; }
-/* The square the figure stands in fades into the page at its edges. A drag over it scrolls the page: it cannot be turned here. */
-.welcome-stage {
-  --edge: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent), linear-gradient(transparent, #000 5%, #000 90%, transparent);
-  position: absolute;
-  top: 54%;
-  left: 50%;
-  width: min(100cqw, 106cqh);
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  -webkit-mask: var(--edge);
-  -webkit-mask-composite: source-in;
-  mask: var(--edge);
-  mask-composite: intersect;
-  pointer-events: none;
-}
-.welcome-words { position: relative; z-index: 1; } /* over the figure's square */
-.welcome-stage > * { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
-.welcome-stage > canvas { visibility: hidden; }
-.welcome-stage.is-live > canvas { visibility: visible; }
-.welcome-stage.is-live > img { visibility: hidden; }
-.welcome h1 { color: var(--text); font-size: clamp(1.625rem, 8.6vw, 2.125rem); font-weight: 700; line-height: 1.08; letter-spacing: -0.022em; }
-.welcome h1 span { display: block; }
 .welcome h2 { margin: 0; font-size: 1.5625rem; font-weight: 700; line-height: 1.12; letter-spacing: -0.018em; text-wrap: balance; }
 .welcome-lead { max-width: 36ch; margin: 12px 0 0; color: var(--text-secondary); }
 .welcome-how .welcome-lead { margin-top: 8px; font-size: 0.9375rem; }
-#app button.welcome-main { display: block; width: 100%; min-height: 54px; margin-top: 24px; border-radius: 14px; background: var(--accent); color: var(--accent-text); font-size: 1.0625rem; font-weight: 600; }
-#app button.welcome-quiet { display: block; width: 100%; min-height: 48px; margin-top: 4px; border: 0; background: none; color: var(--muted); font-size: 0.9375rem; }
+#app button.welcome-main { display: block; width: 100%; min-height: 54px; margin-top: 8px; border-radius: 14px; background: var(--accent); color: var(--accent-text); font-size: 1.0625rem; font-weight: 600; }
+#app button.welcome-quiet { display: block; width: 100%; min-height: 48px; border: 0; background: none; color: var(--muted); font-size: 0.9375rem; }
+#app [data-region="welcome-warning"] button.welcome-main { margin-top: 24px; }
+.welcome button.welcome-short { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 44px; margin-top: 6px; padding: 0; color: var(--text-secondary); font-size: 0.875rem; white-space: nowrap; }
+.welcome-short span { display: flex; align-items: center; gap: 5px; }
+.welcome-short .icon { flex: none; }
+.welcome-short i { display: flex; color: var(--line-strong); }
+.welcome-foot > .welcome-lead:empty { display: none; }
+.welcome-foot > .welcome-lead { margin: 4px 0 8px; }
 .welcome button.welcome-back { display: flex; align-items: center; justify-content: center; align-self: flex-start; width: 44px; height: 44px; margin: 8px 0 0 -12px; padding: 0; color: var(--text-secondary); }
 .welcome button.welcome-other { align-self: center; min-height: 44px; margin-top: 6px; color: var(--muted); font-size: 0.9375rem; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
 .welcome-steps { display: grid; gap: 2px; margin: 12px 0 0; }
@@ -1755,11 +1740,93 @@ h2.trend-title { font-size: 1.625rem; letter-spacing: -0.02em; margin-bottom: 10
 .welcome-code { flex: none; width: 132px; padding: 10px; border-radius: 14px; background: #fff; color: #0b0b0c; }
 .welcome-code svg { display: block; }
 @media (min-width: 760px) {
-  .welcome[data-kind="computer"] .welcome-hello { flex-direction: row; align-items: center; gap: 4vw; max-width: 77rem; padding: 32px 6vw; }
-  [data-kind="computer"] .welcome-figure { flex: 1.1; align-self: stretch; margin: 0; }
-  [data-kind="computer"] .welcome-brand { top: 0; left: 0; }
-  [data-kind="computer"] .welcome-words { flex: 1; }
-  [data-kind="computer"] h1 { font-size: clamp(2rem, 4vw, 3.25rem); }
+  .welcome[data-kind="computer"] .welcome-hello { flex-direction: row; align-items: center; justify-content: center; gap: 7vw; max-width: 70rem; padding: 32px 5vw; }
+  [data-kind="computer"] .welcome-show { flex: 0 1 26rem; min-width: 0; align-self: center; height: min(700px, 100%); margin: 0; }
+  [data-kind="computer"] .welcome-foot { flex: 0 1 24rem; }
+}
+/* The slides. They are wider than the page's text so that they can be swiped from edge to edge. */
+.slides { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.slides-track { position: relative; display: flex; flex: 1; min-height: 0; overflow: auto hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.slides-track::-webkit-scrollbar { display: none; }
+.slides-track:focus-visible { outline-offset: -3px; }
+.slide { position: relative; display: flex; flex: 0 0 100%; flex-direction: column; min-width: 0; scroll-snap-align: center; scroll-snap-stop: always; }
+.slide-scene { position: relative; flex: 1; min-height: 0; container-type: size; }
+.slide-words { position: relative; min-height: 88px; padding: 0 22px; }
+.slide-words :is(h1, h2) { margin: 0; color: var(--text); font-size: clamp(1.625rem, 8.4vw, 2.125rem); font-weight: 700; line-height: 1.08; letter-spacing: -0.022em; }
+.slide-words p { margin: 9px 0 0; color: var(--text-secondary); }
+.slides-bars { display: flex; gap: 6px; padding: 0 22px; }
+.welcome .slides-bars button { flex: 1; min-width: 0; height: 32px; min-height: 0; padding: 0; }
+.slides-bars i { display: block; height: 3px; overflow: hidden; border-radius: 2px; background: var(--wash-strong); }
+.slides-bars i::after { content: ""; display: block; height: 100%; border-radius: 2px; background: var(--text); transform: scaleX(0); transform-origin: 0 50%; }
+.slides-bars :is(.is-done, .is-now) i::after { transform: none; }
+.slide-card { position: absolute; right: 22px; left: 22px; border-radius: 18px; background: var(--surface-raised); }
+/* a set that is checked, and the chest lights up */
+.show-body {
+  --edge: linear-gradient(#000 62%, transparent 86%), linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent);
+  position: absolute; top: -4cqh; left: 50%; height: 128cqh; aspect-ratio: 3 / 4; transform: translateX(-50%);
+  -webkit-mask: var(--edge); -webkit-mask-composite: source-in; mask: var(--edge); mask-composite: intersect;
+}
+.show-body img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.show-body img + img { opacity: 0; }
+.is-lit .show-body img + img { opacity: 1; }
+.show-credit { position: absolute; top: 12px; right: 22px; padding: 10px 0; color: var(--muted); font-size: 0.625rem; text-decoration: none; }
+.show-set { bottom: 16px; padding: 12px 16px 10px; background: color-mix(in srgb, var(--surface-raised) 88%, transparent); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+.show-set > b { font-weight: 600; }
+.show-row { display: grid; grid-template-columns: 28px 1fr 1fr 26px; align-items: center; height: 40px; color: var(--muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.show-row b { color: var(--text); font-size: 1.0625rem; font-weight: 600; }
+.show-check { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 1.75px var(--line-strong); color: var(--bg); }
+.show-check .icon { opacity: 0; stroke-width: 3; }
+.is-checked .show-check { background: var(--mark); box-shadow: none; }
+.is-checked .show-check .icon { opacity: 1; }
+.show-rest { display: flex; align-items: center; gap: 12px; height: 26px; color: var(--muted); font-size: 0.875rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.show-rest i { flex: 1; height: 5px; overflow: hidden; border-radius: 3px; background: var(--divider); }
+.show-rest i::after { content: ""; display: block; height: 100%; border-radius: 3px; background: var(--timer); transform: scaleX(0); transform-origin: 0 50%; }
+.is-resting .show-rest { color: var(--timer); }
+.is-resting .show-rest i::after { transform: scaleX(0.97); }
+/* the six ranks, each in its own colours with its light behind it */
+.show-ranks { position: absolute; top: calc(50% + 16px); right: 22px; left: 22px; display: grid; grid-template-columns: repeat(3, 1fr); gap: min(22px, 5cqh) 8px; justify-items: center; transform: translateY(-50%); }
+.show-rank { position: relative; display: grid; justify-items: center; gap: 8px; font-size: 0.9375rem; font-weight: 600; }
+.show-rank::before { content: ""; position: absolute; inset: -22% -22% 6%; background: radial-gradient(closest-side, var(--rank-deep), transparent); opacity: 0.34; }
+.show-rank > * { position: relative; }
+.show-rank .rank-emblem { width: min(25cqw, 27cqh); height: min(25cqw, 27cqh); }
+/* a lift's estimated max over three months, to a new record */
+.show-lift { top: calc(50% + 14px); padding: 16px; transform: translateY(-50%); }
+.show-lift > div:first-child { display: flex; align-items: baseline; justify-content: space-between; font-weight: 600; }
+.show-lift small { color: var(--muted); font-size: 0.8125rem; font-weight: 400; }
+.show-max { margin: 2px 0 6px; color: var(--muted); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.show-max b { color: var(--text); font-size: 2.125rem; font-weight: 700; letter-spacing: -0.02em; }
+.show-plot { position: relative; height: min(150px, 34cqh); }
+.show-plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.show-plot path { fill: none; stroke: var(--text); stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.show-record { position: absolute; top: calc(6% - 5px); right: -5px; width: 11px; height: 11px; border-radius: 50%; background: #ffd34d; }
+.show-record span { position: absolute; right: -4px; bottom: 17px; padding: 3px 9px; border-radius: var(--radius-pill); background: #ffd34d; color: #0b0b0c; font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+/* what it does not ask for */
+.show-none { top: calc(50% + 14px); margin: 0; transform: translateY(-50%); }
+.show-none div { position: relative; display: flex; align-items: center; justify-content: space-between; height: min(58px, 15cqh); padding: 0 16px; }
+.show-none div + div::before { content: ""; position: absolute; top: 0; right: 0; left: 16px; height: 1px; background: var(--divider); }
+.show-none dt { color: var(--muted); }
+.show-none dd { margin: 0; font-size: 1.0625rem; font-weight: 600; }
+@container (max-height: 300px) {
+  .show-plot { height: 26cqh; }
+  .show-lift { top: calc(50% + 20px); padding-block: 10px; }
+  .show-max { margin: 0; }
+  .show-max b { font-size: 1.7rem; }
+}
+@media (max-height: 620px) {
+  .slide-words { min-height: 70px; }
+  .slide-words :is(h1, h2) { font-size: 1.625rem; }
+  .slide-words p { margin-top: 5px; }
+  #app .welcome-foot button.welcome-main { margin-top: 0; }
+  .welcome-foot button.welcome-short { min-height: 40px; margin-top: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .slide-words > * { transition: opacity 350ms, transform 500ms cubic-bezier(0.32, 0.72, 0, 1); }
+  .slide:not(.is-here) .slide-words > * { opacity: 0; transform: translateY(12px); }
+  .show-body img + img { transition: opacity 550ms ease-out; }
+  .is-resting .show-rest i::after { transition: transform 400ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .show-check, .show-rest, .show-check .icon { transition: background-color 180ms, color 180ms, opacity 180ms; }
+  .is-auto .slides-bars .is-now i::after { animation: slide-time 3s linear; }
+  @keyframes slide-time { from { transform: scaleX(0); } }
 }
 /* The drawn phone: only its lower part (or its upper part), so that everything in it is large enough to read. Its
    colours are a phone's, not the theme's. data-scene says what is on its screen. */
@@ -1851,10 +1918,9 @@ h2.trend-title { font-size: 1.625rem; letter-spacing: -0.02em; margin-bottom: 10
   .welcome-panel[inert] { transition: transform 500ms var(--glide), opacity 300ms ease, visibility 0s 500ms; }
   .welcome-hello[inert] { transform: translateX(-28%); }
   .welcome-how[inert] { transform: translateX(60%); }
-  .welcome-words > * { animation: welcome-rise 700ms var(--glide) backwards; }
-  .welcome-words > :nth-child(2) { animation-delay: 70ms; }
-  .welcome-words > :nth-child(3) { animation-delay: 140ms; }
-  .welcome-words > :nth-child(4) { animation-delay: 210ms; }
+  .welcome-foot > * { animation: welcome-rise 700ms var(--glide) backwards; }
+  .welcome-foot > :nth-child(3) { animation-delay: 70ms; }
+  .welcome-foot > :nth-child(4) { animation-delay: 140ms; }
   #app button.welcome-main { transition: transform 200ms var(--glide); }
   #app button.welcome-main:active { transform: scale(0.975); }
   .welcome-steps button, .welcome-number { transition: background-color 300ms, color 300ms; }

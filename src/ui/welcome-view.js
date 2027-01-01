@@ -1,5 +1,5 @@
-// The first screen for newcomers, in a browser tab (who sees it: src/app/welcome.js). It says what Apogee is under the
-// 3D figure, and then shows how to add it to the Home Screen, with a small drawing of the phone that does the taps.
+// The first screen for newcomers, in a browser tab (who sees it: src/app/welcome.js). Slides show what Apogee does
+// (welcome-slides.js) over a button and the steps in short, which stay put; then a small drawing of the phone does the taps.
 //
 // iPhone gives a page no way to add itself, so there it can only show the steps. Android can: `install` holds the
 // browser's own question (main.js keeps it), and without one the steps are shown instead. Nothing here reads or writes
@@ -9,12 +9,8 @@ import { h, button } from "./dom.js";
 import { svgIcon } from "./svg-icon.js";
 import { openSheet } from "./action-sheet.js";
 import { play, hold, isStill, SHEET } from "./motion.js";
-import { loadDemo3d } from "./demo-3d.js";
-import { DEMOS } from "../domain/exercise-demos.js";
-import { SEED_EXERCISES } from "../domain/seed.js";
+import { createSlides } from "./welcome-slides.js";
 
-const FIGURE = "seed-barbell-squat";
-const FIGURE_VIEW = { yaw: 30, tilt: 4, closer: 0.9, sway: 14 }; // degrees; the still picture (assets/welcome) is the first frame of this
 const icon = (name, size = 20) => svgIcon(name, { size, class: `is-${name}` });
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -91,6 +87,18 @@ const androidSteps = [
   openStep,
 ];
 
+// The same steps in one line, under the button on every slide. Android's button asks by itself, so it needs none.
+const shortShare = () => [icon("share", 17), "Share"];
+const shortAdd = () => [icon("add-square", 17), "Add to Home Screen"];
+const IN_SHORT = {
+  "ios-menu": () => [[icon("lines", 17)], shortShare(), shortAdd()],
+  "ios-dots": () => [[icon("dots", 17)], shortShare(), shortAdd()],
+  "ios-share": () => [shortShare(), shortAdd()],
+  "ios-chrome": () => [shortShare(), shortAdd()],
+  "ios-other": () => [shortShare(), shortAdd()],
+  inside: () => [[icon("dots", 17)], [icon("open-out", 17), "Open in external browser"]],
+};
+
 // Plays the steps round and round until the drawing leaves the page. A person who asked for less motion gets each
 // step's last picture instead, by tapping the step.
 function stepPlayer(phone, list, steps) {
@@ -150,7 +158,7 @@ function stepPlayer(phone, list, steps) {
 
 // kind, app: from browserKind. install: { event, onInstalled }. host: the address to show. onEnter: opens the app here;
 // called once.
-export function showWelcome(root, { kind, app = null, install = { event: null }, host, address, onEnter, loadFigure = loadDemo3d }) {
+export function showWelcome(root, { kind, app = null, install = { event: null }, host, address, onEnter }) {
   const pictures = root.ownerDocument.getElementById("welcome-pictures").content;
   const picture = (name) => root.ownerDocument.importNode(pictures.querySelector(`[data-picture="${name}"]`), true);
   const logo = () => picture("logo");
@@ -162,24 +170,26 @@ export function showWelcome(root, { kind, app = null, install = { event: null },
     if (entered) return;
     entered = true;
     player?.stop();
+    slides.stop();
     const go = () => { root.classList.remove("is-welcome"); onEnter(); };
     const leaving = play(screen, { opacity: [1, 0] }, 220, "ease-out", { fill: "forwards" });
     if (leaving === null) go(); else leaving.onfinish = go;
   }
 
   // ---- what Apogee is ----
-  const stage = h("div", { class: "welcome-stage" }, picture("figure"));
-  const words = [h("h1", {}, h("span", {}, "Track every workout."), " ", h("span", {}, "Keep it to yourself.")),
-    h("p", { class: "welcome-lead" }, "Free, with no account, ads or tracking. Your training stays on your device.")];
+  const slides = createSlides({ picture });
+  const news = h("p", { class: "welcome-lead", role: "status" }); // only once it is installed
   const addButton = button(android ? "Install Apogee" : "Add to Home Screen", { class: "primary welcome-main", "data-action": "welcome-add", onClick: () => add() });
+  const inShort = IN_SHORT[kind] === undefined ? null : h("button", { type: "button", class: "welcome-short", "data-action": "welcome-short", "aria-label": "Show the steps", onClick: () => showHow() },
+    IN_SHORT[kind]().map((part, index) => [index === 0 ? null : h("i", {}, icon("forward", 11)), h("span", {}, part)]));
   const useButton = button(computer ? "Use it on this computer" : inside ? "Just look around here" : "Just use it in this tab",
     { class: "welcome-quiet", "data-action": "welcome-use", onClick: () => (computer || android ? enter() : warn()) });
   const hello = h("section", { class: "welcome-panel welcome-hello" },
-    h("div", { class: "welcome-figure" }, h("div", { class: "welcome-brand" }, logo(), "Apogee"), stage),
-    h("div", { class: "welcome-words" }, words, computer
+    h("div", { class: "welcome-show" }, h("div", { class: "welcome-brand" }, logo(), "Apogee"), slides.element),
+    h("div", { class: "welcome-foot" }, computer
       ? h("div", { class: "welcome-computer" }, h("div", { class: "welcome-code" }, picture("code")),
         h("div", {}, h("h2", {}, "Apogee is made for your phone"), h("p", {}, "Point its camera here, or go to apogeelift.com on it."), useButton))
-      : [addButton, useButton]));
+      : [news, addButton, inShort, useButton]));
 
   // ---- how to add it ----
   const how = h("section", { class: "welcome-panel welcome-how", "aria-labelledby": "welcome-how-title", inert: true });
@@ -220,7 +230,7 @@ export function showWelcome(root, { kind, app = null, install = { event: null },
     from.inert = true;
     to.inert = false;
     root.ownerDocument.defaultView.scrollTo(0, 0);
-    if (to === how) player.start(); else player?.stop();
+    if (to === how) { slides.stop(); player.start(); } else { player?.stop(); slides.start(); }
     focus?.focus({ preventScroll: true });
   }
   function showHow() {
@@ -242,8 +252,7 @@ export function showWelcome(root, { kind, app = null, install = { event: null },
   install.onInstalled = () => {
     if (entered) return;
     addButton.hidden = true;
-    words[1].textContent = "Apogee is on your Home Screen. Open it from there.";
-    words[1].setAttribute("role", "status");
+    news.textContent = "Apogee is on your Home Screen. Open it from there.";
   };
 
   // Using the tab on an iPhone is allowed, but not without knowing what can happen to the workouts.
@@ -258,16 +267,5 @@ export function showWelcome(root, { kind, app = null, install = { event: null },
 
   root.classList.add("is-welcome");
   root.replaceChildren(screen);
-
-  // The still picture is there at once; the moving figure takes its place when it has loaded. If it can't, the picture stays.
-  const demo = DEMOS[FIGURE], squat = SEED_EXERCISES.find((exercise) => exercise.id === FIGURE), { closer, sway, yaw, tilt } = FIGURE_VIEW;
-  loadFigure().then((viewer) => {
-    if (entered || !stage.isConnected) return;
-    const bare = getComputedStyle(root.ownerDocument.documentElement).getPropertyValue("--bg").trim();
-    viewer.show(stage, { ...demo, view: { ...demo.view, yaw, tilt, width: demo.view.width * closer, height: demo.view.height * closer } }, {
-      label: "A 3D figure doing barbell squats, the working muscles in colour", primary: squat.primaryMuscles, secondary: squat.secondaryMuscles,
-      play: !isStill(stage), ground: bare, sway, onLost: () => stage.classList.remove("is-live"),
-    });
-    stage.classList.add("is-live");
-  }).catch(() => {});
+  slides.start();
 }

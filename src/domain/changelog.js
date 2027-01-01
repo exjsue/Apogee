@@ -4,6 +4,11 @@
 
 export const CHANGELOG = [
   {
+    version: "0.186",
+    date: "2027-01-01",
+    lines: ["The first screen in a browser now shows what Apogee does in four short slides, with the steps to add it to your Home Screen always in view."],
+  },
+  {
     version: "0.185",
     date: "2026-12-31",
     lines: ["Rankings now names the exercise you logged. A stiff-leg deadlift no longer shows up as a Romanian deadlift."],

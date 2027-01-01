@@ -46,7 +46,7 @@
 ## Next
 - [x] Backup into Settings, and the Body tab in its place (live; 0.25 passed on John's iPhone, 2026-12-22).
 - [x] First release: a first screen for people who open Apogee in a browser tab instead of from the Home Screen (0.111; John, 2026-12-23).
-- [ ] **Verify on iPhone (first screen, 0.111):** in a Private tab of Safari at apogeelift.com, that the drawn steps match the real Safari (also with the Bottom tab layout), that the figure moves and does not stutter, and the screen with VoiceOver and with Reduce Motion on. (From a link in Instagram, its steps match Instagram's own menu: passed 2026-12-30.) On an Android phone: that Install Apogee opens the browser's own question.
+- [ ] **Verify on iPhone (first screen, 0.111):** in a Private tab of Safari at apogeelift.com, that the drawn steps match the real Safari (also with the Bottom tab layout), that the slides (0.186) turn by themselves, stop at a touch and do not stutter, and the screen with VoiceOver and with Reduce Motion on. (From a link in Instagram, its steps match Instagram's own menu: passed 2026-12-30.) On an Android phone: that Install Apogee opens the browser's own question.
 - [ ] Check History's Edit on a real phone (built 2026-10-30, see DECISIONS.md): the date picker, the reps and weight keyboards, and that the Delete buttons beside each set are hard to tap by mistake (Cancel undoes them, Save does not).
 - [ ] History edit, deferred 2026-10-30: the time of day and the duration (only the date moves), notes, reordering sets or exercises, and setting a new set's rest.
 - [ ] Check on a real phone that the Delete workout button in History detail is hard to tap by mistake (it sits at the bottom, away from Back, and asks first; there is no undo)
