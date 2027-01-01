@@ -16,7 +16,7 @@ import { formatLabel, formatSetDuration, parseDecimal } from "../domain/format.j
 import { dayText, setText } from "../domain/exercise-report.js";
 import { RANK_COUNT, RANK_SETS, RANK_TABS, rankSet } from "../domain/rank-names.js";
 import {
-  AGE_BRACKETS, LIFTS, MUSCLE_LIFTS, OVERALL_MIN_LIFTS, RANKED_MUSCLES, RANK_DAYS, STANDARDS, buildRankings, hasDetails, isBodyWeight, isEstimated,
+  AGE_BRACKETS, LIFTS, OVERALL_MIN_LIFTS, RANKED_MUSCLES, RANK_DAYS, STANDARDS, buildRankings, hasDetails, isBodyWeight, isEstimated, liftName,
 } from "../domain/rankings.js";
 import { round1, weightIn } from "../domain/strength.js";
 
@@ -81,7 +81,7 @@ export async function renderRankingsView(ctx) {
   Object.assign(ranks, { jump: null, opened: false });
   if (jump !== null && jump !== undefined) ctx.afterAttach(() => window.scrollTo(0, jump));
 
-  if (ranks.page === "choose") return choosePage(ctx, back);
+  if (ranks.page === "choose") return choosePage(ctx, built, back);
   if (ranks.page !== null) return musclePage(ctx, built.muscles.find(({ muscle }) => muscle === ranks.page), back, opened);
 
   const { overall } = built;
@@ -102,7 +102,7 @@ export async function renderRankingsView(ctx) {
     if (result === null) return h("li", { class: "rank-row", "data-muscle": muscle }, h("span", { class: "rank-empty", "aria-hidden": "true" }), words(h("small", {}, noRankText(muscle))));
     return h("li", {}, button([
       rankEmblem(set, result.rank, { progress: result.progress }),
-      words([h("small", {}, LIFTS[lift].name), stale ? h("small", {}, `Last trained ${dayText(Date.parse(result.set.completedAt), ranks.data.now)}`) : null]),
+      words([h("small", {}, liftName(lift, result.set)), stale ? h("small", {}, `Last trained ${dayText(Date.parse(result.set.completedAt), ranks.data.now)}`) : null]),
       h("span", { class: "rank-side" }, h("span", { class: "rank-name", "data-rank": `${set}-${result.rank}` }, rankName(set, result.rank)),
         h("small", {}, stale ? "Not counted" : result.rank === RANK_COUNT ? "Top rank" : `${toGoText(lift, result, unit)} to go`)),
     ], { class: `rank-row${stale ? " is-stale" : ""}`, "data-action": "rank-open", "data-muscle": muscle, onClick: () => go(muscle, '[data-action="rank-back"]') }));
@@ -269,8 +269,8 @@ function musclePage(ctx, { muscle, lift, stale, result }, back, opened) {
     stale ? h("p", { class: "rank-intro", "data-region": "stale-rank" }, "Your last rank. You haven't trained this directly in the last 2 months, so it doesn't count toward your overall rank until you do.") : null,
     stale ? null : targetCard(lift, result, { prefs, unit, arriving: opened, afterAttach: ctx.afterAttach }),
     h("dl", { class: "rank-box rank-facts" },
-      h("div", {}, h("dt", {}, LIFTS[lift].name), h("dd", {}, `${setText(result.set, unit)}, ${dayText(Date.parse(result.set.completedAt), ranks.data.now)}`))),
-    h("h3", { class: "settings-label" }, `${LIFTS[lift].name}: what each rank takes${isHold(lift) ? "" : ` for ${own} ${own === 1 ? "rep" : "reps"}`}`),
+      h("div", {}, h("dt", {}, liftName(lift, result.set)), h("dd", {}, `${setText(result.set, unit)}, ${dayText(Date.parse(result.set.completedAt), ranks.data.now)}`))),
+    h("h3", { class: "settings-label" }, `${liftName(lift, result.set)}: what each rank takes${isHold(lift) ? "" : ` for ${own} ${own === 1 ? "rep" : "reps"}`}`),
     h("ol", { class: "rank-box rank-steps", reversed: true }, steps),
     stale ? null : button("Share card", { class: "rank-wide", "data-action": "rank-share", onClick: async (event) => {
       const root = event.currentTarget.closest("#view").parentElement;
@@ -282,13 +282,14 @@ function musclePage(ctx, { muscle, lift, stale, result }, back, opened) {
 
 // ---- which muscles ----
 
-function choosePage(ctx, back) {
+function choosePage(ctx, built, back) {
   const { state, services: { logger } } = ctx;
   const rows = RANKED_MUSCLES.map((muscle) => {
     const included = !state.rankings.excluded.includes(muscle);
+    const { lift, result } = built.muscles.find((row) => row.muscle === muscle);
     const about = `[data-action="rank-include"][data-muscle="${muscle}"]`;
     return h("div", { class: "setting-row", "data-region": `include-${muscle}` },
-      h("div", {}, h("h3", {}, formatLabel(muscle)), h("small", {}, LIFTS[MUSCLE_LIFTS[muscle].ask].name)),
+      h("div", {}, h("h3", {}, formatLabel(muscle)), h("small", {}, liftName(lift, result?.set))),
       button(h("span", { class: "knob", "aria-hidden": "true" }), {
         class: "switch", role: "switch", "aria-checked": String(included), "aria-label": formatLabel(muscle), "data-action": "rank-include", "data-muscle": muscle, "data-knob": `include-${muscle}`, "data-at": included ? "1" : "0",
         onClick: async () => {

@@ -1323,7 +1323,9 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
   // so that opening an exercise reads nothing again. Read only.
   async function getExerciseHistory() {
     const [history, exercises, unit, rankings] = await Promise.all([store.listExerciseHistory(), store.listExercises(), store.getPreferredUnit(), store.getRankings()]);
-    return { ...history, exercises, unit, rankings, now: nowDate().getTime() };
+    const names = new Map(exercises.map(({ id, name }) => [id, name]));
+    const sets = history.sets.map((set) => ({ ...set, exerciseName: names.get(set.exerciseId) }));
+    return { ...history, sets, exercises, unit, rankings, now: nowDate().getTime() };
   }
 
   // Personal records from the sets of finished workouts, in the preferred unit (src/domain/strength.js). Read only:

@@ -49,6 +49,10 @@ const DIRECT_LIFTS = Object.fromEntries(RANKED_MUSCLES.map((muscle) => [muscle, 
 const isRough = (lift) => LIFTS[lift].trust === "inferred";
 export const liftOfExercise = new Map(Object.entries(LIFTS).flatMap(([id, { exercises }]) => exercises.map((exercise) => [exercise, id])));
 
+// What the screens call a lift: the exercise that the set was logged as, since one lift covers several (a stiff-leg deadlift
+// counts as the Romanian deadlift's lift). Without a logged set, the lift's own name.
+export const liftName = (lift, set) => set?.exerciseName ?? LIFTS[lift].name;
+
 // ---- what the person chose ----
 // { on, names, standards, bodyWeight, age, excluded, since }: whether the tab is shown, the rank name set, "men" or "women",
 // { value, unit }, an age bracket, and the muscles left out. standards, bodyWeight and age are null until given; age may

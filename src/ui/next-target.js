@@ -8,7 +8,7 @@ import { playSound } from "./sound.js";
 import { formatCount, formatLabel } from "../domain/format.js";
 import { setText } from "../domain/exercise-report.js";
 import { weightIn } from "../domain/strength.js";
-import { LIFTS, buildRankings, hasDetails, liftOfExercise } from "../domain/rankings.js";
+import { LIFTS, buildRankings, hasDetails, liftName, liftOfExercise } from "../domain/rankings.js";
 import { rankSet } from "../domain/rank-names.js";
 import { firstRanks, mayBeFirst, nearestTargets, nextTarget, rankUps, targetFor } from "../domain/rank-progress.js";
 
@@ -27,7 +27,7 @@ export function musclesText(muscles) {
 const setOf = (lift, set, unit) => targetText(lift, LIFTS[lift].seconds === undefined ? { weight: weightIn(set, unit) ?? 0, reps: set.reps } : { seconds: set.durationSeconds }, unit);
 // What a rank is of, and what reached it: "Chest" and "Bench press, 205 lb × 6".
 export const titleOf = ({ muscles }) => (muscles === null ? "Overall" : musclesText(muscles));
-export const howOf = ({ lift, lifts, set }, unit) => (lift === null ? `Across ${formatCount(lifts, "lift")}` : `${LIFTS[lift].name}, ${setOf(lift, set, unit)}`);
+export const howOf = ({ lift, lifts, set }, unit) => (lift === null ? `Across ${formatCount(lifts, "lift")}` : `${liftName(lift, set)}, ${setOf(lift, set, unit)}`);
 
 const popIn = (part, delay) => play(part, { opacity: [0, 1], transform: ["scale(0.8)", "none"] }, 420, OUT, { delay, fill: "backwards" });
 
@@ -37,7 +37,7 @@ export function nearestBox(built, { prefs, unit, arriving, afterAttach, onOpen }
   if (near.length === 0) return null;
   const rows = near.map(({ muscles, lift, result, target }) => h("li", {}, button([
     rankEmblem(prefs.names, result.rank, { progress: result.progress }),
-    h("span", { class: "rank-words" }, h("span", { class: "rank-muscle" }, musclesText(muscles)), h("small", {}, `${LIFTS[lift].name} to ${rankName(prefs.names, target.rank)}`)),
+    h("span", { class: "rank-words" }, h("span", { class: "rank-muscle" }, musclesText(muscles)), h("small", {}, `${liftName(lift, result.set)} to ${rankName(prefs.names, target.rank)}`)),
     h("span", { class: "rank-side" }, target.options.map((option, i) => (i === 0 ? h("b", {}, targetText(lift, option, unit)) : h("small", {}, `or ${targetText(lift, option, unit)}`)))),
   ], { class: "rank-row", "data-action": "rank-target", "data-muscle": muscles[0], onClick: () => onOpen(muscles[0]) })));
   if (arriving) afterAttach(() => rows.forEach((row, i) => {
@@ -75,7 +75,7 @@ export function targetCard(lift, result, { prefs, unit, arriving, afterAttach })
   const emblem = rankEmblem(set, target.rank);
   const card = h("section", { class: "rank-target", "data-region": "rank-target", "data-rank": `${set}-${target.rank}`, "aria-label": `Next target: ${rankName(set, target.rank)}` },
     emblem,
-    h("p", {}, `${LIFTS[lift].name}, to reach`), h("h3", {}, rankName(set, target.rank)),
+    h("p", {}, `${liftName(lift, result.set)}, to reach`), h("h3", {}, rankName(set, target.rank)),
     h("div", { class: "rank-target-sets" }, big, other === undefined ? null : h("span", {}, `or ${targetText(lift, other, unit)}`)),
     h("p", {}, target.first === null ? `${best}.` : `${best}, so this one takes a while. First step: ${targetText(lift, target.first, unit)}.`));
   if (arriving) afterAttach(() => {
