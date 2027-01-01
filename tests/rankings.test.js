@@ -1,10 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { AGE_BRACKETS, LIFTS, MUSCLE_LIFTS, RANKED_MUSCLES, STANDARDS, buildRankings, cutoffsFor, exerciseRank, normalizeRankings, rankFor } from "../src/domain/rankings.js";
+import { AGE_BRACKETS, LIFTS, MUSCLE_LIFTS, RANKED_MUSCLES, STANDARDS, buildRankings, cutoffsFor, exerciseRank, liftName, normalizeRankings, rankFor } from "../src/domain/rankings.js";
+import { createMemoryAdapter } from "../src/storage/memory-adapter.js";
+import { createStore } from "../src/storage/store.js";
+import { createLogger } from "../src/app/logger.js";
 import { DEFAULT_RANK_SET, RANK_COUNT, RANK_SETS, RANK_TABS, rankName, rankSet } from "../src/domain/rank-names.js";
 import { CATALOG, MUSCLE_IDS } from "../src/catalog/catalog.js";
-import { SEED_EXERCISES } from "../src/domain/seed.js";
+import { SEED_EXERCISES, SEED_VERSION } from "../src/domain/seed.js";
 
 const NOW = Date.parse("2026-12-30T12:00:00Z");
 const DAY = 24 * 60 * 60 * 1000;
@@ -193,4 +196,19 @@ test("rankings: a hold is ranked by its time, a pull-up counts body weight, and 
 test("rankings: a muscle added later can be left out, and choices stored before it existed still read", () => {
   assert.deepEqual(normalizeRankings({ on: true, excluded: ["quads"] }).excluded, ["quads"]);
   assert.deepEqual(normalizeRankings({ on: true, excluded: ["neck", "calves", "nothing"] }).excluded.sort(), ["calves", "neck"]);
+});
+
+test("rankings: a lift that covers several exercises is named as the one that was logged", async () => {
+  const store = createStore(createMemoryAdapter());
+  await store.open();
+  await store.seedExercises(SEED_EXERCISES, SEED_VERSION);
+  const logger = createLogger(store, { now: () => new Date(NOW) });
+  const at = new Date(NOW - 60000).toISOString();
+  // The seed list has no stiff-leg deadlift, so one of its curls stands in: history names whatever was logged.
+  await store.saveWorkoutWithDetails({ id: "w", startedAt: at, endedAt: at }, [{ id: "e", workoutId: "w", exerciseId: "seed-dumbbell-curl", order: 0 }],
+    [{ id: "s", entryId: "e", order: 0, reps: 8, weightValue: 40, weightUnit: "lb", isWarmup: false, completedAt: at }]);
+  const [logged] = (await logger.getExerciseHistory()).sets;
+  assert.equal(liftName("dumbbellCurl", logged), "Dumbbell Curl");
+  assert.equal(liftName("romanian", { exerciseName: "Barbell Stiff-Leg Deadlift" }), "Barbell Stiff-Leg Deadlift");
+  assert.equal(liftName("romanian", undefined), "Romanian deadlift");
 });
