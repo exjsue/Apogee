@@ -19,6 +19,8 @@
 
 ## Verify on iPhone (still open)
 
+- [ ] (0.188) Inbox feedback note: appears after 5 finished workouts; "Send feedback" opens Mail and the note is gone on return.
+
 - [x] Trends (0.112; passed 2026-12-27): the Body tab's Figure / Trends switch, how long Trends takes to open with your real history, dragging across a chart, and the 3D figure still fitting the screen
 - [ ] Re-test persist() after installing to the Safari home screen
 - [x] Check the layout, touch targets and dark mode on a real phone

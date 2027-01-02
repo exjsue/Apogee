@@ -84,13 +84,19 @@ export function memoryNotes(lastRead = null) {
   return { lastRead: () => value, markRead: (version) => { value = version; } };
 }
 
+// The same for where the inbox's feedback note stands.
+export function memoryFeedbackAsk(state = null) {
+  let value = state;
+  return { read: () => value, write: (next) => { value = next; } };
+}
+
 // The same for a running stopwatch.
 export function memoryStopwatch() {
   const kept = new Map();
   return createStopwatchStore({ getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value), removeItem: (key) => kept.delete(key) });
 }
 
-async function withApp(ctx, body, { prepare, offline, catalog, width, fontSize, height, body3d = null, notes = memoryNotes(), stopwatch = memoryStopwatch() } = {}) {
+async function withApp(ctx, body, { prepare, offline, catalog, width, fontSize, height, body3d = null, notes = memoryNotes(), stopwatch = memoryStopwatch(), feedbackAsk = memoryFeedbackAsk() } = {}) {
   const adapter = ctx.createAdapter();
   const store = createStore(adapter);
   await store.open();
@@ -143,7 +149,7 @@ async function withApp(ctx, body, { prepare, offline, catalog, width, fontSize, 
   }
   let app = null;
   try {
-    app = await mountApp(root, services, { body3d, notes, stopwatch });
+    app = await mountApp(root, services, { body3d, notes, stopwatch, feedbackAsk });
     await body({ root, store, adapter, services, calls, app, frame });
   } finally {
     root.remove(); // also stops any ticker, which only runs while its view is on the page
@@ -1864,6 +1870,24 @@ rule("ui: the backup reminder shows with a logged workout and no confirmed expor
     await waitFor(() => region(root, "backup-reminder").hidden === true, "the reminder to hide");
     await waitFor(() => action(root, "open-inbox").getAttribute("aria-label") === "Inbox", "the bell without a notice");
   }, { prepare });
+});
+
+rule("inbox: after five workouts the feedback note waits under a quiet dot, and \"No thanks\" ends it for good", async (ctx) => {
+  const feedbackAsk = memoryFeedbackAsk();
+  const prepare = async (store) => {
+    for (let day = 1; day <= 5; day += 1) await store.saveWorkout({ id: `w-ask-${day}`, startedAt: `2026-10-0${day}T10:00:00.000Z`, endedAt: `2026-10-0${day}T11:00:00.000Z` });
+  };
+  await withApp(ctx, async ({ root }) => {
+    const bell = action(root, "open-inbox");
+    await waitFor(() => bell.querySelector(".bell-dot").hidden === false, "the dot");
+    await openInbox(root);
+    const note = await waitFor(() => region(root, "feedback-ask"), "the note");
+    ctx.assert.equal(note.hidden, false);
+    await waitFor(() => feedbackAsk.read() === "seen", "the note to count as seen");
+    click(action(root, "feedback-ask-dismiss"));
+    await waitFor(() => region(root, "feedback-ask").hidden === true, "the note to go");
+    ctx.assert.equal(feedbackAsk.read(), "done");
+  }, { prepare, feedbackAsk, notes: memoryNotes(CHANGELOG[0].version) });
 });
 
 rule("ui: import shows the file's counts next to the current ones and needs explicit confirmation", async (ctx) => {

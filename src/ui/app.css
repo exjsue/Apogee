@@ -1015,6 +1015,8 @@ button.choose-empty::after {
 }
 .banner > span:first-child { flex: 1 1 14rem; }
 .banner-error { flex-basis: 100%; color: var(--danger); }
+.feedback-ask-note { display: inline-block; margin-top: 4px; font-size: 0.8125rem; }
+.feedback-ask-send { display: inline-flex; align-items: center; min-height: 44px; padding: 4px 12px; border: 1px solid var(--line); border-radius: var(--radius-control); color: var(--text); font-weight: 600; text-decoration: none; }
 
 /* motion: short fades and pops, opacity and transform only, and none of it when the person asks
    for reduced motion (except an instant colour cue on a pressed button). Nothing here changes a

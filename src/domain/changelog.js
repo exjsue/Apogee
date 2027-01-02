@@ -4,6 +4,11 @@
 
 export const CHANGELOG = [
   {
+    version: "0.188",
+    date: "2027-01-01",
+    lines: ["After a few workouts, a short note in the inbox asks what you think of Apogee. Answer it or close it, and it stays gone."],
+  },
+  {
     version: "0.187",
     date: "2027-01-01",
     lines: ["On a new install, after the Rankings question, Apogee now asks if you want to bring your workouts over from Strong."],
