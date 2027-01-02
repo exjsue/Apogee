@@ -36,6 +36,16 @@ export async function needsRankingsOffer(store) {
   }
 }
 
+// Whether to follow that question with the offer to import from Strong: only of someone with nothing saved yet. Nothing is
+// stored for it; it comes only after the Rankings question, whose stored answer keeps both from coming back.
+export async function needsStrongOffer(store) {
+  try {
+    return !(await hasOwnData(store));
+  } catch {
+    return false;
+  }
+}
+
 // Browsers inside other apps. They cannot add to the Home Screen, and what is logged in them stays in them.
 const INSIDE = [[/Instagram/, "Instagram"], [/musical_ly|BytedanceWebview|TikTok/i, "TikTok"], [/FBAN|FBAV|FB_IAB/, "Facebook"], [/Snapchat/, "Snapchat"], [/Twitter/, "X"]];
 
