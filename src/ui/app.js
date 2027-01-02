@@ -8,7 +8,8 @@
 // Options: `body3d` loads the Body tab's 3D figure (default: the real one,
 // src/ui/body-3d.js); null draws the 2D diagram instead. `notes` keeps which version's
 // What's new was last read (default: localStorage, src/ui/inbox-view.js), `stopwatch` the running
-// stopwatch of a timed set (default: localStorage too, src/ui/stopwatch.js).
+// stopwatch of a timed set (default: localStorage too, src/ui/stopwatch.js), `feedbackAsk` where the inbox's feedback
+// note stands (default: localStorage too, src/ui/feedback-ask.js).
 
 import { flow, leaveTab, making, measureFlow, measureTab, noteKnobs } from "./motion.js";
 import { h, button } from "./dom.js";
@@ -28,6 +29,8 @@ import { renderBodyView, freshBodyState } from "./body-view.js";
 import { renderRankingsView, freshRanksState } from "./rankings-view.js";
 import { renderSettingsView, APP_VERSION } from "./settings-view.js";
 import { renderInboxView, createNotesStore } from "./inbox-view.js";
+import { createFeedbackAskStore, feedbackAskParts } from "./feedback-ask.js";
+import { isFeedbackAskDue } from "../domain/feedback-ask.js";
 import { loadBody3d } from "./body-3d.js";
 import { createStopwatchStore } from "./stopwatch.js";
 import { svgIcon } from "./svg-icon.js";
@@ -49,7 +52,7 @@ const TABS = [
 // The inbox is drawn like a tab (it slides in from the right) but has no button in the tab bar: the bell opens it.
 const INBOX = "inbox";
 
-export async function mountApp(root, services, { body3d = loadBody3d, notes = createNotesStore(), stopwatch = createStopwatchStore() } = {}) {
+export async function mountApp(root, services, { body3d = loadBody3d, notes = createNotesStore(), stopwatch = createStopwatchStore(), feedbackAsk = createFeedbackAskStore() } = {}) {
   // state.focus counts its writes, so a render can tell a request handed back to it from one made after that.
   let focusRequest = null;
   let focusWrites = 0;
@@ -157,12 +160,13 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
   function updateBell() {
     const count = [banner, reminder].filter((notice) => !notice.hidden).length;
     const unread = state.tab !== INBOX && hasUnreadNotes(notes.lastRead());
-    bellDot.hidden = count === 0 && !unread;
+    const asking = !feedback.hidden && feedbackAsk.read() === null; // a note not seen yet: the quiet dot, never counted
+    bellDot.hidden = count === 0 && !unread && !asking;
     bellDot.dataset.kind = count > 0 ? "notice" : "notes";
     const said = count > 0 ? `, ${count} ${count === 1 ? "notice" : "notices"}` : unread ? ", new update notes" : "";
     bell.setAttribute("aria-label", `Inbox${said}`);
     bell.setAttribute("aria-current", state.tab === INBOX ? "page" : "false");
-    noNotices.hidden = count > 0;
+    noNotices.hidden = count > 0 || !feedback.hidden;
   }
 
   // The update notice, in the inbox. It appears only when a new version is waiting (or this
@@ -249,7 +253,21 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
     updateBell();
   }
 
-  notices = [banner, reminder, noNotices];
+  // The feedback note, in the inbox (src/ui/feedback-ask.js): after a few workouts, and never again once answered.
+  const feedback = h("div", { class: "banner feedback-ask", hidden: true, "data-region": "feedback-ask" });
+  function endFeedbackAsk() {
+    feedbackAsk.write("done");
+    making(feedback, () => { feedback.hidden = true; });
+    updateBell();
+  }
+  async function refreshFeedbackAsk() {
+    const due = feedbackAsk.read() !== "done" && isFeedbackAskDue(await services.logger.listWorkouts());
+    if (due && feedback.childElementCount === 0) feedback.replaceChildren(...feedbackAskParts(endFeedbackAsk));
+    feedback.hidden = !due;
+    updateBell();
+  }
+
+  notices = [banner, reminder, feedback, noNotices];
   if (services.offline) {
     services.offline.onChange(showBanner);
     showBanner(services.offline.getState());
@@ -426,6 +444,11 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
     flow(view, before);
     leaveTab(view, leaving);
     if (state.tab === INBOX) notes.markRead(APP_VERSION); // the notes were in sight
+    await refreshFeedbackAsk().catch(() => {
+      feedback.hidden = true;
+      updateBell();
+    });
+    if (state.tab === INBOX && !feedback.hidden) feedbackAsk.write("seen");
     // A failed read only hides the reminder; it never blocks the tab.
     await refreshReminder().catch(() => {
       reminder.hidden = true;

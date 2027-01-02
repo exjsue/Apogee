@@ -1160,6 +1160,9 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
   }
 
   // Finished workouts, newest first, with entry and set counts.
+  // Every workout as stored (the feedback note counts them, src/domain/feedback-ask.js).
+  const listWorkouts = () => store.listWorkouts();
+
   async function getHistory() {
     return (await store.listWorkoutSummaries()).filter((workout) => workout.endedAt !== null);
   }
@@ -1402,6 +1405,7 @@ export function createLogger(store, { now = () => new Date(), staleAfterHours = 
     findLastUsed,
     findRecentExercises,
     getHistory,
+    listWorkouts,
     getMonth,
     getMuscleStatus,
     getTrends,

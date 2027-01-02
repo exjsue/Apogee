@@ -15,7 +15,7 @@ import { CERTAINTY_NOTE, RANKINGS_NOTE, SOUND_NOTE, rankingsRows, soundsRow } fr
 import { STREAK_GOAL } from "../domain/streak.js";
 
 // Shown at the bottom of Settings. Change it with each release, to match the tag.
-export const APP_VERSION = "0.187";
+export const APP_VERSION = "0.188";
 
 const HEADING = '[data-region="hidden-exercises-heading"]';
 
@@ -204,6 +204,7 @@ async function streakSection(ctx) {
 // Where feedback goes. A plain mailto link: the app sends nothing itself; the person's email app shows the whole message
 // and they choose whether to send it.
 const FEEDBACK_ADDRESS = "feedback@apogeelift.com";
+export const FEEDBACK_LINK = `mailto:${FEEDBACK_ADDRESS}?subject=Apogee%20feedback`; // the inbox's note uses it too
 
 function feedbackRow() {
   return h(
@@ -212,7 +213,7 @@ function feedbackRow() {
     h("p", { class: "muted" }, "This opens your email app, so we'll see your address. We only use it to reply."),
     h(
       "a",
-      { href: `mailto:${FEEDBACK_ADDRESS}?subject=Apogee%20feedback`, "data-action": "send-feedback" },
+      { href: FEEDBACK_LINK, "data-action": "send-feedback" },
       h("span", {}, "Send feedback"),
       h("span", { class: "feedback-address" }, FEEDBACK_ADDRESS),
     ),
