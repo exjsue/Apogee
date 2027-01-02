@@ -100,4 +100,9 @@ export const FAQ = Object.freeze([
     question: "What is the meaning of life?",
     answer: ["42. We don\u2019t know if that\u2019s reps or pounds."],
   },
+  {
+    id: "feedback",
+    question: "I see a bug, missing feature, or something that could be improved. What do I do?",
+    answer: ["Email us at feedback@apogeelift.com! We're always looking to provide you with the best possible experience."],
+  },
 ]);
