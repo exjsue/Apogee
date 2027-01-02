@@ -3,7 +3,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { browserKind, isInstalled, needsRankingsOffer, needsWelcome } from "../src/app/welcome.js";
+import { browserKind, isInstalled, needsRankingsOffer, needsStrongOffer, needsWelcome } from "../src/app/welcome.js";
 import { createStore } from "../src/storage/store.js";
 import { createMemoryAdapter } from "../src/storage/memory-adapter.js";
 import { SEED_EXERCISES, SEED_VERSION } from "../src/domain/seed.js";
@@ -69,4 +69,10 @@ test("rankings offer: asked until either answer is stored, of someone with worko
   assert.equal(await needsRankingsOffer(store), false);
   const asked = fake({ hasRankingsChoice: async () => false, listWorkouts: async () => [{ id: "w" }] });
   assert.equal(await needsRankingsOffer(asked), true);
+});
+
+test("strong offer: only of someone with nothing saved, and not when the database can't be read", async () => {
+  assert.equal(await needsStrongOffer(fake()), true);
+  assert.equal(await needsStrongOffer(fake({ listWorkouts: async () => [{ id: "w" }] })), false);
+  assert.equal(await needsStrongOffer(fake({ listWorkouts: async () => { throw new Error("no"); } })), false);
 });

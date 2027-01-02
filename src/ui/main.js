@@ -15,7 +15,7 @@ import { downloadBlob, readFileAsText } from "../backup/download.js";
 import { createLogger } from "../app/logger.js";
 import { createOffline } from "../app/offline.js";
 import { checkPersistence } from "../app/persistence.js";
-import { WELCOME_KEY, browserKind, isInstalled, needsRankingsOffer, needsWelcome } from "../app/welcome.js";
+import { WELCOME_KEY, browserKind, isInstalled, needsRankingsOffer, needsStrongOffer, needsWelcome } from "../app/welcome.js";
 import { createCatalogService, startAfterFirstPaint, resyncAfterImport } from "../app/catalog.js";
 import { SEED_EXERCISES, SEED_VERSION } from "../domain/seed.js";
 import { readImportContext, applyStrongPlan } from "../importers/strong-apply.js";
@@ -104,7 +104,7 @@ async function start() {
       } : {}),
     });
     catalog.onChange(() => app.renderInBackground()); // the picker's note and list follow the library
-    if (await needsRankingsOffer(store)) app.offerRankings();
+    if (await needsRankingsOffer(store)) app.offerRankings({ strong: SHOW_STRONG_IMPORT && await needsStrongOffer(store) });
     startAfterFirstPaint(() => catalog.ensureCurrent());
     offline.start().catch(() => {}); // registers the worker (see shouldRegister) and watches for updates
     installPullToRefresh({ offline, logger }); // pull down at the top of the page to check for an update

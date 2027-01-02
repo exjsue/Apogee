@@ -38,14 +38,19 @@ const needs = (s) => s.rows.filter(needsChoice);
 
 export const strongIsOpen = (ctx) => ctx.services.strongImport !== undefined && ctx.state.strong?.open === true;
 
+// Opens the page, on the next drawing of Settings; a file already being looked over is kept.
+export function openStrong(state) {
+  state.strong = { ...(state.strong ?? fresh()), open: true };
+  state.focus = TITLE;
+}
+
 // The row in Settings that opens the page. Null when the import is not offered (SHOW_STRONG_IMPORT in main.js).
 export function strongRow(ctx) {
   if (!ctx.services.strongImport) return null;
   return h("div", { class: "card link-row", "data-region": "strong-row" }, button([h("span", {}, "Import from Strong"), svgIcon("forward", { size: 18 })], {
     "data-action": "open-strong",
     onClick: () => {
-      ctx.state.strong = { ...(ctx.state.strong ?? fresh()), open: true };
-      ctx.state.focus = TITLE;
+      openStrong(ctx.state);
       return ctx.rerender();
     },
   }));

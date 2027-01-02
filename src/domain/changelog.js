@@ -4,6 +4,11 @@
 
 export const CHANGELOG = [
   {
+    version: "0.187",
+    date: "2027-01-01",
+    lines: ["On a new install, after the Rankings question, Apogee now asks if you want to bring your workouts over from Strong."],
+  },
+  {
     version: "0.186",
     date: "2027-01-01",
     lines: ["The first screen in a browser now shows what Apogee does in four short slides, with the steps to add it to your Home Screen always in view."],

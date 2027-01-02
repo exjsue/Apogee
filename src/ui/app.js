@@ -18,6 +18,7 @@ import { listenForTaps } from "./sound.js";
 import { armRestSound } from "./rest-sound.js";
 import { showNote } from "./toast.js";
 import { openSheet, sheetButton } from "./action-sheet.js";
+import { openStrong } from "./strong-view.js";
 import { RANKINGS_NOTE } from "./rankings-settings.js";
 import { rowIsOpen } from "./swipe-row.js";
 import { renderHistoryView, freshHistoryState } from "./history-view.js";
@@ -454,14 +455,17 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
   await render();
   // Asked once, at launch (src/app/welcome.js). Every way of leaving the sheet is an answer: closing
   // it is "Not now". Turning it on goes to the Rankings tab, which asks for the details it needs.
-  function offerRankings() {
+  // `strong`: then ask about a Strong import too, before going anywhere; taking that up opens its page instead.
+  function offerRankings({ strong = false } = {}) {
     let answered = false;
     const answer = async (on) => {
       if (answered) return;
       answered = true;
-      sheet.close({ focus: false });
+      if (!strong) sheet.close({ focus: false }); // otherwise the next question takes this sheet's place
       state.rankings = await services.logger.setRankings({ on });
-      if (on) await selectTab("rankings");
+      const go = async () => { if (on) await selectTab("rankings"); };
+      if (!strong) return go();
+      offerStrong(go);
     };
     const sheet = openSheet({
       root,
@@ -474,6 +478,32 @@ export async function mountApp(root, services, { body3d = loadBody3d, notes = cr
         h("p", { class: "muted" }, RANKINGS_NOTE),
         sheetButton("Turn on Rankings", { class: "primary", "data-action": "rankings-offer-on", onClick: () => answer(true) }),
         sheetButton("Not now", { "data-action": "rankings-offer-off", onClick: () => answer(false) }),
+      ],
+    });
+  }
+
+  // The second first-launch question. `otherwise` is where "Not now", or closing the sheet, leads.
+  function offerStrong(otherwise) {
+    let answered = false;
+    const answer = async (yes) => {
+      if (answered) return;
+      answered = true;
+      sheet.close({ focus: false });
+      if (!yes) return otherwise();
+      openStrong(state);
+      await selectTab("settings");
+    };
+    const sheet = openSheet({
+      root,
+      region: "strong-offer",
+      title: "Coming from Strong?",
+      focus: '[data-action="strong-offer-import"]',
+      onClose: () => { answer(false).catch(() => {}); },
+      content: [
+        h("p", {}, "Bring your workouts, sets and notes over from Strong\u2019s export file. The file never leaves this phone."),
+        h("p", { class: "muted" }, "You can also do this later: Settings, then Your data."),
+        sheetButton("Import from Strong", { class: "primary", "data-action": "strong-offer-import", onClick: () => answer(true) }),
+        sheetButton("Not now", { "data-action": "strong-offer-off", onClick: () => answer(false) }),
       ],
     });
   }
